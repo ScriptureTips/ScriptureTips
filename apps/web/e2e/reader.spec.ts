@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { shot, signUp } from "./support.ts";
+import { arriveFromOwnAddress, shot, signUp } from "./support.ts";
+
+// Signing up is limited per client address: each test arrives from its own.
+arriveFromOwnAddress();
 
 test("the landing page has a search box and no translation filter", async ({ page }) => {
   await page.goto("/");

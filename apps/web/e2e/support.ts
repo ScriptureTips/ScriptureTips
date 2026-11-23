@@ -156,6 +156,18 @@ export async function rememberStudyWindow(page: Page): Promise<void> {
   );
 }
 
+/**
+ * Scrolls the reading head to the top of the screen, where it sticks, as it is for a reader who
+ * has scrolled into the chapter. The ⋮ menus in it open below their button: with the head at the
+ * foot of a phone's screen (where a reload's restored scroll can leave it) they'd open out of
+ * view (testing.md §11).
+ */
+export async function headAtTop(page: Page): Promise<void> {
+  await page
+    .locator(".reading-head")
+    .evaluate((e) => window.scrollBy(0, e.getBoundingClientRect().top));
+}
+
 export async function openStudy(page: Page): Promise<Locator> {
   await page.getByRole("button", { name: "Study", exact: true }).click();
   const study = page.getByRole("dialog", { name: "Study" });

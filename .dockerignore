@@ -13,3 +13,7 @@
 .dev-certs
 .env
 .env.*
+# The end-to-end tests (./e2e builds these images for them): editing a test needn't rebuild them.
+**/e2e
+**/playwright.config.ts
+compose.e2e.yaml

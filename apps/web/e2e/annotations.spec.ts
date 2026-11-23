@@ -468,7 +468,9 @@ test.describe("desktop", () => {
     await page.screenshot(shot("annotations-link-suggestions"));
     await found.click();
     await expect(target).toHaveValue("Genesis 5:2");
-    await expect(link.getByRole("option")).toHaveCount(0);
+    // The suggestions close. (Not "no options": the pointer left resting on a reference can open
+    // its passage tooltip, whose translation menu has options of its own.)
+    await expect(link.getByRole("listbox")).toHaveCount(0);
     // Escape with the suggestions open closes them, not the modal.
     await target.fill("Gen 5:2");
     await expect(found).toBeVisible();

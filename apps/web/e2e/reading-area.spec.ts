@@ -101,7 +101,8 @@ test("vision §3.1: compare a chapter verse by verse beside translations remembe
   });
   await page.route("**/compilations/side?**", async (route) => {
     if (route.request().headers()["rsc"]) await heldMode;
-    await route.continue();
+    // A prefetch still held when the route is removed is already done with.
+    await route.continue().catch(() => {});
   });
   const compare = page.getByRole("navigation", { name: "Reading mode" }).getByRole("link", {
     name: "Compare",
@@ -128,7 +129,8 @@ test("vision §3.1: compare a chapter verse by verse beside translations remembe
   });
   await page.route("**/compilations/side**", async (route) => {
     if (route.request().headers()["rsc"]) await held;
-    await route.continue();
+    // A prefetch still held when the route is removed is already done with.
+    await route.continue().catch(() => {});
   });
   const first = page.getByRole("combobox", { name: "Translation for column 1" });
   await first.selectOption("leb");
@@ -167,7 +169,8 @@ test("vision §3.1: compare a chapter verse by verse beside translations remembe
   });
   await page.route("**/compilations/side**", async (route) => {
     if (route.request().headers()["rsc"]) await heldAdd;
-    await route.continue();
+    // A prefetch still held when the route is removed is already done with.
+    await route.continue().catch(() => {});
   });
   await plus.click();
   await expect(table.getByRole("columnheader")).toHaveCount(5, { timeout: 1_000 });
@@ -376,7 +379,8 @@ test("vision §3.1: read mode's ⋮ reads another translation whole, and back", 
   // Held back a moment, so the spinner can be seen while it loads.
   await page.route(/read=bsb/, async (route) => {
     await new Promise((done) => setTimeout(done, 1_000));
-    await route.continue();
+    // A prefetch still held when the route is removed is already done with.
+    await route.continue().catch(() => {});
   });
   await menu.getByRole("menuitemradio", { name: /^BSB:/ }).click();
   await expect(menu).toBeHidden();
@@ -1412,6 +1416,28 @@ test("vision §3.2: opening a compilation from the list starts the study window 
   expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThan(2);
   expect(Math.abs(box.y + box.height / 2 - view.height / 2)).toBeLessThan(2);
   await page.screenshot(shot("study-window-centered"));
+});
+
+test("vision §3.2: a smaller viewport pulls the study window in, and it's as it was once the viewport grows again", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await create(page, "Study Resize", "Resize");
+  await page.goto("/compilations/resize?book=Gen&chapter=4&mode=compare&study=1");
+  await settled(page);
+  const study = page.getByRole("dialog", { name: "Study" });
+  await expect(study.getByRole("button", { name: "Minimise" })).toBeVisible();
+  const before = await study.boundingBox();
+  if (!before) throw new Error("No window.");
+
+  // Smaller than the window: it's drawn inside.
+  await page.setViewportSize({ width: 400, height: 320 });
+  await expect
+    .poll(async () => (await study.boundingBox())?.width ?? 0)
+    .toBeLessThanOrEqual(400 - 16);
+  // Back to the size it had (as after a full-page screenshot, which briefly makes it tiny).
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect.poll(async () => await study.boundingBox()).toEqual(before);
 });
 
 test("vision §3.2: the study window's footer shows or hides word types, translator's notes and your notes, with a tooltip for each", async ({

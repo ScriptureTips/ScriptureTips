@@ -1,0 +1,3 @@
+# The end-to-end tests' stack (compose.e2e.yaml): a certificate from Caddy's own authority, which
+# the tests accept (ignoreHTTPSErrors). Needs no files and never asks Let's Encrypt.
+tls internal

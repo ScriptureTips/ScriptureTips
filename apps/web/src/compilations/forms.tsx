@@ -203,23 +203,39 @@ export interface Editable {
  * Corrects or adapts one translation's wording of a verse (domain-model §2.3, `edited`). The API
  * decides the kind: a change beyond the correction limit is an adaptation, whatever was chosen.
  */
-export function VerseEditForm({
-  slug,
-  reference,
-  sources,
-  initial,
-}: {
+/**
+ * What the last save said, kept outside a form that the page renders again from what was saved:
+ * the page changes the form's `resetKey` with the saved values, so its fields start over from
+ * them, while the status shows until the next save. (Kept in the form, it went with the form when
+ * the page refreshed, as soon as it was shown.)
+ */
+type SavedStatus = { saved: string | null; setSaved: (saved: string | null) => void };
+
+interface VerseEditProps {
   slug: string;
   reference: string;
   sources: Editable[];
   /** The source to start from, and its text (the compilation's own, if it already edited it). */
   initial: { source: string; text: string };
-}) {
+}
+
+export function VerseEditForm({ resetKey, ...props }: VerseEditProps & { resetKey: string }) {
+  const [saved, setSaved] = useState<string | null>(null);
+  return <VerseEditFields key={resetKey} {...props} saved={saved} setSaved={setSaved} />;
+}
+
+function VerseEditFields({
+  slug,
+  reference,
+  sources,
+  initial,
+  saved,
+  setSaved,
+}: VerseEditProps & SavedStatus) {
   const t = useTranslations("compilations");
   const router = useRouter();
   const [source, setSource] = useState(initial.source);
   const [text, setText] = useState(initial.text);
-  const [saved, setSaved] = useState<string | null>(null);
   const { error, busy, hydrated, run } = useSubmit();
   const from = sources.find((s) => s.id === source) ?? sources[0];
   const choose = (id: string) => {
@@ -402,22 +418,30 @@ const SEPARATE: Record<string, EventKind> = {
  * pasted from outside (then it's saved as pasted, to declare later). Words pasted from a
  * translation on this page make it an edit of that translation, which the API decides.
  */
-export function OwnRenderingForm({
-  slug,
-  reference,
-  initial,
-  statement,
-}: {
+interface OwnRenderingProps {
   slug: string;
   reference: string;
   /** The compilation's own wording of the verse, if it has one: the journal starts from it. */
   initial: string;
   statement: { version: number; text: string };
-}) {
+}
+
+export function OwnRenderingForm({ resetKey, ...props }: OwnRenderingProps & { resetKey: string }) {
+  const [saved, setSaved] = useState<string | null>(null);
+  return <OwnRenderingFields key={resetKey} {...props} saved={saved} setSaved={setSaved} />;
+}
+
+function OwnRenderingFields({
+  slug,
+  reference,
+  initial,
+  statement,
+  saved,
+  setSaved,
+}: OwnRenderingProps & SavedStatus) {
   const t = useTranslations("compilations");
   const router = useRouter();
   const [text, setText] = useState(initial);
-  const [saved, setSaved] = useState<string | null>(null);
   const { error, busy, hydrated, run } = useSubmit();
   const journal = useRef<Promise<string | null> | null>(null);
   /** The text as the journal has it. */

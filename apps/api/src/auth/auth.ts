@@ -18,6 +18,24 @@ export const CODES_PER_ADDRESS_PER_HOUR = 5;
 /** Most code requests from one IP address in an hour. Generous: a church's wifi is one address. */
 export const CODE_REQUESTS_PER_IP_PER_HOUR = 60;
 
+/** Most sign-in attempts (a code entered) from one IP address in 10 minutes. */
+export const SIGN_INS_PER_IP_PER_10_MINUTES = 20;
+
+/**
+ * Our own proxies' addresses: private networks (Docker's, the host's). The client is the last
+ * address in `x-forwarded-for` that isn't one of these. Without them, a header that has passed
+ * through more than one of our proxies (Caddy, then the web app) names no client, and every
+ * request shares one rate limit.
+ */
+export const OWN_PROXIES = [
+  "10.0.0.0/8",
+  "172.16.0.0/12",
+  "192.168.0.0/16",
+  "127.0.0.0/8",
+  "fc00::/7",
+  "::1/128",
+] as const;
+
 export interface AuthOptions {
   db: Database;
   mailer: Mailer;
@@ -50,8 +68,8 @@ export function createAuth(o: AuthOptions) {
     advanced: {
       // PostgreSQL makes UUIDv7 keys (domain-model §1.1).
       database: { generateId: false },
-      // Requests reach the API through the web app's proxy.
-      ipAddress: { ipAddressHeaders: ["x-forwarded-for"] },
+      // Requests reach the API through the web app's proxy (and the site's, before it).
+      ipAddress: { ipAddressHeaders: ["x-forwarded-for"], trustedProxies: [...OWN_PROXIES] },
     },
     user: {
       additionalFields: {
@@ -76,7 +94,7 @@ export function createAuth(o: AuthOptions) {
       },
       customRules: {
         "/email-otp/send-verification-otp": { window: 60 * 60, max: CODE_REQUESTS_PER_IP_PER_HOUR },
-        "/sign-in/email-otp": { window: 10 * 60, max: 20 },
+        "/sign-in/email-otp": { window: 10 * 60, max: SIGN_INS_PER_IP_PER_10_MINUTES },
       },
     },
     hooks: {

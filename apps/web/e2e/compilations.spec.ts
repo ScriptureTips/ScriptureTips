@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   arriveFromOwnAddress,
+  headAtTop,
   longPress,
   openEditorDialog,
   openNewCompilation,
@@ -216,7 +217,7 @@ test.describe("in the reader's own time zone", () => {
     await page.getByRole("checkbox", { name: /^I declare/ }).check();
     await save.click();
     await expect(page.getByRole("status")).toHaveText("Saved as your own rendering.");
-    await expect(page.getByText("Your own rendering.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/^Your own rendering\./)).toBeVisible({ timeout: 15_000 });
     const evidence = page.locator(".evidence");
     await expect(evidence).toContainText("The record is intact.");
     await expect(evidence).toContainText(
@@ -255,7 +256,7 @@ test.describe("in the reader's own time zone", () => {
     await expect(evidence).toContainText("1 paste from outside");
     await evidence.getByRole("checkbox", { name: /^I declare/ }).check();
     await evidence.getByRole("button", { name: "Declare it my own" }).click();
-    await expect(page.getByText("Your own rendering.")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/^Your own rendering\./)).toBeVisible({ timeout: 15_000 });
 
     // The reader marks and credits the user's own wording.
     await page.goto(`/read/@${handle}/own/genesis/1`);
@@ -364,7 +365,13 @@ test("vision §3.1: rename a compilation in place, its title and its abbreviatio
     .getByRole("navigation", { name: "Reading mode" })
     .getByRole("link", { name: "Compare" })
     .click();
-  const openMenu = () => page.getByRole("button", { name: "Translations to compare with" }).click();
+  // Arrived: the navigation scrolls the page as it finishes.
+  await expect(page).toHaveURL(/mode=compare/);
+  await expect(page.locator(isMobile ? ".compare-list" : "th.compare-own")).toBeVisible();
+  const openMenu = async () => {
+    await headAtTop(page);
+    await page.getByRole("button", { name: "Translations to compare with" }).click();
+  };
   const own = isMobile
     ? page.getByRole("dialog", { name: /^Compare with/ })
     : page.locator("th.compare-own");

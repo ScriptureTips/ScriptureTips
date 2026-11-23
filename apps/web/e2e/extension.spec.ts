@@ -60,6 +60,9 @@ test.beforeEach(({}, testInfo) => {
 async function openSites(page: Page) {
   const edit = page.getByRole("button", { name: "Edit the list of outside reading sites" });
   await expect(edit).toHaveAttribute("title", "Click to edit the list");
+  // The page's script has read the settings and wired its buttons: it fills the format menu in
+  // the same step. (The button is in the page's HTML before that, and a click then does nothing.)
+  await expect(page.locator("#format option").first()).toBeAttached();
   await edit.click();
   await expect(page.getByRole("dialog", { name: "Outside reading sites" })).toBeVisible();
 }

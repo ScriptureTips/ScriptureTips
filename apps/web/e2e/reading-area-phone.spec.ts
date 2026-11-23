@@ -1,6 +1,7 @@
 import { expect as baseExpect, type Locator, type Page, test } from "@playwright/test";
 import {
   arriveFromOwnAddress,
+  headAtTop,
   longPress,
   openNewCompilation,
   openStudy,
@@ -150,7 +151,8 @@ test("vision §3.1: on a phone, read mode's ⋮ names what's read, the compilati
   // Held back a moment, so the spinner can be seen while it loads.
   await page.route(/read=bsb/, async (route) => {
     await new Promise((done) => setTimeout(done, 1_000));
-    await route.continue();
+    // A prefetch still held when the route is removed is already done with.
+    await route.continue().catch(() => {});
   });
   await toggle.click();
   await page.getByRole("menuitemradio", { name: /^BSB:/ }).click();
@@ -195,8 +197,11 @@ test("vision §3.1: on a phone, the ⋮ beside the modes picks the translations 
     await expect(first.locator(".compare-list-source")).toHaveText(name);
   }
 
-  // Kept with the compilation.
+  // Kept with the compilation. (A reload restores the scroll, which can leave the head at the
+  // foot of the screen.)
   await page.reload();
+  await page.waitForLoadState("networkidle");
+  await headAtTop(page);
   await head.getByRole("button", { name: "Translations to compare with" }).click();
   await expect(box(/^WEB:/)).toBeChecked();
   await expect(box(/^ASV:/)).not.toBeChecked();
@@ -296,6 +301,12 @@ test("domain-model §2.3: on a phone, compare remembers which translation each v
   await create(page, "Remember", "Remember");
   await page.goto("/compilations/remember?book=Gen&chapter=1&mode=compare");
   await page.waitForLoadState("networkidle");
+  // Each verse is saved on its own, a moment after its last swipe: both saves are waited for (the
+  // page reached networkidle when it loaded, so waiting for that again returns at once).
+  let saves = 0;
+  page.on("response", (r) => {
+    if (r.url().endsWith("/compare-shown") && r.ok()) saves++;
+  });
   const verses = page.locator(".compare-list-verse");
   await verses.nth(1).focus();
   await page.keyboard.press("ArrowRight");
@@ -304,9 +315,7 @@ test("domain-model §2.3: on a phone, compare remembers which translation each v
   await verses.nth(4).focus();
   await page.keyboard.press("ArrowLeft");
   await expect(verses.nth(4).locator(".compare-list-source")).toHaveText("DRA");
-  const saved = page.waitForResponse((r) => r.url().endsWith("/compare-shown"));
-  await saved;
-  await page.waitForLoadState("networkidle");
+  await expect.poll(() => saves).toBe(2);
 
   // Opened again (another visit, as on another device): the verses come back as they were left.
   const again = await browser.newContext({
@@ -550,8 +559,12 @@ test("vision §3.2: on a phone, study mode in the read tab marks the words and k
   await expect(inMenu.getByRole("link")).toHaveText(["Read", "Compare", "Edit"]);
   await inMenu.getByRole("link", { name: "Compare" }).click();
   await expect(page).toHaveURL(/mode=compare&study=1/);
+  // Back in the read tab (which has no compare list), its verses under the head for the shot.
   await page.goBack();
-  await toVerses(page);
+  await expect(page).toHaveURL(/mode=read&study=1/);
+  const columns = page.locator(".reading-columns");
+  await expect(columns.locator('.study-word[data-category="person"]').first()).toContainText("Eve");
+  await columns.evaluate((e) => window.scrollBy(0, e.getBoundingClientRect().top - 120));
   await page.screenshot({ ...shot("reading-area-phone-read-study"), fullPage: false });
 });
 

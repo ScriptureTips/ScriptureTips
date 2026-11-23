@@ -14,7 +14,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useHydrated } from "../hydrated.ts";
-import { type Box, clampBox, movedBox, readBox, resizedBox, startBox } from "./box.ts";
+import { type Box, clampBox, movedBox, readBox, resizedBox, startBox, type View } from "./box.ts";
 import { onOpenStudyMenu } from "./menuBus.ts";
 import { type LayerLabels, StudyLayers } from "./StudyLayers.tsx";
 import { STUDY_SEARCH, StudySearch } from "./StudySearch.tsx";
@@ -109,7 +109,12 @@ export function StudyMenu({
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
   const [types, setTypes] = useState(true);
+  // Where the window was put (dragged, resized or remembered), and the viewport it's drawn in:
+  // it's drawn pulled inside the viewport (`shown`), but keeps its own place and size, so a
+  // viewport that shrinks and grows again gives it back as it was.
   const [box, setBox] = useState<Box | null>(null);
+  const [view, setView] = useState<View | null>(null);
+  const shown = box && view ? clampBox(box, view) : null;
   // Minimized: `min` is where it's heading (the bar), `compact` once it has got there (only the
   // header shows), `moving` while it travels (the CSS animates its place and size then). `dock` is
   // the bar's place, followed while the page scrolls, and `animH` the window's height as a number
@@ -274,8 +279,8 @@ export function StudyMenu({
   // First opened: where it was left, or centered in the viewport.
   useLayoutEffect(() => {
     if (!open || box) return;
-    const saved = stored();
-    setBox(saved ? clampBox(saved, viewNow()) : startBox(viewNow()));
+    setView(viewNow());
+    setBox(stored() ?? startBox(viewNow()));
   }, [open, box]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `minimize` only uses refs and setters.
@@ -290,8 +295,8 @@ export function StudyMenu({
       minimize();
       button.current?.focus();
     };
-    // A smaller window pulls it back on screen.
-    const onResize = () => setBox((b) => (b ? clampBox(b, viewNow()) : b));
+    // A smaller window pulls it back on screen (as it's drawn; `box` stays as it was).
+    const onResize = () => setView(viewNow());
     document.addEventListener("keydown", onEscape);
     window.addEventListener("resize", onResize);
     return () => {
@@ -301,12 +306,12 @@ export function StudyMenu({
   }, [open]);
 
   const grabMove = (e: PointerEvent<HTMLElement>) => {
-    if (!box || min || (e.target as Element).closest("button")) return;
+    if (!shown || min || (e.target as Element).closest("button")) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    held.current = { kind: "move", grab: { x: e.clientX - box.x, y: e.clientY - box.y } };
+    held.current = { kind: "move", grab: { x: e.clientX - shown.x, y: e.clientY - shown.y } };
   };
   const grabSize = (e: PointerEvent<HTMLElement>) => {
-    if (!box || min || !win.current) return;
+    if (!shown || min || !win.current) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     held.current = {
       kind: "size",
@@ -315,11 +320,12 @@ export function StudyMenu({
   };
   const drag = (e: PointerEvent<HTMLElement>) => {
     const h = held.current;
-    if (!h || !box) return;
+    if (!h || !shown) return;
+    // From where it's drawn: moving or resizing it puts it there for good.
     setBox(
       h.kind === "move"
-        ? movedBox(box, h.grab, { x: e.clientX, y: e.clientY }, viewNow())
-        : resizedBox(box, h.from, e.clientX - h.from.x, e.clientY - h.from.y, viewNow()),
+        ? movedBox(shown, h.grab, { x: e.clientX, y: e.clientY }, viewNow())
+        : resizedBox(shown, h.from, e.clientX - h.from.x, e.clientY - h.from.y, viewNow()),
     );
   };
   const release = () => {
@@ -351,7 +357,7 @@ export function StudyMenu({
         {label}
         {pending ? <span className="spinner link-pending" aria-hidden="true" /> : null}
       </button>
-      {open && box
+      {open && shown
         ? createPortal(
             <div
               ref={win}
@@ -363,13 +369,13 @@ export function StudyMenu({
                 min && dock
                   ? { left: dock.x, top: dock.y, width: DOCK_W, height: dock.h, maxHeight: dock.h }
                   : {
-                      left: box.x,
-                      top: box.y,
-                      width: box.w,
+                      left: shown.x,
+                      top: shown.y,
+                      width: shown.w,
                       // Never past the bottom of the screen (the dynamic viewport, on a phone).
-                      maxHeight: `calc(100dvh - ${box.y + 8}px)`,
-                      ...(box.h !== null
-                        ? { height: box.h }
+                      maxHeight: `calc(100dvh - ${shown.y + 8}px)`,
+                      ...(shown.h !== null
+                        ? { height: shown.h }
                         : animH !== null
                           ? { height: animH }
                           : {}),

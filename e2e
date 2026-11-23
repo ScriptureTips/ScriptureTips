@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# The end-to-end tests on a stack of their own (docs/testing.md §11, compose.e2e.yaml): the
+# production images of the API and the web app, with their own PostgreSQL, Valkey, Mailpit, Garage
+# and Caddy, started fresh for every run. It runs beside the development stack (`./dev up`) and
+# never touches it or its data, and it publishes nothing on the host.
+#
+#   ./e2e run [playwright args]    build, start with fresh data, run the tests: the usual command
+#   ./e2e up                       build, and start with fresh data
+#   ./e2e test [playwright args]   run the tests against the running stack, as it is
+#   ./e2e seed                     load the reference data again (after the source texts change)
+#   ./e2e down                     stop it (the reference data is kept)
+#   ./e2e logs [service …]         follow its logs
+#
+# The reference data (translations and original-language data, loaded from ../source-texts by the
+# same steps as scripts/reference-dump.sh) is loaded once into `scripturetips_seed`, in this
+# stack's own volume; each run's database is a copy of it, so a run starts with no accounts,
+# compilations, mail or rate limits.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+export HOST_UID="$(id -u)" HOST_GID="$(id -g)"
+PROJECT=scripturetips-e2e
+SEED=scripturetips_seed
+DB=scripturetips
+# Through `postgres-e2e`, a name only the e2e network has (compose.e2e.yaml).
+SERVER=postgres://scripturetips:scripturetips@postgres-e2e:5432
+SERVICES=(caddy web api api-data pdf-worker mailpit)
+
+compose() { docker compose -p "$PROJECT" -f compose.yaml -f compose.e2e.yaml --profile dev --profile tools "$@"; }
+step() { printf '\n== %s\n' "$*"; }
+psql_e2e() { compose exec -T postgres psql -U scripturetips -v ON_ERROR_STOP=1 -Atq "$@"; }
+
+tty_flag=()
+if [ ! -t 0 ] || [ ! -t 1 ]; then
+  tty_flag=(-T)
+fi
+# A command in the toolbox, on the e2e network.
+toolbox() { compose run --rm --quiet-pull "${tty_flag[@]}" toolbox "$@"; }
+
+has_database() {
+  [[ "$(psql_e2e -d postgres -c "SELECT 1 FROM pg_database WHERE datname = '$1'")" == 1 ]]
+}
+
+# Loads into a new database and swaps it in only once everything has loaded, so an interrupted
+# seed leaves the previous one in place.
+seed() {
+  [[ -d ../source-texts/imported ]] || {
+    echo "../source-texts/imported is missing: run the scripture import first (tools/scripture-import/AGENTS.md)." >&2
+    exit 1
+  }
+  local new="${SEED}_new"
+  local url="$SERVER/$new"
+  step "Starting PostgreSQL"
+  compose up -d --wait postgres
+  step "Creating an empty database '$new'"
+  psql_e2e -d postgres -c "DROP DATABASE IF EXISTS $new WITH (FORCE)"
+  psql_e2e -d postgres -c "CREATE DATABASE $new OWNER scripturetips"
+  step "Migrating"
+  toolbox env DATABASE_URL="$url" pnpm --filter @scripturetips/db migrate
+  step "Loading the translations"
+  toolbox env DATABASE_URL="$url" pnpm --filter @scripturetips/scripture-import run load /source-texts/imported
+  step "Loading the original-language data"
+  toolbox env DATABASE_URL="$url" pnpm --filter @scripturetips/original-import exec node src/cli.ts load /source-texts
+  step "Aligning the translations"
+  toolbox env DATABASE_URL="$url" pnpm --filter @scripturetips/original-import exec node src/cli.ts align
+  step "Checking the data"
+  local translations verses tokens
+  read -r translations verses tokens < <(psql_e2e -d "$new" -F ' ' -c \
+    "SELECT (SELECT count(*) FROM translation), (SELECT count(*) FROM verse_text), (SELECT count(*) FROM token)")
+  echo "translations: $translations, verses: $verses, original-language words: $tokens"
+  if ((translations == 0 || verses == 0 || tokens == 0)); then
+    echo "Something didn't load; the previous reference data is kept." >&2
+    exit 1
+  fi
+  psql_e2e -d "$new" -c "VACUUM ANALYZE"
+  psql_e2e -d postgres -c "DROP DATABASE IF EXISTS $SEED WITH (FORCE)"
+  psql_e2e -d postgres -c "ALTER DATABASE $new RENAME TO $SEED"
+}
+
+# The website plugin and the site's pages (served by Caddy from apps/site/dist, as `./dev site`
+# builds them), the extension (loaded by extension.spec.ts) and the two images. Docker's cache
+# skips an image when nothing it's built from has changed.
+build() {
+  step "Building the website plugin, the site and the extension"
+  toolbox env CONTACT_EMAIL=help@scripturetips.com sh -c \
+    'pnpm --filter @scripturetips/widget build && pnpm --filter @scripturetips/site build && pnpm --filter @scripturetips/extension build'
+  step "Building the API and web images"
+  # A rebuilt image leaves the one it replaces without a tag, about 1.4 GB each time: removed once
+  # the new one is built, only these two (never everything untagged on the machine).
+  local old
+  old="$(docker image inspect -f '{{.Id}}' scripturetips-api:e2e scripturetips-web:e2e 2>/dev/null || true)"
+  compose build api web
+  for id in $old; do
+    [[ "$id" == "$(docker image inspect -f '{{.Id}}' scripturetips-api:e2e)" ||
+      "$id" == "$(docker image inspect -f '{{.Id}}' scripturetips-web:e2e)" ]] ||
+      docker image rm "$id" >/dev/null 2>&1 || true
+  done
+}
+
+up() {
+  build
+  step "Stopping the previous run"
+  compose down --remove-orphans
+  compose up -d --wait postgres
+  has_database "$SEED" || seed
+  step "Migrating the reference data"
+  toolbox env DATABASE_URL="$SERVER/$SEED" pnpm --filter @scripturetips/db migrate
+  step "Copying it into a fresh database"
+  psql_e2e -d postgres -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)"
+  psql_e2e -d postgres -c "CREATE DATABASE $DB TEMPLATE $SEED STRATEGY FILE_COPY"
+  step "Starting the stack"
+  compose up -d --wait "${SERVICES[@]}"
+}
+
+run_tests() {
+  if [[ -z "$(compose ps --status running -q caddy)" ]]; then
+    echo "The e2e stack isn't running: start it with ./e2e up (or use ./e2e run)." >&2
+    exit 1
+  fi
+  step "Running the tests"
+  toolbox sh -c 'cd apps/web && exec npx playwright test "$@"' playwright "$@"
+}
+
+case "${1:-}" in
+  run)
+    shift
+    up
+    run_tests "$@"
+    ;;
+  up) up ;;
+  test)
+    shift
+    run_tests "$@"
+    ;;
+  seed) seed ;;
+  down) compose down --remove-orphans ;;
+  logs)
+    shift
+    compose logs -f "$@"
+    ;;
+  *)
+    sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac

@@ -154,7 +154,7 @@ export default async function VerseEditorPage({ params, searchParams }: Props) {
       <h2>{t("editWording")}</h2>
       {start ? (
         <VerseEditForm
-          key={`${now.source?.id ?? now.origin}-${now.edit ?? ""}-${now.text}`}
+          resetKey={`${now.source?.id ?? now.origin}-${now.edit ?? ""}-${now.text}`}
           slug={c.slug}
           reference={v.label}
           sources={editable.map((o) => ({
@@ -220,7 +220,7 @@ export default async function VerseEditorPage({ params, searchParams }: Props) {
         </section>
       ) : null}
       <OwnRenderingForm
-        key={`own-${now.origin}-${now.text}`}
+        resetKey={`own-${now.origin}-${now.text}`}
         slug={c.slug}
         reference={v.label}
         initial={rendering ? now.text : ""}

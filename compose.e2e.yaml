@@ -1,0 +1,78 @@
+# The end-to-end tests' own stack (docs/testing.md §11), run by ./e2e as a separate Compose
+# project (scripturetips-e2e) on top of compose.yaml: its own network, PostgreSQL, Valkey,
+# Mailpit, Garage, API, web app and Caddy, beside the development stack and never touching it.
+# The apps are the production images (infra/docker/api, infra/docker/web), so the browser gets
+# built pages, not ones the dev server compiles on demand. Nothing is published on the host; the
+# tests run in a toolbox container on this project's network, where the sites' names
+# (dev.scripturetips.com, dev.scripture.tips) and `mailpit` resolve to this project's containers.
+services:
+  # Runs the tests, seeds and migrates the database. It needs none of the integration-test servers.
+  # `E2E_STACK` tells playwright.config.ts it's on this stack, so it runs the tests in parallel.
+  toolbox:
+    depends_on: !reset {}
+    environment:
+      E2E_STACK: "1"
+
+  # Holds `scripturetips_seed` (the reference data, loaded by `./e2e seed`) in this project's own
+  # volume; each run's `scripturetips` database is cloned from it. Throwaway, so it doesn't wait
+  # for the disk. `postgres-e2e` is a name only this network has: ./e2e loads and migrates
+  # through it, so a toolbox that somehow joined the development network finds no server.
+  postgres:
+    command: [postgres, -c, fsync=off, -c, synchronous_commit=off, -c, full_page_writes=off]
+    ports: !reset []
+    networks:
+      default:
+        aliases: [postgres-e2e]
+
+  # Several, behind the one name `api` (Docker's DNS spreads new connections over them): one
+  # process is single-threaded, and a full parallel run kept it busy enough for requests to wait
+  # past the web app's 30-second proxy timeout. They share everything through PostgreSQL and
+  # Valkey, as production's instances would.
+  api:
+    image: scripturetips-api:e2e
+    build: { context: ., dockerfile: infra/docker/api/Dockerfile }
+    working_dir: /repo/apps/api
+    command: [node, dist/main.js]
+    volumes: !reset []
+    ports: !reset []
+    deploy:
+      replicas: 4
+
+  api-data:
+    image: scripturetips-api:e2e
+    working_dir: /repo/apps/api
+    command: [node, dist/main.js]
+    volumes: !reset []
+
+  web:
+    image: scripturetips-web:e2e
+    build: { context: ., dockerfile: infra/docker/web/Dockerfile }
+    working_dir: /app
+    command: [node, apps/web/server.js]
+    volumes: !reset []
+
+  # The workspace's code, as in development, without restarting on changes.
+  pdf-worker:
+    command: [node, apps/pdf-worker/src/main.ts]
+
+  # Empty at every start; garage-init sets it up again.
+  garage:
+    volumes: !override
+      - ./infra/garage/garage.toml:/etc/garage.toml:ro
+    tmpfs:
+      - /var/lib/garage
+
+  mailpit:
+    ports: !reset []
+
+  # Caddy's own certificate authority (tls-internal.caddy): no files from `./dev`, and no
+  # requests to Let's Encrypt. The tests accept any certificate.
+  caddy:
+    volumes: !override
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./apps/site/site.caddy:/etc/caddy/site.caddy:ro
+      - ./apps/site/dist:/srv/site:ro
+      - ./apps/extension/demo:/srv/demo:ro
+      - ./infra/caddy/tls-internal.caddy:/etc/caddy/tls.caddy:ro
+      - caddy-data:/data
+    ports: !reset []

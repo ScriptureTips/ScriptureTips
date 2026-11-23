@@ -4,7 +4,7 @@ import { testDatabase } from "@scripturetips/db/test-support";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { testBuilds } from "../pdf-builds/test-support.ts";
-import { CODE, CODES_PER_ADDRESS_PER_HOUR } from "./auth.ts";
+import { CODE, CODES_PER_ADDRESS_PER_HOUR, SIGN_INS_PER_IP_PER_10_MINUTES } from "./auth.ts";
 import { memoryStore } from "./store.ts";
 import { solve, testAccounts } from "./test-support.ts";
 
@@ -139,6 +139,22 @@ describe("vision §11: sign-in with a one-time email code", () => {
     const over = await askForCode("flood@example.com");
     expect(over.statusCode).toBe(429);
     expect(over.json()).toMatchObject({ code: "TOO_MANY_CODES" });
+  });
+
+  it("limits sign-in attempts per client address, found behind our own proxies", async () => {
+    // Through the site's proxy and the web app's, as on the development stack.
+    const from = (client: string) => ({ "x-forwarded-for": `${client}, 172.18.0.5, 10.0.0.7` });
+    const attempt = (client: string, i: number) =>
+      post(
+        "/api/auth/sign-in/email-otp",
+        { email: `try${i}@example.com`, otp: "000000" },
+        from(client),
+      );
+    for (let i = 0; i < SIGN_INS_PER_IP_PER_10_MINUTES; i++)
+      expect((await attempt("198.51.100.1", i)).statusCode).not.toBe(429);
+    expect((await attempt("198.51.100.1", 99)).statusCode).toBe(429);
+    // Another client behind the same proxies has a limit of its own.
+    expect((await attempt("198.51.100.2", 0)).statusCode).not.toBe(429);
   });
 
   it("answers 401 when signed out, and signing out ends the session", async () => {
