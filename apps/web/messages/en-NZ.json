@@ -548,7 +548,7 @@
     "intro": "Build a print-ready PDF of this compilation for your own use: the book, its cover with the spine sized to the page count, and the files it's made from. A whole Bible takes a few minutes. Each edition has its own page size, binding and paper.",
     "edition": "Edition",
     "editionsHeading": "Editions",
-    "editionLine": "{width} × {height} mm, {binding}, paper {caliper} mm a page{color, select, true {, colour} other {}}",
+    "editionLine": "{width} × {height} mm, {binding}, paper {caliper} mm a page{color, select, true {, colour} other {}}{bleed, select, 0 {} other {, {bleed} mm bleed}}",
     "bindings": {
       "perfect": "perfect-bound",
       "case": "hardcover",
@@ -564,6 +564,9 @@
     "caliper": "Paper thickness (mm a page)",
     "caliperHelp": "The spine is the number of pages times this. Check your paper's specification.",
     "color": "Colour pages",
+    "bleed": "Print past the edge (3 mm bleed)",
+    "bleedHelp": "For a printer that trims the pages to size. Leave it off to print inside the edge, or to trim at home.",
+    "innerMargin": "Inner margin {margin} mm",
     "addEdition": "Add an edition",
     "saveEdition": "Save edition",
     "newEdition": "New edition",

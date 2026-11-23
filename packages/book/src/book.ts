@@ -19,7 +19,7 @@ export interface Format {
   /** Trim size. */
   width: number;
   height: number;
-  /** Printed past the trim on full-bleed pages. */
+  /** Printed past the trim, for a printer that trims the pages: 0 (none) unless the edition asks. */
   bleed: number;
   margins: { top: number; bottom: number; inner: number; outer: number };
   /** Between the two text columns; wide enough for a center column of notes when used. */

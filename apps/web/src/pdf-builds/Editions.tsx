@@ -63,6 +63,7 @@ export function Editions({
       binding: String(data.get("binding")),
       caliper: Number(data.get("caliper")),
       color: data.get("color") === "on",
+      bleed: data.get("bleed") === "on" ? 3 : 0,
     };
     setBusy(true);
     setError(null);
@@ -102,6 +103,7 @@ export function Editions({
                 binding: t(`bindings.${e.binding}`),
                 caliper: e.caliper,
                 color: String(e.color),
+                bleed: String(e.bleed),
               })}
             </small>{" "}
             <button type="button" className="action-button secondary" onClick={() => setEditing(e)}>
@@ -229,6 +231,12 @@ function EditionForm({
         <label className="choice">
           <input type="checkbox" name="color" defaultChecked={edition?.color ?? false} />
           <span>{t("color")}</span>
+        </label>
+        <label className="choice">
+          <input type="checkbox" name="bleed" defaultChecked={(edition?.bleed ?? 0) > 0} />
+          <span>
+            {t("bleed")} <small>{t("bleedHelp")}</small>
+          </span>
         </label>
       </fieldset>
       {error ? (

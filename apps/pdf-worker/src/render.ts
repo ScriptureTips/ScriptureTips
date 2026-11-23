@@ -9,7 +9,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { type Book, TEMPLATES, templatePath } from "@scripturetips/book";
+import { type Book, innerExtra, TEMPLATES, templatePath } from "@scripturetips/book";
 
 const run = promisify(execFile);
 
@@ -23,7 +23,12 @@ export interface Rendered {
   readonly sources: Sources;
   /** The renderer and its version, as `typst --version` says ("typst 0.15.1"). */
   readonly renderer: string;
+  /** The inner margin the book was set with, in mm: the format's, widened for the page count. */
+  readonly innerMargin: number;
 }
+
+/** The most times the interior is set to find an inner margin that suits its page count. */
+export const MAX_PASSES = 3;
 
 export type Sources = Readonly<Record<(typeof TEMPLATES)[number], string>>;
 
@@ -56,10 +61,23 @@ export async function render(
         ["compile", "--font-path", settings.fontPath, "--ignore-system-fonts", ...args],
         { cwd: dir, maxBuffer: 1 << 24 },
       );
-    await typst(["book.typ", "book.pdf"]);
-    const info = await run("pdfinfo", ["book.pdf"], { cwd: dir });
-    const pages = Number(/^Pages:\s+(\d+)/m.exec(info.stdout)?.[1]);
-    if (!Number.isInteger(pages)) throw new Error(`no page count from pdfinfo: ${info.stdout}`);
+    // The inner margin widens with the page count, and a wider margin can add pages: the interior
+    // is set again with the margin its page count asks for, until that margin stops changing
+    // (it moves in steps, so it does) or MAX_PASSES is reached. The last pass is the book.
+    let extra = 0;
+    let used = 0;
+    let pages = 0;
+    for (let pass = 1; pass <= MAX_PASSES; pass++) {
+      used = extra;
+      await typst(["--input", `inner-extra=${used}`, "book.typ", "book.pdf"]);
+      const info = await run("pdfinfo", ["book.pdf"], { cwd: dir });
+      pages = Number(/^Pages:\s+(\d+)/m.exec(info.stdout)?.[1]);
+      if (!Number.isInteger(pages)) throw new Error(`no page count from pdfinfo: ${info.stdout}`);
+      const next = innerExtra(book.format, pages);
+      // The first pass finds how thick the book is; it is set again only if that changes the margin.
+      if (next === used) break;
+      extra = next;
+    }
     // A coil or a saddle stitch has no spine: the cover is a plain spread.
     const hasSpine = book.format.binding !== "coil" && book.format.binding !== "saddle";
     const spine = hasSpine ? Math.round(pages * book.format.caliper * 10) / 10 : 0;
@@ -72,6 +90,7 @@ export async function render(
       spine,
       sources,
       renderer,
+      innerMargin: Math.round((book.format.margins.inner + used) * 10) / 10,
     };
   } finally {
     await rm(dir, { recursive: true, force: true });

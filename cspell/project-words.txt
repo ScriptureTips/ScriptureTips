@@ -228,3 +228,4 @@ blueletterbible
 requestfinished
 datname
 hardcover
+pdftotext

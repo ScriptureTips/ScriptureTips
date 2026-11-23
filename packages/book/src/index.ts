@@ -25,6 +25,10 @@ export {
   DEFAULT_EDITION,
   type EditionFormat,
   formatOf,
+  INNER_EXTRA_MAX,
+  INNER_MM_PER_100_PAGES,
+  INNER_STEP,
+  innerExtra,
   LIMITS,
   TRIM_PRESETS,
 } from "./edition.ts";

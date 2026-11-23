@@ -91,7 +91,7 @@ const editions = async () => (await call("GET", "/api/compilations/mine/editions
 async function finish(id: string, pages = 12) {
   for (const name of ["book.pdf", "cover.pdf", "book.typ", "cover.typ"] as const)
     await builds.store.put(`${buildPrefix(id)}${name}`, `${name} of ${id}`, BUILD_FILES[name]);
-  builds.queue.finish(id, { pages, spine: 0.5, renderer: "typst 0.15.1" });
+  builds.queue.finish(id, { pages, spine: 0.5, renderer: "typst 0.15.1", innerMargin: 19 });
 }
 
 describe("editions (book-designer.md §4, §8)", () => {
@@ -105,6 +105,7 @@ describe("editions (book-designer.md §4, §8)", () => {
       binding: "perfect",
       caliper: 0.0399,
       color: false,
+      bleed: 0,
       preset: "152x229",
     });
   });
@@ -133,6 +134,25 @@ describe("editions (book-designer.md §4, §8)", () => {
       height: 190,
     });
     expect(res.json().edition).toMatchObject({ width: 130, height: 190, preset: null });
+  });
+
+  it("print past the trim only when asked, and refuse a bleed that is too wide", async () => {
+    const res = await call("POST", "/api/compilations/mine/editions", {
+      title: "Trimmed",
+      bleed: 3,
+    });
+    expect(res.json().edition).toMatchObject({ title: "Trimmed", bleed: 3 });
+    const wide = await call("POST", "/api/compilations/mine/editions", {
+      title: "Wide",
+      bleed: 20,
+    });
+    expect(wide.statusCode).toBe(400);
+    const built = await call("POST", "/api/compilations/mine/pdf-builds", {
+      edition: res.json().edition.id,
+    });
+    expect((await bookOf(built.json().build.id)).format.bleed).toBe(3);
+    await finish(built.json().build.id);
+    await call("DELETE", `/api/compilations/mine/editions/${res.json().edition.id}`);
   });
 
   it("refuse a size no book has, a repeated title, and unknown settings", async () => {

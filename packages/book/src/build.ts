@@ -25,6 +25,8 @@ export interface PdfResult {
   readonly spine: number;
   /** The renderer and its version ("typst 0.15.1"). */
   readonly renderer: string;
+  /** The inner margin the book was set with, in mm: the format's, widened for the page count. */
+  readonly innerMargin: number;
 }
 
 /** A build's files, by name, with their content types. */

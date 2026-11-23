@@ -51,7 +51,7 @@ describe("describeCompilation (book-designer.md §9: the neutral book descriptio
       attributions: [LEB],
     });
     expect(book.body.map((e) => e.type)).toEqual(["title", "credits", "scripture", "scripture"]);
-    expect(book.format).toMatchObject({ width: 152, height: 229, bleed: 3 });
+    expect(book.format).toMatchObject({ width: 152, height: 229, bleed: 0 });
     // The book's title, and its name before a chapter in the running head.
     expect(scripture(book, 3)).toMatchObject({ book: "Ps", name: "Psalms", headName: "Psalm" });
   });
@@ -190,5 +190,22 @@ describe("describeCompilation (book-designer.md §9: the neutral book descriptio
         { t: "note", cv: "1:1", body: [{ t: "text", text: "Unmarked" }] },
       ],
     });
+  });
+
+  it("sets the LEB's 〚 〛 as the white square brackets the print font has", () => {
+    const book = describeCompilation({
+      title: "T",
+      subtitle: "S",
+      books: [
+        {
+          osis: "Mark",
+          chapters: [{ chapter: 16, verses: [verse(16, 9, "〚So they reported.〛")] }],
+        },
+      ],
+      attributions: [LEB],
+    });
+    const text = JSON.stringify(runsOf(book));
+    expect(text).toContain("⟦So they reported.⟧");
+    expect(text).not.toContain("〚");
   });
 });

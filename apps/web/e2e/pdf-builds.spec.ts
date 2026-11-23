@@ -60,9 +60,12 @@ test("book-designer.md §9: build a PDF of part of a compilation, and download t
   await page.getByRole("textbox", { name: "Name" }).fill("Pocket");
   await page.getByRole("combobox", { name: "Page size" }).selectOption("127x203");
   await page.getByRole("combobox", { name: "Binding" }).selectOption("coil");
+  await page.getByRole("checkbox", { name: /Print past the edge/ }).check();
   await page.screenshot(shot("pdf-edition-form"));
   await page.getByRole("button", { name: "Save edition" }).click();
-  await expect(page.getByText("127 × 203 mm, coil-bound")).toBeVisible();
+  await expect(
+    page.getByText("127 × 203 mm, coil-bound, paper 0.0399 mm a page, 3 mm bleed"),
+  ).toBeVisible();
 
   await page.getByRole("combobox", { name: "Edition" }).selectOption({ label: "Pocket" });
   await page.getByRole("textbox", { name: "Books or chapters (optional)" }).fill("Ruth 1");

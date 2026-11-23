@@ -29,6 +29,8 @@ The end-to-end suite runs reliably in parallel on its own stack (`./e2e run`, te
 
 ## Phase 2: print-ready output (self-printed)
 
+> **Built 2026-11-24** (branch `feat/editions-phase-2`). Where it differs from the list below: the 〚 〛 marks print as the look-alike ⟦ ⟧ that Gentium has, so no font was added; the inner margin changes in 0.5 mm steps with at most three passes; the drop cap is two lines tall and applies to a chapter's first paragraph (poetry-first chapters keep the numeral).
+
 - Drop caps that text wraps around.
 - A font that has the LEB's 〚 〛 marks (Gentium lacks them).
 - The cover with its calculated spine, for binding by hand; bleed as an edition option, off by default.

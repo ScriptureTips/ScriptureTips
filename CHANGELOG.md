@@ -9,6 +9,10 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 ### Added
 
 - Editions of a compilation: each has its own page size (152 × 229 mm, 140 × 216 mm, 127 × 203 mm, A5 or your own), binding, paper thickness and color setting, and PDFs are built in an edition. A build can be made again, as it was, from the files it kept. A coil or saddle-stitched book gets a cover without a spine.
+- PDF books open each chapter with its number as a drop cap two lines tall, with the first lines of text set beside it.
+- A thick book's inner margin widens with its page count, so it opens flat; a coil or saddle-stitched book keeps its margin. Each build shows the margin it used.
+- An edition can print past the trim (3 mm bleed). It's off by default: before, every PDF was set with a bleed.
+- The LEB's 〚 〛 marks print as ⟦ ⟧, which the book's font has.
 
 ### Fixed
 - The study window keeps its size and place when the browser window is made smaller and then larger again. Before, it stayed shrunk to fit the smaller window.

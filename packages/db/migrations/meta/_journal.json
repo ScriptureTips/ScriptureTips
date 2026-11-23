@@ -176,6 +176,13 @@
       "when": 1795430052277,
       "tag": "0024_editions",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795432817033,
+      "tag": "0025_edition_print",
+      "breakpoints": true
     }
   ]
 }

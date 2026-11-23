@@ -9,6 +9,8 @@
 #let H = f.height * 1mm
 #let gutter = f.gutter * 1mm
 #let center-width = 12mm
+// The inner margin widens with the page count (the worker sets the book again with it).
+#let inner = (f.margins.inner + float(sys.inputs.at("inner-extra", default: "0"))) * 1mm
 
 #set document(title: book.title)
 #set page(
@@ -17,7 +19,7 @@
   margin: (
     top: f.margins.top * 1mm + b,
     bottom: f.margins.bottom * 1mm + b,
-    inside: f.margins.inner * 1mm + b,
+    inside: inner + b,
     outside: f.margins.outer * 1mm + b,
   ),
   binding: left,
@@ -58,8 +60,8 @@
   let p = here().page()
   let notes = query(<cnote>).filter(n => n.location().page() == p)
   if notes.len() == 0 { return }
-  let x = b + (if calc.even(p) { f.margins.outer } else { f.margins.inner }) * 1mm
-  let text-width = W - (f.margins.inner + f.margins.outer) * 1mm
+  let x = b + (if calc.even(p) { f.margins.outer * 1mm } else { inner })
+  let text-width = W - inner - f.margins.outer * 1mm
   let cx = x + (text-width - center-width) / 2
   let y = 0pt
   for n in notes {
@@ -74,14 +76,21 @@
   if r.t == "text" { r.text } else if r.t == "style" { plain(r.runs) } else if r.t == "idiom" { plain(r.runs) } else { "" }
 }
 
-#let render(runs, name, notes) = for r in runs {
+#let render(runs, name, notes, words: false) = for r in runs {
   if r.t == "text" {
-    r.text
+    // With `words`, one element per word and space, so a paragraph can be cut between words (the
+    // drop cap); otherwise the text as it is, which is much cheaper to lay out.
+    if words {
+      for (i, w) in r.text.split(" ").enumerate() {
+        if i > 0 [ ]
+        w
+      }
+    } else { r.text }
   } else if r.t == "style" {
-    let inner = render(r.runs, name, notes)
-    if r.style == "italic" { emph(inner) } else if r.style == "bold" { strong(inner) } else { smallcaps(inner) }
+    let styled = render(r.runs, name, notes, words: words)
+    if r.style == "italic" { emph(styled) } else if r.style == "bold" { strong(styled) } else { smallcaps(styled) }
   } else if r.t == "idiom" {
-    [⸤#render(r.runs, name, notes)⸥]
+    [⸤#render(r.runs, name, notes, words: words)⸥]
   } else if r.t == "chapter" {
     current.update((book: name, cv: str(r.number) + ":1"))
     // A large numeral two lines tall. Typst has no drop cap that text wraps around yet
@@ -105,6 +114,53 @@
   }
 }
 
+// A chapter's first paragraph opens with its number as a drop cap two lines tall, and the first
+// two lines of text set beside it. Typst has no text that wraps around a shape, so the paragraph
+// is cut: the words that fit in two lines of the width left of the numeral are found by measuring,
+// set next to it, and the rest flows as the same paragraph (its last line stretched to the
+// width, as the line before a wrapped one is).
+#let drop-cap-par(first, rest-runs, name, notes) = {
+  let body = render(rest-runs, name, notes, words: true)
+  context layout(size => {
+    let two = measure(block(width: size.width, par(justify: true)[Ag \ Ag])).height
+    let cap-ratio = measure(text(size: 100pt, top-edge: "cap-height", bottom-edge: "baseline")[1]).height / 100pt
+    let cap-size = two / cap-ratio
+    let cap = text(size: cap-size, weight: "bold", top-edge: "cap-height", bottom-edge: "baseline", str(first.number))
+    let cap = if first.at("mark", default: none) != none { [#cap#box(height: 0pt, align(top, text(size: 0.12 * cap-size, first.mark)))] } else { cap }
+    let cw = measure(cap).width + 0.28em.to-absolute()
+    let narrow = size.width - cw
+    let kids = if body.has("children") { body.children } else { (body,) }
+    let space = [ ].func()
+    let join(a, b) = kids.slice(a, b).join()
+    let fits(k) = measure(block(width: narrow, par(justify: true, join(0, k)))).height <= two + 0.05pt
+    // Two lines hold far fewer than 60 words and spaces: longer beginnings are never measured.
+    let k = calc.min(kids.len(), 60)
+    if not fits(k) {
+      // The most children that fit: binary search (a longer prefix never fits better).
+      let lo = 1
+      let hi = k
+      while lo < hi - 1 {
+        let mid = calc.quo(lo + hi, 2)
+        if fits(mid) { lo = mid } else { hi = mid }
+      }
+      k = lo
+    }
+    // Leading spaces of the rest, and trailing ones of the beginning, are dropped.
+    while k > 1 and kids.at(k - 1).func() == space { k -= 1 }
+    let rest-from = k
+    while rest-from < kids.len() and kids.at(rest-from).func() == space { rest-from += 1 }
+    let has-rest = rest-from < kids.len()
+    block(breakable: false, above: 0.35em.to-absolute() + 2pt, below: 0pt,
+      grid(columns: (cw, narrow), column-gutter: 0pt,
+        align(top + left, cap),
+        par(justify: true, { join(0, k); if has-rest { linebreak(justify: true) } })))
+    if has-rest {
+      v(par.leading)
+      par(first-line-indent: 0pt, join(rest-from, kids.len()))
+    }
+  })
+}
+
 #let scripture(el) = {
   set page(columns: 2, header: running-head(), footer: page-end(), foreground: if el.notes == "center" { center-notes() })
   set columns(gutter: if el.notes == "center" { center-width + 2 * gutter } else { gutter })
@@ -116,6 +172,9 @@
         block(above: 0.9em, below: 0.4em, sticky: true, align(center, text(style: "italic", render(blk.runs, el.headName, el.notes))))
       } else if blk.kind == "break" {
         v(0.4em)
+      } else if blk.kind == "paragraph" and blk.runs.len() > 0 and blk.runs.first().t == "chapter" {
+        current.update((book: el.headName, cv: str(blk.runs.first().number) + ":1"))
+        drop-cap-par(blk.runs.first(), blk.runs.slice(1), el.headName, el.notes)
       } else if blk.kind == "paragraph" {
         par(first-line-indent: (amount: 1em, all: true), render(blk.runs, el.headName, el.notes))
       } else {

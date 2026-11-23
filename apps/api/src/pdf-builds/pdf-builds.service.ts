@@ -43,6 +43,8 @@ export interface BuildView {
   readonly spine: number | null;
   /** The renderer and its version ("typst 0.15.1"). */
   readonly renderer: string | null;
+  /** The inner margin it was set with, in mm: the format's, widened for the page count. */
+  readonly innerMargin: number | null;
   readonly error: string | null;
   readonly requestedAt: string;
   readonly finishedAt: string | null;
@@ -68,6 +70,7 @@ const view = (r: Row, editionTitle: string): BuildView => ({
   pages: r.pages,
   spine: r.spine,
   renderer: r.renderer,
+  innerMargin: r.innerMargin,
   error: r.error,
   requestedAt: r.requestedAt.toISOString(),
   finishedAt: r.finishedAt?.toISOString() ?? null,
@@ -305,6 +308,7 @@ export class PdfBuildsService {
                 pages: job.result.pages,
                 spine: job.result.spine,
                 renderer: job.result.renderer,
+                innerMargin: job.result.innerMargin,
                 finishedAt: new Date(),
               }
             : job.state === "failed"

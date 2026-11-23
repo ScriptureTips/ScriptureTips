@@ -212,7 +212,9 @@ Whichever engine wins, the designer produces a **neutral book description** (JSO
 
 **Built (2026-11-23, roadmap Phase 1):** editions. A compilation has one or more; each holds trim size, binding, paper caliper and color, and its builds are made in it. A build can be made again from the `book.json` and Typst sources it kept, so a print is reproduced as it was. Margins, columns and type are still the defaults (Phase 3).
 
-**Decided (project owner, 2026-10-29): Typst.** Before editions ship, it needs the three follow-ups in pdf-engine-trial.md §3: drop caps that text wraps around, TrimBox and BleedBox (and PDF/X where a printer profile asks) set by a post-processing step, and a font for the LEB's 〚 〛 marks.
+**Built (2026-11-24, roadmap Phase 2):** print-ready output for self-printing: chapter-opening drop caps that text wraps around (custom Typst code), the inner margin widening with the page count (found by setting the interior again), bleed as an edition option (off by default), a cover without a spine for coil and saddle-stitched books, and the LEB's 〚 〛 printed as ⟦ ⟧. TrimBox/BleedBox and PDF/X aren't needed.
+
+**Decided (project owner, 2026-10-29): Typst.** Its three follow-ups (pdf-engine-trial.md §3) are done or dropped.
 
 ## 10. Assets and the map library
 

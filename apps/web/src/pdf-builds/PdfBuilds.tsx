@@ -140,6 +140,7 @@ export function PdfBuilds({
               </span>
               {b.rerunOf ? <small> {t("rerunOf")}</small> : null}
               {b.renderer ? <small> {t("renderedBy", { renderer: b.renderer })}</small> : null}
+              {b.innerMargin ? <small> {t("innerMargin", { margin: b.innerMargin })}</small> : null}
               {b.status === "done" || b.status === "failed" ? (
                 <button
                   type="button"
