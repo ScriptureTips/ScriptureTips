@@ -1,0 +1,89 @@
+# Book designer: roadmap
+
+> Status: proposed 2026-11-23, agreed in outline with the project owner. Companion to [book-designer.md](book-designer.md), which describes the designer; this orders the work.
+
+## Starting point
+
+PDF builds of a compilation exist (book-designer.md §9, "Built"): the API describes the book (`packages/book`), the PDF worker (`apps/pdf-worker`) renders the interior and the cover with Typst, and the files are kept in the file store. The format is fixed at the trial's 152 × 229 mm. There are no editions, design settings, inserts, note streams or preflight checks.
+
+## Decisions that shape the order
+
+- **Self-printed.** Books are printed at home or at a print shop the owner chooses, so there are no printer profiles and no commercial-printer requirements (TrimBox/BleedBox, PDF/X). Page-size presets and paper caliper stay as edition settings; the "generic profile" is just those values.
+- **Editions before print polish.** Everything else hangs from an edition and its settings, so the edition comes first.
+- **Functionality before layout.** The user interface is designed later (the owner's plan); each phase builds the data, the API and the output, with only the plain forms needed to drive them.
+- **Production data is kept.** Editions and builds are new tables; existing PDF builds map to a default edition.
+- **No monetization** of the platform in any form (AGENTS.md). "Intended use: sell" (§4) is about the user's own printing and the license rules that follow.
+
+## Phase 0: finish the end-to-end tests
+
+The end-to-end suite runs reliably in parallel on its own stack (`./e2e run`, testing.md §11), with five clean full runs in a row. The PDF build test is part of it, and every later phase leans on it.
+
+## Phase 1: editions and settings
+
+- An `Edition` entity, separate from the compilation it prints: format (trim size, binding, paper caliper, color or black-and-white interior).
+- `EditionBuild`: an immutable snapshot of a build's inputs and output files, so a past print can be reproduced.
+- The fixed format in `packages/book` becomes edition settings. The existing "Build PDF" keeps working through a default edition.
+- **Done when** two editions of one compilation build at different trim sizes, and a build can be rerun from its snapshot.
+
+## Phase 2: print-ready output (self-printed)
+
+- Drop caps that text wraps around.
+- A font that has the LEB's 〚 〛 marks (Gentium lacks them).
+- The cover with its calculated spine, for binding by hand; bleed as an edition option, off by default.
+- The gutter that widens with page count.
+- Not needed: TrimBox/BleedBox, PDF/X. Optional later, only if a use appears.
+- **Done when** the interior and cover print cleanly on the owner's printer and bind to the right spine width.
+
+## Phase 3: layout settings (book-designer.md §4)
+
+- Columns (one or two), paragraph or verse-per-line text, verse and chapter number styles, section headings, red letter, poetry indents, running heads, typography.
+- Page-count rules: chapters or testaments starting on a right-hand page with automatic blanks. Rounding to a multiple of 4, 16 or 32 is optional (it only matters when folding signatures).
+- Generated front matter: half-title, title page, dividers, table of contents.
+- **Done when** the layout can be judged against the chosen reference book (to be named by the owner; the `tex-bible` LEB edition is the candidate).
+
+## Phase 4: checks before a build (book-designer.md §6.2, trimmed)
+
+- Fonts embedded and licensed for embedding.
+- Content inside the margins and the gutter.
+- Image resolution (once images exist, Phase 6).
+- The license check against the edition's intended use and delivery countries, from `packages/licenses`, with the reason for any refusal in the build report.
+- Not needed: page limits for a binding, a printer's PDF standard.
+- **Done when** a build marked "sell" is refused where the LEB 25% rule or a delivery-country limit fails, and says why.
+
+## Phase 5: note streams and printing collections (book-designer.md §5)
+
+In this order, starting with a spike on one book, since several footnote series and center-column references are the likeliest custom Typst work:
+
+1. Lettered footnotes: translator's notes and verse-origin notes.
+2. Center-column references.
+3. End-of-chapter and end-of-book placement.
+
+Items come from the annotation collections that exist. Includes the density limits and the page-growth report.
+
+**Done when** a study edition prints the user's links, annotations and translator's notes in separate streams.
+
+## Phase 6: assets and anchored inserts (book-designer.md §3.2, §10)
+
+- Assets in the file store, with a rights status and a credit line.
+- `image` and `map` inserts, with placements in this order: `next_page` and `page_top`, then `facing_page`, `spread` and `full_bleed`. The list of maps. The resolution and bleed checks (Phase 4).
+- Rich-text pages (preface, essays) need a rich-text editor, a new dependency: ask before adding it (recommended: TipTap's MIT core).
+- **Done when** a map anchored to Exodus 13:17 survives a swap of the compilation.
+
+## Phase 7: swapping and reproducing (book-designer.md §7, §8)
+
+- The impact report: page count and spine, missing anchors, versification and canon differences, license shift.
+- Clone an edition. The proof-copy checklist.
+- **Done when** swapping the compilation lists every exception with a suggested fix.
+
+## Later (not blocking)
+
+- Rule-based "smart" collections and the curation view.
+- A reading PDF (hyperlinks and bookmarks), live preview, the link index, glossary, research appendix and the default map library.
+- EPUB and HTML export.
+- Printer profiles for particular services, if the owner ever wants them (book-designer.md §6.4 and §11, question 2).
+
+## Risks
+
+- **Typst on a whole Bible:** the trial found the running head needed `state` to finish. Multiple footnote series and center-column references (Phase 5) may need custom work, so they start with a spike.
+- **Build time:** a full Bible takes minutes. Phase 3 measures it, since live preview and the page-count rules depend on it.
+- **Large changes:** each phase is built on its own branch, and suggested to the owner before it starts.
