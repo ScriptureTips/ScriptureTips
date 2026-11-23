@@ -5,7 +5,7 @@ import Image from "next/image";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { currentAccount } from "../../../account/api.ts";
-import { myCompilation, myPdfBuilds } from "../../../compilations/api.ts";
+import { myCompilation, myEditions, myPdfBuilds } from "../../../compilations/api.ts";
 import { BookTabs } from "../../../compilations/BookTabs.tsx";
 import { CompositionChart } from "../../../compilations/Composition.tsx";
 import { DeleteCompilationForm, InPlaceField, PublishForm } from "../../../compilations/forms.tsx";
@@ -49,12 +49,13 @@ export default async function CompilationEditor({ params, searchParams }: Props)
   const t = await getTranslations("compilations");
   const tr = await getTranslations("reader");
   const tp = await getTranslations("pdfBuilds");
-  const [available, all, published, pdfBuilds] = await Promise.all([
+  const [available, all, published, pdfBuilds, editions] = await Promise.all([
     // Cached until its base or rules change.
     books(c.id, [c.base.id, ...c.rules.map((r) => `${r.id}:${r.source.id}`)].join(",")),
     translations().catch(() => []),
     myPublication(c.slug),
     myPdfBuilds(c.slug),
+    myEditions(c.slug),
   ]);
   const sections = arrangeBooks(available ?? [], account.canon);
   // The reading area: the book and chapter asked for, or the first chapter of the first book.
@@ -154,7 +155,7 @@ export default async function CompilationEditor({ params, searchParams }: Props)
             </ModalButton>
             <ModalButton label={tp("button")} title={tp("title")} closeLabel={t("close")}>
               <p>{tp("intro")}</p>
-              <PdfBuilds slug={c.slug} initial={pdfBuilds} />
+              <PdfBuilds slug={c.slug} initial={pdfBuilds} editions={editions} />
             </ModalButton>
             <ModalButton
               label={t("deleteButton")}

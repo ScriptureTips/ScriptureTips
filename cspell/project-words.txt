@@ -227,3 +227,4 @@ commendeth
 blueletterbible
 requestfinished
 datname
+hardcover

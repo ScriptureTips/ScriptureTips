@@ -20,6 +20,8 @@ The end-to-end suite runs reliably in parallel on its own stack (`./e2e run`, te
 
 ## Phase 1: editions and settings
 
+> **Built 2026-11-23** (branch `feat/editions-phase-1`). Color has no visible effect until images exist (Phase 6).
+
 - An `Edition` entity, separate from the compilation it prints: format (trim size, binding, paper caliper, color or black-and-white interior).
 - `EditionBuild`: an immutable snapshot of a build's inputs and output files, so a past print can be reproduced.
 - The fixed format in `packages/book` becomes edition settings. The existing "Build PDF" keeps working through a default edition.

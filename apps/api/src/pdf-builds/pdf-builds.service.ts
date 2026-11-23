@@ -12,9 +12,10 @@ import {
   type BuildFile,
   buildPrefix,
   describeCompilation,
+  formatOf,
   type SourceVerse,
 } from "@scripturetips/book";
-import { and, compilation, desc, eq, gt, inArray, pdfBuild } from "@scripturetips/db";
+import { and, compilation, desc, edition, eq, gt, inArray, pdfBuild } from "@scripturetips/db";
 import { BOOKS } from "@scripturetips/passage";
 import { formatPassage, parseReference } from "@scripturetips/reference";
 import type { SchemeId } from "@scripturetips/versification";
@@ -23,19 +24,25 @@ import { CompilationsService } from "../compilations/compilations.service.ts";
 import { DATABASE, type Database } from "../database.ts";
 import { checkSnapshot, type Problem } from "../publications/checks.ts";
 import { TranslationsService } from "../translations/translations.service.ts";
+import { EditionsService } from "./editions.service.ts";
 import type { BuildSettings } from "./settings.ts";
-
-/** Injection token for the build settings (`@Inject(BUILD_SETTINGS)`). */
-export const BUILD_SETTINGS = Symbol("build settings");
+import { BUILD_SETTINGS } from "./tokens.ts";
 
 export interface BuildView {
   readonly id: string;
+  /** The edition it is made in, and its title. */
+  readonly editionId: string;
+  readonly edition: string;
+  /** The build this one reproduces, when it is a rerun. */
+  readonly rerunOf: string | null;
   /** What it covers, as entered ("Ruth"); null for the whole compilation. */
   readonly scope: string | null;
   readonly status: "queued" | "building" | "done" | "failed";
   readonly pages: number | null;
   /** The cover's spine width, in mm. */
   readonly spine: number | null;
+  /** The renderer and its version ("typst 0.15.1"). */
+  readonly renderer: string | null;
   readonly error: string | null;
   readonly requestedAt: string;
   readonly finishedAt: string | null;
@@ -51,12 +58,16 @@ const BLOCKING: ReadonlySet<Problem["code"]> = new Set([
 
 type Row = typeof pdfBuild.$inferSelect;
 
-const view = (r: Row): BuildView => ({
+const view = (r: Row, editionTitle: string): BuildView => ({
   id: r.id,
+  editionId: r.editionId,
+  edition: editionTitle,
+  rerunOf: r.rerunOf,
   scope: r.scope,
   status: r.status,
   pages: r.pages,
   spine: r.spine,
+  renderer: r.renderer,
   error: r.error,
   requestedAt: r.requestedAt.toISOString(),
   finishedAt: r.finishedAt?.toISOString() ?? null,
@@ -69,8 +80,9 @@ const view = (r: Row): BuildView => ({
 });
 
 /**
- * PDF builds of a compilation (book-designer.md §8, §9; editions come later): describes the book,
- * stores its `book.json`, and queues it for the PDF worker. A build is private, for the user's
+ * PDF builds of a compilation's editions (book-designer.md §8, §9): describes the book in the
+ * edition's format, stores its `book.json`, and queues it for the PDF worker. A rerun builds a
+ * past build again from the files it kept. A build is private, for the user's
  * own use, so only the license problems that forbid any use or change stop it; what an edition
  * may carry when it's given away or sold is checked with editions (domain-model §7).
  */
@@ -80,6 +92,7 @@ export class PdfBuildsService {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(CompilationsService) private readonly compilations: CompilationsService,
     @Inject(TranslationsService) private readonly translations: TranslationsService,
+    @Inject(EditionsService) private readonly editions: EditionsService,
     @Inject(BUILD_SETTINGS) private readonly settings: BuildSettings,
   ) {}
 
@@ -92,16 +105,140 @@ export class PdfBuildsService {
       .where(eq(pdfBuild.compilationId, c.id))
       .orderBy(desc(pdfBuild.requestedAt))
       .limit(20);
-    return (await this.refresh(rows)).map(view);
+    return this.views(await this.refresh(rows));
+  }
+
+  /** Builds with their editions' titles. */
+  private async views(rows: Row[]): Promise<BuildView[]> {
+    const ids = [...new Set(rows.map((r) => r.editionId))];
+    const titles = new Map(
+      ids.length === 0
+        ? []
+        : (
+            await this.db
+              .select({ id: edition.id, title: edition.title })
+              .from(edition)
+              .where(inArray(edition.id, ids))
+          ).map((e) => [e.id, e.title]),
+    );
+    return rows.map((r) => view(r, titles.get(r.editionId) ?? ""));
   }
 
   /**
-   * Queues a build of the compilation, or of the books and chapters `scope` names. One build at
-   * a time per user, and at most the daily limit (vision §7.1).
+   * Queues a build of the compilation in an edition (the first, unless one is given), of the books
+   * and chapters `scope` names. One build at a time per user, and at most the daily limit
+   * (vision §7.1).
    */
-  async request(owner: User, slug: string, scope?: string): Promise<BuildView> {
+  async request(
+    owner: User,
+    slug: string,
+    options: { scope?: string | undefined; edition?: string | undefined } = {},
+  ): Promise<BuildView> {
+    const { scope } = options;
     const c = await this.compilation(owner, slug);
     const chosen = scope ? await this.chapters(c, scope) : undefined;
+    const ed = await this.editions.resolve(c, owner, options.edition);
+    await this.mayBuild(owner);
+    const whole = await this.compilations.snapshot(owner, slug, chosen?.books);
+    // Only the chosen chapters, and only the sources they draw on, are checked and credited.
+    const books = whole.books
+      .map((b) => ({
+        ...b,
+        chapters: b.chapters.filter((ch) => !chosen || chosen.has(b.osis, ch.chapter)),
+      }))
+      .filter((b) => b.chapters.length > 0);
+    const used = new Set(
+      books.flatMap((b) => b.chapters.flatMap((ch) => ch.verses.map((v) => v.source))),
+    );
+    const snapshot = {
+      ...whole,
+      books,
+      sources: whole.sources.filter((s) => used.has(s.translation.catalogId)),
+    };
+    const { problems, attributions } = checkSnapshot(snapshot, []);
+    const blocking = problems.filter((p) => BLOCKING.has(p.code));
+    if (blocking.length > 0)
+      throw new BadRequestException({ code: "build-not-allowed", problems: blocking });
+    const book = describeCompilation({
+      format: formatOf(ed),
+      title: snapshot.compilation.title,
+      subtitle: chosen ? chosen.label : snapshot.compilation.abbreviation,
+      books: books.map((b) => ({
+        osis: b.osis,
+        chapters: b.chapters.map((ch) => ({
+          chapter: ch.chapter,
+          verses: ch.verses as unknown as SourceVerse[],
+        })),
+      })),
+      attributions,
+    });
+    if (book.body.length === 2) throw new BadRequestException({ code: "nothing-to-build" });
+
+    const [row] = await this.db
+      .insert(pdfBuild)
+      .values({
+        compilationId: c.id,
+        editionId: ed.id,
+        requestedBy: owner.id,
+        scope: scope ?? null,
+        status: "queued",
+      })
+      .returning();
+    if (!row) throw new Error("no build");
+    await this.settings.store.put(
+      `${buildPrefix(row.id)}book.json`,
+      JSON.stringify(book),
+      BUILD_FILES["book.json"],
+    );
+    await this.settings.queue.add({ buildId: row.id });
+    return view(row, ed.title);
+  }
+
+  /**
+   * Builds a past build again, as it was: from the `book.json` and the Typst sources it kept, so
+   * a change to the templates since doesn't change the print (a build that failed before it
+   * stored its sources is built with the templates as they are). The same limits as a new build.
+   */
+  async rerun(owner: User, slug: string, id: string): Promise<BuildView> {
+    const c = await this.compilation(owner, slug);
+    const [original] = await this.db
+      .select()
+      .from(pdfBuild)
+      .where(and(eq(pdfBuild.id, id), eq(pdfBuild.compilationId, c.id)));
+    if (!original) throw new NotFoundException({ code: "unknown-build" });
+    const [current] = await this.refresh([original]);
+    if (!current || current.status === "queued" || current.status === "building")
+      throw new ConflictException({ code: "build-in-progress" });
+    await this.mayBuild(owner);
+    const store = this.settings.store;
+    const from = buildPrefix(id);
+    const description = await store.get(`${from}book.json`);
+    if (!description) throw new NotFoundException({ code: "file-not-ready" });
+    const [row] = await this.db
+      .insert(pdfBuild)
+      .values({
+        compilationId: c.id,
+        editionId: original.editionId,
+        requestedBy: owner.id,
+        scope: original.scope,
+        rerunOf: original.id,
+        status: "queued",
+      })
+      .returning();
+    if (!row) throw new Error("no build");
+    const to = buildPrefix(row.id);
+    let stored = true;
+    for (const name of ["book.json", "book.typ", "cover.typ"] as const) {
+      const file = name === "book.json" ? description : await store.get(`${from}${name}`);
+      if (file) await store.put(`${to}${name}`, file.body, BUILD_FILES[name]);
+      else if (name !== "book.json") stored = false;
+    }
+    await this.settings.queue.add({ buildId: row.id, ...(stored ? { stored } : {}) });
+    return (await this.views([row]))[0] as BuildView;
+  }
+
+  /** One build at a time per user, and at most the daily limit. */
+  private async mayBuild(owner: User): Promise<void> {
     const pending = await this.refresh(
       await this.db
         .select()
@@ -126,58 +263,6 @@ export class PdfBuildsService {
         { code: "daily-build-limit", limit: this.settings.dailyLimit },
         HttpStatus.TOO_MANY_REQUESTS,
       );
-
-    const whole = await this.compilations.snapshot(owner, slug, chosen?.books);
-    // Only the chosen chapters, and only the sources they draw on, are checked and credited.
-    const books = whole.books
-      .map((b) => ({
-        ...b,
-        chapters: b.chapters.filter((ch) => !chosen || chosen.has(b.osis, ch.chapter)),
-      }))
-      .filter((b) => b.chapters.length > 0);
-    const used = new Set(
-      books.flatMap((b) => b.chapters.flatMap((ch) => ch.verses.map((v) => v.source))),
-    );
-    const snapshot = {
-      ...whole,
-      books,
-      sources: whole.sources.filter((s) => used.has(s.translation.catalogId)),
-    };
-    const { problems, attributions } = checkSnapshot(snapshot, []);
-    const blocking = problems.filter((p) => BLOCKING.has(p.code));
-    if (blocking.length > 0)
-      throw new BadRequestException({ code: "build-not-allowed", problems: blocking });
-    const book = describeCompilation({
-      title: snapshot.compilation.title,
-      subtitle: chosen ? chosen.label : snapshot.compilation.abbreviation,
-      books: books.map((b) => ({
-        osis: b.osis,
-        chapters: b.chapters.map((ch) => ({
-          chapter: ch.chapter,
-          verses: ch.verses as unknown as SourceVerse[],
-        })),
-      })),
-      attributions,
-    });
-    if (book.body.length === 2) throw new BadRequestException({ code: "nothing-to-build" });
-
-    const [row] = await this.db
-      .insert(pdfBuild)
-      .values({
-        compilationId: c.id,
-        requestedBy: owner.id,
-        scope: scope ?? null,
-        status: "queued",
-      })
-      .returning();
-    if (!row) throw new Error("no build");
-    await this.settings.store.put(
-      `${buildPrefix(row.id)}book.json`,
-      JSON.stringify(book),
-      BUILD_FILES["book.json"],
-    );
-    await this.settings.queue.add({ buildId: row.id });
-    return view(row);
   }
 
   /** One of a build's files, if it has been made. */
@@ -189,7 +274,7 @@ export class PdfBuildsService {
       .where(and(eq(pdfBuild.id, id), eq(pdfBuild.compilationId, c.id)));
     if (!row) throw new NotFoundException({ code: "unknown-build" });
     const [current] = await this.refresh([row]);
-    if (!current || !view(current).files.includes(name))
+    if (!current || !view(current, "").files.includes(name))
       throw new NotFoundException({ code: "file-not-ready" });
     const file = await this.settings.store.get(`${buildPrefix(id)}${name}`);
     if (!file) throw new NotFoundException({ code: "file-not-ready" });
@@ -219,6 +304,7 @@ export class PdfBuildsService {
                 status: "done",
                 pages: job.result.pages,
                 spine: job.result.spine,
+                renderer: job.result.renderer,
                 finishedAt: new Date(),
               }
             : job.state === "failed"

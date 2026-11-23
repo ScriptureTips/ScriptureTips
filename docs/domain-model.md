@@ -573,7 +573,7 @@ An **edition** is a printed book design (e.g. a standard edition and a large-pri
 | **Asset** | An uploaded image or map: file, pixel size, color profile, rights status, credit line. Private until published. |
 | **NoteStream** | edition, annotation collections (ordered), placement, marker style, numbering reset, format, link direction, limits/overflow, typography (book-designer §5.3). |
 | **ImpactReport** | Produced after a compilation swap or other reflowing change: page count and spine changes, missing anchors (with suggested fixes), versification/canon differences, license composition changes. |
-| **EditionBuild** | An immutable snapshot of a build: inputs (the neutral book description JSON), renderer + version, output files (interior, cover, reading PDF), preflight results, status. |
+| **EditionBuild** | An immutable snapshot of a build: inputs (the neutral book description JSON), renderer + version, output files (interior, cover, reading PDF), preflight results, status. **Built:** table `pdf_build` (`edition_id`, `rerun_of`, `renderer`); the files, with the Typst sources, are kept in the file store, and a rerun compiles those. |
 | **LicenseComposition** | Calculated for each version (see §7), including the edition's own added content. |
 
 External references in an edition are rendered as footnotes or endnotes using the edition's CSL style, with QR codes for URLs. Quotes are included only when `quote_rights` allows it.

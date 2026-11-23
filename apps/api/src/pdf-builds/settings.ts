@@ -57,14 +57,19 @@ export function bullmqQueue(url: string): PdfQueue {
 /** The queue in memory, for tests: `finish` and `fail` play the worker's part. */
 export function memoryQueue() {
   const jobs = new Map<string, JobState>();
+  const added: PdfJob[] = [];
   const queue: PdfQueue & {
     readonly jobs: ReadonlyMap<string, JobState>;
+    /** The jobs queued, in order. */
+    readonly added: readonly PdfJob[];
     finish(buildId: string, result: PdfResult): void;
     fail(buildId: string, error: string): void;
     lose(buildId: string): void;
   } = {
     jobs,
+    added,
     async add(job) {
+      added.push(job);
       jobs.set(job.buildId, { state: "waiting" });
     },
     async state(buildId) {

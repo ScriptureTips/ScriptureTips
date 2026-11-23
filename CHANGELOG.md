@@ -6,6 +6,10 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+### Added
+
+- Editions of a compilation: each has its own page size (152 × 229 mm, 140 × 216 mm, 127 × 203 mm, A5 or your own), binding, paper thickness and color setting, and PDFs are built in an edition. A build can be made again, as it was, from the files it kept. A coil or saddle-stitched book gets a cover without a spine.
+
 ### Fixed
 - The study window keeps its size and place when the browser window is made smaller and then larger again. Before, it stayed shrunk to fit the smaller window.
 - After saving a verse's wording or your own rendering, the confirmation ("Saved as a correction." and the like) stays on screen. Before, it vanished as soon as the page updated.

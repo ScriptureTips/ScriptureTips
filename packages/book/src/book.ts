@@ -29,7 +29,13 @@ export interface Format {
   leading: number;
   /** Paper thickness, for the spine width (book-designer.md §6.1). */
   caliper: number;
+  /** How it is bound: a coil or a saddle stitch has no spine to speak of. */
+  binding: Binding;
+  /** A color interior, or black and white. */
+  color: boolean;
 }
+
+export type Binding = "perfect" | "case" | "coil" | "saddle";
 
 export type Element =
   | { type: "title" }

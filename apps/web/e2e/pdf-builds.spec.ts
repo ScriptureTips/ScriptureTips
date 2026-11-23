@@ -53,4 +53,47 @@ test("book-designer.md §9: build a PDF of part of a compilation, and download t
   expect(json.start).toContain('"title":"Printed Words","subtitle":"Ruth"');
   await expect(builds.getByRole("link", { name: "Cover (PDF)" })).toBeVisible();
   await expect(builds.getByRole("link", { name: "Book layout (Typst source)" })).toBeVisible();
+
+  // book-designer.md §4, §8: a second edition has its own page size and binding, and its builds
+  // are made in it; a build can be made again from the files it kept.
+  await page.getByRole("button", { name: "Add an edition" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Pocket");
+  await page.getByRole("combobox", { name: "Page size" }).selectOption("127x203");
+  await page.getByRole("combobox", { name: "Binding" }).selectOption("coil");
+  await page.screenshot(shot("pdf-edition-form"));
+  await page.getByRole("button", { name: "Save edition" }).click();
+  await expect(page.getByText("127 × 203 mm, coil-bound")).toBeVisible();
+
+  await page.getByRole("combobox", { name: "Edition" }).selectOption({ label: "Pocket" });
+  await page.getByRole("textbox", { name: "Books or chapters (optional)" }).fill("Ruth 1");
+  await page.getByRole("button", { name: "Build a PDF" }).click();
+  const pocket = builds.locator("li", { hasText: "Pocket" }).first();
+  await expect(pocket).toContainText(/Ready: \d+ pages?, spine 0 mm/, { timeout: 120_000 });
+  const description = await pocket
+    .getByRole("link", { name: "Book description (JSON)" })
+    .evaluate(async (a: HTMLAnchorElement) => (await fetch(a.href)).text());
+  expect(JSON.parse(description).format).toMatchObject({
+    width: 127,
+    height: 203,
+    binding: "coil",
+  });
+
+  await pocket.getByRole("button", { name: "Build again" }).click();
+  const again = builds.locator("li", { hasText: "A rebuild" }).first();
+  await expect(again).toContainText(/Ready: \d+ pages?, spine 0 mm/, { timeout: 120_000 });
+  await expect(again).toContainText("Made with typst");
+  await page.screenshot(shot("pdf-builds-editions"));
+
+  // An edition and its builds can be deleted, after asking; one always stays.
+  await page
+    .locator(".editions li", { hasText: "Pocket" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await page
+    .getByRole("alertdialog", { name: "Delete this edition?" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(page.getByText("127 × 203 mm, coil-bound")).toHaveCount(0);
+  await expect(builds.getByText("Pocket")).toHaveCount(0);
+  await expect(page.locator(".editions").getByRole("button", { name: "Delete" })).toHaveCount(0);
 });

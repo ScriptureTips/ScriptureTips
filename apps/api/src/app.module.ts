@@ -11,9 +11,12 @@ import { CompilationsService } from "./compilations/compilations.service.ts";
 import { DatabaseModule } from "./database.ts";
 import { LinksController } from "./links/links.controller.ts";
 import { LinksService } from "./links/links.service.ts";
+import { EditionsController } from "./pdf-builds/editions.controller.ts";
+import { EditionsService } from "./pdf-builds/editions.service.ts";
 import { PdfBuildsController } from "./pdf-builds/pdf-builds.controller.ts";
-import { BUILD_SETTINGS, PdfBuildsService } from "./pdf-builds/pdf-builds.service.ts";
+import { PdfBuildsService } from "./pdf-builds/pdf-builds.service.ts";
 import type { BuildSettings } from "./pdf-builds/settings.ts";
+import { BUILD_SETTINGS } from "./pdf-builds/tokens.ts";
 import { PublicationsController } from "./publications/publications.controller.ts";
 import { PublicationsService } from "./publications/publications.service.ts";
 import { SearchController } from "./search/search.controller.ts";
@@ -31,6 +34,7 @@ import { WidgetService } from "./widget/widget.service.ts";
     CompilationsController,
     PublicationsController,
     PdfBuildsController,
+    EditionsController,
     StudyController,
     SearchController,
     LinksController,
@@ -44,6 +48,7 @@ import { WidgetService } from "./widget/widget.service.ts";
     AuthorshipService,
     PublicationsService,
     PdfBuildsService,
+    EditionsService,
     StudyService,
     SearchService,
     LinksService,
