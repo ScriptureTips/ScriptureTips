@@ -1,7 +1,10 @@
-# An app instance: scripturetips.com, or a satellite (vision §7.2). For now with accounts
-# closed (vision §10, extension release): the reader, landing, about, contact, privacy, terms
-# and credits pages, on the API's public routes. No Valkey, SMTP or file store until accounts
-# open. Run from this folder with its environment file (app.env.example):
+# An app instance: scripturetips.com, or a satellite (vision §7.2), with accounts open by
+# default: sign-in by one-time email code (SMTP), Valkey for rate limits and the job queue, and
+# Garage for the PDF builds' files. `ACCOUNTS=closed` in the environment file serves only the
+# reader, landing, about, contact, privacy, terms and credits pages again (the API still needs
+# the settings below to start unless it is closed). The PDF worker has no production image yet,
+# so queued PDF builds wait until it exists. Run from this folder with its environment file
+# (app.env.example):
 #   docker compose -f compose.app.yaml --env-file app.env up -d
 # The reverse proxy sends the site's traffic to the web app's port, bound to the loopback
 # address only; the web app proxies /api/* to the API inside this network.
@@ -29,8 +32,21 @@ services:
     restart: unless-stopped
     environment:
       API_ROLE: app
-      ACCOUNTS: closed
+      ACCOUNTS: ${ACCOUNTS:-open}
       DATABASE_URL: postgres://scripturetips:${POSTGRES_PASSWORD}@postgres:5432/scripturetips
+      # Accounts (apps/api/src/auth). AUTH_URL and TRUSTED_ORIGINS are the site's own origin.
+      AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET (a long random secret)}
+      AUTH_URL: ${AUTH_URL:?set AUTH_URL, e.g. https://www.scripturetips.com}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:?set TRUSTED_ORIGINS, e.g. https://www.scripturetips.com}
+      VALKEY_URL: redis://valkey:6379
+      # Email over standard SMTP (Amazon SES): see app.env.example for the URL's form.
+      SMTP_URL: ${SMTP_URL:?set SMTP_URL}
+      MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
+      # The file store for PDF builds (packages/storage).
+      STORAGE_ENDPOINT: http://garage:3900
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY}
+      STORAGE_BUCKET: scripturetips
     healthcheck:
       test:
         [
@@ -44,13 +60,17 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      valkey:
+        condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
     mem_limit: ${API_MEMORY:-384m}
 
   web:
     image: ${WEB_IMAGE:?set WEB_IMAGE to a tagged image, never latest}
     restart: unless-stopped
     environment:
-      ACCOUNTS: closed
+      ACCOUNTS: ${ACCOUNTS:-open}
       CONTACT_EMAIL: ${CONTACT_EMAIL:?set CONTACT_EMAIL}
     ports:
       - 127.0.0.1:${WEB_PORT:-8102}:3000
@@ -69,5 +89,61 @@ services:
         condition: service_healthy
     mem_limit: ${WEB_MEMORY:-512m}
 
+  # Rate limits, bot-check replay protection and the PDF job queue. Nothing in it needs keeping.
+  valkey:
+    image: valkey/valkey:9.0.7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: [CMD, valkey-cli, ping]
+      interval: 5s
+      retries: 30
+    mem_limit: ${VALKEY_MEMORY:-128m}
+
+  # The file store (vision §7): Garage, S3-compatible, a single node. Holds each PDF build's
+  # files. Not published on the host; only the API reaches it.
+  garage:
+    image: dxflrs/garage:v2.4.1
+    restart: unless-stopped
+    volumes:
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage:/var/lib/garage
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?set GARAGE_RPC_SECRET (64 hex characters)}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?set GARAGE_ADMIN_TOKEN}
+    healthcheck:
+      test: [CMD, /garage, status]
+      interval: 5s
+      retries: 30
+    mem_limit: ${GARAGE_MEMORY:-256m}
+
+  # Gives Garage its node role, the app's access key and the bucket, then exits. Safe to run
+  # again on every start: each step is skipped when done. It runs the API image, which carries
+  # packages/storage.
+  garage-init:
+    image: ${API_IMAGE}
+    restart: "no"
+    working_dir: /repo
+    command:
+      - node
+      - --input-type=module
+      - -e
+      - |
+        const { setUpGarage } = await import("/repo/packages/storage/src/garage.ts");
+        await setUpGarage({
+          adminUrl: "http://garage:3903",
+          adminToken: process.env.GARAGE_ADMIN_TOKEN,
+          accessKeyId: process.env.STORAGE_ACCESS_KEY,
+          secretAccessKey: process.env.STORAGE_SECRET_KEY,
+          bucket: "scripturetips",
+        }, console.log);
+    environment:
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY}
+    depends_on:
+      garage:
+        condition: service_healthy
+
 volumes:
   pgdata:
+  garage:

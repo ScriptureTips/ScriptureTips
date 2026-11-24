@@ -6,6 +6,9 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+### Changed
+- The production deployment (`infra/deploy/compose.app.yaml`) opens accounts: sign-in codes are emailed over SMTP (Amazon SES), with Valkey and Garage added to the stack.
+
 ### Fixed
 - The study window keeps its size and place when the browser window is made smaller and then larger again. Before, it stayed shrunk to fit the smaller window.
 - After saving a verse's wording or your own rendering, the confirmation ("Saved as a correction." and the like) stays on screen. Before, it vanished as soon as the page updated.

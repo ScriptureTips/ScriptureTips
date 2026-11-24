@@ -5,7 +5,7 @@ The two deployments of vision.md §7.2, for the extension release (vision.md §1
 | File | Site | Runs |
 |---|---|---|
 | `compose.data.yaml` | `scripture.tips` | PostgreSQL and the API with `API_ROLE=data`: only `/api/widget/*` (port 8101), and the site's pages and the plugin's script (`apps/site`, port 8103), all on the loopback address. |
-| `compose.app.yaml` | `scripturetips.com` (or a satellite) | PostgreSQL, the API with `ACCOUNTS=closed`, and the web app: the reader, landing, about, contact, privacy, terms and credits pages. Port 8102 on the loopback address. |
+| `compose.app.yaml` | `scripturetips.com` (or a satellite) | PostgreSQL, Valkey, Garage, the API and the web app, with accounts open by default (sign-in by emailed code through SMTP; `ACCOUNTS=closed` in `app.env` goes back to the reader only). Port 8102 on the loopback address. |
 
 Each copies its `*.env.example` to a `*.env` file that is never committed (secrets come from Ansible Vault).
 
@@ -22,7 +22,7 @@ Tagging a version builds and pushes the images; the Ansible roles pin that exact
 | `git.antzcode.com/adonai-reigns/scripturetips-web:{tag}` | `WEB_IMAGE` (`compose.app.yaml`) |
 | `git.antzcode.com/adonai-reigns/scripturetips-site:{tag}` | `SITE_IMAGE` (`compose.data.yaml`) |
 
-The PDF worker has no image yet: it runs only when accounts are open (the development stack builds it from `infra/docker/pdf-worker`).
+The PDF worker has no image yet (the development stack builds it from `infra/docker/pdf-worker`), so with accounts open PDF builds queue in Valkey and wait for it.
 
 Base images are pinned by version and digest (change both together). The workflow needs the secrets `registry_user` and `registry_token`, and the Woodpecker server must allow `woodpeckerci/plugin-docker-buildx` as a privileged plugin (`WOODPECKER_PLUGINS_PRIVILEGED`). Commit the pipeline before tagging: the tag must point at a commit that contains `.woodpecker/`.
 
