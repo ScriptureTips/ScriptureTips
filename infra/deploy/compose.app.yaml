@@ -36,6 +36,10 @@ services:
       DATABASE_URL: postgres://scripturetips:${POSTGRES_PASSWORD}@postgres:5432/scripturetips
       # Accounts (apps/api/src/auth). AUTH_URL and TRUSTED_ORIGINS are the site's own origin.
       AUTH_SECRET: ${AUTH_SECRET:?set AUTH_SECRET (a long random secret)}
+      # Keys the hash of an email address (blocklist, request log): never the same as AUTH_SECRET.
+      EMAIL_HASH_SECRET: ${EMAIL_HASH_SECRET:?set EMAIL_HASH_SECRET (64 hex characters)}
+      # Days a sign-in code request (time, IP address, hashed address) is kept.
+      CODE_LOG_RETENTION_DAYS: ${CODE_LOG_RETENTION_DAYS:-90}
       AUTH_URL: ${AUTH_URL:?set AUTH_URL, e.g. https://www.scripturetips.com}
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:?set TRUSTED_ORIGINS, e.g. https://www.scripturetips.com}
       VALKEY_URL: redis://valkey:6379

@@ -290,6 +290,58 @@ export const verification = pgTable(
   (t) => [index("verification_identifier_idx").on(t.identifier)],
 );
 
+/** What became of a request for a sign-in code. */
+export const CODE_REQUEST_OUTCOMES = [
+  "sent",
+  "bot-check-failed",
+  "rate-limited",
+  "blocked",
+  "mail-error",
+  "invalid",
+] as const;
+
+/**
+ * Every request for a sign-in code, rejected ones too, kept for a limited time (`CODE_LOG_RETENTION_DAYS`)
+ * to trace abuse and reconcile spam complaints. The address is never stored, only its keyed hash
+ * (`emailHash`, see `email_block`); the IP address is the client's.
+ */
+export const codeRequest = pgTable(
+  "code_request",
+  {
+    id: id(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    ip: text("ip"),
+    emailHash: text("email_hash"),
+    outcome: text("outcome", { enum: CODE_REQUEST_OUTCOMES }).notNull(),
+  },
+  (t) => [
+    index("code_request_created_idx").on(t.createdAt),
+    index("code_request_ip_idx").on(t.ip),
+    index("code_request_email_idx").on(t.emailHash),
+  ],
+);
+
+/**
+ * Addresses that must never be emailed again, as a keyed hash (HMAC-SHA256 with `EMAIL_HASH_SECRET`,
+ * base64url, over the normalized address): the person said they didn't ask for our email. A plain
+ * hash could be reversed with a dictionary of addresses, so the key keeps it from being personal data
+ * anyone else can read.
+ */
+export const emailBlock = pgTable("email_block", {
+  hash: text("hash").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
+ * Addresses that have redeemed a sign-in code, so an account exists for them: the "didn't ask for
+ * this" link in any sign-in email to such an address stops working, and the person closes their
+ * account instead. Keyed hashes, as in `email_block`.
+ */
+export const emailRedeemed = pgTable("email_redeemed", {
+  hash: text("hash").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 /**
  * A compilation (domain-model §2.3): the user's own translation, built on a base. Always
  * private to its owner while it's a draft. `slug` is the abbreviation in lowercase, unique per

@@ -227,3 +227,6 @@ commendeth
 blueletterbible
 requestfinished
 datname
+optout
+hmac
+blocklist

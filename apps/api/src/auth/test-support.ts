@@ -8,7 +8,8 @@ import { memoryStore } from "./store.ts";
 /** Account settings for tests: a memory store, a list of sent mail, and an easy bot check. */
 export function testAccounts() {
   const store = memoryStore();
-  const sent: { to: string; subject: string; text: string }[] = [];
+  const sent: { to: string; subject: string; text: string; headers?: Record<string, string> }[] =
+    [];
   const settings: AccountSettings = {
     store,
     mailer: {
@@ -20,6 +21,8 @@ export function testAccounts() {
     secret: "test-secret-at-least-32-characters-long",
     baseUrl: "http://localhost:3000",
     trustedOrigins: [],
+    emailHashSecret: "test-email-hash-secret-at-least-32-characters",
+    codeLogRetentionDays: 90,
   };
   return { settings, sent };
 }

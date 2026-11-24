@@ -73,6 +73,7 @@ services:
       PORT: "3001"
       # Accounts (apps/api/src/auth). A development-only secret: production sets its own.
       AUTH_SECRET: development-only-secret-not-for-production-use
+      EMAIL_HASH_SECRET: development-only-email-hash-secret-not-for-production
       AUTH_URL: https://dev.scripturetips.com
       TRUSTED_ORIGINS: https://dev.scripturetips.com
       VALKEY_URL: redis://valkey:6379

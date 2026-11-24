@@ -658,12 +658,17 @@
   },
   "privacy": {
     "title": "Privacy policy",
-    "updated": "Last updated 10 November 2026.",
+    "updated": "Last updated 24 November 2026.",
     "intro": "This policy covers the ScriptureTips website (scripturetips.com), the ScriptureTips data service (scripture.tips), the browser extension and the website plugin. ScriptureTips follows the New Zealand Privacy Act 2020, and the EU General Data Protection Regulation for people in Europe.",
     "collectHeading": "What we collect",
-    "noAccounts": "There are no accounts yet, so we don't ask for your name, email address or anything else about you. We don't use cookies, advertising, analytics or tracking of any kind.",
+    "noAccounts": "The reader needs no account, so we don't ask for your name, email address or anything else about you to read. We don't use cookies for tracking, advertising or analytics of any kind.",
     "logs": "Like every web server, ours record each request: your IP address, the time, the address asked for and your browser's name. We use these records only to keep the service running and secure, and delete them once they are no longer needed for that.",
     "passages": "When you point at a reference, the browser extension or the website plugin asks scripture.tips for that passage. The request carries only the reference and the translation: not the page you're on, and no other text from it.",
+    "accountHeading": "Signing in",
+    "account": "If you choose to sign in, we ask for an email address and nothing else: we email you a one-time code, with no password. Your address is kept with your account, and your study work is yours. A cookie keeps you signed in, and is used for nothing else.",
+    "codeLog": "For each request for a sign-in code, we keep the time, the IP address it came from, a keyed hash of the address (never the address itself) and what happened to it. We keep these for 90 days, then delete them. We use them only to stop abuse, such as someone filling a stranger's inbox with codes, and to match spam complaints from our email provider.",
+    "optOut": "Every sign-in email has a link for anyone who didn't ask for it. Opening it stops us emailing that address again. To honour it we keep a keyed hash of the address, not the address, so we can recognise it without holding it. You can undo the block on the page the link opens.",
+    "email": "Our emails are sent through Amazon Simple Email Service (Amazon SES) in Sydney, Australia, so Amazon handles your address and the code when they are sent. That is a transfer outside the European Union and New Zealand.",
     "browserHeading": "What stays in your browser",
     "browser": "Some choices are kept in your own browser and never sent to us: the translation you last chose for each link, and where you left the study window.",
     "extension": "The extension keeps its settings in your browser's storage. If you've turned on your browser's sync, your browser's maker (such as Mozilla or Google) carries them between your devices under its own privacy policy.",
@@ -672,7 +677,7 @@
     "rightsHeading": "Your rights",
     "rights": "You may ask what we hold about you, and ask us to correct or delete it: see <contact>Contact</contact>.",
     "complaints": "If you're not satisfied with our answer, you can complain to the Office of the Privacy Commissioner in New Zealand, or to the data protection authority where you live.",
-    "changes": "Before accounts open, this policy will be updated to say what they hold and why."
+    "changes": "We'll update this policy before we add anything that changes what we hold about you."
   },
   "terms": {
     "title": "Terms of use",
@@ -691,5 +696,23 @@
     "lawHeading": "New Zealand law",
     "law": "These terms are governed by the laws of New Zealand.",
     "changes": "We may update these terms; the date above shows when they last changed. Questions: see <contact>Contact</contact>."
+  },
+  "emailOptOut": {
+    "title": "Didn't ask for a ScriptureTips email?",
+    "what": "ScriptureTips is a free scripture study website. People sign in with a one-time code sent to their email address, with no password.",
+    "why": "You're seeing this because you opened the link in a sign-in email. Someone typed your address into our sign-in form. It may have been a mistake, or someone else.",
+    "doneHeading": "What we've done",
+    "done": "We won't email your address again, so nobody can use it to sign in to ScriptureTips. There's nothing more you need to do.",
+    "changedMindHeading": "Changed your mind?",
+    "changedMind": "If you do want to sign in to ScriptureTips with this address, you can let us email it again.",
+    "revokeButton": "Email this address again",
+    "revoked": "Done. We can email this address again. If you open the link in that email once more, it will be blocked again.",
+    "revokeFailed": "Something went wrong. Please try again shortly.",
+    "invalid": "That link isn't valid. If you copied it from an email, check that you copied all of it.",
+    "busy": "We couldn't do that just now. Please try again shortly.",
+    "accountTitle": "This link no longer works",
+    "accountWhy": "Someone used the code in a ScriptureTips sign-in email, so there is now an account for this address. We can't stop emailing an address that has an account.",
+    "accountClose": "If that account isn't yours or you don't want it, sign in and close it first, in your account's advanced settings. After that we won't email the address again.",
+    "accountSignIn": "Sign in"
   }
 }

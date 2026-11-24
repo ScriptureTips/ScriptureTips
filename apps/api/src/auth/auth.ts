@@ -1,9 +1,10 @@
 import type { Database } from "@scripturetips/db";
-import { authAccount, session, user, verification } from "@scripturetips/db";
+import { authAccount, eq, session, user, verification } from "@scripturetips/db";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { emailOTP } from "better-auth/plugins/email-otp";
+import { type AbuseGuard, codeRequestTrace, optOutLinks } from "./abuse.ts";
 import type { BotCheck } from "./bot-check.ts";
 import type { Mailer } from "./mailer.ts";
 import { signInEmail } from "./messages.ts";
@@ -41,6 +42,7 @@ export interface AuthOptions {
   mailer: Mailer;
   store: KeyStore;
   botCheck: BotCheck;
+  guard: AbuseGuard;
   /** Signs session cookies: `AUTH_SECRET`. */
   secret: string;
   /** The web app's origin, where users sign in (`AUTH_URL`). */
@@ -100,20 +102,41 @@ export function createAuth(o: AuthOptions) {
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== "/email-otp/send-verification-otp") return;
-        if (!(await o.botCheck.verify(ctx.headers?.get("x-bot-check") ?? undefined)))
+        const trace = codeRequestTrace.getStore();
+        const fail = (outcome: "bot-check-failed" | "rate-limited") => {
+          if (trace) trace.outcome = outcome;
+        };
+        const email = String((ctx.body as { email?: unknown } | undefined)?.email ?? "");
+        const emailHash = o.guard.hash(email);
+        if (trace) trace.emailHash = emailHash;
+        if (!(await o.botCheck.verify(ctx.headers?.get("x-bot-check") ?? undefined))) {
+          fail("bot-check-failed");
           throw new APIError("FORBIDDEN", {
             code: "BOT_CHECK_FAILED",
             message: "Bot check failed",
           });
-        const email = String(
-          (ctx.body as { email?: unknown } | undefined)?.email ?? "",
-        ).toLowerCase();
-        const { count } = await o.store.increment(`codes:${email}`, 60 * 60);
-        if (count > CODES_PER_ADDRESS_PER_HOUR)
+        }
+        // By the normalized address (the hash), so `+tag` spellings share one limit.
+        const { count } = await o.store.increment(`codes:${emailHash}`, 60 * 60);
+        if (count > CODES_PER_ADDRESS_PER_HOUR) {
+          fail("rate-limited");
           throw new APIError("TOO_MANY_REQUESTS", {
             code: "TOO_MANY_CODES",
             message: "Too many codes",
           });
+        }
+      }),
+      // Redeeming a code makes an account of the address: the links in its sign-in emails stop
+      // working (they would block an address that now has an account).
+      after: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/sign-in/email-otp") return;
+        const email = ctx.context.newSession?.user.email;
+        if (!email) return;
+        try {
+          await o.guard.markRedeemed(o.guard.hash(email));
+        } catch (e) {
+          console.error("Marking an address as having an account failed:", e);
+        }
       }),
     },
     plugins: [
@@ -125,10 +148,43 @@ export function createAuth(o: AuthOptions) {
         rateLimit: { window: 60 * 60, max: CODE_REQUESTS_PER_IP_PER_HOUR },
         sendVerificationOTP: async ({ email, otp, type }) => {
           if (type !== "sign-in") return;
+          const trace = codeRequestTrace.getStore();
+          const emailHash = o.guard.hash(email);
+          // Looked up for every address, so the answer takes as long either way. Someone who
+          // asked never to be emailed gets the same reply as everyone, and no email.
+          if (await o.guard.isBlocked(emailHash)) {
+            if (trace) trace.outcome = "blocked";
+            return;
+          }
+          if (trace) trace.outcome = "sent";
+          // An address with an account asked for this email by signing in: no opt-out footer.
+          const registered =
+            (
+              await o.db
+                .select({ id: user.id })
+                .from(user)
+                .where(eq(user.email, email.trim().toLowerCase()))
+                .limit(1)
+            ).length > 0;
           // Not awaited, so the response time doesn't reveal anything about the address.
           o.mailer
-            .send({ to: email, ...signInEmail(otp, CODE.minutes) })
-            .catch((e: unknown) => console.error("Sign-in email failed:", e));
+            .send({
+              to: email,
+              ...signInEmail(
+                otp,
+                CODE.minutes,
+                registered ? null : optOutLinks(o.baseUrl, emailHash),
+              ),
+            })
+            .catch((e: unknown) => {
+              console.error("Sign-in email failed:", e);
+              if (!trace) return;
+              trace.mailFailed = true;
+              // Already logged as sent: correct the row.
+              void trace.logged?.then(async (id) => {
+                if (id) await o.guard.setOutcome(id, "mail-error");
+              });
+            });
         },
       }),
     ],

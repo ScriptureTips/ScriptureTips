@@ -169,6 +169,20 @@
       "when": 1795325331075,
       "tag": "0023_collection_description",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1795518552839,
+      "tag": "0024_email_abuse",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795520036033,
+      "tag": "0025_email_redeemed",
+      "breakpoints": true
     }
   ]
 }

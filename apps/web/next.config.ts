@@ -28,6 +28,8 @@ const config: NextConfig = {
   // the site the user sees.
   rewrites: async () => [
     { source: "/api/auth/:path*", destination: `${API}/auth/:path*` },
+    { source: "/api/email-optout", destination: `${API}/email-optout` },
+    { source: "/api/email-optout/:path*", destination: `${API}/email-optout/:path*` },
     { source: "/api/account", destination: `${API}/account` },
     { source: "/api/account/:path*", destination: `${API}/account/:path*` },
     { source: "/api/search", destination: `${API}/search` },
@@ -43,6 +45,18 @@ const config: NextConfig = {
     { source: "/api/collections/:path*", destination: `${API}/collections/:path*` },
     { source: "/api/compilations", destination: `${API}/compilations` },
     { source: "/api/compilations/:path*", destination: `${API}/compilations/:path*` },
+  ],
+  // The opt-out page's address holds a token: never cached, never sent on as a referrer, never
+  // indexed.
+  headers: async () => [
+    {
+      source: "/email-optout",
+      headers: [
+        { key: "Cache-Control", value: "no-store" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+        { key: "X-Robots-Tag", value: "noindex" },
+      ],
+    },
   ],
   // Other hosts the dev server answers (`./dev up --lan` sets them): a phone on the network.
   allowedDevOrigins: (process.env["DEV_ORIGINS"] ?? "").split(",").filter(Boolean),

@@ -1,9 +1,11 @@
 /** Injection tokens: the Better Auth instance and the account settings. */
 export const AUTH = Symbol("auth");
 export const SETTINGS = Symbol("account settings");
+export const GUARD = Symbol("abuse guard");
 
 export interface FastifyRequestLike {
   url: string;
+  ip?: string;
   method: string;
   headers: Record<string, string | string[] | undefined>;
   body?: unknown;

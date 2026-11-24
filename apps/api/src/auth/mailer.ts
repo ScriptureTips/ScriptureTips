@@ -2,7 +2,12 @@ import { createTransport } from "nodemailer";
 
 /** Sends plain-text email. SMTP in the stack (vision §3.13), a list in tests. */
 export interface Mailer {
-  send(message: { to: string; subject: string; text: string }): Promise<void>;
+  send(message: {
+    to: string;
+    subject: string;
+    text: string;
+    headers?: Record<string, string>;
+  }): Promise<void>;
 }
 
 /**

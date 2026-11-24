@@ -6,6 +6,10 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+### Added
+- Every sign-in email says what to do if you didn't ask for it: a link that stops us emailing your address again (and a one-click unsubscribe for mail programs that offer one). We keep a one-way fingerprint of the address to honour it, never the address itself, and you can change your mind on the same page. Once someone has signed in with a code, that link stops working and says to close the account instead.
+- The time and IP address of each request for a sign-in code are kept for 90 days to trace abuse. The privacy policy now says what sign-in collects and where email goes.
+
 ### Changed
 - The production deployment (`infra/deploy/compose.app.yaml`) opens accounts: sign-in codes are emailed over SMTP (Amazon SES), with Valkey and Garage added to the stack.
 

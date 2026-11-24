@@ -7,9 +7,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * The privacy policy (vision §5), for the reader with accounts closed, scripture.tips, the
- * extension and the website plugin. A draft for the project owner's review; it must change
- * before accounts open.
+ * The privacy policy (vision §5), for the reader, sign-in, scripture.tips, the extension and the
+ * website plugin. A draft for the project owner's review.
  */
 export default async function Privacy() {
   const t = await getTranslations("privacy");
@@ -22,6 +21,11 @@ export default async function Privacy() {
       <p>{t("noAccounts")}</p>
       <p>{t("logs")}</p>
       <p>{t("passages")}</p>
+      <h2>{t("accountHeading")}</h2>
+      <p>{t("account")}</p>
+      <p>{t("codeLog")}</p>
+      <p>{t("optOut")}</p>
+      <p>{t("email")}</p>
       <h2>{t("browserHeading")}</h2>
       <p>{t("browser")}</p>
       <p>{t("extension")}</p>
