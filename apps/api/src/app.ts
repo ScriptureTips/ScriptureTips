@@ -57,6 +57,13 @@ function moduleFor(options: AppOptions) {
   );
 }
 
+/**
+ * Routes whose answers are per visitor or single use (a bot-check puzzle works once, an account
+ * is one person's): a shared cache such as Cloudflare's must never keep them.
+ */
+const PRIVATE_ROUTES =
+  /^\/api\/(?:auth|account|links|annotations|collections|compilations)(?:[/?]|$)/;
+
 /** The API on Fastify, under `/api`. */
 export async function createApp(options: AppOptions = {}): Promise<NestFastifyApplication> {
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -65,6 +72,15 @@ export async function createApp(options: AppOptions = {}): Promise<NestFastifyAp
     { logger: ["error", "warn"] },
   );
   app.setGlobalPrefix("api");
+  // Only where a route set no policy of its own.
+  app
+    .getHttpAdapter()
+    .getInstance()
+    .addHook("onSend", async (request, reply) => {
+      if (PRIVATE_ROUTES.test(request.url) && !reply.hasHeader("cache-control")) {
+        reply.header("cache-control", "no-store");
+      }
+    });
   app.enableShutdownHooks();
   return app;
 }

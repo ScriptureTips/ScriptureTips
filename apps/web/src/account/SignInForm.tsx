@@ -2,7 +2,7 @@
 
 import type {} from "altcha/types/react";
 import { useTranslations } from "next-intl";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useHydrated } from "../hydrated.ts";
 import { type AccountError, accountError } from "./errors.ts";
 
@@ -20,6 +20,10 @@ export function SignInForm() {
   const [error, setError] = useState<AccountError | null>(null);
   const [busy, setBusy] = useState(false);
   const hydrated = useHydrated();
+  const widget = useRef<HTMLElement & { reset?: () => void }>(null);
+
+  // A bot-check solution works once, so after a failed request the form needs a new puzzle.
+  const newPuzzle = () => widget.current?.reset?.();
 
   useEffect(() => {
     // The bot-check widget is a web component that runs only in the browser.
@@ -40,10 +44,14 @@ export function SignInForm() {
         headers: { ...json, "x-bot-check": check },
         body: JSON.stringify({ email: address, type: "sign-in" }),
       });
-      if (!res.ok) return setError(await accountError(res, "invalid-email"));
+      if (!res.ok) {
+        newPuzzle();
+        return setError(await accountError(res, "invalid-email"));
+      }
       setEmail(address);
       setStep("code");
     } catch {
+      newPuzzle();
       setError("unavailable");
     } finally {
       setBusy(false);
@@ -124,7 +132,7 @@ export function SignInForm() {
           maxLength={254}
         />
       </label>
-      <altcha-widget challenge="/api/account/bot-check" auto="onfocus" name="altcha" />
+      <altcha-widget ref={widget} challenge="/api/account/bot-check" auto="onfocus" name="altcha" />
       {message}
       <button type="submit" disabled={busy || !hydrated}>
         {t("sendCode")}

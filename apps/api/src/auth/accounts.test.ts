@@ -132,6 +132,13 @@ describe("vision §11: sign-in with a one-time email code", () => {
     expect(sent.filter((m) => m.to === "bot@example.com")).toHaveLength(1);
   });
 
+  it("is never kept by a shared cache: puzzles, accounts and auth answers are no-store", async () => {
+    for (const url of ["/api/account/bot-check", "/api/account", "/api/auth/get-session"]) {
+      const res = await app.inject({ method: "GET", url });
+      expect(res.headers["cache-control"], url).toBe("no-store");
+    }
+  });
+
   it(`sends at most ${CODES_PER_ADDRESS_PER_HOUR} codes an hour to one address`, async () => {
     for (let i = 0; i < CODES_PER_ADDRESS_PER_HOUR; i++) {
       expect((await askForCode("flood@example.com")).statusCode).toBe(200);
