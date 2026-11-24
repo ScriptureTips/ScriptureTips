@@ -14,7 +14,8 @@
 # The reference data (translations and original-language data, loaded from ../source-texts by the
 # same steps as scripts/reference-dump.sh) is loaded once into `scripturetips_seed`, in this
 # stack's own volume; each run's database is a copy of it, so a run starts with no accounts,
-# compilations, mail or rate limits.
+# compilations, mail or rate limits. If it was migrated by another branch's code, `up` loads it
+# again (seed_is_ahead).
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -77,6 +78,19 @@ seed() {
   psql_e2e -d postgres -c "ALTER DATABASE $new RENAME TO $SEED"
 }
 
+# True when the seed has applied a migration this tree doesn't have, as after a run from another
+# branch (the migrator only goes forward, so its tables and columns would stay, and the code under
+# test would run against a schema it doesn't know). Migrations are matched by their journal time.
+seed_is_ahead() {
+  local known applied t
+  known="$(grep -o '"when": *[0-9]*' packages/db/migrations/meta/_journal.json | grep -o '[0-9]*$')"
+  applied="$(psql_e2e -d "$SEED" -c 'SELECT created_at FROM drizzle.__drizzle_migrations' 2>/dev/null || true)"
+  for t in $applied; do
+    grep -qx "$t" <<<"$known" || return 0
+  done
+  return 1
+}
+
 # The website plugin and the site's pages (served by Caddy from apps/site/dist, as `./dev site`
 # builds them), the extension (loaded by extension.spec.ts) and the two images. Docker's cache
 # skips an image when nothing it's built from has changed.
@@ -103,6 +117,10 @@ up() {
   compose down --remove-orphans
   compose up -d --wait postgres
   has_database "$SEED" || seed
+  if seed_is_ahead; then
+    step "The reference data has migrations this branch doesn't (from another branch?): loading it again"
+    seed
+  fi
   step "Migrating the reference data"
   toolbox env DATABASE_URL="$SERVER/$SEED" pnpm --filter @scripturetips/db migrate
   step "Copying it into a fresh database"
