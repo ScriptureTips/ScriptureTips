@@ -9,6 +9,7 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 ### Added
 - Every sign-in email says what to do if you didn't ask for it: a link that stops us emailing your address again (and a one-click unsubscribe for mail programs that offer one). We keep a one-way fingerprint of the address to honour it, never the address itself, and you can change your mind on the same page. Once someone has signed in with a code, that link stops working and says to close the account instead.
 - The time and IP address of each request for a sign-in code are kept for 90 days to trace abuse. The privacy policy now says what sign-in collects and where email goes.
+- Editions of a compilation: each has its own page size (152 × 229 mm, 140 × 216 mm, 127 × 203 mm, A5 or your own), binding, paper thickness and color setting, and PDFs are built in an edition. A build can be made again, as it was, from the files it kept. A coil or saddle-stitched book gets a cover without a spine.
 
 ### Changed
 - On the annotations page, a collection is renamed where its name stands (the pencil beside it; Enter saves, Escape cancels) and deleted with the trash icon at the end of its row. *+ Add* sits at the right, under the list, and *+ New collection* is centered under the collections.

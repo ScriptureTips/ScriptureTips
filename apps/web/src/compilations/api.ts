@@ -176,6 +176,13 @@ export async function verseEditor(
 /** A PDF build of the compilation (apps/api `PdfBuildsController`). */
 export interface PdfBuild {
   id: string;
+  /** The edition it was built in, and its title. */
+  editionId: string;
+  edition: string;
+  /** The build it reproduces, when it is a rerun. */
+  rerunOf: string | null;
+  /** The renderer and its version ("typst 0.15.1"). */
+  renderer: string | null;
   /** The books or chapters it covers, as entered; null for the whole compilation. */
   scope: string | null;
   status: "queued" | "building" | "done" | "failed";
@@ -189,7 +196,28 @@ export interface PdfBuild {
   files: PdfBuildFile[];
 }
 
+/** An edition of the compilation: the format its PDFs are built in (apps/api `EditionsController`). */
+export interface Edition {
+  id: string;
+  title: string;
+  /** Trim size, in mm. */
+  width: number;
+  height: number;
+  binding: "perfect" | "case" | "coil" | "saddle";
+  /** Paper thickness per page, in mm. */
+  caliper: number;
+  color: boolean;
+  /** The preset the trim size is (`152x229`, `a5` …); null for a custom size. */
+  preset: string | null;
+}
+
 export type PdfBuildFile = "book.pdf" | "cover.pdf" | "book.json" | "book.typ" | "cover.typ";
+
+export async function myEditions(slug: string): Promise<Edition[]> {
+  return (
+    (await get<{ editions: Edition[] }>(`/${encodeURIComponent(slug)}/editions`))?.editions ?? []
+  );
+}
 
 export async function myPdfBuilds(slug: string): Promise<PdfBuild[]> {
   return (

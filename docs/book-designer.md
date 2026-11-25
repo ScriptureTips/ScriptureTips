@@ -208,7 +208,9 @@ Whichever engine wins, the designer produces a **neutral book description** (JSO
 
 **Trial run (2026-10-29):** results in [pdf-engine-trial.md](pdf-engine-trial.md).
 
-**Built (2026-10-29):** PDF builds of a compilation, before editions exist: the API describes the book (packages/book), keeps its `book.json` in the file store and queues it; the PDF worker (apps/pdf-worker) renders the interior and the cover, and keeps the PDFs and the Typst sources beside it, all downloadable (the project owner's wish: the working files are assets too). The format is fixed at the trial's for now.
+**Built (2026-10-29):** PDF builds of a compilation, before editions exist: the API describes the book (packages/book), keeps its `book.json` in the file store and queues it; the PDF worker (apps/pdf-worker) renders the interior and the cover, and keeps the PDFs and the Typst sources beside it, all downloadable (the project owner's wish: the working files are assets too). The format was fixed at the trial's at first.
+
+**Built (2026-11-23, roadmap Phase 1):** editions. A compilation has one or more; each holds trim size, binding, paper caliper and color, and its builds are made in it. A build can be made again from the `book.json` and Typst sources it kept, so a print is reproduced as it was. Margins, columns and type are still the defaults (Phase 3).
 
 **Decided (project owner, 2026-10-29): Typst.** Before editions ship, it needs the three follow-ups in pdf-engine-trial.md §3: drop caps that text wraps around, TrimBox and BleedBox (and PDF/X where a printer profile asks) set by a post-processing step, and a font for the LEB's 〚 〛 marks.
 

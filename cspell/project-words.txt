@@ -230,3 +230,4 @@ datname
 optout
 hmac
 blocklist
+hardcover

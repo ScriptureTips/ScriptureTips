@@ -183,6 +183,13 @@
       "when": 1795520036033,
       "tag": "0025_email_redeemed",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795627973796,
+      "tag": "0026_editions",
+      "breakpoints": true
     }
   ]
 }

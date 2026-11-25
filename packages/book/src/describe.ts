@@ -67,6 +67,8 @@ export const DEFAULT_FORMAT: Format = {
   fontSize: 9.5,
   leading: 11.5,
   caliper: 0.0399,
+  binding: "perfect",
+  color: false,
 };
 
 /** The marks on a changed verse's number, as the reader shows them. */

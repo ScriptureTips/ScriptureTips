@@ -20,22 +20,34 @@ export interface Rendered {
   /** In mm. */
   readonly spine: number;
   /** The templates as compiled, to store with the build. */
-  readonly sources: Readonly<Record<(typeof TEMPLATES)[number], string>>;
+  readonly sources: Sources;
+  /** The renderer and its version, as `typst --version` says ("typst 0.15.1"). */
+  readonly renderer: string;
 }
+
+export type Sources = Readonly<Record<(typeof TEMPLATES)[number], string>>;
 
 export interface RenderSettings {
   /** Where the fonts are (`FONT_PATH`); only these are used, never the system's. */
   readonly fontPath: string;
 }
 
-export async function render(bookJson: string, settings: RenderSettings): Promise<Rendered> {
+/**
+ * Renders `bookJson`. `stored` are the Typst sources a build was first compiled from: a rerun
+ * passes them, so it compiles what that build compiled, not the templates as they are now.
+ */
+export async function render(
+  bookJson: string,
+  settings: RenderSettings,
+  stored?: Sources,
+): Promise<Rendered> {
   const book = JSON.parse(bookJson) as Book;
   const dir = await mkdtemp(join(tmpdir(), "pdf-build-"));
   try {
     await writeFile(join(dir, "book.json"), bookJson);
     const sources = {} as Record<(typeof TEMPLATES)[number], string>;
     for (const name of TEMPLATES) {
-      sources[name] = await readFile(templatePath(name), "utf8");
+      sources[name] = stored?.[name] ?? (await readFile(templatePath(name), "utf8"));
       await writeFile(join(dir, name), sources[name]);
     }
     const typst = (args: string[]) =>
@@ -48,13 +60,18 @@ export async function render(bookJson: string, settings: RenderSettings): Promis
     const info = await run("pdfinfo", ["book.pdf"], { cwd: dir });
     const pages = Number(/^Pages:\s+(\d+)/m.exec(info.stdout)?.[1]);
     if (!Number.isInteger(pages)) throw new Error(`no page count from pdfinfo: ${info.stdout}`);
+    // A coil or a saddle stitch has no spine: the cover is a plain spread.
+    const hasSpine = book.format.binding !== "coil" && book.format.binding !== "saddle";
+    const spine = hasSpine ? Math.round(pages * book.format.caliper * 10) / 10 : 0;
     await typst(["--input", `pages=${pages}`, "cover.typ", "cover.pdf"]);
+    const renderer = (await run("typst", ["--version"])).stdout.trim().replace(/ \(.*\)$/, "");
     return {
       book: await readFile(join(dir, "book.pdf")),
       cover: await readFile(join(dir, "cover.pdf")),
       pages,
-      spine: Math.round(pages * book.format.caliper * 10) / 10,
+      spine,
       sources,
+      renderer,
     };
   } finally {
     await rm(dir, { recursive: true, force: true });

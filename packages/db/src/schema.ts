@@ -780,9 +780,41 @@ export const publishRequest = pgTable(
 );
 
 /**
- * A PDF build of a compilation (book-designer.md §8, `EditionBuild`; editions come later). Its
- * files are kept in the file store under `pdf-builds/{id}/` (packages/book `BUILD_FILES`); the
- * PDF worker renders it from the queue (book-designer.md §9). Deleted with its compilation.
+ * An edition (domain-model §8, book-designer.md §4): one printed design of a compilation, so a
+ * compilation can have a standard edition and a large-print one. It holds the format: trim size
+ * in mm, binding, paper thickness (for the spine) and whether the interior is in color. Margins,
+ * columns and type come with the layout settings. Deleted with its compilation.
+ */
+export const edition = pgTable(
+  "edition",
+  {
+    id: id(),
+    compilationId: uuid("compilation_id")
+      .notNull()
+      .references(() => compilation.id, { onDelete: "cascade" }),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => user.id),
+    title: text("title").notNull(),
+    /** Trim size, in mm. */
+    width: real("width").notNull(),
+    height: real("height").notNull(),
+    binding: text("binding", { enum: ["perfect", "case", "coil", "saddle"] }).notNull(),
+    /** Paper thickness per page, in mm: the spine is the page count times this. */
+    caliper: real("caliper").notNull(),
+    /** A color interior (it matters once there are images), or black and white. */
+    color: boolean("color").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("edition_title_uq").on(t.compilationId, t.title)],
+);
+
+/**
+ * A PDF build of an edition (book-designer.md §8, `EditionBuild`). Its files, with the neutral
+ * `book.json` and the Typst sources it was compiled from, are kept in the file store under
+ * `pdf-builds/{id}/` (packages/book `BUILD_FILES`), so it can be reproduced as it was; the PDF
+ * worker renders it from the queue (book-designer.md §9). Deleted with its edition and compilation.
  */
 export const pdfBuild = pgTable(
   "pdf_build",
@@ -791,21 +823,29 @@ export const pdfBuild = pgTable(
     compilationId: uuid("compilation_id")
       .notNull()
       .references(() => compilation.id, { onDelete: "cascade" }),
+    editionId: uuid("edition_id")
+      .notNull()
+      .references(() => edition.id, { onDelete: "cascade" }),
     requestedBy: uuid("requested_by")
       .notNull()
       .references(() => user.id),
     /** What it covers, as entered ("Ruth"), or null for the whole compilation. */
     scope: text("scope"),
+    /** The build this one reproduces, when it is a rerun. */
+    rerunOf: uuid("rerun_of"),
     status: text("status", { enum: ["queued", "building", "done", "failed"] }).notNull(),
     pages: integer("pages"),
     /** The cover's spine width, in mm. */
     spine: real("spine"),
+    /** The renderer and its version, as the worker reports it ("typst 0.15.1"). */
+    renderer: text("renderer"),
     error: text("error"),
     requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [
     index("pdf_build_compilation_idx").on(t.compilationId, t.requestedAt),
+    index("pdf_build_edition_idx").on(t.editionId, t.requestedAt),
     index("pdf_build_requested_by_idx").on(t.requestedBy, t.requestedAt),
   ],
 );

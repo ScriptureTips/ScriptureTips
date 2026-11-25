@@ -1,4 +1,4 @@
-export type { Block, Book, Chapter, Element, Format, Run } from "./book.ts";
+export type { Binding, Block, Book, Chapter, Element, Format, Run } from "./book.ts";
 export {
   BUILD_FILES,
   type BuildFile,
@@ -20,4 +20,12 @@ export {
   type SourceVerse,
   VERSE_MARKS,
 } from "./describe.ts";
+export {
+  BINDINGS,
+  DEFAULT_EDITION,
+  type EditionFormat,
+  formatOf,
+  LIMITS,
+  TRIM_PRESETS,
+} from "./edition.ts";
 export { TEMPLATES, templatePath } from "./templates.ts";

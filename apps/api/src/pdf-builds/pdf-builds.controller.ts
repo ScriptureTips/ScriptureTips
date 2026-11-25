@@ -25,12 +25,14 @@ const NewBuild = z
   .object({
     /** Books or chapters to build ("Ruth"); the whole compilation when absent. */
     scope: z.string().trim().min(1).max(200).optional(),
+    /** The edition to build in; the compilation's first when absent. */
+    edition: z.uuid().optional(),
   })
   .strict();
 
 /**
- * PDF builds of the signed-in user's compilation (book-designer.md §8, §9): request one, follow
- * it, and download its files (the PDFs, `book.json` and the Typst sources). Errors come back as
+ * PDF builds of the signed-in user's compilation (book-designer.md §8, §9): request one in an
+ * edition, follow it, rebuild it as it was, and download its files (the PDFs, `book.json` and the Typst sources). Errors come back as
  * codes.
  */
 @Controller("compilations/:slug/pdf-builds")
@@ -55,7 +57,17 @@ export class PdfBuildsController {
     @Param("slug", new ZodPipe(Slug)) slug: string,
     @Body(new ZodPipe(NewBuild)) body: z.infer<typeof NewBuild>,
   ): Promise<{ build: BuildView }> {
-    return { build: await this.builds.request(await this.user(headers), slug, body.scope) };
+    return { build: await this.builds.request(await this.user(headers), slug, body) };
+  }
+
+  /** Builds a past build again from the files it kept. */
+  @Post(":id/rerun")
+  async rerun(
+    @Headers() headers: Record<string, string>,
+    @Param("slug", new ZodPipe(Slug)) slug: string,
+    @Param("id", new ZodPipe(BuildId)) id: string,
+  ): Promise<{ build: BuildView }> {
+    return { build: await this.builds.rerun(await this.user(headers), slug, id) };
   }
 
   @Get(":id/:file")
