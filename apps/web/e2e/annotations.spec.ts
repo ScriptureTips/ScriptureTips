@@ -699,15 +699,42 @@ test.describe("desktop", () => {
     await expect(head(study)).toHaveAccessibleName("Study (0 items)");
     await expect(head(pocket)).toHaveAccessibleName("Pocket (1 item)");
 
-    // A collection is renamed in its box; deleted (once confirmed), what was only in it goes back
+    // A collection is renamed where its name stands; deleted (once confirmed), what was only in it goes back
     // to the default collection.
-    await pocket.getByRole("button", { name: "Rename" }).click();
-    await pocket.getByRole("textbox", { name: "Title" }).fill("Pocket Bible");
-    await pocket.getByRole("button", { name: "Save" }).click();
+    await pocket.getByRole("button", { name: "Rename the collection “Pocket”" }).click();
+    // Escape keeps the old name.
+    const field = page.getByRole("textbox", { name: "Title" });
+    await field.fill("Not this");
+    await field.press("Escape");
+    await expect(head(pocket)).toHaveAccessibleName("Pocket (1 item)");
+    await pocket.getByRole("button", { name: "Rename the collection “Pocket”" }).click();
+    await field.fill("Pocket Bible");
+    await page.screenshot(shot("annotations-rename"));
+    await field.press("Enter");
+    await expect(head(box(page, "Pocket Bible"))).toHaveAccessibleName("Pocket Bible (1 item)");
+    // Leaving the field saves too. A name another collection has is refused, and the field stays
+    // with what was typed; Escape in it keeps the old name.
+    const rename = (title: string) =>
+      page.getByRole("button", { name: `Rename the collection “${title}”` }).click();
+    await rename("Pocket Bible");
+    await field.fill("Study");
+    await page.getByRole("heading", { level: 1 }).click();
+    await expect(page.locator(".annotations-page [role=alert], p.error[role=alert]")).toBeVisible();
+    await expect(field).toHaveValue("Study");
+    await field.click();
+    await field.press("Escape");
+    await rename("Pocket Bible");
+    await field.fill("Pocket Edition");
+    await page.getByRole("heading", { level: 1 }).click();
+    await expect(head(box(page, "Pocket Edition"))).toHaveAccessibleName("Pocket Edition (1 item)");
+    await rename("Pocket Edition");
+    await field.fill("Pocket Bible");
+    await field.press("Enter");
     await expect(page.getByRole("status")).toHaveText("Saved.");
     const renamed = box(page, "Pocket Bible");
     await expect(head(renamed)).toHaveAccessibleName("Pocket Bible (1 item)");
-    await renamed.getByRole("button", { name: "Delete collection" }).click();
+    await page.screenshot(shot("annotations-header-icons"));
+    await renamed.getByRole("button", { name: "Delete the collection “Pocket Bible”" }).click();
     const gone = page.getByRole("alertdialog", { name: "Delete the collection?" });
     await expect(gone).toContainText("Delete the collection “Pocket Bible”?");
     await gone.getByRole("button", { name: "Delete" }).click();

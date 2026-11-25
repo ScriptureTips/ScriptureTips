@@ -11,6 +11,7 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 - The time and IP address of each request for a sign-in code are kept for 90 days to trace abuse. The privacy policy now says what sign-in collects and where email goes.
 
 ### Changed
+- On the annotations page, a collection is renamed where its name stands (the pencil beside it; Enter saves, Escape cancels) and deleted with the trash icon at the end of its row. *+ Add* sits at the right, under the list, and *+ New collection* is centered under the collections.
 - The production deployment (`infra/deploy/compose.app.yaml`) opens accounts: sign-in codes are emailed over SMTP (Amazon SES), with Valkey and Garage added to the stack.
 
 ### Fixed

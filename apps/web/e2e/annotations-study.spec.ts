@@ -250,6 +250,8 @@ test("domain-model §3.6: the study window's footer shows each collection on its
   await settled(page);
   const study = page.getByRole("dialog", { name: "Study" });
   const expand = study.getByRole("button", { name: "Expand the study window" });
+  // Whether it starts as the bar is known only once it's there.
+  await expect(expand.or(study.getByRole("button", { name: "Minimise" }))).toBeVisible();
   if (await expand.isVisible()) await expand.click();
   await expect(study).not.toHaveClass(/moving/);
 

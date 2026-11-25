@@ -72,8 +72,9 @@ function swallowClick(): void {
  * dragged, it's carried until a collection is chosen. An open collection's Add makes a new one in
  * it (`AddModal`). Its passages (on its line and in its modals) show their text in the website
  * plugin's tooltip (`PassageTips`), each in the translation its words are in. *+ New collection*,
- * above the first collection's top right, makes a collection (`NewCollectionModal`: its title and
- * description).
+ * centered under the collections, makes one (`NewCollectionModal`: its title and description). A
+ * collection's name is edited where it stands (the pencil after it), and its row's trash icon
+ * deletes it.
  */
 export function AnnotationsBoard({
   compilations,
@@ -458,17 +459,6 @@ export function AnnotationsBoard({
         </div>
       ) : null}
 
-      <div className="annotation-boxes-head">
-        <button
-          type="button"
-          className="action-button"
-          disabled={!hydrated}
-          onClick={() => setMaking(true)}
-        >
-          <span aria-hidden="true">+ </span>
-          {t("newCollection")}
-        </button>
-      </div>
       <div className="annotation-boxes">
         {boxes.map((b) => (
           <CollectionBox
@@ -524,6 +514,17 @@ export function AnnotationsBoard({
             }}
           />
         ))}
+      </div>
+      <div className="annotation-boxes-foot">
+        <button
+          type="button"
+          className="action-button"
+          disabled={!hydrated}
+          onClick={() => setMaking(true)}
+        >
+          <span aria-hidden="true">+ </span>
+          {t("newCollection")}
+        </button>
       </div>
 
       {carried?.by === "drag" && pointer ? (
@@ -610,6 +611,84 @@ function TrashIcon() {
   );
 }
 
+/** A pencil, drawn in the text's color. */
+function PencilIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M11 2.5 13.5 5 5.5 13l-3.2.7.7-3.2zM9.5 4 12 6.5" />
+    </svg>
+  );
+}
+
+/**
+ * A collection's name being edited where it stands: Enter or leaving the field saves it, Escape
+ * keeps the old one. A name that couldn't be saved stays in the field.
+ */
+function NameEditor({
+  title,
+  onRename,
+  onClose,
+}: {
+  title: string;
+  onRename: (title: string) => Promise<boolean>;
+  /** Done with: `byKey` when focus should go back to the pencil. */
+  onClose: (byKey: boolean) => void;
+}) {
+  const t = useTranslations("annotations");
+  const [name, setName] = useState(title);
+  const field = useRef<HTMLInputElement>(null);
+  // Saving or closed: leaving the field then does nothing more.
+  const busy = useRef(false);
+
+  useEffect(() => {
+    field.current?.select();
+  }, []);
+
+  const finish = async (byKey: boolean) => {
+    if (busy.current) return;
+    busy.current = true;
+    const next = name.trim();
+    if (!next || next === title || (await onRename(next))) onClose(byKey);
+    else busy.current = false;
+  };
+
+  return (
+    <form
+      className="annotation-box-rename"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void finish(true);
+      }}
+    >
+      <input
+        ref={field}
+        type="text"
+        aria-label={t("collectionTitle")}
+        value={name}
+        maxLength={80}
+        onChange={(e) => setName(e.target.value)}
+        onBlur={() => void finish(false)}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape") return;
+          e.preventDefault();
+          busy.current = true;
+          onClose(true);
+        }}
+      />
+    </form>
+  );
+}
+
 /** An item in a few words: its verses, and its words. */
 function lineText(item: Item): string {
   return item.quote ? `${item.passage.label} “${item.quote}”` : item.passage.label;
@@ -642,7 +721,7 @@ function CollectionBox({
   id: string;
   title: string;
   count: number;
-  /** One of the user's collections (not the default one): it can be renamed and deleted. */
+  /** One of the user's collections (not the default one): its header row renames and deletes it. */
   own: boolean;
   expanded: boolean;
   list: List | undefined;
@@ -673,30 +752,82 @@ function CollectionBox({
   /** In another collection too: its trash icon only takes it out of this one. */
   const stays = (item: Item) => id !== "default" && item.collections.some((c) => c !== id);
   const [renaming, setRenaming] = useState(false);
-  const [name, setName] = useState(title);
+  const pencil = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (renaming || !refocus.current) return;
+    refocus.current = false;
+    pencil.current?.focus();
+  }, [renaming]);
+  const counted = t("count", { count });
   const classes = ["annotation-box", carrying ? "drop-target" : "", over ? "drop-over" : ""];
   return (
     <section
       className={classes.filter(Boolean).join(" ")}
       data-drop-collection={id}
-      aria-labelledby={`${panel}-head`}
+      aria-labelledby={renaming ? undefined : `${panel}-head`}
+      aria-label={renaming ? title : undefined}
     >
-      <h2 className="annotation-box-head">
-        <button
-          id={`${panel}-head`}
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={expanded ? panel : undefined}
-          disabled={!hydrated}
-          onClick={carrying ? onDrop : onToggle}
-        >
-          <span className="annotation-box-arrow" aria-hidden="true">
-            {carrying ? "⤓" : expanded ? "▾" : "▸"}
-          </span>
-          <span className="annotation-box-title">{title}</span>{" "}
-          <span className="annotation-box-count">({t("count", { count })})</span>
-        </button>
-      </h2>
+      <div className="annotation-box-head">
+        {renaming ? (
+          <NameEditor
+            title={title}
+            onRename={onRename}
+            onClose={(byKey) => {
+              refocus.current = byKey;
+              setRenaming(false);
+            }}
+          />
+        ) : (
+          <>
+            {/* Its button covers the whole row, under the pencil and the trash. */}
+            <h2>
+              <button
+                id={`${panel}-head`}
+                type="button"
+                aria-label={`${title} (${counted})`}
+                aria-expanded={expanded}
+                aria-controls={expanded ? panel : undefined}
+                disabled={!hydrated}
+                onClick={carrying ? onDrop : onToggle}
+              >
+                <span className="annotation-box-arrow" aria-hidden="true">
+                  {carrying ? "⤓" : expanded ? "▾" : "▸"}
+                </span>
+                <span className="annotation-box-title">{title}</span>
+              </button>
+            </h2>
+            {own ? (
+              <button
+                ref={pencil}
+                type="button"
+                className="annotation-box-icon"
+                aria-label={t("renameCollection", { title })}
+                title={t("rename")}
+                disabled={!hydrated || carrying}
+                onClick={() => setRenaming(true)}
+              >
+                <PencilIcon />
+              </button>
+            ) : null}
+            <span className="annotation-box-count" aria-hidden="true">
+              ({counted})
+            </span>
+          </>
+        )}
+        {own ? (
+          <button
+            type="button"
+            className="annotation-box-icon annotation-box-delete"
+            aria-label={t("deleteNamedCollection", { title })}
+            title={t("deleteCollection")}
+            disabled={!hydrated || carrying || renaming}
+            onClick={() => void onDelete()}
+          >
+            <TrashIcon />
+          </button>
+        ) : null}
+      </div>
       {expanded ? (
         <div id={panel} className="annotation-box-body">
           <div className="annotation-scroll">
@@ -797,67 +928,16 @@ function CollectionBox({
               </button>
             ) : null}
           </div>
-          {renaming ? (
-            <form
-              className="annotation-box-actions"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (await onRename(name)) setRenaming(false);
-              }}
+          <div className="annotation-box-actions">
+            <button
+              type="button"
+              className="action-button"
+              aria-label={t("addTo", { collection: title })}
+              onClick={onAdd}
             >
-              <label>
-                {t("collectionTitle")}{" "}
-                <input
-                  type="text"
-                  value={name}
-                  maxLength={80}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </label>
-              <button type="submit" className="action-button" disabled={!name.trim()}>
-                {t("save")}
-              </button>
-              <button
-                type="button"
-                className="action-button secondary"
-                onClick={() => setRenaming(false)}
-              >
-                {t("cancel")}
-              </button>
-            </form>
-          ) : (
-            <div className="annotation-box-actions">
-              <button
-                type="button"
-                className="action-button"
-                aria-label={t("addTo", { collection: title })}
-                onClick={onAdd}
-              >
-                {t("add")}
-              </button>
-              {own ? (
-                <>
-                  <button
-                    type="button"
-                    className="action-button secondary"
-                    onClick={() => {
-                      setName(title);
-                      setRenaming(true);
-                    }}
-                  >
-                    {t("rename")}
-                  </button>
-                  <button
-                    type="button"
-                    className="action-button danger"
-                    onClick={() => void onDelete()}
-                  >
-                    {t("deleteCollection")}
-                  </button>
-                </>
-              ) : null}
-            </div>
-          )}
+              {t("add")}
+            </button>
+          </div>
         </div>
       ) : null}
     </section>

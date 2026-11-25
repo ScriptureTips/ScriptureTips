@@ -4444,11 +4444,11 @@ st-search-input.study-tip-field {
   border-radius: 0.3rem;
 }
 
-/* *+ New collection*, above the first collection's top right. */
-.annotation-boxes-head {
+/* *+ New collection*, centered under the last collection. */
+.annotation-boxes-foot {
   display: flex;
-  justify-content: flex-end;
-  margin: 0.75rem 0 0.5rem;
+  justify-content: center;
+  margin: 0.5rem 0 0.75rem;
 }
 
 .annotation-picking {
@@ -4493,7 +4493,17 @@ st-search-input.study-tip-field {
   background: var(--pale);
 }
 
+/* The name, its pencil and the count; the trash icon at the right-hand edge. */
 .annotation-box-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-inline-end: 0.55rem;
+}
+
+.annotation-box-head h2 {
+  min-width: 0;
   margin: 0;
   font-size: 1rem;
 }
@@ -4504,12 +4514,11 @@ st-search-input.study-tip-field {
   overflow-wrap: anywhere;
 }
 
-.annotation-box-head button {
+.annotation-box-head h2 button {
   display: flex;
   gap: 0.4rem;
   align-items: baseline;
-  width: 100%;
-  padding: 0.6rem 0.8rem;
+  padding: 0.6rem 0 0.6rem 0.8rem;
   font: inherit;
   font-weight: 600;
   text-align: start;
@@ -4517,6 +4526,13 @@ st-search-input.study-tip-field {
   background: none;
   border: 0;
   cursor: pointer;
+}
+
+/* The whole row opens the box; the icons lie over this. */
+.annotation-box-head h2 button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 .annotation-box-arrow {
@@ -4527,8 +4543,55 @@ st-search-input.study-tip-field {
 .annotation-box-count {
   flex: none;
   white-space: nowrap;
-  font-weight: 400;
   color: var(--muted);
+}
+
+.annotation-box-icon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 0.25rem;
+  cursor: pointer;
+}
+
+.annotation-box-icon:hover,
+.annotation-box-icon:focus-visible {
+  color: var(--deep);
+  background: var(--pale);
+}
+
+.annotation-box-delete {
+  margin-inline-start: auto;
+}
+
+.annotation-box-delete:hover,
+.annotation-box-delete:focus-visible {
+  color: #b42318;
+}
+
+/* The name's field, where the name was. */
+.annotation-box-rename {
+  flex: 1;
+  min-width: 0;
+  padding: 0.3rem 0.4rem 0.3rem 0.8rem;
+}
+
+.annotation-box-rename input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.25rem 0.4rem;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  border: 1px solid var(--rule);
+  border-radius: 0.25rem;
 }
 
 .annotation-box-body {
@@ -4710,19 +4773,11 @@ st-search-input.study-tip-field {
   margin: 0.4rem 0;
 }
 
-/* The list's add button first, at its bottom left (centered on a phone, like `.list-add`). */
+/* The list's add button, at the right-hand edge under it. */
 .annotation-box-actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
+  justify-content: flex-end;
   margin-top: 0.5rem;
-}
-
-@media (max-width: 48rem) {
-  .annotation-box-actions {
-    justify-content: center;
-  }
 }
 
 /* What's carried, beside the pointer. */
