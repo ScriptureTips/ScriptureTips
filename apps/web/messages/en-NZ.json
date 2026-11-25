@@ -250,7 +250,6 @@
     "newCollectionTitle": "New collection",
     "collectionDescription": "Description",
     "collectionDescriptionHint": "Used as a preface for the translation. Up to {max, number} characters.",
-    "noCompilation": "Annotations are made in one of your compilations: make a compilation first.",
     "collection": "Collection",
     "wording": "Translation",
     "reference": "Verse or passage",

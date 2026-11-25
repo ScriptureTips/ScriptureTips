@@ -11,6 +11,8 @@ let drop: () => Promise<void>;
 let app: NestFastifyApplication;
 let owner: string;
 let other: string;
+/** Someone with no compilation. */
+let bare: string;
 
 /** A canonical ordinal range for one verse of Joel (book 29). */
 const range = (chapter: number, verse: number) => {
@@ -79,6 +81,8 @@ beforeAll(async () => {
   await call("PUT", owner, "/api/account", { handle: "annotator", name: "An Annotator" });
   other = await signIn(app, accounts.sent, "onlooker@example.com");
   await call("PUT", other, "/api/account", { handle: "onlooker", name: "An Onlooker" });
+  bare = await signIn(app, accounts.sent, "bare@example.com");
+  await call("PUT", bare, "/api/account", { handle: "bare", name: "A Bare Account" });
   for (const cookie of [owner, other])
     expect(
       (
@@ -150,6 +154,35 @@ describe("domain-model §3.4: annotations", () => {
   it("refuses empty text, and needs a compilation of the user's own", async () => {
     expect((await annotate(owner, "   ")).statusCode).toBe(400);
     expect((await annotate(owner, "Text", { compilation: "missing" })).statusCode).toBe(404);
+  });
+
+  it("belongs to no compilation: someone with none annotates and links words of a translation", async () => {
+    const cookie = bare;
+    const pinned = { ...anchor, compilation: "" };
+    const note = await call("POST", cookie, "/api/annotations", {
+      source: "Joel.3.2",
+      body: "No compilation.",
+      quote: "words",
+      anchor: pinned,
+    });
+    expect(note.statusCode).toBe(201);
+    expect(note.json().anchor).toMatchObject({ in: "kjv", compilation: "" });
+    const link = await call("POST", cookie, "/api/links", {
+      source: "Joel.3.2",
+      target: { reference: "Joel.3.1", translation: "kjv" },
+      quote: "words",
+      anchor: pinned,
+    });
+    expect(link.statusCode).toBe(201);
+    // A typed reference needs a numbering, which only a compilation gives.
+    const typed = await call("POST", cookie, "/api/links", {
+      source: "Joel.3.2",
+      target: "Joel 3:1",
+    });
+    expect(typed.statusCode).toBe(400);
+    expect(typed.json()).toMatchObject({ code: "compilation-needed" });
+    const words = await call("GET", cookie, "/api/annotations/wording?ref=Joel.3.1&in=kjv");
+    expect(words.statusCode).toBe(200);
   });
 
   it("keeps one user's annotations from another", async () => {

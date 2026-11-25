@@ -550,7 +550,6 @@ export function AnnotationsBoard({
           collection={adding}
           collections={collections}
           wordings={wordings}
-          compilations={compilations.map((c) => c.slug)}
           onClose={() => setAdding(null)}
           onSaved={async (kind, into) => {
             setAdding(null);

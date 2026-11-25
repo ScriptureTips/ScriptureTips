@@ -44,15 +44,16 @@ export class LinksService {
   ) {}
 
   /**
-   * Links `source` (canonical OSIS, the words' verses) to `target`, typed as a reference in the
-   * numbering of the compilation the reader was in (domain-model §2.2: the canonical passage is
-   * stored, and what was entered with its scheme), with a note if one is given, in the
+   * Links `source` (canonical OSIS, the words' verses) to `target`: picked from a translation, or
+   * typed as a reference in the numbering of the compilation the reader was in (domain-model §2.2:
+   * the canonical passage is stored, and what was entered with its scheme). A link belongs to no
+   * compilation, with a note if one is given, in the
    * collections given (none: the default collection).
    */
   async create(
     owner: User,
     input: {
-      slug: string;
+      slug?: string | undefined;
       source: string;
       target: LinkTarget;
       quote?: string | undefined;
@@ -62,7 +63,7 @@ export class LinksService {
     },
   ): Promise<LinkView> {
     const source = passageOf(input.source);
-    const found = await this.compilationOf(owner, input.slug);
+    const found = input.slug ? await this.compilationOf(owner, input.slug) : null;
     const collections = await ownCollections(this.db, owner, input.collections ?? []);
 
     const { target, scheme, entered } = await this.resolve(input.target, found);
@@ -136,7 +137,8 @@ export class LinksService {
     const changes: Partial<typeof scriptureLink.$inferInsert> = { updatedAt: new Date() };
     if (input.note !== undefined) changes.note = input.note?.trim() ? input.note.trim() : null;
     if (input.target !== undefined) {
-      const found = await this.compilationOf(owner, input.slug ?? row.anchor?.compilation ?? "");
+      const slug = input.slug || row.anchor?.compilation || "";
+      const found = slug ? await this.compilationOf(owner, slug) : null;
       const { target, scheme, entered } = await this.resolve(input.target, found);
       Object.assign(changes, {
         targetStart: formatOsisPassage(passageStart(target)),
@@ -169,9 +171,11 @@ export class LinksService {
   /** The target's canonical passage, the scheme it was in, and how it was entered. */
   private async resolve(
     target: LinkTarget,
-    found: { c: typeof compilation.$inferSelect; base: typeof translation.$inferSelect },
+    found: { c: typeof compilation.$inferSelect; base: typeof translation.$inferSelect } | null,
   ): Promise<{ target: Passage; scheme: SchemeId; entered: string }> {
     if (typeof target === "string") {
+      // A typed reference is read in a numbering: a compilation's. Without one, pick it instead.
+      if (!found) throw new BadRequestException({ code: "compilation-needed" });
       const counts = await this.translations.verseCounts(found.base.id);
       const scheme = found.c.scheme as SchemeId;
       const parsed = parseReference(target, { scheme, verses: counts });

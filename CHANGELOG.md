@@ -14,6 +14,7 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 - The production deployment (`infra/deploy/compose.app.yaml`) opens accounts: sign-in codes are emailed over SMTP (Amazon SES), with Valkey and Garage added to the stack.
 
 ### Fixed
+- Adding an annotation or a link on the annotations page no longer asks you to make a compilation first. They belong to no compilation: words selected in a translation need none, and the passage to link to is picked from that translation.
 - Sign-in no longer fails behind a shared cache: the bot-check puzzle, account and sign-in answers are sent as `no-store`, and the sign-in form asks for a new puzzle after a failed request.
 - The study window keeps its size and place when the browser window is made smaller and then larger again. Before, it stayed shrunk to fit the smaller window.
 - After saving a verse's wording or your own rendering, the confirmation ("Saved as a correction." and the like) stays on screen. Before, it vanished as soon as the page updated.

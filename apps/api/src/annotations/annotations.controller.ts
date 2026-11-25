@@ -18,8 +18,8 @@ import { AUTH } from "../auth/tokens.ts";
 import { DATABASE, type Database } from "../database.ts";
 import {
   AnchorSchema,
-  CompilationSlug,
   MAX_TEXT,
+  OptionalCompilation,
   Osis,
   Quote,
   TranslationId,
@@ -35,8 +35,8 @@ const AnnotationText = z.string().trim().min(1).max(MAX_TEXT);
 
 const NewAnnotation = z
   .object({
-    /** The compilation the words were selected in. */
-    compilation: CompilationSlug,
+    /** The compilation the words were selected in, if they were selected in one. */
+    compilation: OptionalCompilation,
     /** The words' verses, canonical OSIS. */
     source: Osis,
     body: AnnotationText,
@@ -51,7 +51,7 @@ const WordingQuery = z
     ref: Osis,
     /** A translation's catalog ID, or `@compilation` (with `compilation`). */
     in: z.union([z.literal("@compilation"), TranslationId]),
-    compilation: CompilationSlug,
+    compilation: OptionalCompilation,
   })
   .strict();
 

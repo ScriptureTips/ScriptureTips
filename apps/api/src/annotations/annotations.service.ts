@@ -47,13 +47,14 @@ export class AnnotationsService {
   ) {}
 
   /**
-   * The owner's text on words selected in their compilation `slug` (`source`: the words' verses,
-   * canonical OSIS), in the collections given (none: the default collection).
+   * The owner's text on selected words (`source`: the words' verses, canonical OSIS), in the
+   * collections given (none: the default collection). It belongs to no compilation: `slug` only
+   * names the one the words were selected in, if any.
    */
   async create(
     owner: User,
     input: {
-      slug: string;
+      slug?: string | undefined;
       source: string;
       body: string;
       quote?: string | undefined;
@@ -62,13 +63,15 @@ export class AnnotationsService {
     },
   ): Promise<AnnotationView> {
     const source = passageOf(input.source);
-    const [found] = await this.db
-      .select({ id: compilation.id })
-      .from(compilation)
-      .where(
-        and(eq(compilation.ownerId, owner.id), eq(compilation.slug, input.slug.toLowerCase())),
-      );
-    if (!found) throw new NotFoundException({ code: "unknown-compilation" });
+    if (input.slug) {
+      const [found] = await this.db
+        .select({ id: compilation.id })
+        .from(compilation)
+        .where(
+          and(eq(compilation.ownerId, owner.id), eq(compilation.slug, input.slug.toLowerCase())),
+        );
+      if (!found) throw new NotFoundException({ code: "unknown-compilation" });
+    }
     const collections = await ownCollections(this.db, owner, input.collections ?? []);
     const [row] = await this.db
       .insert(annotation)

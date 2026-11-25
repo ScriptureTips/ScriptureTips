@@ -21,7 +21,6 @@ export function AddModal({
   collection,
   collections,
   wordings,
-  compilations,
   onClose,
   onSaved,
 }: {
@@ -29,8 +28,6 @@ export function AddModal({
   collection: string;
   collections: readonly Collection[];
   wordings: readonly Wording[];
-  /** The user's compilations (slugs), first one first. */
-  compilations: readonly string[];
   onClose: () => void;
   /** Saved: what it is, and the collection it went in. */
   onSaved: (kind: "link" | "annotation", into: string) => Promise<void>;
@@ -48,9 +45,9 @@ export function AddModal({
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const wording = wordings.find((w) => wordingKey(w) === wordingAt);
-  // The compilation the words are read in: the wording's own, or (for a translation's words, whose
-  // marks don't depend on it) the user's first. The API needs one of theirs either way.
-  const compilation = wording?.in === "@compilation" ? wording.compilation : compilations[0];
+  // The compilation the words are read in: the wording's own, or none (a translation's words).
+  // Annotations and links belong to no compilation.
+  const compilation = wording?.in === "@compilation" ? wording.compilation : "";
   const filled = comment.trim() !== "" || link.trim() !== "";
 
   const show = async () => {
@@ -68,12 +65,12 @@ export function AddModal({
   };
 
   const save = async () => {
-    if (!wording || !compilation || !words || !filled) return;
+    if (!wording || !words || !filled) return;
     setSaving(true);
     setError(null);
     try {
       const common = {
-        compilation,
+        ...(compilation ? { compilation } : {}),
         source: anchorSource(words.anchor),
         quote: words.quote,
         anchor: words.anchor,
@@ -114,7 +111,6 @@ export function AddModal({
           void save();
         }}
       >
-        {compilations.length === 0 ? <p className="error">{t("noCompilation")}</p> : null}
         <label>
           <span>{t("collection")}</span>
           <select value={into} onChange={(e) => setInto(e.target.value)}>
@@ -166,7 +162,7 @@ export function AddModal({
             {error}
           </p>
         ) : null}
-        {passage && wording && compilation ? (
+        {passage && wording ? (
           <>
             <p>{t("pick")}</p>
             <PassageWords
@@ -199,7 +195,7 @@ export function AddModal({
         </label>
         {words && !filled ? <p className="annotation-needs">{t("needsContent")}</p> : null}
         <div className="actions">
-          <button type="submit" disabled={!words || !filled || !compilation || saving}>
+          <button type="submit" disabled={!words || !filled || saving}>
             {t("save")}
           </button>
           <button type="button" className="action-button secondary" onClick={onClose}>

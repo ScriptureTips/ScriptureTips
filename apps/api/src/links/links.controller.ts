@@ -18,7 +18,14 @@ import { AUTH } from "../auth/tokens.ts";
 import { DATABASE, type Database } from "../database.ts";
 import { ZodPipe } from "../zod-pipe.ts";
 import { LinksService, type LinkView } from "./links.service.ts";
-import { AnchorSchema, CompilationSlug, MAX_TEXT, Osis, Quote, TranslationId } from "./words.ts";
+import {
+  AnchorSchema,
+  MAX_TEXT,
+  OptionalCompilation,
+  Osis,
+  Quote,
+  TranslationId,
+} from "./words.ts";
 
 /** What a link goes to: a reference as typed, or a passage picked from search results. */
 const Target = z.union([
@@ -28,8 +35,8 @@ const Target = z.union([
 
 const NewLink = z
   .object({
-    /** The compilation whose numbering the target is typed in. */
-    compilation: CompilationSlug,
+    /** The compilation whose numbering a typed target is read in (not needed for a picked one). */
+    compilation: OptionalCompilation,
     source: Osis,
     /** A reference as typed, or a passage picked from search results (`reference` in OSIS). */
     target: Target,
@@ -49,7 +56,7 @@ const LinkChanges = z
     note: z.string().max(MAX_TEXT).nullable().optional(),
     /** Where it goes: typed in the numbering of `compilation`, or picked from search results. */
     target: Target.optional(),
-    compilation: CompilationSlug.optional(),
+    compilation: OptionalCompilation.optional(),
   })
   .strict();
 

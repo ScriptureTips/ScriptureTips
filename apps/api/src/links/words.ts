@@ -18,6 +18,9 @@ export const TranslationId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
 /** A compilation's slug (in the user's own compilations). */
 export const CompilationSlug = z.string().regex(/^[a-z0-9]{2,12}$/i);
 
+/** A compilation's slug, or none (an empty string): links and annotations don't need one. */
+export const OptionalCompilation = z.union([CompilationSlug, z.literal("")]).default("");
+
 const Point = z
   .object({
     /** The verse's canonical verses, as the page has them (`Gen.1.1`, or `Gen.1.1 Gen.1.2`). */
@@ -30,7 +33,8 @@ const Point = z
 export const AnchorSchema = z
   .object({
     in: z.string().regex(/^(@compilation|[A-Za-z0-9_-]{1,40})$/),
-    compilation: CompilationSlug,
+    /** The compilation the words were selected in; empty for a translation's own words. */
+    compilation: OptionalCompilation,
     start: Point,
     end: Point,
   })
