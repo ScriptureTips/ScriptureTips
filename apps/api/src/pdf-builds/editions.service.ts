@@ -64,6 +64,9 @@ export function checkFormat(f: FormatChanges): void {
  * Editions of a compilation (book-designer.md §4, §8): the format its PDFs are built in. A
  * compilation always has at least one: the first is made on demand, so compilations that were
  * built before editions existed keep working.
+ *
+ * Planned (domain-model §8): the format moves to each build, and an edition's content is released
+ * as versions.
  */
 @Injectable()
 export class EditionsService {

@@ -210,7 +210,7 @@ The user decides what's included; nothing in a user's private captured links is 
 
 ### 3.9 Book designer (print your own Bible)
 One of the primary features: design, print and bind a customized Holy Bible. Full design: [book-designer.md](book-designer.md).
-- An **edition** (a printed book design) is separate from the compilation it prints. Editions can be **cloned**: for example, make a standard edition, then clone it and adjust page size, margins and fonts for a large-print edition. After cloning, the two are independent. A user can have several of each, and can **swap the compilation** mid-design.
+- An **edition** (the content of a printed book) is separate from the compilation it draws on. **Planned (decided 2026-11-26):** releasing an edition freezes everything printed as a numbered version, and each version can be built many times with different settings (pocket, large print, study, A4, A5). Editions can be **cloned** to make a book with different content; the two are then independent. A user can have several of each, and can **swap the compilation** while an edition is unreleased.
 - Add a cover, maps, pictures, notes sections, the user's notes (e.g. studies), research appendices and journaling pages, anchored to **passages rather than pages**. Page numbers, the table of contents and "see Map 3" references then update automatically when anything reflows.
 - Full control of format and layout (trim size in mm, binding, columns, margins, fonts, where cross-references and annotations appear), saved as reusable templates.
 - Print-ready interior and cover PDFs (with the spine width calculated), preflight checks, and printer profiles. An impact report runs after big changes such as a compilation swap.

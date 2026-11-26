@@ -8,7 +8,9 @@ One of the primary features of ScriptureTips: a user can **design, print and bin
 
 The original `tex-bible` LEB edition is the reference case: 152 × 229 mm (6 × 9 in) perfect-bound paperback, 60 gsm paper, 1,096 pages, 43.7 mm spine, two columns with drop caps, printed by Snowfall Press.
 
-An **edition** (a book design) is separate from the compilation it prints. A user can have several compilations and several editions, and can point an edition at a different compilation at any time.
+An **edition** (the content of a printed book) is separate from the compilation it draws on. A user can have several compilations and several editions.
+
+**Planned (decided 2026-11-26):** an edition is **unreleased** while it's built and refined, and can then be pointed at a different compilation. **Releasing** it makes a numbered **edition version** that freezes everything printed. An **edition build** prints a version with its own appearance and placement settings, so one version can be printed pocket-sized, in large print, as a study copy, on A4 or on A5 (§8).
 
 ## 2. Core principle: anchor to scripture, never to pages
 
@@ -22,7 +24,9 @@ Because of this, swapping the compilation needs **no manual repair**. Everything
 
 ## 3. Book structure
 
-A design is an ordered tree of **elements**, grouped into regions:
+An edition's content is an ordered tree of **elements**, grouped into regions.
+
+**Planned (decided 2026-11-26):** the elements, and the passage each insert is anchored to, are frozen in a version; how they're laid out on the page is set per build (§3.2, §4).
 
 | Region | Typical elements |
 |---|---|
@@ -63,9 +67,13 @@ Each anchored insert has:
 - **Label:** for cross-references and the list of maps.
 - **Fallback:** what to do if the anchor doesn't exist in the current compilation (§7).
 
+**Planned (decided 2026-11-26):** the anchor, position, label and fallback are content; the **placement** is a build setting.
+
 ## 4. Design and layout settings
 
 Settings are grouped into a **design template**, so a user can reuse a look across books and share templates publicly.
+
+**Planned (decided 2026-11-26):** these are a **build's** settings (§8), not part of the content. A build keeps its own copy, with its intended use and delivery countries, and new settings make a new build.
 
 | Area | Options |
 |---|---|
@@ -85,7 +93,7 @@ Settings are grouped into a **design template**, so a user can reuse a look acro
 A **annotation collection** is a named, reusable set of annotations that can be used in **any number of publications and editions**, and also as a layer in the reading view and the plugins.
 
 - **What a collection can hold:** scripture links, annotations (passage and word-study), translator's notes from the compilation, external references and research footnotes. Links and annotations are equals (vision §3.7.2): either can print in a margin or a footer, wherever the collection's note stream puts it (§5.3).
-- **Items are referenced, not copied:** fixing a typo in an annotation updates every collection that holds it. To word an item differently for one edition (shorter in a pocket Bible, fuller in a study Bible), the user copies it on the annotations page: the copy is an item of its own, and can be pinned to words in another wording. Each build (`EditionBuild`) snapshots the content it used, so a printed edition can always be reproduced exactly.
+- **Items are referenced, not copied:** fixing a typo in an annotation updates every collection that holds it. To word an item differently for one edition (shorter in a pocket Bible, fuller in a study Bible), the user copies it on the annotations page: the copy is an item of its own, and can be pinned to words in another wording. Each build (`EditionBuild`) snapshots the content it used, so a printed edition can always be reproduced exactly. **Planned (decided 2026-11-26):** releasing an edition freezes the chosen collections' items in the version, and every build of it prints those (§8).
 - **Tags:** users label their links and annotations with their own tags (e.g. *messianic*, *youth study*, *Exodus route*), at any time, independent of any compilation. Tags are the everyday way of grouping work, and the easiest way to build collections for a particular publication, edition or audience.
 - **Two ways to fill a collection, which can be combined:**
   - **Hand-picked:** "Add to collection" from anywhere a link or annotation appears while reading or studying. Built so far: the annotations page, where each item has a checkbox for each collection, and can be moved or copied.
@@ -103,6 +111,8 @@ Because every anchor is canonical, annotation collections survive a compilation 
 
 ### 5.3 Note streams (the print apparatus)
 In an edition, each collection is assigned to a **note stream**. A stream decides how its notes are printed.
+
+**Planned (decided 2026-11-26):** which collections a stream prints is content, frozen in a version; placement, marker, numbering reset and typography are build settings. Which of the other settings change what's printed is open (§11).
 
 | Setting | Options |
 |---|---|
@@ -127,6 +137,8 @@ Several streams can be used at once, for example:
 - **Broken targets:** links to passages the compilation omits (e.g. a link into additional writings that aren't included) are listed with options: print anyway, show in the source translation, or leave out.
 
 ## 6. Print production
+
+**Planned (decided 2026-11-26):** output files, preflight checks and page-count rules belong to a build (§8).
 
 ### 6.1 Output files
 - **Interior PDF:** print-ready, fonts embedded, PDF/X where the printer supports it, with the correct trim and bleed (usually 3 mm) for full-bleed pages.
@@ -164,7 +176,7 @@ The generated attribution and license page (§3) states the result.
 
 ## 7. Swapping the compilation (and other big changes)
 
-When a user points a design at a different compilation, or makes any change that reflows the book, the designer runs an **impact report** before the next build:
+When a user points an unreleased edition at a different compilation, changes its content, or chooses new settings for a build, so that the book reflows, the designer runs an **impact report** before the next build. Versions already released don't change.
 
 | Check | Example |
 |---|---|
@@ -181,10 +193,14 @@ Anchors use canonical passages, so most inserts survive a swap automatically. Th
 ## 8. Editing experience
 
 - **Outline view:** the book as a tree of regions and elements. Drag to reorder, and click an element to edit its content and placement.
-- **Clone an edition:** e.g. create the standard edition first, then clone it and adjust the clone's page size, margins and font size for a **large-print edition**. A clone is a full, independent copy. After cloning, the two editions are **not linked**, and changes to one never affect the other.
+- **Releases** (planned, decided 2026-11-26): when the content is refined, the user **releases** the edition, which makes a numbered **edition version** freezing everything printed: scripture, translator's notes, credits, the books and chapters included, added pages, pictures, maps and annotations. It's a private freeze; publishing is separate (domain-model §1.4). The edition can be refined further and released again.
+- **Builds** (planned): a version is printed by **edition builds**, each with its own settings (§4), kept with its files. One version has many: pocket, large print, study, A4, A5. A build's settings never change; new settings make a new build.
+- **Proof PDFs** (planned): an unreleased edition can be built as a proof, marked as one.
+- **Kept** (planned): released versions survive the deletion of their compilation, and withdrawing a publication doesn't affect versions released from it, except where content is removed for legal reasons.
+- **Clone an edition:** a full, independent copy of the content, to make a book with different content (e.g. a youth edition with its own studies). After cloning, the two editions are **not linked**, and changes to one never affect the other. Another page or type size needs no clone: it's another build.
 - **Live page preview:** see the pages as they will print, with spreads, cover and spine. Fast, incremental preview matters a lot for a 1,000-page book (see §9).
 - **Proof copy:** a reminder (and checklist) to order a single proof copy before a larger print run.
-- **Versions:** every build is an immutable `EditionBuild` (inputs + output files), so a user can go back to "the edition I printed in March".
+- **History:** every build is an immutable `EditionBuild` (settings, inputs and output files), so a user can go back to "the copy I printed in March".
 - **Collaboration (later):** a group can co-design a church edition (e.g. a congregation's Bible with their own maps and study material).
 
 ## 9. Rendering engine: Typst (decided)
@@ -210,7 +226,7 @@ Whichever engine wins, the designer produces a **neutral book description** (JSO
 
 **Built (2026-10-29):** PDF builds of a compilation, before editions exist: the API describes the book (packages/book), keeps its `book.json` in the file store and queues it; the PDF worker (apps/pdf-worker) renders the interior and the cover, and keeps the PDFs and the Typst sources beside it, all downloadable (the project owner's wish: the working files are assets too). The format was fixed at the trial's at first.
 
-**Built (2026-11-23, roadmap Phase 1):** editions. A compilation has one or more; each holds trim size, binding, paper caliper and color, and its builds are made in it. A build can be made again from the `book.json` and Typst sources it kept, so a print is reproduced as it was. Margins, columns and type are still the defaults (Phase 3).
+**Built (2026-11-23, roadmap Phase 1):** editions. A compilation has one or more; each holds trim size, binding, paper caliper and color, and its builds are made in it. A build can be made again from the `book.json` and Typst sources it kept, so a print is reproduced as it was. Margins, columns and type are still the defaults (Phase 3). This differs from the planned model (§8): the edition holds the format, and a build reads the compilation as it is.
 
 **Built (2026-11-24, roadmap Phase 2):** print-ready output for self-printing: chapter-opening drop caps that text wraps around (custom Typst code), the inner margin widening with the page count (found by setting the interior again), bleed as an edition option (off by default), a cover without a spine for coil and saddle-stitched books, and the LEB's 〚 〛 printed as ⟦ ⟧. TrimBox/BleedBox and PDF/X aren't needed.
 
@@ -228,9 +244,11 @@ Whichever engine wins, the designer produces a **neutral book description** (JSO
 2. Which printer profiles to support first, with a recommended shortlist and reasons. **Deferred** until after the first public release, which ships with the generic profile only.
 3. Which binding layouts the exporter supports at launch. Printing and binding are done by the printer (files are download only), but the PDF must be laid out for the binding: the cover's spine width, a hardcover case wrap's extra bleed, and inner margins. Recommended: perfect-bound paperback first, hardcover from the printer shortlist.
 4. A rich-text editor for notes pages and the preface (a new dependency). Recommended: TipTap's open-source core (MIT, built on ProseMirror, React, custom elements for scripture references, Yjs support for groups), without its paid add-ons; alternative: Lexical (MIT).
+5. Which note-stream settings change what's printed (references only or full note text, link direction, limits and overflow, "not printed"), and so are frozen in an edition version rather than set per build (§5.3).
 
 **Decided:**
 - **Design templates** can be shared publicly from the start.
 - **Print files are download only:** no ordering prints from within ScriptureTips.
 - **Content license for published contributions:** CC BY 4.0 by default (anyone may reuse them with credit, including in printed editions), with a more restrictive choice per item.
-- **Naming:** printed book designs are **editions**; a published compilation is a **publication**.
+- **Naming:** a printed book's content is an **edition**; it's **released** as a numbered **edition version**, which **edition builds** print. A published compilation is a **publication**. *Releasing* freezes a version privately; *publishing* makes something public (domain-model §1.4).
+- **Content is versioned, appearance isn't** (2026-11-26, §8): a version freezes everything printed; each build has its own settings, which never change; unreleased editions can be built as proofs; intended use and delivery countries are set on the build, with the license check at each build; released versions survive their compilation, and a publication's withdrawal, except legal removals.

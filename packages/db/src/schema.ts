@@ -784,6 +784,9 @@ export const publishRequest = pgTable(
  * compilation can have a standard edition and a large-print one. It holds the format: trim size
  * in mm, binding, paper thickness (for the spine) and whether the interior is in color. Margins,
  * columns and type come with the layout settings. Deleted with its compilation.
+ *
+ * Planned (domain-model §8): an edition holds a book's content and is released as versions, which
+ * outlive the compilation; the format moves to each edition build.
  */
 export const edition = pgTable(
   "edition",
@@ -817,6 +820,9 @@ export const edition = pgTable(
  * `book.json` and the Typst sources it was compiled from, are kept in the file store under
  * `pdf-builds/{id}/` (packages/book `BUILD_FILES`), so it can be reproduced as it was; the PDF
  * worker renders it from the queue (book-designer.md §9). Deleted with its edition and compilation.
+ *
+ * Planned (domain-model §8): a build prints a released edition version (or proofs the unreleased
+ * edition) and keeps its settings, which never change.
  */
 export const pdfBuild = pgTable(
   "pdf_build",
