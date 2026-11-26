@@ -804,6 +804,8 @@ export const edition = pgTable(
     caliper: real("caliper").notNull(),
     /** A color interior (it matters once there are images), or black and white. */
     color: boolean("color").notNull().default(false),
+    /** Printed past the trim on every side, in mm; 0 for none. */
+    bleed: real("bleed").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -839,6 +841,8 @@ export const pdfBuild = pgTable(
     spine: real("spine"),
     /** The renderer and its version, as the worker reports it ("typst 0.15.1"). */
     renderer: text("renderer"),
+    /** The inner margin it was set with, in mm: the format's, widened for the page count. */
+    innerMargin: real("inner_margin"),
     error: text("error"),
     requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
     finishedAt: timestamp("finished_at", { withTimezone: true }),

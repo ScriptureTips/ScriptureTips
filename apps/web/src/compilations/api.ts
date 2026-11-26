@@ -183,6 +183,8 @@ export interface PdfBuild {
   rerunOf: string | null;
   /** The renderer and its version ("typst 0.15.1"). */
   renderer: string | null;
+  /** The inner margin it was set with, in mm: widened for the page count. */
+  innerMargin: number | null;
   /** The books or chapters it covers, as entered; null for the whole compilation. */
   scope: string | null;
   status: "queued" | "building" | "done" | "failed";
@@ -207,6 +209,8 @@ export interface Edition {
   /** Paper thickness per page, in mm. */
   caliper: number;
   color: boolean;
+  /** Printed past the trim on every side, in mm; 0 for none. */
+  bleed: number;
   /** The preset the trim size is (`152x229`, `a5` …); null for a custom size. */
   preset: string | null;
 }

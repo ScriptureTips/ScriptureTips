@@ -99,7 +99,7 @@ const stored = async (id: string) => {
 async function finish(id: string, pages = 12) {
   for (const name of ["book.pdf", "cover.pdf", "book.typ", "cover.typ"] as const)
     await builds.store.put(`${buildPrefix(id)}${name}`, `${name} of ${id}`, BUILD_FILES[name]);
-  builds.queue.finish(id, { pages, spine: 0.5, renderer: "typst 0.15.1" });
+  builds.queue.finish(id, { pages, spine: 0.5, renderer: "typst 0.15.1", innerMargin: 19 });
 }
 
 describe("PDF builds (book-designer.md §8, §9)", () => {
@@ -138,6 +138,7 @@ describe("PDF builds (book-designer.md §8, §9)", () => {
       pages: 12,
       spine: 0.5,
       renderer: "typst 0.15.1",
+      innerMargin: 19,
       edition: "Standard",
     });
     expect(done.files).toEqual(Object.keys(BUILD_FILES));

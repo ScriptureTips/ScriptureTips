@@ -39,6 +39,7 @@ const view = (r: Row): EditionView => ({
   binding: r.binding,
   caliper: r.caliper,
   color: r.color,
+  bleed: r.bleed,
   preset: TRIM_PRESETS.find((p) => p.width === r.width && p.height === r.height)?.id ?? null,
   createdAt: r.createdAt.toISOString(),
 });
@@ -55,7 +56,7 @@ export function checkFormat(f: FormatChanges): void {
     const v = f[key];
     return v !== undefined && (v < LIMITS[key].min || v > LIMITS[key].max);
   };
-  for (const key of ["width", "height", "caliper"] as const)
+  for (const key of ["width", "height", "caliper", "bleed"] as const)
     if (out(key)) throw new BadRequestException({ code: `${key}-out-of-range` });
 }
 

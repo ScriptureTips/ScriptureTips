@@ -24,7 +24,12 @@ export async function build(
   await store.put(`${prefix}cover.pdf`, out.cover, BUILD_FILES["cover.pdf"]);
   for (const [name, text] of Object.entries(out.sources))
     await store.put(`${prefix}${name}`, text, BUILD_FILES["book.typ"]);
-  return { pages: out.pages, spine: out.spine, renderer: out.renderer };
+  return {
+    pages: out.pages,
+    spine: out.spine,
+    renderer: out.renderer,
+    innerMargin: out.innerMargin,
+  };
 }
 
 /** The Typst sources kept with a build; none if it never got as far as storing them. */

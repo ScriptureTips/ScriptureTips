@@ -39,9 +39,9 @@ One neutral book description (`tools/pdf-trial/src/book.ts`: JSON, in mm, no eng
 - **LaTeX's strengths are maturity and print polish:** drop caps and microtypography out of the box, PDF/X support, decades of Bible typesetting. Its costs are speed (no practical live preview) and fragility when generated from data.
 
 **Recommendation: Typst**, provided the PDFs' typographic quality satisfies the project owner, with three follow-ups before editions ship:
-1. Drop caps that text wraps around (custom code first; a package only with approval).
-2. A post-processing step that sets TrimBox and BleedBox (and PDF/X where a printer profile asks for it).
-3. A font with the LEB's 〚 〛 marks, or a fallback font for them.
+1. Drop caps that text wraps around (custom code first; a package only with approval). **Done (2026-11-24):** custom code, no package (book-designer-roadmap.md Phase 2).
+2. A post-processing step that sets TrimBox and BleedBox (and PDF/X where a printer profile asks for it). **Dropped:** the books are printed by their owners (book-designer-roadmap.md).
+3. A font with the LEB's 〚 〛 marks, or a fallback font for them. **Done:** the marks print as ⟦ ⟧, which Gentium has.
 
 ## 4. Files to judge
 

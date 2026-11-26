@@ -28,6 +28,7 @@ const Format = {
   binding: z.enum(BINDINGS),
   caliper: z.number().min(LIMITS.caliper.min).max(LIMITS.caliper.max),
   color: z.boolean(),
+  bleed: z.number().min(LIMITS.bleed.min).max(LIMITS.bleed.max),
 };
 const Title = z.string().trim().min(1).max(80);
 const NewEdition = z.object({ title: Title, ...partial(Format) }).strict();

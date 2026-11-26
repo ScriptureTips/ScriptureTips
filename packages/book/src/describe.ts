@@ -61,7 +61,7 @@ export interface CompilationInput {
 export const DEFAULT_FORMAT: Format = {
   width: 152,
   height: 229,
-  bleed: 3,
+  bleed: 0,
   margins: { top: 16, bottom: 18, inner: 19, outer: 13 },
   gutter: 6,
   fontSize: 9.5,
@@ -100,10 +100,18 @@ const PARAGRAPHS: Readonly<Record<string, "paragraph" | "poetry1" | "poetry2">> 
   q3: "poetry2",
 };
 
+/**
+ * Characters the print fonts lack, and the look-alike glyphs they have: the LEB's 〚 〛 (U+301A, U+301B)
+ * around words that aren't in the earliest manuscripts are set as ⟦ ⟧ (U+27E6, U+27E7, the same
+ * white square brackets), which Gentium has. No new font is needed (book-designer-roadmap.md).
+ */
+const PRINTABLE = (text: string) =>
+  text.replaceAll("\u301A", "\u27E6").replaceAll("\u301B", "\u27E7");
+
 /** Text runs from inline markup; note marks become notes holding their bodies. */
 function runs(nodes: readonly Inline[], note: (position: number) => Run | null): Run[] {
   return nodes.flatMap((n): Run[] => {
-    if (typeof n === "string") return [{ t: "text", text: n }];
+    if (typeof n === "string") return [{ t: "text", text: PRINTABLE(n) }];
     if (n.type === "note") {
       const r = note(n.position);
       return r ? [r] : [];
@@ -175,7 +183,7 @@ export function chapterOf(
     };
     for (const node of v.content) {
       if (typeof node === "string") {
-        if (node.trim() !== "" || numbered) push({ t: "text", text: node });
+        if (node.trim() !== "" || numbered) push({ t: "text", text: PRINTABLE(node) });
       } else if (node.type === "block") {
         if (node.marker === "b") {
           open = undefined;

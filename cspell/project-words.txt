@@ -231,3 +231,4 @@ optout
 hmac
 blocklist
 hardcover
+pdftotext

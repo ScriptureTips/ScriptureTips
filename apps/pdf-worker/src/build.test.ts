@@ -9,6 +9,7 @@ import {
   DEFAULT_EDITION,
   describeCompilation,
   formatOf,
+  innerExtra,
   templatePath,
 } from "@scripturetips/book";
 import { memoryStore } from "@scripturetips/storage";
@@ -31,6 +32,37 @@ async function pageSize(bytes: Uint8Array): Promise<{ width: number; height: num
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+/** A PDF page's text, laid out as printed. */
+async function pageText(bytes: Uint8Array, page: number): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "pdf-text-"));
+  try {
+    await writeFile(join(dir, "x.pdf"), bytes);
+    return (
+      await run("pdftotext", [
+        "-layout",
+        "-f",
+        String(page),
+        "-l",
+        String(page),
+        join(dir, "x.pdf"),
+        "-",
+      ])
+    ).stdout;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/** Builds a description in a memory store, and gives the store, the result and the PDF. */
+async function made(id: string, book: ReturnType<typeof describeCompilation>) {
+  const store = memoryStore();
+  const prefix = buildPrefix(id);
+  await store.put(`${prefix}book.json`, JSON.stringify(book), BUILD_FILES["book.json"]);
+  const result = await build({ buildId: id }, store, { fontPath });
+  const pdf = (await store.get(`${prefix}book.pdf`))?.body ?? new Uint8Array();
+  return { store, result, pdf };
 }
 
 const describeRuth = (format?: Parameters<typeof describeCompilation>[0]["format"]) =>
@@ -173,4 +205,91 @@ describe("a PDF build (book-designer.md §8, §9)", () => {
     const fresh = new TextDecoder().decode((await store.get(`${prefix}book.typ`))?.body);
     expect(fresh).not.toBe(source);
   }, 120_000);
+
+  it("sets a chapter's number as a drop cap, with its first lines beside it (book-designer.md §4)", async () => {
+    const { pdf } = await made("drop-cap", ruth);
+    const lines = (await pageText(pdf, 3)).split("\n").filter((l) => l.trim() !== "");
+    // Gutter and the running head aside: the numeral opens the first line of text, the second line
+    // is set beside it (indented by the numeral's width), and the third runs the full width.
+    const first = lines.findIndex((l) => /^\s*1\s+In the days/.test(l));
+    expect(first).toBeGreaterThanOrEqual(0);
+    const indent = (l: string | undefined) => (l ?? "").search(/\S/);
+    const numeral = indent(lines[first]);
+    expect(indent(lines[first + 1])).toBeGreaterThan(numeral + 1);
+    expect(indent(lines[first + 2])).toBe(numeral);
+  }, 60_000);
+
+  it("prints the LEB's 〚 〛 with the white square brackets the font has", async () => {
+    const book = describeCompilation({
+      ...ruthInput,
+      books: [
+        {
+          osis: "Ruth",
+          chapters: [
+            {
+              chapter: 1,
+              verses: [
+                {
+                  chapter: 1,
+                  verse: 1,
+                  to: null,
+                  published: null,
+                  headings: [],
+                  content: ["〚So they promptly reported all the things.〛"],
+                  notes: [],
+                  source: "leb",
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    const { pdf } = await made("brackets", book);
+    const text = await pageText(pdf, 3);
+    expect(text).toContain("⟦So they");
+    expect(text).toContain("things.⟧");
+  }, 60_000);
+
+  it("prints past the trim only when the edition asks (bleed)", async () => {
+    const none = await made("bleed-none", describeRuth(formatOf(DEFAULT_EDITION)));
+    const bled = await made("bleed-3", describeRuth(formatOf({ ...DEFAULT_EDITION, bleed: 3 })));
+    const a = await pageSize(none.pdf);
+    const b = await pageSize(bled.pdf);
+    expect(a.width).toBeCloseTo(152, 0);
+    expect(a.height).toBeCloseTo(229, 0);
+    expect(b.width).toBeCloseTo(158, 0);
+    expect(b.height).toBeCloseTo(235, 0);
+  }, 120_000);
+
+  it("widens the inner margin of a thick book, and records the margin it used", async () => {
+    const chapters = Array.from({ length: 400 }, (_, i) => ({
+      chapter: i + 1,
+      verses: Array.from({ length: 22 }, (_, v) => ({
+        chapter: i + 1,
+        verse: v + 1,
+        to: null,
+        published: null,
+        headings: [],
+        content: ["In the days when the judges ruled there was a famine in the land. "],
+        notes: [],
+        source: "leb",
+      })),
+    }));
+    const thick = describeCompilation({ ...ruthInput, books: [{ osis: "Ruth", chapters }] });
+    const { result } = await made("thick", thick);
+    const base = thick.format.margins.inner;
+    expect(result.pages).toBeGreaterThan(100);
+    expect(result.innerMargin).toBeGreaterThan(base);
+    // The margin the page count asks for, within a step: the passes found it.
+    expect(result.innerMargin).toBeCloseTo(base + innerExtra(thick.format, result.pages), 0);
+
+    // A coil binding opens flat: its margin stays what it is.
+    const coil = describeCompilation({
+      ...ruthInput,
+      books: [{ osis: "Ruth", chapters }],
+      format: formatOf({ ...DEFAULT_EDITION, binding: "coil" }),
+    });
+    expect((await made("thick-coil", coil)).result.innerMargin).toBe(base);
+  }, 240_000);
 });
