@@ -237,3 +237,6 @@ wireframe
 wireframes
 btrim
 pdftohtml
+cpus
+mmin
+regclass

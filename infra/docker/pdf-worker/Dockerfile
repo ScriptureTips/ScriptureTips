@@ -1,7 +1,10 @@
 # PDF worker (apps/pdf-worker, book-designer.md §9): Node, Typst and the fonts, in a container of
-# its own, never in the API's or the web app's. In development it runs the workspace's code
-# (compose.yaml); production packaging comes with hosting, as for the other apps.
-FROM node:24.22.1-bookworm-slim
+# its own, never in the API's or the web app's. Built from the repository root. In development the
+# `dev` stage runs the workspace's code (compose.yaml); the last stage is the production image:
+#   docker build -f infra/docker/pdf-worker/Dockerfile -t scripturetips-pdf-worker .
+# Workspace packages run from their TypeScript source, at their own paths (outside node_modules,
+# where Node won't strip types), as in the API's image.
+FROM node:24.22.1-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS runtime
 
 # poppler-utils counts a PDF's pages for the cover's spine.
 ARG TYPST_VERSION=0.15.1
@@ -29,5 +32,26 @@ RUN mkdir -p /fonts \
   && rm /tmp/*.zip
 
 ENV FONT_PATH=/fonts
+
+# Development: the workspace is mounted at /workspace.
+FROM runtime AS dev
 USER node
 WORKDIR /workspace
+
+# Only the worker's runtime dependencies, linked as in the workspace.
+FROM runtime AS deps
+RUN npm install -g pnpm@12.15.0
+WORKDIR /repo
+COPY . .
+RUN pnpm install --frozen-lockfile --prod --filter "@scripturetips/pdf-worker..."
+
+FROM runtime
+ENV NODE_ENV=production
+WORKDIR /repo
+COPY --from=deps /repo/package.json /repo/pnpm-workspace.yaml ./
+COPY --from=deps /repo/node_modules ./node_modules
+COPY --from=deps /repo/packages ./packages
+COPY --from=deps /repo/apps/pdf-worker ./apps/pdf-worker
+USER node
+WORKDIR /repo/apps/pdf-worker
+CMD ["node", "src/main.ts"]

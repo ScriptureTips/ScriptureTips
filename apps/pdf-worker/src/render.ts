@@ -31,6 +31,24 @@ export type Sources = Readonly<Record<(typeof TEMPLATES)[number], string>>;
 export interface RenderSettings {
   /** Where the fonts are (`FONT_PATH`); only these are used, never the system's. */
   readonly fontPath: string;
+  /** Threads one Typst run may use (`TYPST_JOBS`); by default one per core the host has. */
+  readonly jobs?: number;
+  /**
+   * How long one Typst run may take, in ms (`TYPST_TIMEOUT_SECONDS`), before it's stopped and
+   * its job fails; also when it's killed for lack of memory. None by default.
+   */
+  readonly timeout?: number;
+}
+
+/** The arguments that set `typst compile`'s fonts and threads. */
+export function typstArgs(settings: RenderSettings): string[] {
+  return [
+    "compile",
+    "--font-path",
+    settings.fontPath,
+    "--ignore-system-fonts",
+    ...(settings.jobs ? ["--jobs", String(settings.jobs)] : []),
+  ];
 }
 
 export interface Rendered {
@@ -72,11 +90,12 @@ async function inDirectory<T>(
       await writeFile(join(dir, name), sources[name]);
     }
     const typst = (args: string[]) =>
-      run(
-        "typst",
-        ["compile", "--font-path", settings.fontPath, "--ignore-system-fonts", ...args],
-        { cwd: dir, maxBuffer: 1 << 24 },
-      );
+      run("typst", [...typstArgs(settings), ...args], {
+        cwd: dir,
+        maxBuffer: 1 << 24,
+        timeout: settings.timeout ?? 0,
+        killSignal: "SIGKILL",
+      });
     return await work(dir, typst, sources);
   } finally {
     await rm(dir, { recursive: true, force: true });
