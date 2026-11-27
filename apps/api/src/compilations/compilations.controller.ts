@@ -18,7 +18,7 @@ import type { Auth } from "../auth/auth.ts";
 import { signedInUser, type User } from "../auth/session.ts";
 import { AUTH, type FastifyReplyLike } from "../auth/tokens.ts";
 import { DATABASE, type Database } from "../database.ts";
-import { PdfBuildsService } from "../pdf-builds/pdf-builds.service.ts";
+import { CheckpointsService } from "../pdf-builds/checkpoints.service.ts";
 import { ZodPipe } from "../zod-pipe.ts";
 import { MAX_TEXT } from "./authorship.service.ts";
 import {
@@ -180,7 +180,7 @@ export class CompilationsController {
     @Inject(AUTH) private readonly auth: Auth,
     @Inject(DATABASE) private readonly db: Database,
     @Inject(CompilationsService) private readonly compilations: CompilationsService,
-    @Inject(PdfBuildsService) private readonly builds: PdfBuildsService,
+    @Inject(CheckpointsService) private readonly builds: CheckpointsService,
   ) {}
 
   @Get()
@@ -276,8 +276,8 @@ export class CompilationsController {
     @Param("slug", new ZodPipe(Slug)) slug: string,
   ): Promise<void> {
     const user = await this.user(headers);
-    // Its builds' rows go with it; their files are in the file store, so they're deleted first.
-    await this.builds.removeFiles(user, slug);
+    // Its editions' rows go with it; their PDFs are in the file store, so they're deleted first.
+    await this.builds.removeCompilationFiles(user, slug);
     await this.compilations.remove(user, slug);
   }
 

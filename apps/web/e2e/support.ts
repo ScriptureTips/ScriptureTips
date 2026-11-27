@@ -90,9 +90,18 @@ export async function openNewCompilation(page: Page) {
   await expect(page.getByRole("dialog", { name: "New compilation" })).toBeVisible();
 }
 
-/** Opens one of the compilation editor's dialogs (Publish, Build PDF) and returns it. */
+/** Opens one of the compilation editor's dialogs (Publish) and returns it. */
 export async function openEditorDialog(page: Page, button: string, title: string) {
   await page.locator(".compilation-actions").getByRole("button", { name: button }).click();
+  const dialog = page.getByRole("dialog", { name: title });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** Chooses from the compilation editor's ☰ menu and returns the dialog it opens. */
+export async function openCompilationMenu(page: Page, item: string, title: string) {
+  await page.getByRole("button", { name: "Compilation menu" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
   const dialog = page.getByRole("dialog", { name: title });
   await expect(dialog).toBeVisible();
   return dialog;
@@ -166,6 +175,20 @@ export async function headAtTop(page: Page): Promise<void> {
   await page
     .locator(".reading-head")
     .evaluate((e) => window.scrollBy(0, e.getBoundingClientRect().top));
+}
+
+/** The reading head's top row: the modes at its left, Study at its right, with room between. */
+export async function expectModesApartFromStudy(page: Page): Promise<void> {
+  const head = page.locator(".reading-head");
+  const [row, modes, study] = [
+    await head.locator(".reading-tools").boundingBox(),
+    await head.getByRole("navigation", { name: "Reading mode" }).boundingBox(),
+    await head.getByRole("button", { name: "Study", exact: true }).boundingBox(),
+  ];
+  if (!row || !modes || !study) throw new Error("The reading head's buttons aren't on screen.");
+  expect(Math.abs(modes.x - row.x)).toBeLessThan(2);
+  expect(Math.abs(study.x + study.width - (row.x + row.width))).toBeLessThan(2);
+  expect(study.x - (modes.x + modes.width)).toBeGreaterThan(16);
 }
 
 export async function openStudy(page: Page): Promise<Locator> {

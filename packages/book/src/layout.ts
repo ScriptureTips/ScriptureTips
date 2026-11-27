@@ -1,0 +1,117 @@
+/**
+ * A release's print settings (book-designer.md §4, §8): the page, paper, margins, type and font
+ * it's printed with, as a checkpoint keeps them. They're the book description's `format` and
+ * `fonts`, so a build can take them as they are. Pure.
+ */
+
+import type { Book, Format } from "./book.ts";
+import { DEFAULT_FONTS, DEFAULT_FORMAT } from "./describe.ts";
+import { innerExtra, LIMITS } from "./edition.ts";
+
+export type LayoutSettings = Pick<Book, "format" | "fonts">;
+
+/** The fonts the PDF worker has (infra/docker/pdf-worker), by what they set. */
+export const FONTS = { body: ["Gentium"], hebrew: ["Ezra SIL"] } as const;
+
+export const DEFAULT_LAYOUT: LayoutSettings = {
+  format: DEFAULT_FORMAT,
+  fonts: DEFAULT_FONTS,
+};
+
+/** What a layout's measurements may be: mm, but the type size and line spacing in points. */
+export const LAYOUT_LIMITS = {
+  ...LIMITS,
+  margin: { min: 5, max: 60 },
+  gutter: { min: 2, max: 20 },
+  fontSize: { min: 6, max: 24 },
+  leading: { min: 7, max: 36 },
+} as const;
+
+/** The least room the margins may leave, in mm: for each of the two columns, and down the page. */
+export const MIN_COLUMN_WIDTH = 22;
+export const MIN_TEXT_HEIGHT = 80;
+/** A column is also at least this many times the text size wide, or long words don't fit it. */
+export const MIN_COLUMN_EMS = 6;
+const MM_PER_POINT = 25.4 / 72;
+
+export type LayoutProblem =
+  | `${"width" | "height" | "caliper" | "bleed" | "margin" | "gutter" | "fontSize" | "leading"}-out-of-range`
+  | "unknown-font"
+  | "leading-too-tight"
+  | "text-too-narrow"
+  | "text-too-short";
+
+/** What's wrong with the settings, as an error code; null when a book can be set with them. */
+export function checkLayout({ format: f, fonts }: LayoutSettings): LayoutProblem | null {
+  const values: [keyof typeof LAYOUT_LIMITS, number][] = [
+    ["width", f.width],
+    ["height", f.height],
+    ["caliper", f.caliper],
+    ["bleed", f.bleed],
+    ...Object.values(f.margins).map((m): ["margin", number] => ["margin", m]),
+    ["gutter", f.gutter],
+    ["fontSize", f.fontSize],
+    ["leading", f.leading],
+  ];
+  for (const [key, v] of values)
+    if (!(v >= LAYOUT_LIMITS[key].min && v <= LAYOUT_LIMITS[key].max)) return `${key}-out-of-range`;
+  if (!includes(FONTS.body, fonts.body) || !includes(FONTS.hebrew, fonts.hebrew))
+    return "unknown-font";
+  if (f.leading < f.fontSize) return "leading-too-tight";
+  // A thick book's inner margin grows (`innerExtra`): leave room for the most it can.
+  const inner = f.margins.inner + innerExtra(f, Number.POSITIVE_INFINITY);
+  const column = (f.width - inner - f.margins.outer - f.gutter) / 2;
+  if (column < Math.max(MIN_COLUMN_WIDTH, MIN_COLUMN_EMS * f.fontSize * MM_PER_POINT))
+    return "text-too-narrow";
+  if (f.height - f.margins.top - f.margins.bottom < MIN_TEXT_HEIGHT) return "text-too-short";
+  return null;
+}
+
+const includes = (list: readonly string[], v: string): boolean => list.includes(v);
+
+/** A narrow character's width, as a share of the text size: fewer than most, so more fit. */
+const NARROW_CHARACTER = 0.4;
+
+/**
+ * More characters than a boost preview's two pages can hold with these settings: their text
+ * area, both columns, filled with narrow characters line after line, and half as many again. A
+ * boost preview sets at least this much of its book, so its pages are full.
+ */
+export function boostCharacters(f: Format): number {
+  const width = f.width - f.margins.inner - f.margins.outer - f.gutter;
+  const height = f.height - f.margins.top - f.margins.bottom;
+  const perLine = width / (NARROW_CHARACTER * f.fontSize * MM_PER_POINT);
+  const lines = height / (f.leading * MM_PER_POINT);
+  return Math.ceil(2 * perLine * lines * 1.5);
+}
+
+/** Settings as they were kept, with the default for any option added since. */
+export function layoutSettings(stored: {
+  format?: Partial<Format>;
+  fonts?: Partial<LayoutSettings["fonts"]>;
+}): LayoutSettings {
+  return {
+    format: {
+      ...DEFAULT_LAYOUT.format,
+      ...stored.format,
+      margins: { ...DEFAULT_LAYOUT.format.margins, ...stored.format?.margins },
+    },
+    fonts: { ...DEFAULT_LAYOUT.fonts, ...stored.fonts },
+  };
+}
+
+/**
+ * The settings as canonical JSON, the same for the same settings whatever order their keys came
+ * in: a checkpoint's identity within its release.
+ */
+export function settingsKey(settings: LayoutSettings): string {
+  const sorted = (v: unknown): unknown =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map((k) => [k, sorted((v as Record<string, unknown>)[k])]),
+        )
+      : v;
+  return JSON.stringify(sorted(layoutSettings(settings)));
+}

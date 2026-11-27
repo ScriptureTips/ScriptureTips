@@ -2,8 +2,8 @@
 # default: sign-in by one-time email code (SMTP), Valkey for rate limits and the job queue, and
 # Garage for the PDF builds' files. `ACCOUNTS=closed` in the environment file serves only the
 # reader, landing, about, contact, privacy, terms and credits pages again (the API still needs
-# the settings below to start unless it is closed). The PDF worker has no production image yet,
-# so queued PDF builds wait until it exists. Run from this folder with its environment file
+# the settings below to start unless it is closed). The PDF worker builds the PDFs from Valkey's
+# queues. Run from this folder with its environment file
 # (app.env.example):
 #   docker compose -f compose.app.yaml --env-file app.env up -d
 # The reverse proxy sends the site's traffic to the web app's port, bound to the loopback
@@ -51,6 +51,8 @@ services:
       STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY}
       STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY}
       STORAGE_BUCKET: scripturetips
+      # Full PDF builds one person may start in 24 hours.
+      PDF_DAILY_BUILDS: ${PDF_DAILY_BUILDS:-10}
     healthcheck:
       test:
         [
@@ -92,6 +94,35 @@ services:
       api:
         condition: service_healthy
     mem_limit: ${WEB_MEMORY:-512m}
+
+  # Builds the PDFs and previews (apps/pdf-worker): takes jobs from Valkey, one at a time from
+  # each of its three queues, and keeps the files in Garage. Nothing depends on it, so a broken
+  # worker never stops reading or sign-in; queued builds wait for it. Typst's threads are capped
+  # at its CPU limit (TYPST_JOBS), and a run that takes too long, or is killed for memory, fails
+  # its job, which isn't retried.
+  pdf-worker:
+    image: ${PDF_WORKER_IMAGE:?set PDF_WORKER_IMAGE to a tagged image, never latest}
+    restart: unless-stopped
+    environment:
+      VALKEY_URL: redis://valkey:6379
+      TYPST_JOBS: ${TYPST_JOBS:-${PDF_WORKER_CPUS:-2}}
+      TYPST_TIMEOUT_SECONDS: ${TYPST_TIMEOUT_SECONDS:-1800}
+      STORAGE_ENDPOINT: http://garage:3900
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY}
+      STORAGE_BUCKET: scripturetips
+    # Touched every 20 s while Valkey answers (apps/pdf-worker/src/settings.ts).
+    healthcheck:
+      test: [CMD-SHELL, "find /tmp/pdf-worker-alive -mmin -2 | grep -q ."]
+      interval: 10s
+      retries: 30
+    depends_on:
+      valkey:
+        condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
+    cpus: ${PDF_WORKER_CPUS:-2}
+    mem_limit: ${PDF_WORKER_MEMORY:-1024m}
 
   # Rate limits, bot-check replay protection and the PDF job queue. Nothing in it needs keeping.
   valkey:

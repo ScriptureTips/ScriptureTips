@@ -10,23 +10,23 @@ The original `tex-bible` LEB edition is the reference case: 152 × 229 mm (6 × 
 
 An **edition** (the content of a printed book) is separate from the compilation it draws on. A user can have several compilations and several editions.
 
-**Planned (decided 2026-11-26):** an edition is **unreleased** while it's built and refined, and can then be pointed at a different compilation. **Releasing** it makes a numbered **edition version** that freezes everything printed. An **edition build** prints a version with its own appearance and placement settings, so one version can be printed pocket-sized, in large print, as a study copy, on A4 or on A5 (§8).
+**Planned (project owner, 2026-11-27):** an edition goes on changing, and is pinned to its one compilation. A **release** is a snapshot of it. A release has its own appearance and placement settings, saved as **checkpoints** while it's a draft, so it can be tried pocket-sized, in large print, as a study copy, on A4 or on A5; publishing it from one checkpoint's PDFs makes it final. How they fit together: §8.
 
 ## 2. Core principle: anchor to scripture, never to pages
 
-Swapping the compilation, changing the font size or adding a map all move page breaks. So **nothing in a design is tied to a page number**:
+Editing the compilation, changing the font size or adding a map all move page breaks. So **nothing in a design is tied to a page number**:
 
 - **Inserts are anchored to canonical passages or to structure**, not pages. Examples: "full-page map *before* Exodus 13", "notes section *after* Malachi", "picture *at* Luke 2:7, top of the column".
 - **Cross-references between parts are labels**, not numbers. "See Map 3" is a reference to the label `map-exodus-route`, and its page number is filled in at render time. The same applies to the table of contents, the list of maps, and indexes.
 - **Generated sections** (table of contents, list of maps, attribution page, index of the user's links) are rebuilt on every render.
 
-Because of this, swapping the compilation needs **no manual repair**. Everything reflows and every page reference updates. What *can* change is reported to the user (§7).
+Because of this, a change to the text needs **no manual repair**. Everything reflows and every page reference updates. What *can* change is reported to the user (§7).
 
 ## 3. Book structure
 
 An edition's content is an ordered tree of **elements**, grouped into regions.
 
-**Planned (decided 2026-11-26):** the elements, and the passage each insert is anchored to, are frozen in a version; how they're laid out on the page is set per build (§3.2, §4).
+**Planned (decided 2026-11-26):** the elements, and the passage each insert is anchored to, are content, which a release keeps as it is (§8); how they're laid out on the page is among the release's print settings (§3.2, §4).
 
 | Region | Typical elements |
 |---|---|
@@ -67,13 +67,15 @@ Each anchored insert has:
 - **Label:** for cross-references and the list of maps.
 - **Fallback:** what to do if the anchor doesn't exist in the current compilation (§7).
 
-**Planned (decided 2026-11-26):** the anchor, position, label and fallback are content; the **placement** is a build setting.
+**Planned (decided 2026-11-26):** the anchor, position, label and fallback are content; the **placement** is a print setting, kept in checkpoints (§8).
 
 ## 4. Design and layout settings
 
 Settings are grouped into a **design template**, so a user can reuse a look across books and share templates publicly.
 
-**Planned (decided 2026-11-26):** these are a **build's** settings (§8), not part of the content. A build keeps its own copy, with its intended use and delivery countries, and new settings make a new build.
+**Planned (decided 2026-11-26, revised 2026-11-27):** these are a release's **print settings** (§8), not part of its content. Each checkpoint keeps its own copy, and they can be changed until the release is published. **License checks are deferred** (project owner, 2026-11-27): the check against a book's intended use and delivery countries, and where those are chosen, are left for later (sources.md §8, item 38). The checks the app already makes on every build aren't affected: a license problem that forbids any use or change of a text stops it, translator's notes go in only where their license lets them, and the required attributions are printed.
+
+**Built (2026-11-26):** a draft build's page (§8) offers the base options: paper size (the presets, with A4, or another size), binding, paper caliper, color, bleed, the four margins, the space between columns, the body font (Gentium only so far), text size and line spacing (packages/book `LayoutSettings`, checked by `checkLayout`: each within its limits, and room left for two columns of text, each at least 22 mm and 6 times the text size wide). A new draft starts with the default layout.
 
 | Area | Options |
 |---|---|
@@ -93,7 +95,7 @@ Settings are grouped into a **design template**, so a user can reuse a look acro
 A **annotation collection** is a named, reusable set of annotations that can be used in **any number of publications and editions**, and also as a layer in the reading view and the plugins.
 
 - **What a collection can hold:** scripture links, annotations (passage and word-study), translator's notes from the compilation, external references and research footnotes. Links and annotations are equals (vision §3.7.2): either can print in a margin or a footer, wherever the collection's note stream puts it (§5.3).
-- **Items are referenced, not copied:** fixing a typo in an annotation updates every collection that holds it. To word an item differently for one edition (shorter in a pocket Bible, fuller in a study Bible), the user copies it on the annotations page: the copy is an item of its own, and can be pinned to words in another wording. Each build (`EditionBuild`) snapshots the content it used, so a printed edition can always be reproduced exactly. **Planned (decided 2026-11-26):** releasing an edition freezes the chosen collections' items in the version, and every build of it prints those (§8).
+- **Items are referenced, not copied:** fixing a typo in an annotation updates every collection that holds it. To word an item differently for one edition (shorter in a pocket Bible, fuller in a study Bible), the user copies it on the annotations page: the copy is an item of its own, and can be pinned to words in another wording. A printed edition can always be reproduced exactly. **Planned (decided 2026-11-26):** a release keeps a copy of the chosen collections' items, and every PDF made from it prints those (§8).
 - **Tags:** users label their links and annotations with their own tags (e.g. *messianic*, *youth study*, *Exodus route*), at any time, independent of any compilation. Tags are the everyday way of grouping work, and the easiest way to build collections for a particular publication, edition or audience.
 - **Two ways to fill a collection, which can be combined:**
   - **Hand-picked:** "Add to collection" from anywhere a link or annotation appears while reading or studying. Built so far: the annotations page, where each item has a checkbox for each collection, and can be moved or copied.
@@ -107,12 +109,12 @@ A **annotation collection** is a named, reusable set of annotations that can be 
 - **Word level:** attached to a specific word. Stored as the **original-language word** (token) where possible, then located in the compilation through its alignment (domain model §2.3). If the compilation has no alignment for that word, the annotation falls back to verse level, and the impact report says so (§7).
 - **Range level:** spans several verses, with the marker at the start of the range.
 
-Because every anchor is canonical, annotation collections survive a compilation swap just as inserts do.
+Because every anchor is canonical, annotation collections survive changes to the compilation just as inserts do.
 
 ### 5.3 Note streams (the print apparatus)
 In an edition, each collection is assigned to a **note stream**. A stream decides how its notes are printed.
 
-**Planned (decided 2026-11-26):** which collections a stream prints is content, frozen in a version; placement, marker, numbering reset and typography are build settings. Which of the other settings change what's printed is open (§11).
+**Planned (decided 2026-11-26):** which collections a stream prints is content, kept in a release; placement, marker, numbering reset and typography are print settings. Which of the other settings change what's printed is open (§11).
 
 | Setting | Options |
 |---|---|
@@ -138,12 +140,12 @@ Several streams can be used at once, for example:
 
 ## 6. Print production
 
-**Planned (decided 2026-11-26):** output files, preflight checks and page-count rules belong to a build (§8).
+**Planned (decided 2026-11-26):** output files, preflight checks and page-count rules belong to a release's full PDF build (§8).
 
 ### 6.1 Output files
 - **Interior PDF:** print-ready, fonts embedded, PDF/X where the printer supports it, with the correct trim and bleed (usually 3 mm) for full-bleed pages.
-- **Cover PDF:** a single spread (back + spine + front) with bleed. **Spine width is calculated** from page count × paper caliper, and the cover template updates whenever the page count changes.
-- **Reading PDF:** an optional screen version with hyperlinks, bookmarks and no bleed.
+- **Cover PDF:** a single spread (back + spine + front) with bleed. **Spine width is calculated** from page count × paper caliper, and the cover template updates whenever the page count changes. A **cover editor** is a future feature, not yet discussed; until then a full build keeps making the cover automatically (2026-11-27).
+- **Reading PDF:** a screen version with hyperlinks, bookmarks and no bleed. A published release offers it beside the interior and the cover (2026-11-28, §8).
 - Later: EPUB and HTML exports.
 
 ### 6.2 Preflight checks (run on every build)
@@ -153,7 +155,7 @@ Several streams can be used at once, for example:
 - **Full-bleed images** actually extend into the bleed.
 - **Page count** within the printer's limits for the binding (e.g. maximum pages for perfect binding).
 - **Fonts:** all embedded and licensed for embedding.
-- **Licenses:** the license composition (domain model §7) passes, and the attribution page is complete.
+- **Licenses** (deferred, §4): the license composition (domain model §7) passes, and the attribution page is complete.
 - **Copyright of images and quotes:** every asset has a rights status.
 
 ### 6.3 Page-count rules
@@ -176,7 +178,9 @@ The generated attribution and license page (§3) states the result.
 
 ## 7. Swapping the compilation (and other big changes)
 
-When a user points an unreleased edition at a different compilation, changes its content, or chooses new settings for a build, so that the book reflows, the designer runs an **impact report** before the next build. Versions already released don't change.
+**Since 2026-11-27 an edition is pinned to its one compilation** (§8), so it can't be pointed at another. Whether swapping is dropped or comes back later is open (sources.md §8, item 38). The report below applies to the other changes.
+
+When the compilation or the edition's content is changed, or the print settings are, so that the book reflows, the designer runs an **impact report** before the next build. Releases already made don't change.
 
 | Check | Example |
 |---|---|
@@ -186,21 +190,50 @@ When a user points an unreleased edition at a different compilation, changes its
 | **Canon differences** | Additional writings added or removed, and what happens to the inserts inside them |
 | **Page placement changes** | "The 'Jerusalem' spread now falls on a right-hand page. A blank page has been added before it." |
 | **License composition** | "LEB share: 31% → 22%. This edition, marked *for sale*, now passes the LEB rule (under 25%)." Or the reverse, with a warning. |
-| **Cross-reference targets** | Links or notes pointing at passages that the new compilation omits |
+| **Cross-reference targets** | Links or notes pointing at passages that the compilation now omits |
 
-Anchors use canonical passages, so most inserts survive a swap automatically. The report covers only the exceptions, with a suggested fix for each.
+Anchors use canonical passages, so most inserts survive such changes automatically. The report covers only the exceptions, with a suggested fix for each.
 
 ## 8. Editing experience
 
+**Editions, releases and checkpoints.** The project owner's explanation (2026-11-27), word for word, so that agents, developers and users know how they fit together and why. It guides all work on them, and replaces earlier decisions where they differ. **What it says of builds was revised later the same day** (below): checkpoints replace edition builds.
+
+> An edition is constantly living. It is always pinned to the one compilation, but that compilation can still be edited. The edition can have annotations/links/translator notes added/removed. A release is a snapshot of the edition at the given moment. The edition version is incremented when a release is made from it, if it has changed since the previous version. In this way, one editionVersion can have many releases, but every release has one editionVersion. From a release, multiple builds can be created, and these always begin as drafts. The builds can be adjusted to have different page size, margins, fonts etc, and a pdf from that build is still a draft. Once a user is happy with one of the builds, they select to publish that build. This marks the release as published, and no further edits can be made to it. We will delete all other drafts. The release receives a version at that time. Draft releases have a null version. This means that the editionVersion and releaseVersion form part of the build metadata. If the user wants to later on adjust a published build, they would copy the release, so that there is a new release with the same content and the one build. The build will also become draft status so that adjustments can be made. This preserves the previous build while enabling a new build. From a user's perspective, a published release will be equivalent to a build. The release entity exists only for the managing of multiple builds while in draft mode. The same effect could be achieved with a single build and config checkpoints, but having separate builds is more explicit.
+
+**Revision (project owner, 2026-11-27): checkpoints replace edition builds.** While designing the build editor, the owner wrote "I think this also questions our plans around EditionBuilds. It seems that we have used checkpoints instead", and then, to the question whether checkpoints replace them, "I think they do! Yes update documentation. This is easier to understand." Where the explanation above speaks of builds:
+
+- A release has one **build editor**, and what was to be several draft builds is its **checkpoints**: saved print settings.
+- The release is published from one checkpoint's PDFs. Publishing deletes PDFs only: every checkpoint's settings are kept.
+- A copy of a published release keeps all its checkpoints. Copying is to be designed later.
+- The edition version and the release version belong to the release.
+
+The rest of the explanation stands. The entities are in domain-model §8. The owner's wireframes are kept in [wireframes/bible-printing](wireframes/bible-printing/README.md). **Not all of this is built:** the *Built* notes below say where the app differs. What is still open is in [sources.md](sources.md) §8, item 38.
+
 - **Outline view:** the book as a tree of regions and elements. Drag to reorder, and click an element to edit its content and placement.
-- **Releases** (planned, decided 2026-11-26): when the content is refined, the user **releases** the edition, which makes a numbered **edition version** freezing everything printed: scripture, translator's notes, credits, the books and chapters included, added pages, pictures, maps and annotations. It's a private freeze; publishing is separate (domain-model §1.4). The edition can be refined further and released again.
-- **Builds** (planned): a version is printed by **edition builds**, each with its own settings (§4), kept with its files. One version has many: pocket, large print, study, A4, A5. A build's settings never change; new settings make a new build.
-- **Proof PDFs** (planned): an unreleased edition can be built as a proof, marked as one.
-- **Kept** (planned): released versions survive the deletion of their compilation, and withdrawing a publication doesn't affect versions released from it, except where content is removed for legal reasons.
-- **Clone an edition:** a full, independent copy of the content, to make a book with different content (e.g. a youth edition with its own studies). After cloning, the two editions are **not linked**, and changes to one never affect the other. Another page or type size needs no clone: it's another build.
+- **Getting started** (planned, from the owner's wireframes): *Bible printing* needs a handle; there's no access until the user has one. A user with no editions sees a welcome with *Get started*, which goes to the compilations page if they have no compilations, and otherwise to *Choose compilation*. A user with editions sees them as cards, with a card holding a **+** as the last one, which also goes to *Choose compilation*: one way of making an edition for everyone (project owner, 2026-11-28). There, *Select* opens a modal to confirm the choice, where the user names the new edition; *Create* opens its editor. As drawn, an edition's card shows only its name (the developer's guess, sources.md §8, item 38).
+- **Edition editor** (planned, from the owner's wireframes): a left column with the edition's name, the composition figure and the menu *Reader*, *Annotations*, *Translator's Notes* and *Publications* (the Reader added 2026-11-28), and at its bottom left a cog whose menu has *Rename* and *Delete* (2026-11-28; deleting asks first, saying its releases, published ones included, and their PDFs go too, then returns to the list of editions, or the welcome if none is left). A new edition opens at *Annotations*, one with a release at *Publications*.
+  - *Reader:* the edition's text a chapter at a time, with its translator's notes as they print, the chapter's counts, and under it its links and annotations by collection. It shows only what's been chosen, as the PDF prints it; it has no chooser of its own, since the next two pages do the choosing (project owner, 2026-11-28).
+  - *Annotations* and *Translator's Notes:* the collections, or translations, as cards, each with a box that includes it in the edition. A translation whose license lets its text be printed without its notes, but not the notes, is greyed, and its box can't be ticked: the edition prints its text without the notes (project owner, 2026-11-28). Making a book without annotations is fine: with none to choose, the page says that no annotations are available (2026-11-28).
+  - **Phone and tablet layouts** come later (project owner, 2026-11-28); the wireframes are for wide screens.
+- **Releases** (planned, 2026-11-27): a release freezes everything printed: scripture, translator's notes, credits, the books and chapters included, added pages, pictures, maps and annotations. It has an **edition version**, a new one if the edition has changed since the previous version, so several releases can share one. Making a release is private, and the edition goes on changing.
+- **Releases page** (planned, 2026-11-27, from the owner's wireframes): an edition's published releases and its drafts, as cards, with a button for a new release. A draft opens its build editor, and so does a new release, at once, without asking for anything first. A draft's card also has a trash icon, which deletes the release, with its checkpoints and PDFs, after a prompt saying it can't be got back. A draft's card shows the date it was made; a published release's card shows its release version and name, and the date it was published (project owner, 2026-11-28). A published release isn't opened (viewing its settings is deferred, 2026-11-28): its card has a download icon, which opens a modal with its three PDFs (§6.1): **Cover**, **Print** (the interior) and **Read** (the reading PDF) (project owner, 2026-11-28). The edition editor's menu and breadcrumbs call this page **Publications**; the code, the URLs and these docs say releases. It isn't the publication of a compilation (§11).
+- **Build editor** (planned, 2026-11-27, from the owner's wireframes), one for each draft release, with these tools and the history of checkpoints. There's no cover editor: that's a future feature, not yet discussed.
+  - **Settings** (2026-11-28): *Page size* (width, height, common sizes); *Margins* (top, bottom, inside, outside, space between columns); *Font* (font, text size, line spacing); *Paper and binding* (binding, paper thickness, color pages, bleed). A checkpoint holds all of them.
+  - **Build results** (2026-11-28): once the full PDF is built, the editor shows its page count, spine width, the inside margin as printed and what made it.
+  - **When something goes wrong, or takes time** (decided 2026-11-28, left to the developer by the owner): a preview that fails says so, offers *Try again*, and saves no checkpoint; a full build that fails says so, and *Build PDF* stays. A new release's editor waits, saying the edition is being copied; if the release is refused (e.g. a license doesn't allow a text), the user is told why, goes back to the releases page, and no release is made. A full build carries on when the user leaves, and the editor shows it again when they return.
+  - **Preview:** one book at a time, as two facing pages, with the book's first page on the left or on the right (the inner margin makes these different layouts, and a first page on the right has a blank one before it). *Next* and *Previous* turn two pages at a time, and never run into another book. Choosing a book (Old Testament, New Testament, Additional writings) builds its preview. The page count shown is the book's.
+  - **Settings aren't applied by themselves:** after a change, *Regenerate preview*, over the pages, builds it, with the editor's settings locked meanwhile. The API serves a stored preview where one matches.
+  - **Boost mode:** previews only the book's first two pages, to come back almost at once. Off at first, then remembered for each user on that device (`localStorage`). While it's on, the page count reads "2 pages", greyed, with a tip saying it can't be counted, and the arrows are off. Turning it on or off builds the preview at once; it can't be turned while settings haven't been built. So a book has up to four preview PDFs for a checkpoint: full or boost, first page left or right.
+  - **Checkpoints:** building a preview with settings that have no checkpoint saves one (the settings and the time); choosing another book with saved settings doesn't. A release keeps at most 50, dropping the oldest, even one with a built PDF, since the release is still a draft. A checkpoint keeps its preview PDFs. Opening one shows all its settings, with *Restore* (which asks first if settings would be lost) and *Delete* (which always asks, and removes its settings and PDFs). The checkpoint in the preview is highlighted, and can't be deleted. After *Regenerate preview* or *Restore* the preview stays on the same page numbers, up to the new layout's last page.
+- **Build PDF** (planned, 2026-11-27): builds the whole book with the current checkpoint's settings. It first says that this typically takes several minutes, during which the editor is unavailable, so the user should be happy with every change; when more than two build jobs are waiting, it adds that they're done in the order received. It makes three PDFs (§6.1): the print one (the interior), the cover (made automatically, for now) and the reading one. They're stored with their checkpoint, one set for each, and *Build PDF* gives way to *Download PDF* and *Publish*. *Download PDF* opens the same modal as a published release's download icon: *Cover*, *Print* and *Read*. A user can't delete them on their own, or rebuild them, since the same settings would give the same files. ScriptureTips may delete stored PDFs, e.g. when a new feature needs them rebuilt, and *Build PDF* then returns. **Risk:** for a published release there's no way to build them again (sources.md §8, item 38).
+- **Publishing** (planned, 2026-11-27): possible once the *Print* or the *Read* PDF has been downloaded (the cover alone doesn't count). It's a loose check that the release has been reviewed before it's published (project owner, 2026-11-28). It asks first, saying that the release will be locked, with no further changes, and become a **published release**, in a **declaration form** (project owner, 2026-11-28): the user gives the publication its name, and ticks a declaration that, to the best of their ability, they have ensured it's lawful and true and doesn't infringe any copyright or other rights. *Publish* stays off until both are done. The release keeps which version of the declaration's wording was accepted, and when. Release names don't have to be unique. The declaration's wording in the wireframes is the developer's draft. The release gets its **release version** (null until then). The preview PDFs and the other checkpoints' PDFs are deleted; every checkpoint's settings are kept. It makes nothing public (domain-model §1.4). To adjust the release later, the user **copies** it, to be designed later.
+- **Built (2026-11-28):** the pages and the API above, from the owner's wireframes, replacing the earlier releases and edition builds (whose data was deleted, as nothing had been deployed): getting started, *Choose compilation*, the edition editor with its *Reader*, *Annotations*, *Translator's Notes* and *Publications*, the cog, and the build editor with its four tools, *History*, boost mode, previews by book, *Build PDF*, its results, the downloads and publishing with the declaration. Previews, boost previews and full builds have a queue each (§9). **Differs from the explanation above:** releases have no edition version yet, and can't be copied; there are no proof PDFs, use and country checks, phone layouts, cover editor, or viewing a published release's settings. *Build PDF* doesn't say when other builds are waiting, since the API doesn't count them yet. **Chosen by the developer** (not decided by the owner; sources.md §8, item 38): a published release's version is the edition's count of published releases plus one; a draft release is the only kind deleted on its own; *Choose compilation*'s section sizes count the compilation's base translation, by the user's canon (Protestant if none is chosen); a boost preview typesets the book's first chapters, enough to fill its two pages, and shows those two pages; edition names don't have to be unique; and a preview doesn't widen the inside margin for the book's page count, as a full build does, so a thick book's preview can show a narrower inside margin than its PDF.
+- **Proof PDFs** (planned 2026-11-26): an edition that hasn't been released can be built as a proof, marked as one. Whether this is still wanted, with previews and PDFs made from a draft release, is open (sources.md §8, item 38).
+- **Deletion:** releases, with their checkpoints and PDFs, go with their edition and compilation. A draft release can also be deleted by itself, from the releases page. Withdrawing a publication doesn't affect releases made from it, except where content is removed for legal reasons (planned).
+- **Clone an edition:** a full, independent copy of the content, to make a book with different content (e.g. a youth edition with its own studies). After cloning, the two editions are **not linked**, and changes to one never affect the other. Another page or type size needs no clone: it's another checkpoint, or another release.
 - **Live page preview:** see the pages as they will print, with spreads, cover and spine. Fast, incremental preview matters a lot for a 1,000-page book (see §9).
 - **Proof copy:** a reminder (and checklist) to order a single proof copy before a larger print run.
-- **History:** every build is an immutable `EditionBuild` (settings, inputs and output files), so a user can go back to "the copy I printed in March".
+- **History:** every published release is fixed (content, checkpoints' settings, and the published PDFs with their inputs) until deleted, so a user can go back to "the copy I printed in March".
 - **Collaboration (later):** a group can co-design a church edition (e.g. a congregation's Bible with their own maps and study material).
 
 ## 9. Rendering engine: Typst (decided)
@@ -222,11 +255,13 @@ Whichever engine wins, the designer produces a **neutral book description** (JSO
 
 **Decided (project owner, 2026-10-29):** whichever engine wins, production builds run in a **queue worker** (BullMQ on Valkey, vision §7) in **its own Docker container**, with the engine and fonts installed there, never in the API or web containers. The trial runs in the toolbox.
 
+**Planned (project owner, 2026-11-27):** full PDF builds need a queue and worker of their own, apart from the previews' (§8), so that a long build doesn't hold up a preview; the aim is also to keep boost previews apart from standard ones, three queues in all. They're to be designed so that outside services can take the jobs, e.g. compute on demand or a dedicated queue server. **Built (2026-11-28):** the three queues, `pdf-full`, `pdf-preview` and `pdf-boost`, taken by one worker.
+
 **Trial run (2026-10-29):** results in [pdf-engine-trial.md](pdf-engine-trial.md).
 
 **Built (2026-10-29):** PDF builds of a compilation, before editions exist: the API describes the book (packages/book), keeps its `book.json` in the file store and queues it; the PDF worker (apps/pdf-worker) renders the interior and the cover, and keeps the PDFs and the Typst sources beside it, all downloadable (the project owner's wish: the working files are assets too). The format was fixed at the trial's at first.
 
-**Built (2026-11-23, roadmap Phase 1):** editions. A compilation has one or more; each holds trim size, binding, paper caliper and color, and its builds are made in it. A build can be made again from the `book.json` and Typst sources it kept, so a print is reproduced as it was. Margins, columns and type are still the defaults (Phase 3). This differs from the planned model (§8): the edition holds the format, and a build reads the compilation as it is.
+**Built (2026-11-23, roadmap Phase 1):** editions. A compilation has any number, all added by the user (none is made automatically, since 2026-11-26; *Build PDF* left the compilation page then, and returned on an edition build's page, §8); each holds trim size, binding, paper caliper and color, and its builds are made in it. A build can be made again from the `book.json` and Typst sources it kept, so a print is reproduced as it was. Margins, columns and type are still the defaults (Phase 3). This differs from the planned model (§8): the edition holds the format, and a build reads the compilation as it is. Replaced on 2026-11-28 (§8): the format is a checkpoint's, and a build reads its release's copy.
 
 **Built (2026-11-24, roadmap Phase 2):** print-ready output for self-printing: chapter-opening drop caps that text wraps around (custom Typst code), the inner margin widening with the page count (found by setting the interior again), bleed as an edition option (off by default), a cover without a spine for coil and saddle-stitched books, and the LEB's 〚 〛 printed as ⟦ ⟧. TrimBox/BleedBox and PDF/X aren't needed.
 
@@ -244,11 +279,11 @@ Whichever engine wins, the designer produces a **neutral book description** (JSO
 2. Which printer profiles to support first, with a recommended shortlist and reasons. **Deferred** until after the first public release, which ships with the generic profile only.
 3. Which binding layouts the exporter supports at launch. Printing and binding are done by the printer (files are download only), but the PDF must be laid out for the binding: the cover's spine width, a hardcover case wrap's extra bleed, and inner margins. Recommended: perfect-bound paperback first, hardcover from the printer shortlist.
 4. A rich-text editor for notes pages and the preface (a new dependency). Recommended: TipTap's open-source core (MIT, built on ProseMirror, React, custom elements for scripture references, Yjs support for groups), without its paid add-ons; alternative: Lexical (MIT).
-5. Which note-stream settings change what's printed (references only or full note text, link direction, limits and overflow, "not printed"), and so are frozen in an edition version rather than set per build (§5.3).
+5. Which note-stream settings change what's printed (references only or full note text, link direction, limits and overflow, "not printed"), and so are kept in a release rather than being print settings (§5.3).
 
 **Decided:**
 - **Design templates** can be shared publicly from the start.
 - **Print files are download only:** no ordering prints from within ScriptureTips.
 - **Content license for published contributions:** CC BY 4.0 by default (anyone may reuse them with credit, including in printed editions), with a more restrictive choice per item.
-- **Naming:** a printed book's content is an **edition**; it's **released** as a numbered **edition version**, which **edition builds** print. A published compilation is a **publication**. *Releasing* freezes a version privately; *publishing* makes something public (domain-model §1.4).
-- **Content is versioned, appearance isn't** (2026-11-26, §8): a version freezes everything printed; each build has its own settings, which never change; unreleased editions can be built as proofs; intended use and delivery countries are set on the build, with the license check at each build; released versions survive their compilation, and a publication's withdrawal, except legal removals.
+- **Naming:** a printed book's content is an **edition**. A **release** is a snapshot of it, which has an **edition version**; its print settings are saved as **checkpoints**. A published compilation is a **publication**. In the edition editor, *Publications* is also the label of an edition's releases page; code, URLs and docs call those releases (2026-11-27, §8). *Publishing* a publication makes it public (domain-model §1.4); *publishing* a release makes it final and locks it, and makes nothing public (2026-11-27, §8). Replaced then: a release and an edition version being the same thing, and edition builds (by checkpoints).
+- **Content is versioned, appearance isn't** (2026-11-26, revised 2026-11-27, §8): a release keeps everything printed; its print settings are saved in checkpoints, and can be changed while it's a draft; the license check against intended use and delivery countries, on each full PDF build, is deferred (2026-11-27, §4); releases are deleted with their edition and compilation. Replaced on 2026-11-27: numbering releases when they're made (R1) and published builds beneath them (R1E2), and edition builds with the intended use and delivery countries set on each (where those are set waits for the license checks).

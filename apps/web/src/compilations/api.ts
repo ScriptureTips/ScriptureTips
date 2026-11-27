@@ -130,11 +130,11 @@ export interface VerseEditor {
 
 const API = process.env["API_URL"] ?? "http://api:3001/api";
 
-async function get<T>(path: string): Promise<T | null> {
+async function get<T>(path: string, root = "/compilations"): Promise<T | null> {
   const cookie = (await cookies()).toString();
   if (!cookie) return null;
   try {
-    const res = await fetch(`${API}/compilations${path}`, {
+    const res = await fetch(`${API}${root}${path}`, {
       headers: { cookie },
       cache: "no-store",
     });
@@ -171,60 +171,4 @@ export async function verseEditor(
   } catch {
     return { ok: false, code: "unavailable" };
   }
-}
-
-/** A PDF build of the compilation (apps/api `PdfBuildsController`). */
-export interface PdfBuild {
-  id: string;
-  /** The edition it was built in, and its title. */
-  editionId: string;
-  edition: string;
-  /** The build it reproduces, when it is a rerun. */
-  rerunOf: string | null;
-  /** The renderer and its version ("typst 0.15.1"). */
-  renderer: string | null;
-  /** The inner margin it was set with, in mm: widened for the page count. */
-  innerMargin: number | null;
-  /** The books or chapters it covers, as entered; null for the whole compilation. */
-  scope: string | null;
-  status: "queued" | "building" | "done" | "failed";
-  pages: number | null;
-  /** The cover's spine width, in mm. */
-  spine: number | null;
-  error: string | null;
-  requestedAt: string;
-  finishedAt: string | null;
-  /** The files that can be downloaded now. */
-  files: PdfBuildFile[];
-}
-
-/** An edition of the compilation: the format its PDFs are built in (apps/api `EditionsController`). */
-export interface Edition {
-  id: string;
-  title: string;
-  /** Trim size, in mm. */
-  width: number;
-  height: number;
-  binding: "perfect" | "case" | "coil" | "saddle";
-  /** Paper thickness per page, in mm. */
-  caliper: number;
-  color: boolean;
-  /** Printed past the trim on every side, in mm; 0 for none. */
-  bleed: number;
-  /** The preset the trim size is (`152x229`, `a5` …); null for a custom size. */
-  preset: string | null;
-}
-
-export type PdfBuildFile = "book.pdf" | "cover.pdf" | "book.json" | "book.typ" | "cover.typ";
-
-export async function myEditions(slug: string): Promise<Edition[]> {
-  return (
-    (await get<{ editions: Edition[] }>(`/${encodeURIComponent(slug)}/editions`))?.editions ?? []
-  );
-}
-
-export async function myPdfBuilds(slug: string): Promise<PdfBuild[]> {
-  return (
-    (await get<{ builds: PdfBuild[] }>(`/${encodeURIComponent(slug)}/pdf-builds`))?.builds ?? []
-  );
 }

@@ -1,0 +1,203 @@
+import { cookies } from "next/headers";
+import { cache } from "react";
+
+/**
+ * The signed-in user's editions and releases (apps/api `EditionsController`,
+ * `ReleasesController`, book-designer.md §8). Server components only; each getter is null (or
+ * empty) when it can't be had.
+ */
+
+const API = process.env["API_URL"] ?? "http://api:3001/api";
+
+async function get<T>(path: string): Promise<T | null> {
+  const cookie = (await cookies()).toString();
+  if (!cookie) return null;
+  try {
+    const res = await fetch(`${API}${path}`, { headers: { cookie }, cache: "no-store" });
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface Edition {
+  id: string;
+  title: string;
+  compilation: { slug: string; title: string };
+  /** How many releases it has. */
+  releases: number;
+  createdAt: string;
+}
+
+export interface SectionSize {
+  books: number;
+  chapters: number;
+  words: number;
+}
+
+/** A compilation an edition can be made from (apps/api `CompilationChoice`). */
+export interface CompilationChoice {
+  slug: string;
+  title: string;
+  base: { id: string; abbreviation: string; name: string };
+  sections: { ot: SectionSize | null; nt: SectionSize | null; additional: SectionSize | null };
+}
+
+/** One of the user's collections, and whether the edition prints it. */
+export interface CollectionChoice {
+  id: string;
+  title: string;
+  links: number;
+  annotations: number;
+  words: number;
+  included: boolean;
+}
+
+/** A translation with translator's notes, and what an edition does with them. */
+export interface NoteSource {
+  /** Its catalog ID. */
+  id: string;
+  abbreviation: string;
+  name: string;
+  /** The compilation takes text from it. */
+  source: boolean;
+  /** Its license lets its notes go into an edition. */
+  allowed: boolean;
+  included: boolean;
+  /** How many it has on the passage asked about. */
+  count: number | null;
+  notes: number;
+  words: number;
+}
+
+/** A link or an annotation an edition prints on a passage (apps/api `EditionNote`). */
+export interface EditionNote {
+  kind: "link" | "annotation";
+  id: string;
+  quote: string | null;
+  passage: { osis: string; label: string };
+  target: { osis: string; label: string } | null;
+  /** An annotation's text, or a link's note. */
+  text: string | null;
+  collections: string[];
+  /** Which end is in the passage asked about. */
+  end: "source" | "target";
+}
+
+/** An edition build's print settings (packages/book `LayoutSettings`). */
+export interface LayoutSettings {
+  format: {
+    width: number;
+    height: number;
+    bleed: number;
+    margins: { top: number; bottom: number; inner: number; outer: number };
+    gutter: number;
+    fontSize: number;
+    leading: number;
+    caliper: number;
+    binding: Binding;
+    color: boolean;
+  };
+  fonts: { body: string; hebrew: string };
+}
+
+export type Binding = "perfect" | "case" | "coil" | "saddle";
+
+/** What the build editor offers (apps/api `LayoutOptions`). */
+export interface LayoutOptions {
+  presets: readonly { id: string; width: number; height: number }[];
+  bindings: readonly Binding[];
+  fonts: { body: readonly string[]; hebrew: readonly string[] };
+  limits: Record<string, { min: number; max: number }>;
+  defaults: LayoutSettings;
+}
+
+export interface Release {
+  id: string;
+  edition: { id: string; title: string; slug: string };
+  /** Null while it's a draft. */
+  version: number | null;
+  name: string | null;
+  createdAt: string;
+  publishedAt: string | null;
+  books: { osis: string; chapters: number }[];
+  /** The settings it was published with, or a draft's latest. */
+  card: {
+    width: number;
+    height: number;
+    margins: LayoutSettings["format"]["margins"];
+    pages: number | null;
+  } | null;
+}
+
+export type BuildStatus = "none" | "queued" | "building" | "done" | "failed";
+
+export interface Checkpoint {
+  id: string;
+  settings: LayoutSettings;
+  createdAt: string;
+  status: BuildStatus;
+  pages: number | null;
+  spine: number | null;
+  renderer: string | null;
+  innerMargin: number | null;
+  error: string | null;
+  downloaded: boolean;
+}
+
+export interface ReleaseState {
+  release: Release;
+  checkpoints: Checkpoint[];
+  /** The declaration wording's current version. */
+  declaration: number;
+}
+
+export const myEditions = async (): Promise<Edition[] | null> =>
+  (await get<{ editions: Edition[] }>("/editions"))?.editions ?? null;
+
+/** Fetched once per request: the layout and the page both ask for it. */
+export const myEdition = cache(
+  async (id: string): Promise<Edition | null> =>
+    (await get<{ edition: Edition }>(`/editions/${encodeURIComponent(id)}`))?.edition ?? null,
+);
+
+export const compilationChoices = async (): Promise<CompilationChoice[] | null> =>
+  (await get<{ compilations: CompilationChoice[] }>("/editions/compilations"))?.compilations ??
+  null;
+
+export const editionCollections = cache(
+  async (id: string): Promise<CollectionChoice[] | null> =>
+    (
+      await get<{ collections: CollectionChoice[] }>(
+        `/editions/${encodeURIComponent(id)}/collections`,
+      )
+    )?.collections ?? null,
+);
+
+export const editionNoteSources = cache(
+  async (id: string): Promise<NoteSource[] | null> =>
+    (
+      await get<{ translations: NoteSource[] }>(
+        `/editions/${encodeURIComponent(id)}/translator-notes`,
+      )
+    )?.translations ?? null,
+);
+
+/** What the edition's collections hold on a canonical passage. */
+export async function editionNotes(id: string, ref: string): Promise<EditionNote[] | null> {
+  const query = new URLSearchParams({ ref });
+  return (
+    (await get<{ notes: EditionNote[] }>(`/editions/${encodeURIComponent(id)}/notes?${query}`))
+      ?.notes ?? null
+  );
+}
+
+export const editionReleases = async (id: string): Promise<Release[] | null> =>
+  (await get<{ releases: Release[] }>(`/editions/${encodeURIComponent(id)}/releases`))?.releases ??
+  null;
+
+export const releaseState = (id: string): Promise<ReleaseState | null> =>
+  get<ReleaseState>(`/releases/${encodeURIComponent(id)}`);
+
+export const layoutOptions = (): Promise<LayoutOptions | null> =>
+  get<LayoutOptions>("/layout-options");

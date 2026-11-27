@@ -8,6 +8,9 @@ export {
   inArray,
   isNotNull,
   isNull,
+  lt,
+  ne,
+  notInArray,
   type SQL,
   sql,
 } from "drizzle-orm";

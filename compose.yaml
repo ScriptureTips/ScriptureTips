@@ -130,7 +130,11 @@ services:
   # Builds PDFs (apps/pdf-worker, book-designer.md §9): Typst and the fonts in an image of its
   # own, taking jobs from Valkey. Runs the workspace's code, restarted on every change.
   pdf-worker:
-    build: infra/docker/pdf-worker
+    # The Dockerfile's `dev` stage: Typst and the fonts; its last stage is the production image.
+    build:
+      context: .
+      dockerfile: infra/docker/pdf-worker/Dockerfile
+      target: dev
     image: scripturetips-pdf-worker:dev
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     working_dir: /workspace

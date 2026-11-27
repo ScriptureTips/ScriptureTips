@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<title>Edition editor: translator's notes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#222222}a:hover{color:#000000}
+</style>
+</helmet>
+<div style="position: relative; min-height: 800px; display: flex; flex-direction: column; background: #ffffff; color: #222222; font-family: system-ui, sans-serif; font-size: 16px; line-height: 1.4">
+  <header style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: #e6e6e6">
+    <div style="font-weight: 700">ScriptureTips</div>
+    <div>@handle</div>
+  </header>
+  <div style="flex: 1 1 auto; display: flex; align-items: stretch">
+    <aside style="flex: none; width: 280px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; padding: 24px 16px; border-right: 1px solid #8a8a8a">
+      <h1 style="margin: 0; font-size: 22px">Edition name</h1>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div role="img" aria-label="Composition figure" style="display: flex; gap: 2px; height: 20px">
+          <div style="flex: 6 1 0; background: #444444"></div>
+          <div style="flex: 3 1 0; background: #8a8a8a"></div>
+          <div style="flex: 1 1 0; background: #c4c4c4"></div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px">
+          <div style="display: flex; align-items: center; gap: 6px"><div style="width: 12px; height: 12px; background: #444444"></div>KEY1 xx%</div>
+          <div style="display: flex; align-items: center; gap: 6px"><div style="width: 12px; height: 12px; background: #8a8a8a"></div>KEY2 xx%</div>
+          <div style="display: flex; align-items: center; gap: 6px"><div style="width: 12px; height: 12px; background: #c4c4c4"></div>KEY3 xx%</div>
+        </div>
+      </div>
+      <nav aria-label="Edition menu" style="display: flex; flex-direction: column; gap: 4px">
+        <a href="Reader.dc.html" style="display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 6px 12px; color: #222222; text-decoration: none">
+          <span>Reader</span>
+        </a>
+        <a href="Annotations.dc.html" style="display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 6px 12px; color: #222222; text-decoration: none">
+          <span>Annotations</span>
+          <span style="font-size: 13px">xxx notes, xxx words</span>
+        </a>
+        <a href="Notes.dc.html" aria-current="page" style="display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 6px 12px; background: #222222; color: #ffffff; text-decoration: none">
+          <span>Translator's Notes</span>
+          <span style="font-size: 13px">xxx notes, xxx words</span>
+        </a>
+        <a href="Publications.dc.html" style="display: flex; flex-direction: column; justify-content: center; min-height: 44px; padding: 6px 12px; color: #222222; text-decoration: none">
+          <span>Publications</span>
+        </a>
+      </nav>
+      <div style="position: relative; margin-top: auto; align-self: flex-start">
+        <sc-if value="{{ cogOpen }}" hint-placeholder-val="{{ false }}">
+          <div role="menu" aria-label="Edition settings" style="position: absolute; bottom: 100%; left: 0; z-index: 2; width: 200px; margin-bottom: 4px; display: flex; flex-direction: column; background: #ffffff; border: 1px solid #222222">
+            <button type="button" role="menuitem" onClick="{{ askRename }}" style="min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: #222222; font: inherit; text-align: left">Rename</button>
+            <button type="button" role="menuitem" onClick="{{ askDeleteEdition }}" style="min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: #a4161a; font: inherit; text-align: left">Delete</button>
+          </div>
+        </sc-if>
+        <button type="button" onClick="{{ toggleCog }}" aria-haspopup="menu" aria-expanded="{{ cogOpen }}" aria-label="Edition settings" title="Edition settings" style="width: 48px; height: 48px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #222222; background: #ffffff; color: #222222"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"></circle><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14.1 3h-4.2l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2l.4 2.6h4.2l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"></path></svg></button>
+      </div>
+    </aside>
+    <main style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 24px; padding: 24px">
+      <nav aria-label="Breadcrumbs" style="font-size: 14px; color: #555555">Home › Bible printing › Edition name › Translator's Notes</nav>
+      <div style="display: flex; flex-wrap: wrap; align-items: stretch; gap: 24px">
+        <article style="width: 450px; max-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; border: 1px solid #8a8a8a">
+          <h2 style="margin: 0; padding: 12px 16px; font-size: 18px; border-bottom: 1px solid #8a8a8a">Translation name</h2>
+          <div style="flex: 1 1 auto; padding: 16px">xxx notes, xxx words</div>
+          <div style="display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid #8a8a8a">
+            <input type="checkbox" defaultChecked="{{ true }}" aria-label="Include in this edition" style="width: 24px; height: 24px; margin: 0">
+          </div>
+        </article>
+        <article style="width: 450px; max-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; border: 1px solid #8a8a8a">
+          <h2 style="margin: 0; padding: 12px 16px; font-size: 18px; border-bottom: 1px solid #8a8a8a">Translation name</h2>
+          <div style="flex: 1 1 auto; padding: 16px">xxx notes, xxx words</div>
+          <div style="display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid #8a8a8a">
+            <input type="checkbox" aria-label="Include in this edition" style="width: 24px; height: 24px; margin: 0">
+          </div>
+        </article>
+        <article aria-disabled="true" style="width: 450px; max-width: 100%; box-sizing: border-box; display: flex; flex-direction: column; border: 1px solid #8a8a8a; background: #ececec; color: #6e6e6e">
+          <h2 style="margin: 0; padding: 12px 16px; font-size: 18px; border-bottom: 1px solid #8a8a8a">Translation name</h2>
+          <div style="flex: 1 1 auto; padding: 16px">xxx notes, xxx words</div>
+          <div style="display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid #8a8a8a">
+            <input type="checkbox" disabled="{{ true }}" aria-label="Include in this edition" style="width: 24px; height: 24px; margin: 0">
+          </div>
+        </article>
+      </div>
+    </main>
+  </div>
+  <sc-if value="{{ renaming }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 8; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4)">
+      <div role="dialog" aria-modal="true" aria-label="Rename edition" style="width: 480px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; background: #ffffff; border: 1px solid #222222">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px">
+          <h2 style="margin: 0; font-size: 20px">Rename edition</h2>
+          <button type="button" onClick="{{ closeEdition }}" aria-label="Close" style="width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: #222222; font: inherit; font-size: 24px">×</button>
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 4px">Name
+          <input type="text" defaultValue="Edition name" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+        </label>
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px">
+          <button type="button" onClick="{{ closeEdition }}" style="min-height: 44px; padding: 0 20px; border: 1px solid #555555; background: #ffffff; color: #222222; font: inherit">Cancel</button>
+          <button type="button" onClick="{{ closeEdition }}" style="min-height: 44px; padding: 0 20px; border: 1px solid #222222; background: #222222; color: #ffffff; font: inherit">Save</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ deletingEdition }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4)">
+      <div role="alertdialog" aria-modal="true" aria-label="Delete this edition?" style="width: 420px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; background: #ffffff; border: 1px solid #222222">
+        <h2 style="margin: 0; font-size: 20px">Delete this edition?</h2>
+        <p style="margin: 0">All its releases, published ones included, and their PDFs will be deleted too. This can't be undone.</p>
+        <div style="display: flex; justify-content: flex-end; gap: 8px">
+          <button type="button" onClick="{{ closeEdition }}" style="min-height: 44px; padding: 0 20px; border: 1px solid #555555; background: #ffffff; color: #222222; font: inherit">Cancel</button>
+          <a href="Editions.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 1px solid #222222; background: #222222; color: #ffffff; text-decoration: none">Delete</a>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  state = {};
+
+  renderVals() {
+    const cogOpen = this.state.cog ?? this.props.start === 'menu';
+    const editionAsk = this.state.editionAsk !== undefined ? this.state.editionAsk : this.props.start === 'rename' ? 'rename' : this.props.start === 'deleteEdition' ? 'delete' : null;
+    return {
+      cogOpen,
+      toggleCog: () => this.setState({ cog: !cogOpen }),
+      askRename: () => this.setState({ cog: false, editionAsk: 'rename' }),
+      askDeleteEdition: () => this.setState({ cog: false, editionAsk: 'delete' }),
+      renaming: editionAsk === 'rename',
+      deletingEdition: editionAsk === 'delete',
+      closeEdition: () => this.setState({ editionAsk: null }),
+    };
+  }
+}
+</script>
+</body>
+</html>

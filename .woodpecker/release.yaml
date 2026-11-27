@@ -46,3 +46,11 @@ steps:
       <<: *build-settings
       repo: git.antzcode.com/adonai-reigns/scripturetips-site
       dockerfile: infra/docker/site/Dockerfile
+
+  # Its Dockerfile's last stage; the `dev` stage before it is the development stack's.
+  - name: pdf-worker
+    <<: *build
+    settings:
+      <<: *build-settings
+      repo: git.antzcode.com/adonai-reigns/scripturetips-pdf-worker
+      dockerfile: infra/docker/pdf-worker/Dockerfile

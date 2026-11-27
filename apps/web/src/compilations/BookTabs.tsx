@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
 import { useLongPress } from "./longPress.ts";
 import { SourceDialog } from "./SourceDialog.tsx";
 import { type BookSourceChoice, SourceMenu, type SourceMenuSpec } from "./SourceMenu.tsx";
@@ -28,8 +28,8 @@ export interface BookTab {
 }
 
 /**
- * The compilation's books by section (Old Testament, New Testament, other writings) as tabs: one
- * section's books show at a time. Arrow keys move between tabs, as the ARIA tabs pattern has it;
+ * The compilation's books by section (Old Testament, New Testament, Additional writings) as tabs:
+ * one section's books show at a time. Arrow keys move between tabs, as the ARIA tabs pattern has it;
  * Tab moves through the books, each followed by its menu. A book's link opens it in the
  * reading area. Each tab is followed by its section's menu, to give the whole section a new
  * translation. On a phone, which can't hover to show the menus' ⋮, a long press on a tab or a
@@ -42,6 +42,7 @@ export function BookTabs({
   sources,
   menus = true,
   idPrefix = "book",
+  end,
 }: {
   slug: string;
   tabs: BookTab[];
@@ -51,6 +52,8 @@ export function BookTabs({
   menus?: boolean;
   /** Starts the tabs' and panel's IDs, unique when the tabs show twice on a page. */
   idPrefix?: string;
+  /** Shown at the right end of the tab row (the editor's ☰), even with no books to tab through. */
+  end?: ReactNode;
 }) {
   const t = useTranslations("bookTabs");
   // Opens on the section of the book being read.
@@ -82,7 +85,13 @@ export function BookTabs({
     refs.current[next]?.focus();
   };
 
-  if (!selected) return null;
+  const atEnd = end ? <div className="book-tabs-end">{end}</div> : null;
+  if (!selected)
+    return atEnd ? (
+      <div className="book-tabs">
+        <div className="book-tabs-bar">{atEnd}</div>
+      </div>
+    ) : null;
   // A section's one source, if every book in it comes from the same translation.
   const sectionSource = (tab: BookTab) => {
     const all = new Set(tab.books.map((b) => b.source));
@@ -146,6 +155,7 @@ export function BookTabs({
             />
           </div>
         ))}
+        {atEnd}
       </div>
       <ul
         role="tabpanel"

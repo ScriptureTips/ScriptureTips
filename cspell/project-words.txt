@@ -232,3 +232,11 @@ hmac
 blocklist
 hardcover
 pdftotext
+unbuilt
+wireframe
+wireframes
+btrim
+pdftohtml
+cpus
+mmin
+regclass

@@ -130,6 +130,7 @@ test("the handle at the top right opens a menu: profile, compilations, annotatio
     "Profile",
     "Compilations",
     "Annotations",
+    "Bible printing",
     "Settings",
     "Sign out",
   ]);

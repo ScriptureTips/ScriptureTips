@@ -1,12 +1,10 @@
 /**
- * An edition's format (book-designer.md §4): trim size, binding, paper thickness and color. The
- * trim presets are the usual sizes; any size within the limits is allowed. Pure.
- *
- * Today the edition holds it; planned (domain-model §8), each edition build does.
+ * A book's page and paper (book-designer.md §4): trim size, binding, paper thickness and color,
+ * part of a release's print settings (`LayoutSettings`). The trim presets are the usual sizes;
+ * any size within the limits is allowed. Pure.
  */
 
 import type { Binding, Format } from "./book.ts";
-import { DEFAULT_FORMAT } from "./describe.ts";
 
 export const BINDINGS = ["perfect", "case", "coil", "saddle"] as const satisfies readonly Binding[];
 
@@ -16,47 +14,16 @@ export const TRIM_PRESETS = [
   { id: "140x216", width: 140, height: 216 },
   { id: "127x203", width: 127, height: 203 },
   { id: "a5", width: 148, height: 210 },
+  { id: "a4", width: 210, height: 297 },
 ] as const;
 
-/** What an edition's measurements may be, in mm (a page small enough to fold, big enough to bind). */
+/** What a book's measurements may be, in mm (a page small enough to fold, big enough to bind). */
 export const LIMITS = {
   width: { min: 80, max: 300 },
   height: { min: 120, max: 400 },
   caliper: { min: 0.02, max: 0.3 },
   bleed: { min: 0, max: 6 },
 } as const;
-
-/** The settings an edition holds. */
-export interface EditionFormat {
-  readonly width: number;
-  readonly height: number;
-  readonly binding: Binding;
-  readonly caliper: number;
-  readonly color: boolean;
-  /** Printed past the trim on every side, in mm; 0 for none (the default). */
-  readonly bleed: number;
-}
-
-/** A new edition's settings: the trial's 152 × 229 mm perfect-bound paperback. */
-export const DEFAULT_EDITION: EditionFormat = {
-  width: DEFAULT_FORMAT.width,
-  height: DEFAULT_FORMAT.height,
-  binding: DEFAULT_FORMAT.binding,
-  caliper: DEFAULT_FORMAT.caliper,
-  color: DEFAULT_FORMAT.color,
-  bleed: DEFAULT_FORMAT.bleed,
-};
-
-/** The book's format for an edition: its settings over the layout defaults. */
-export const formatOf = (e: EditionFormat): Format => ({
-  ...DEFAULT_FORMAT,
-  width: e.width,
-  height: e.height,
-  binding: e.binding,
-  caliper: e.caliper,
-  color: e.color,
-  bleed: e.bleed,
-});
 
 /** A thick book needs more inner margin to open flat: this much more for every 100 pages. */
 export const INNER_MM_PER_100_PAGES = 0.6;

@@ -14,15 +14,16 @@ Each copies its `*.env.example` to a `*.env` file that is never committed (secre
 Tagging a version builds and pushes the images; the Ansible roles pin that exact tag. The pipelines are in `.woodpecker/` and run on the owner's self-hosted Woodpecker (https://ci.antzcode.com), with Forgejo (https://git.antzcode.com) as the git host and registry.
 
 - `check.yaml`: `pnpm verify:full` (lint, boundaries, spelling, types, tests, with a PostgreSQL and a Garage as in `compose.yaml`) for pushes and pull requests to `main`, and for `v*` tags.
-- `release.yaml`: for `v*` tags, after `check` passes, builds and pushes the three images below, each tagged with the git tag (`v1.4.0`) and nothing else. Never `latest`.
+- `release.yaml`: for `v*` tags, after `check` passes, builds and pushes the four images below, each tagged with the git tag (`v1.4.0`) and nothing else. Never `latest`.
 
 | Image | Used as |
 |---|---|
 | `git.antzcode.com/adonai-reigns/scripturetips-api:{tag}` | `API_IMAGE` (`compose.data.yaml`, `compose.app.yaml`) |
 | `git.antzcode.com/adonai-reigns/scripturetips-web:{tag}` | `WEB_IMAGE` (`compose.app.yaml`) |
 | `git.antzcode.com/adonai-reigns/scripturetips-site:{tag}` | `SITE_IMAGE` (`compose.data.yaml`) |
+| `git.antzcode.com/adonai-reigns/scripturetips-pdf-worker:{tag}` | `PDF_WORKER_IMAGE` (`compose.app.yaml`) |
 
-The PDF worker has no image yet (the development stack builds it from `infra/docker/pdf-worker`), so with accounts open PDF builds queue in Valkey and wait for it.
+The PDF worker (`infra/docker/pdf-worker`, its last stage) takes the API's PDF jobs from Valkey. `PDF_WORKER_CPUS` (default 2) and `PDF_WORKER_MEMORY` (default 1024m) limit it, and Typst uses as many threads as it has CPUs (`TYPST_JOBS`); a Typst run longer than `TYPST_TIMEOUT_SECONDS` (default 1800) fails its job. `PDF_DAILY_BUILDS` (default 10) is how many full builds one person may start in 24 hours. Nothing depends on the worker: while it's down, builds and previews wait in the queue.
 
 Base images are pinned by version and digest (change both together). The workflow needs the secrets `registry_user` and `registry_token`, and the Woodpecker server must allow `woodpeckerci/plugin-docker-buildx` as a privileged plugin (`WOODPECKER_PLUGINS_PRIVILEGED`). Commit the pipeline before tagging: the tag must point at a commit that contains `.woodpecker/`.
 

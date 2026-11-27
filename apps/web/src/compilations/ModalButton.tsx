@@ -12,14 +12,11 @@ export function ModalButton({
   label,
   title,
   closeLabel,
-  danger = false,
   children,
 }: {
   label: string;
   title: string;
   closeLabel: string;
-  /** Red, for an action that can't be undone. */
-  danger?: boolean;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -29,7 +26,7 @@ export function ModalButton({
     <>
       <button
         type="button"
-        className={`action-button${danger ? " danger" : ""}`}
+        className="action-button"
         aria-haspopup="dialog"
         disabled={!hydrated}
         onClick={() => dialog.current?.showModal()}

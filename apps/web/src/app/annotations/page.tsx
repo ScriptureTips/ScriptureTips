@@ -5,6 +5,7 @@ import { currentAccount } from "../../account/api.ts";
 import { AnnotationsBoard } from "../../annotations/AnnotationsBoard.tsx";
 import { myCompilations } from "../../compilations/api.ts";
 import { translations } from "../../reader/api.ts";
+import { Breadcrumbs } from "../../ui/Breadcrumbs.tsx";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("annotations"))("title") };
@@ -22,14 +23,17 @@ export default async function Annotations() {
     translations().catch(() => []),
   ]);
   return (
-    <AnnotationsBoard
-      compilations={mine.map((c) => ({
-        slug: c.slug,
-        abbreviation: c.abbreviation,
-        title: c.title,
-        base: c.base.id,
-      }))}
-      translations={all.map((t) => ({ id: t.id, abbreviation: t.abbreviation, name: t.name }))}
-    />
+    <>
+      <Breadcrumbs trail={[{ label: (await getTranslations("annotations"))("title") }]} />
+      <AnnotationsBoard
+        compilations={mine.map((c) => ({
+          slug: c.slug,
+          abbreviation: c.abbreviation,
+          title: c.title,
+          base: c.base.id,
+        }))}
+        translations={all.map((t) => ({ id: t.id, abbreviation: t.abbreviation, name: t.name }))}
+      />
+    </>
   );
 }

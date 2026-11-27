@@ -56,6 +56,17 @@ describe("describeCompilation (book-designer.md §9: the neutral book descriptio
     expect(scripture(book, 3)).toMatchObject({ book: "Ps", name: "Psalms", headName: "Psalm" });
   });
 
+  it("describes only the books' pages for a preview (book-designer.md §8)", () => {
+    const book = describeCompilation({
+      title: "My Bible",
+      subtitle: "A compilation",
+      books: [{ osis: "Ruth", chapters: [{ chapter: 1, verses: [verse(1, 1, "In the days")] }] }],
+      attributions: [LEB],
+      parts: "scripture",
+    });
+    expect(book.body.map((e) => e.type)).toEqual(["scripture"]);
+  });
+
   it("numbers a chapter's first verse with the chapter numeral and the rest with verse numbers", () => {
     const book = describeCompilation({
       title: "T",

@@ -12,6 +12,7 @@ import {
   VerseEditForm,
 } from "../../../../compilations/forms.tsx";
 import { LocalDate } from "../../../../dates.tsx";
+import { Breadcrumbs } from "../../../../ui/Breadcrumbs.tsx";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -39,16 +40,21 @@ export default async function VerseEditorPage({ params, searchParams }: Props) {
   const t = await getTranslations("compilations");
   const te = await getTranslations("compilationErrors");
   const tp = await getTranslations("errors");
-  const back = (
-    <p>
-      <a href={`/compilations/${c.slug}`}>{t("back", { title: c.title })}</a>
-    </p>
+  const site = await getTranslations("site");
+  const crumbs = (here: string) => (
+    <Breadcrumbs
+      trail={[
+        { label: site("compilations"), href: "/compilations" },
+        { label: c.title, href: `/compilations/${c.slug}` },
+        { label: here },
+      ]}
+    />
   );
   const reference = typeof ref === "string" ? ref.trim() : "";
   if (!reference)
     return (
       <div className="compilation">
-        {back}
+        {crumbs(t("verses"))}
         <h1>{t("verses")}</h1>
         <p>{t("needVerse")}</p>
       </div>
@@ -57,7 +63,7 @@ export default async function VerseEditorPage({ params, searchParams }: Props) {
   if (!found.ok)
     return (
       <div className="compilation">
-        {back}
+        {crumbs(reference)}
         <h1>{reference}</h1>
         <p className="error" role="alert">
           {te.has(found.code)
@@ -80,7 +86,7 @@ export default async function VerseEditorPage({ params, searchParams }: Props) {
   const a = v.authorship;
   return (
     <div className="compilation verse-editor">
-      {back}
+      {crumbs(v.label)}
       <h1>{v.label}</h1>
 
       <h2>{t("verseNow", { title: c.title })}</h2>

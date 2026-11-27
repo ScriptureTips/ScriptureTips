@@ -1,6 +1,7 @@
 import { expect as baseExpect, type Page, test } from "@playwright/test";
 import {
   arriveFromOwnAddress,
+  expectModesApartFromStudy,
   openNewCompilation,
   openStudy,
   rememberStudyWindow,
@@ -358,18 +359,34 @@ test("vision §3.1: give the chapter in edit mode a new translation from its men
   ).toHaveText("Genesis KJV");
 });
 
-test("vision §3.1: read mode's ⋮ reads another translation whole, and back", async ({ page }) => {
+test("vision §3.1: read mode's link under the chapter bar reads another translation whole, and back", async ({
+  page,
+}) => {
   test.setTimeout(90_000);
   await create(page, "Reading Others", "Others");
   await page.goto("/compilations/others?book=Gen&chapter=1&mode=read");
-  // Settled, so the ⋮ answers a click.
+  // Settled, so the link answers a click.
   await page.waitForLoadState("networkidle");
   const area = reading(page);
   await expect(area).toContainText("In the beginning God created the heaven and the earth.");
 
-  // The ⋮ names the compilation while it's read.
+  await expectModesApartFromStudy(page);
+
+  // The link names the compilation while it's read.
   const toggle = page.getByRole("button", { name: /^Translation to read/ });
-  await expect(toggle).toHaveText("Others");
+  await expect(toggle).toHaveText("Reading Others (Others)");
+  // It looks like a link, under the chapter bar, inset a little from its right edge.
+  await expect(toggle).toHaveCSS("text-decoration-line", "underline");
+  await expect(toggle).toHaveCSS("border-top-style", "none");
+  // A down arrow follows the name, to show it opens a list.
+  await expect(toggle.locator("svg")).toBeVisible();
+  const [bar, link] = [
+    await page.locator(".reading-bar").boundingBox(),
+    await toggle.boundingBox(),
+  ];
+  if (!bar || !link) throw new Error("The bar and the link aren't on screen.");
+  expect(link.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+  expect(bar.x + bar.width - (link.x + link.width)).toBeCloseTo(12, 0);
   await toggle.click();
   const menu = page.getByRole("menu", { name: "Read" });
   await expect(
@@ -389,10 +406,12 @@ test("vision §3.1: read mode's ⋮ reads another translation whole, and back", 
   await expect(toggle.locator(".spinner")).toBeHidden();
   await page.unroute(/read=bsb/);
   await expect(area).toContainText("In the beginning God created the heavens and the earth.");
-  // The ⋮ names it.
+  // The link names it.
   await expect(
-    page.getByRole("button", { name: "Translation to read: reading the BSB" }),
-  ).toHaveText("BSB");
+    page.getByRole("button", {
+      name: "Translation to read: reading Berean Standard Bible (BSB)",
+    }),
+  ).toHaveText("Berean Standard Bible (BSB)");
 
   // The chapter links and the book tabs keep reading it; compare and edit don't.
   await page.getByRole("link", { name: "Next: Genesis 2" }).click();
@@ -410,8 +429,8 @@ test("vision §3.1: read mode's ⋮ reads another translation whole, and back", 
   await menu.getByRole("menuitemradio", { name: /^Others:/ }).click();
   await expect(page).toHaveURL(/chapter=2&mode=read$/);
   await expect(
-    page.getByRole("button", { name: "Translation to read: reading the Others" }),
-  ).toHaveText("Others");
+    page.getByRole("button", { name: "Translation to read: reading Reading Others (Others)" }),
+  ).toHaveText("Reading Others (Others)");
 });
 
 test("vision §3.1: in edit mode, a click on the compilation's verse changes its wording in place", async ({

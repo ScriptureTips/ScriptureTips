@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { getTranslations } from "next-intl/server";
 import { RevokeOptOut } from "../../account/RevokeOptOut.tsx";
+import { Breadcrumbs } from "../../ui/Breadcrumbs.tsx";
 
 // The address holds the token: keep it out of referrers and search results (next.config.ts sets
 // the same as headers, with no-store).
@@ -40,36 +41,46 @@ export default async function EmailOptOut({
   const { t: param } = await searchParams;
   const token = typeof param === "string" ? param : "";
   const result = await optOut(token);
+  const crumbs = <Breadcrumbs trail={[{ label: t("crumb") }]} />;
   if (result === "account") {
     return (
-      <section className="info-page">
-        <h1>{t("accountTitle")}</h1>
-        <p>{t("accountWhy")}</p>
-        <p>{t("accountClose")}</p>
-        <p className="info-action">
-          <a href="/sign-in">{t("accountSignIn")}</a>
-        </p>
-      </section>
+      <>
+        {crumbs}
+        <section className="info-page">
+          <h1>{t("accountTitle")}</h1>
+          <p>{t("accountWhy")}</p>
+          <p>{t("accountClose")}</p>
+          <p className="info-action">
+            <a href="/sign-in">{t("accountSignIn")}</a>
+          </p>
+        </section>
+      </>
     );
   }
   if (result !== "blocked") {
     return (
-      <section className="info-page">
-        <h1>{t("title")}</h1>
-        <p role="alert">{t(result === "invalid" ? "invalid" : "busy")}</p>
-      </section>
+      <>
+        {crumbs}
+        <section className="info-page">
+          <h1>{t("title")}</h1>
+          <p role="alert">{t(result === "invalid" ? "invalid" : "busy")}</p>
+        </section>
+      </>
     );
   }
   return (
-    <section className="info-page">
-      <h1>{t("title")}</h1>
-      <p>{t("what")}</p>
-      <p>{t("why")}</p>
-      <h2>{t("doneHeading")}</h2>
-      <p>{t("done")}</p>
-      <h2>{t("changedMindHeading")}</h2>
-      <p>{t("changedMind")}</p>
-      <RevokeOptOut token={token} />
-    </section>
+    <>
+      {crumbs}
+      <section className="info-page">
+        <h1>{t("title")}</h1>
+        <p>{t("what")}</p>
+        <p>{t("why")}</p>
+        <h2>{t("doneHeading")}</h2>
+        <p>{t("done")}</p>
+        <h2>{t("changedMindHeading")}</h2>
+        <p>{t("changedMind")}</p>
+        <RevokeOptOut token={token} />
+      </section>
+    </>
   );
 }

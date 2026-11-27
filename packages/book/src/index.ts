@@ -2,11 +2,20 @@ export type { Binding, Block, Book, Chapter, Element, Format, Run } from "./book
 export {
   BUILD_FILES,
   type BuildFile,
-  buildPrefix,
-  isBuildFile,
-  PDF_QUEUE,
-  type PdfJob,
-  type PdfResult,
+  checkpointPrefix,
+  type FirstPage,
+  type FullJob,
+  type FullResult,
+  fullJobId,
+  isPdfFile,
+  PDF_FILES,
+  PDF_QUEUES,
+  type PdfFile,
+  type PreviewJob,
+  type PreviewResult,
+  previewImage,
+  previewJobId,
+  previewPrefix,
 } from "./build.ts";
 export {
   type Attribution,
@@ -22,9 +31,6 @@ export {
 } from "./describe.ts";
 export {
   BINDINGS,
-  DEFAULT_EDITION,
-  type EditionFormat,
-  formatOf,
   INNER_EXTRA_MAX,
   INNER_MM_PER_100_PAGES,
   INNER_STEP,
@@ -32,4 +38,18 @@ export {
   LIMITS,
   TRIM_PRESETS,
 } from "./edition.ts";
+export {
+  boostCharacters,
+  checkLayout,
+  DEFAULT_LAYOUT,
+  FONTS,
+  LAYOUT_LIMITS,
+  type LayoutProblem,
+  type LayoutSettings,
+  layoutSettings,
+  MIN_COLUMN_EMS,
+  MIN_COLUMN_WIDTH,
+  MIN_TEXT_HEIGHT,
+  settingsKey,
+} from "./layout.ts";
 export { TEMPLATES, templatePath } from "./templates.ts";

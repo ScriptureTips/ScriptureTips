@@ -194,6 +194,7 @@ export async function Passage({
                 key={n.id}
                 id={n.id}
                 data-words-in={n.own ? "@compilation" : (n.source ?? study?.wordsIn)}
+                data-note-from={n.note.from}
               >
                 <a className="note-letter" href={`#${n.id}-mark`}>
                   {n.letter}
@@ -201,7 +202,9 @@ export async function Passage({
                 <span className="note-verse">{n.verse}</span>{" "}
                 <ShownText nodes={noteBody(n.note.body)} />
                 {/* An adapted or own note already says whose it is. */}
-                {!n.note.origin && sources?.find((s) => s.id === n.source)?.abbreviation ? (
+                {n.note.from ? (
+                  <small className="note-source"> ({n.note.from})</small>
+                ) : !n.note.origin && sources?.find((s) => s.id === n.source)?.abbreviation ? (
                   <small className="note-source">
                     {" "}
                     ({sources?.find((s) => s.id === n.source)?.abbreviation})

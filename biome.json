@@ -10,6 +10,7 @@
       "**",
       "!**/*.md",
       "!docs/license-evidence",
+      "!docs/wireframes",
       "!pnpm-lock.yaml",
       "!apps/web/public/brand",
       "!apps/extension/static/brand",

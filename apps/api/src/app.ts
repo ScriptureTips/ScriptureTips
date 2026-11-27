@@ -62,7 +62,7 @@ function moduleFor(options: AppOptions) {
  * is one person's): a shared cache such as Cloudflare's must never keep them.
  */
 const PRIVATE_ROUTES =
-  /^\/api\/(?:auth|account|email-optout|links|annotations|collections|compilations)(?:[/?]|$)/;
+  /^\/api\/(?:auth|account|email-optout|links|annotations|collections|compilations|editions|releases|layout-options)(?:[/?]|$)/;
 
 /** The API on Fastify, under `/api`. */
 export async function createApp(options: AppOptions = {}): Promise<NestFastifyApplication> {

@@ -4,6 +4,7 @@ import {
   CORRECTION_LIMIT,
   canBeBase,
   canCompile,
+  canIncludeNotes,
   canModify,
   correctionLimit,
   licenseFor,
@@ -64,5 +65,12 @@ describe("domain-model §7: license rules", () => {
     expect(restrictedNames("leb")).toEqual(["Lexham"]);
     expect(notesExcluded("net-bible")).toBe(true);
     expect(notesExcluded("leb")).toBe(false);
+  });
+
+  it("lets notes into a work only under a recorded license that doesn't exclude them", () => {
+    expect(canIncludeNotes("leb")).toBe(true);
+    expect(canIncludeNotes("public-domain")).toBe(true);
+    expect(canIncludeNotes("net-bible")).toBe(false);
+    expect(canIncludeNotes("not-recorded")).toBe(false);
   });
 });

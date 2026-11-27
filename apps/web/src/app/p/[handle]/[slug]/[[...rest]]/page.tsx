@@ -23,6 +23,7 @@ import {
 import { creditLines } from "../../../../../reader/credits.ts";
 import { Passage } from "../../../../../reader/Passage.tsx";
 import { bookSlug, referenceFor } from "../../../../../reader/paths.ts";
+import { Breadcrumbs } from "../../../../../ui/Breadcrumbs.tsx";
 
 interface Props {
   params: Promise<{ handle: string; slug: string; rest?: string[] }>;
@@ -115,6 +116,7 @@ export default async function ReadPublication(props: Props) {
     const p = loaded.publication;
     return (
       <>
+        <Breadcrumbs trail={[{ label: p.title }]} />
         <BookList
           id={`${p.handle}/${p.slug}`}
           abbreviation={p.abbreviation}
@@ -137,6 +139,12 @@ export default async function ReadPublication(props: Props) {
   if (!result.ok)
     return (
       <div className="reader">
+        <Breadcrumbs
+          trail={[
+            { label: slug, href: publicationPath(handle, slug, "", version) },
+            { label: loaded.segments.join("/") },
+          ]}
+        />
         <p className="error" role="alert">
           {t.has(result.code) ? t(result.code) : t("unavailable")}
         </p>
@@ -169,6 +177,12 @@ export default async function ReadPublication(props: Props) {
   const designationOf = designations(result.attributions);
   return (
     <div className="reader">
+      <Breadcrumbs
+        trail={[
+          { label: p.title, href: publicationPath(handle, slug, "", version) },
+          { label: result.passages.map((x) => x.label).join("; ") },
+        ]}
+      />
       <VersionNotice p={p} rest={rest} pinned={version !== undefined} />
       {result.passages.map((x, i) => (
         <Passage

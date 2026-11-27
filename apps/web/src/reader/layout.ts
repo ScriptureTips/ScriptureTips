@@ -69,14 +69,14 @@ export type SourceName = (id: string) => string | undefined;
 
 /** A note's body for its tip, ending with whose note it is: " (KJV)". */
 const noted = (
-  body: readonly Inline[],
+  note: Pick<Note, "body" | "from">,
   v: Verse,
   nameOf: SourceName,
   fallback?: string,
 ): Shown[] => {
   const source = v.source ?? fallback;
-  const name = source ? nameOf(source) : undefined;
-  return name ? [...noteBody(body), ` (${name})`] : noteBody(body);
+  const name = note.from ?? (source ? nameOf(source) : undefined);
+  return name ? [...noteBody(note.body), ` (${name})`] : noteBody(note.body);
 };
 
 /** The designation a verse's text must be followed by, and the site it links to. */
@@ -121,7 +121,7 @@ export function layOut(
         ...(v.source ? { source: v.source } : {}),
         ...(v.edit || v.rendering ? { own: true } : {}),
       });
-      return { type: "mark", letter: l, noteId: id, body: noted(note.body, v, nameOf) };
+      return { type: "mark", letter: l, noteId: id, body: noted(note, v, nameOf) };
     };
     const show = (nodes: readonly Inline[]): Shown[] =>
       nodes.flatMap((n): Shown[] => {
@@ -233,7 +233,7 @@ export function withNoteMarks(
     placed.add(note);
     const l = note.caller !== "+" && note.caller !== "-" ? note.caller : letter(count);
     const noteId = `${prefix}-n${count++}`;
-    return { type: "mark", letter: l, noteId, body: noted(note.body, verse, nameOf, source) };
+    return { type: "mark", letter: l, noteId, body: noted(note, verse, nameOf, source) };
   };
   const show = (nodes: readonly Inline[]): Shown[] =>
     nodes.flatMap((n): Shown[] => {
