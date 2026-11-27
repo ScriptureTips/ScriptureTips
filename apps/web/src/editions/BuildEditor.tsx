@@ -281,7 +281,7 @@ export function BuildEditor({
     n === null || !preview ? (
       <div className="preview-page blank" />
     ) : (
-      // biome-ignore lint/performance/noImgElement: a stored page image, not one Next can optimise
+      // biome-ignore lint/performance/noImgElement: a stored page image, not one Next can optimize
       <img
         className="preview-page"
         src={`${api}/checkpoints/${preview.checkpointId}/previews/${preview.book}/${preview.boost ? "boost" : "full"}/${preview.first}/${n}?g=${generation}`}

@@ -277,7 +277,7 @@ export class CheckpointsService {
     const [row] = await this.refresh([await this.row(release.id, id)]);
     if (!row) throw new NotFoundException({ code: "unknown-checkpoint" });
     if (pending(row.status)) throw new ConflictException({ code: "build-in-progress" });
-    if (row.status === "done" && (await this.hasPdfs(row.id)))
+    if (row.status === "done" && (await this.hasFiles(row.id)))
       throw new ConflictException({ code: "file-exists" });
     await this.mayBuild(owner);
     const settings = layoutSettings(row.settings as LayoutSettings);
@@ -356,7 +356,7 @@ export class CheckpointsService {
     if (input.declaration !== DECLARATION_VERSION)
       throw new ConflictException({ code: "declaration-outdated" });
     const [row] = await this.refresh([await this.row(release.id, input.checkpoint)]);
-    if (row?.status !== "done" || !(await this.hasPdfs(row.id)))
+    if (row?.status !== "done" || !(await this.hasFiles(row.id)))
       throw new ConflictException({ code: "file-not-ready" });
     if (!row.downloadedAt) throw new ConflictException({ code: "not-downloaded" });
     const published = await this.db.transaction(async (tx) => {
@@ -552,7 +552,7 @@ export class CheckpointsService {
   }
 
   /** A full build's three PDFs are all in the store. */
-  private async hasPdfs(id: string): Promise<boolean> {
+  private async hasFiles(id: string): Promise<boolean> {
     const prefix = checkpointPrefix(id);
     const kept = new Set(await this.settings.store.list(prefix));
     return ["print.pdf", "cover.pdf", "read.pdf"].every((f) => kept.has(`${prefix}${f}`));

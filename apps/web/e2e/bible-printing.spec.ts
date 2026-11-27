@@ -1,3 +1,4 @@
+// cspell:ignore licence spinbutton
 import { expect, type Page, test } from "@playwright/test";
 import { arriveFromOwnAddress, openNewCompilation, shot, signUp } from "./support.ts";
 

@@ -57,7 +57,7 @@ describe("book-designer.md §8, build editor: the settings form", () => {
     expect(settingsOf({ ...formOf(SETTINGS), leading: "11,5" })).toBeNull();
   });
 
-  it("prints past the edge by the bleed's millimetres when ticked", () => {
+  it("prints past the edge by the bleed's millimeters when ticked", () => {
     expect(settingsOf({ ...formOf(SETTINGS), bleed: true })?.format.bleed).toBe(BLEED_MM);
   });
 

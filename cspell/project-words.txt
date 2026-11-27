@@ -235,3 +235,5 @@ pdftotext
 unbuilt
 wireframe
 wireframes
+btrim
+pdftohtml

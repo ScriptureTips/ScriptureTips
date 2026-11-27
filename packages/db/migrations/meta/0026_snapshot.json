@@ -116,12 +116,8 @@
           "name": "annotation_owner_id_user_id_fk",
           "tableFrom": "annotation",
           "tableTo": "user",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -182,12 +178,8 @@
           "name": "annotation_collection_owner_id_user_id_fk",
           "tableFrom": "annotation_collection",
           "tableTo": "user",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -197,10 +189,7 @@
         "annotation_collection_owner_id_title_unique": {
           "name": "annotation_collection_owner_id_title_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "owner_id",
-            "title"
-          ]
+          "columns": ["owner_id", "title"]
         }
       },
       "policies": {},
@@ -281,12 +270,8 @@
           "name": "annotation_collection_item_collection_id_annotation_collection_id_fk",
           "tableFrom": "annotation_collection_item",
           "tableTo": "annotation_collection",
-          "columnsFrom": [
-            "collection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["collection_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -294,12 +279,8 @@
           "name": "annotation_collection_item_link_id_scripture_link_id_fk",
           "tableFrom": "annotation_collection_item",
           "tableTo": "scripture_link",
-          "columnsFrom": [
-            "link_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["link_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -307,12 +288,8 @@
           "name": "annotation_collection_item_annotation_id_annotation_id_fk",
           "tableFrom": "annotation_collection_item",
           "tableTo": "annotation",
-          "columnsFrom": [
-            "annotation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["annotation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -322,18 +299,12 @@
         "annotation_collection_item_collection_id_link_id_unique": {
           "name": "annotation_collection_item_collection_id_link_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "collection_id",
-            "link_id"
-          ]
+          "columns": ["collection_id", "link_id"]
         },
         "annotation_collection_item_collection_id_annotation_id_unique": {
           "name": "annotation_collection_item_collection_id_annotation_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "collection_id",
-            "annotation_id"
-          ]
+          "columns": ["collection_id", "annotation_id"]
         }
       },
       "policies": {},
@@ -453,12 +424,8 @@
           "name": "auth_account_user_id_user_id_fk",
           "tableFrom": "auth_account",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -558,12 +525,8 @@
           "name": "authorship_declaration_compilation_id_compilation_id_fk",
           "tableFrom": "authorship_declaration",
           "tableTo": "compilation",
-          "columnsFrom": [
-            "compilation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["compilation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -571,12 +534,8 @@
           "name": "authorship_declaration_author_id_user_id_fk",
           "tableFrom": "authorship_declaration",
           "tableTo": "user",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -584,12 +543,8 @@
           "name": "authorship_declaration_journal_id_authorship_journal_id_fk",
           "tableFrom": "authorship_declaration",
           "tableTo": "authorship_journal",
-          "columnsFrom": [
-            "journal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["journal_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -695,12 +650,8 @@
           "name": "authorship_journal_compilation_id_compilation_id_fk",
           "tableFrom": "authorship_journal",
           "tableTo": "compilation",
-          "columnsFrom": [
-            "compilation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["compilation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -708,12 +659,8 @@
           "name": "authorship_journal_author_id_user_id_fk",
           "tableFrom": "authorship_journal",
           "tableTo": "user",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -824,12 +771,8 @@
           "name": "checkpoint_preview_checkpoint_id_release_checkpoint_id_fk",
           "tableFrom": "checkpoint_preview",
           "tableTo": "release_checkpoint",
-          "columnsFrom": [
-            "checkpoint_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["checkpoint_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -837,12 +780,8 @@
           "name": "checkpoint_preview_requested_by_user_id_fk",
           "tableFrom": "checkpoint_preview",
           "tableTo": "user",
-          "columnsFrom": [
-            "requested_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["requested_by"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -850,12 +789,7 @@
       "compositePrimaryKeys": {
         "checkpoint_preview_checkpoint_id_book_boost_first_pk": {
           "name": "checkpoint_preview_checkpoint_id_book_boost_first_pk",
-          "columns": [
-            "checkpoint_id",
-            "book",
-            "boost",
-            "first"
-          ]
+          "columns": ["checkpoint_id", "book", "boost", "first"]
         }
       },
       "uniqueConstraints": {},
@@ -996,12 +930,8 @@
           "name": "compare_shown_user_id_user_id_fk",
           "tableFrom": "compare_shown",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1009,12 +939,8 @@
           "name": "compare_shown_compilation_id_compilation_id_fk",
           "tableFrom": "compare_shown",
           "tableTo": "compilation",
-          "columnsFrom": [
-            "compilation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["compilation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1022,12 +948,8 @@
           "name": "compare_shown_translation_id_translation_id_fk",
           "tableFrom": "compare_shown",
           "tableTo": "translation",
-          "columnsFrom": [
-            "translation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["translation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1035,11 +957,7 @@
       "compositePrimaryKeys": {
         "compare_shown_user_id_compilation_id_verse_pk": {
           "name": "compare_shown_user_id_compilation_id_verse_pk",
-          "columns": [
-            "user_id",
-            "compilation_id",
-            "verse"
-          ]
+          "columns": ["user_id", "compilation_id", "verse"]
         }
       },
       "uniqueConstraints": {},
@@ -1122,12 +1040,8 @@
           "name": "compilation_owner_id_user_id_fk",
           "tableFrom": "compilation",
           "tableTo": "user",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1135,12 +1049,8 @@
           "name": "compilation_base_translation_id_translation_id_fk",
           "tableFrom": "compilation",
           "tableTo": "translation",
-          "columnsFrom": [
-            "base_translation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["base_translation_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1150,10 +1060,7 @@
         "compilation_owner_id_slug_unique": {
           "name": "compilation_owner_id_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "owner_id",
-            "slug"
-          ]
+          "columns": ["owner_id", "slug"]
         }
       },
       "policies": {},
@@ -1235,12 +1142,8 @@
           "name": "compilation_note_compilation_verse_id_compilation_verse_id_fk",
           "tableFrom": "compilation_note",
           "tableTo": "compilation_verse",
-          "columnsFrom": [
-            "compilation_verse_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["compilation_verse_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1250,10 +1153,7 @@
         "compilation_note_compilation_verse_id_position_unique": {
           "name": "compilation_note_compilation_verse_id_position_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "compilation_verse_id",
-            "position"
-          ]
+          "columns": ["compilation_verse_id", "position"]
         }
       },
       "policies": {},
@@ -1336,12 +1236,8 @@
           "name": "compilation_rule_compilation_id_compilation_id_fk",
           "tableFrom": "compilation_rule",
           "tableTo": "compilation",
-          "columnsFrom": [
-            "compilation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["compilation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1349,12 +1245,8 @@
           "name": "compilation_rule_source_translation_id_translation_id_fk",
           "tableFrom": "compilation_rule",
           "tableTo": "translation",
-          "columnsFrom": [
-            "source_translation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["source_translation_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1469,12 +1361,8 @@
           "name": "compilation_verse_compilation_id_compilation_id_fk",
           "tableFrom": "compilation_verse",
           "tableTo": "compilation",
-          "columnsFrom": [
-            "compilation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["compilation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1482,12 +1370,8 @@
           "name": "compilation_verse_source_translation_id_translation_id_fk",
           "tableFrom": "compilation_verse",
           "tableTo": "translation",
-          "columnsFrom": [
-            "source_translation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["source_translation_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -1495,12 +1379,8 @@
           "name": "compilation_verse_source_import_id_translation_import_id_fk",
           "tableFrom": "compilation_verse",
           "tableTo": "translation_import",
-          "columnsFrom": [
-            "source_import_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["source_import_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1510,10 +1390,7 @@
         "compilation_verse_compilation_id_entered_unique": {
           "name": "compilation_verse_compilation_id_entered_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "compilation_id",
-            "entered"
-          ]
+          "columns": ["compilation_id", "entered"]
         }
       },
       "policies": {},
@@ -1634,12 +1511,8 @@
           "name": "compilation_verse_revision_compilation_id_compilation_id_fk",
           "tableFrom": "compilation_verse_revision",
           "tableTo": "compilation",
-          "columnsFrom": [
-            "compilation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["compilation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1647,12 +1520,8 @@
           "name": "compilation_verse_revision_author_id_user_id_fk",
           "tableFrom": "compilation_verse_revision",
           "tableTo": "user",
-          "columnsFrom": [
-            "author_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["author_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1660,12 +1529,8 @@
           "name": "compilation_verse_revision_source_translation_id_translation_id_fk",
           "tableFrom": "compilation_verse_revision",
           "tableTo": "translation",
-          "columnsFrom": [
-            "source_translation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["source_translation_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -1766,12 +1631,8 @@
           "name": "composition_event_journal_id_authorship_journal_id_fk",
           "tableFrom": "composition_event",
           "tableTo": "authorship_journal",
-          "columnsFrom": [
-            "journal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["journal_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1779,12 +1640,8 @@
           "name": "composition_event_paste_translation_id_translation_id_fk",
           "tableFrom": "composition_event",
           "tableTo": "translation",
-          "columnsFrom": [
-            "paste_translation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["paste_translation_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1794,10 +1651,7 @@
         "composition_event_journal_id_seq_unique": {
           "name": "composition_event_journal_id_seq_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "journal_id",
-            "seq"
-          ]
+          "columns": ["journal_id", "seq"]
         }
       },
       "policies": {},
@@ -1871,12 +1725,8 @@
           "name": "country_claim_user_id_user_id_fk",
           "tableFrom": "country_claim",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1966,12 +1816,8 @@
           "name": "edition_compilation_id_compilation_id_fk",
           "tableFrom": "edition",
           "tableTo": "compilation",
-          "columnsFrom": [
-            "compilation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["compilation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1979,12 +1825,8 @@
           "name": "edition_owner_id_user_id_fk",
           "tableFrom": "edition",
           "tableTo": "user",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2041,12 +1883,8 @@
           "name": "edition_collection_edition_id_edition_id_fk",
           "tableFrom": "edition_collection",
           "tableTo": "edition",
-          "columnsFrom": [
-            "edition_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["edition_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2054,12 +1892,8 @@
           "name": "edition_collection_collection_id_annotation_collection_id_fk",
           "tableFrom": "edition_collection",
           "tableTo": "annotation_collection",
-          "columnsFrom": [
-            "collection_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["collection_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2067,10 +1901,7 @@
       "compositePrimaryKeys": {
         "edition_collection_edition_id_collection_id_pk": {
           "name": "edition_collection_edition_id_collection_id_pk",
-          "columns": [
-            "edition_id",
-            "collection_id"
-          ]
+          "columns": ["edition_id", "collection_id"]
         }
       },
       "uniqueConstraints": {},
@@ -2201,12 +2032,8 @@
           "name": "edition_release_edition_id_edition_id_fk",
           "tableFrom": "edition_release",
           "tableTo": "edition",
-          "columnsFrom": [
-            "edition_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["edition_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2214,12 +2041,8 @@
           "name": "edition_release_checkpoint_id_release_checkpoint_id_fk",
           "tableFrom": "edition_release",
           "tableTo": "release_checkpoint",
-          "columnsFrom": [
-            "checkpoint_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["checkpoint_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -2271,12 +2094,8 @@
           "name": "edition_release_chapter_release_id_edition_release_id_fk",
           "tableFrom": "edition_release_chapter",
           "tableTo": "edition_release",
-          "columnsFrom": [
-            "release_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["release_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2284,10 +2103,7 @@
       "compositePrimaryKeys": {
         "edition_release_chapter_release_id_position_pk": {
           "name": "edition_release_chapter_release_id_position_pk",
-          "columns": [
-            "release_id",
-            "position"
-          ]
+          "columns": ["release_id", "position"]
         }
       },
       "uniqueConstraints": {},
@@ -2324,12 +2140,8 @@
           "name": "edition_translator_notes_edition_id_edition_id_fk",
           "tableFrom": "edition_translator_notes",
           "tableTo": "edition",
-          "columnsFrom": [
-            "edition_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["edition_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2337,12 +2149,8 @@
           "name": "edition_translator_notes_translation_id_translation_id_fk",
           "tableFrom": "edition_translator_notes",
           "tableTo": "translation",
-          "columnsFrom": [
-            "translation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["translation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2350,10 +2158,7 @@
       "compositePrimaryKeys": {
         "edition_translator_notes_edition_id_translation_id_pk": {
           "name": "edition_translator_notes_edition_id_translation_id_pk",
-          "columns": [
-            "edition_id",
-            "translation_id"
-          ]
+          "columns": ["edition_id", "translation_id"]
         }
       },
       "uniqueConstraints": {},
@@ -2528,12 +2333,8 @@
           "name": "lemma_base_lemma_id_lemma_id_fk",
           "tableFrom": "lemma",
           "tableTo": "lemma",
-          "columnsFrom": [
-            "base_lemma_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["base_lemma_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -2541,12 +2342,8 @@
           "name": "lemma_proper_name_id_proper_name_id_fk",
           "tableFrom": "lemma",
           "tableTo": "proper_name",
-          "columnsFrom": [
-            "proper_name_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["proper_name_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -2556,9 +2353,7 @@
         "lemma_key_unique": {
           "name": "lemma_key_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "key"
-          ]
+          "columns": ["key"]
         }
       },
       "policies": {},
@@ -2633,9 +2428,7 @@
         "lexicon_catalog_id_unique": {
           "name": "lexicon_catalog_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "catalog_id"
-          ]
+          "columns": ["catalog_id"]
         }
       },
       "policies": {},
@@ -2707,12 +2500,8 @@
           "name": "lexicon_entry_lexicon_id_lexicon_id_fk",
           "tableFrom": "lexicon_entry",
           "tableTo": "lexicon",
-          "columnsFrom": [
-            "lexicon_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lexicon_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2720,12 +2509,8 @@
           "name": "lexicon_entry_lemma_id_lemma_id_fk",
           "tableFrom": "lexicon_entry",
           "tableTo": "lemma",
-          "columnsFrom": [
-            "lemma_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lemma_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2735,11 +2520,7 @@
         "lexicon_entry_lexicon_id_lemma_id_entry_ref_unique": {
           "name": "lexicon_entry_lexicon_id_lemma_id_entry_ref_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "lexicon_id",
-            "lemma_id",
-            "entry_ref"
-          ]
+          "columns": ["lexicon_id", "lemma_id", "entry_ref"]
         }
       },
       "policies": {},
@@ -2799,12 +2580,8 @@
           "name": "pdf_build_run_user_id_user_id_fk",
           "tableFrom": "pdf_build_run",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2883,9 +2660,7 @@
         "proper_name_tipnr_id_unique": {
           "name": "proper_name_tipnr_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "tipnr_id"
-          ]
+          "columns": ["tipnr_id"]
         }
       },
       "policies": {},
@@ -2985,12 +2760,8 @@
           "name": "publication_compilation_id_compilation_id_fk",
           "tableFrom": "publication",
           "tableTo": "compilation",
-          "columnsFrom": [
-            "compilation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["compilation_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -2998,12 +2769,8 @@
           "name": "publication_owner_id_user_id_fk",
           "tableFrom": "publication",
           "tableTo": "user",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3011,12 +2778,8 @@
           "name": "publication_base_translation_id_translation_id_fk",
           "tableFrom": "publication",
           "tableTo": "translation",
-          "columnsFrom": [
-            "base_translation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["base_translation_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3026,17 +2789,12 @@
         "publication_public_id_unique": {
           "name": "publication_public_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "public_id"
-          ]
+          "columns": ["public_id"]
         },
         "publication_owner_id_slug_unique": {
           "name": "publication_owner_id_slug_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "owner_id",
-            "slug"
-          ]
+          "columns": ["owner_id", "slug"]
         }
       },
       "policies": {},
@@ -3090,12 +2848,8 @@
           "name": "publication_chapter_version_id_publication_version_id_fk",
           "tableFrom": "publication_chapter",
           "tableTo": "publication_version",
-          "columnsFrom": [
-            "version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3103,11 +2857,7 @@
       "compositePrimaryKeys": {
         "publication_chapter_version_id_book_chapter_pk": {
           "name": "publication_chapter_version_id_book_chapter_pk",
-          "columns": [
-            "version_id",
-            "book",
-            "chapter"
-          ]
+          "columns": ["version_id", "book", "chapter"]
         }
       },
       "uniqueConstraints": {},
@@ -3200,12 +2950,8 @@
           "name": "publication_version_publication_id_publication_id_fk",
           "tableFrom": "publication_version",
           "tableTo": "publication",
-          "columnsFrom": [
-            "publication_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["publication_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3215,17 +2961,12 @@
         "publication_version_public_id_unique": {
           "name": "publication_version_public_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "public_id"
-          ]
+          "columns": ["public_id"]
         },
         "publication_version_publication_id_number_unique": {
           "name": "publication_version_publication_id_number_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "publication_id",
-            "number"
-          ]
+          "columns": ["publication_id", "number"]
         }
       },
       "policies": {},
@@ -3348,12 +3089,8 @@
           "name": "publish_request_compilation_id_compilation_id_fk",
           "tableFrom": "publish_request",
           "tableTo": "compilation",
-          "columnsFrom": [
-            "compilation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["compilation_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -3361,12 +3098,8 @@
           "name": "publish_request_publication_id_publication_id_fk",
           "tableFrom": "publish_request",
           "tableTo": "publication",
-          "columnsFrom": [
-            "publication_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["publication_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3374,12 +3107,8 @@
           "name": "publish_request_version_id_publication_version_id_fk",
           "tableFrom": "publish_request",
           "tableTo": "publication_version",
-          "columnsFrom": [
-            "version_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["version_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -3387,12 +3116,8 @@
           "name": "publish_request_requested_by_user_id_fk",
           "tableFrom": "publish_request",
           "tableTo": "user",
-          "columnsFrom": [
-            "requested_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["requested_by"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -3544,12 +3269,8 @@
           "name": "release_checkpoint_release_id_edition_release_id_fk",
           "tableFrom": "release_checkpoint",
           "tableTo": "edition_release",
-          "columnsFrom": [
-            "release_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["release_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3723,12 +3444,8 @@
           "name": "scripture_link_owner_id_user_id_fk",
           "tableFrom": "scripture_link",
           "tableTo": "user",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3817,12 +3534,8 @@
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
           "tableTo": "user",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3832,9 +3545,7 @@
         "session_token_unique": {
           "name": "session_token_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token"
-          ]
+          "columns": ["token"]
         }
       },
       "policies": {},
@@ -3902,12 +3613,8 @@
           "name": "similarity_report_compilation_id_compilation_id_fk",
           "tableFrom": "similarity_report",
           "tableTo": "compilation",
-          "columnsFrom": [
-            "compilation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["compilation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -3915,12 +3622,8 @@
           "name": "similarity_report_translation_id_translation_id_fk",
           "tableFrom": "similarity_report",
           "tableTo": "translation",
-          "columnsFrom": [
-            "translation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["translation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3930,11 +3633,7 @@
         "similarity_report_compilation_id_entered_translation_id_unique": {
           "name": "similarity_report_compilation_id_entered_translation_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "compilation_id",
-            "entered",
-            "translation_id"
-          ]
+          "columns": ["compilation_id", "entered", "translation_id"]
         }
       },
       "policies": {},
@@ -4003,9 +3702,7 @@
         "source_text_catalog_id_unique": {
           "name": "source_text_catalog_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "catalog_id"
-          ]
+          "columns": ["catalog_id"]
         }
       },
       "policies": {},
@@ -4070,12 +3767,8 @@
           "name": "study_trail_journal_id_authorship_journal_id_fk",
           "tableFrom": "study_trail",
           "tableTo": "authorship_journal",
-          "columnsFrom": [
-            "journal_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["journal_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4083,12 +3776,8 @@
           "name": "study_trail_translation_id_translation_id_fk",
           "tableFrom": "study_trail",
           "tableTo": "translation",
-          "columnsFrom": [
-            "translation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["translation_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -4244,12 +3933,8 @@
           "name": "token_source_text_id_source_text_id_fk",
           "tableFrom": "token",
           "tableTo": "source_text",
-          "columnsFrom": [
-            "source_text_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["source_text_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4257,12 +3942,8 @@
           "name": "token_lemma_id_lemma_id_fk",
           "tableFrom": "token",
           "tableTo": "lemma",
-          "columnsFrom": [
-            "lemma_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lemma_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4270,12 +3951,8 @@
           "name": "token_proper_name_id_proper_name_id_fk",
           "tableFrom": "token",
           "tableTo": "proper_name",
-          "columnsFrom": [
-            "proper_name_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["proper_name_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         }
@@ -4285,14 +3962,7 @@
         "token_source_text_id_book_chapter_verse_position_reading_unique": {
           "name": "token_source_text_id_book_chapter_verse_position_reading_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "source_text_id",
-            "book",
-            "chapter",
-            "verse",
-            "position",
-            "reading"
-          ]
+          "columns": ["source_text_id", "book", "chapter", "verse", "position", "reading"]
         }
       },
       "policies": {},
@@ -4367,9 +4037,7 @@
         "translation_catalog_id_unique": {
           "name": "translation_catalog_id_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "catalog_id"
-          ]
+          "columns": ["catalog_id"]
         }
       },
       "policies": {},
@@ -4455,12 +4123,8 @@
           "name": "translation_alignment_verse_text_id_verse_text_id_fk",
           "tableFrom": "translation_alignment",
           "tableTo": "verse_text",
-          "columnsFrom": [
-            "verse_text_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["verse_text_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -4468,12 +4132,8 @@
           "name": "translation_alignment_lemma_id_lemma_id_fk",
           "tableFrom": "translation_alignment",
           "tableTo": "lemma",
-          "columnsFrom": [
-            "lemma_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["lemma_id"],
+          "columnsTo": ["id"],
           "onDelete": "no action",
           "onUpdate": "no action"
         },
@@ -4481,12 +4141,8 @@
           "name": "translation_alignment_token_id_token_id_fk",
           "tableFrom": "translation_alignment",
           "tableTo": "token",
-          "columnsFrom": [
-            "token_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["token_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -4496,11 +4152,7 @@
         "translation_alignment_verse_text_id_position_strong_unique": {
           "name": "translation_alignment_verse_text_id_position_strong_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "verse_text_id",
-            "position",
-            "strong"
-          ]
+          "columns": ["verse_text_id", "position", "strong"]
         }
       },
       "policies": {},
@@ -4548,12 +4200,8 @@
           "name": "translation_book_translation_id_translation_id_fk",
           "tableFrom": "translation_book",
           "tableTo": "translation",
-          "columnsFrom": [
-            "translation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["translation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4561,10 +4209,7 @@
       "compositePrimaryKeys": {
         "translation_book_translation_id_book_pk": {
           "name": "translation_book_translation_id_book_pk",
-          "columns": [
-            "translation_id",
-            "book"
-          ]
+          "columns": ["translation_id", "book"]
         }
       },
       "uniqueConstraints": {},
@@ -4627,12 +4272,8 @@
           "name": "translation_import_translation_id_translation_id_fk",
           "tableFrom": "translation_import",
           "tableTo": "translation",
-          "columnsFrom": [
-            "translation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["translation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4709,12 +4350,8 @@
           "name": "translator_note_verse_text_id_verse_text_id_fk",
           "tableFrom": "translator_note",
           "tableTo": "verse_text",
-          "columnsFrom": [
-            "verse_text_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["verse_text_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -4724,10 +4361,7 @@
         "translator_note_verse_text_id_position_unique": {
           "name": "translator_note_verse_text_id_position_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "verse_text_id",
-            "position"
-          ]
+          "columns": ["verse_text_id", "position"]
         }
       },
       "policies": {},
@@ -4858,16 +4492,12 @@
         "user_email_unique": {
           "name": "user_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         },
         "user_handle_unique": {
           "name": "user_handle_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "handle"
-          ]
+          "columns": ["handle"]
         }
       },
       "policies": {},
@@ -5073,12 +4703,8 @@
           "name": "verse_text_translation_id_translation_id_fk",
           "tableFrom": "verse_text",
           "tableTo": "translation",
-          "columnsFrom": [
-            "translation_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["translation_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -5088,12 +4714,7 @@
         "verse_text_translation_id_book_chapter_verse_unique": {
           "name": "verse_text_translation_id_book_chapter_verse_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "translation_id",
-            "book",
-            "chapter",
-            "verse"
-          ]
+          "columns": ["translation_id", "book", "chapter", "verse"]
         }
       },
       "policies": {},
