@@ -120,56 +120,6 @@ export function NewCompilationForm({ bases }: { bases: TranslationOption[] }) {
 }
 
 /**
- * Adds an edition based on one of the user's compilations (book-designer.md §8), then reloads the
- * page so its list shows it.
- */
-export function NewEditionForm({
-  compilations,
-}: {
-  compilations: { slug: string; title: string; abbreviation: string }[];
-}) {
-  const t = useTranslations("printing");
-  const { error, busy, hydrated, run } = useSubmit();
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = new FormData(e.currentTarget);
-    const slug = String(form.get("compilation") ?? "");
-    run(
-      () =>
-        send("POST", `/api/compilations/${slug}/editions`, {
-          title: String(form.get("title") ?? "").trim(),
-        }),
-      () => window.location.reload(),
-    );
-  };
-  return (
-    <form className="account-form" onSubmit={submit}>
-      <label>
-        <span>{t("compilation")}</span>
-        <select name="compilation" required defaultValue="">
-          <option value="" disabled />
-          {compilations.map((c) => (
-            <option key={c.slug} value={c.slug}>
-              {c.title} ({c.abbreviation})
-            </option>
-          ))}
-        </select>
-        <small>{t("compilationHelp")}</small>
-      </label>
-      <label>
-        <span>{t("name")}</span>
-        <input name="title" required maxLength={80} />
-        <small>{t("nameHelp")}</small>
-      </label>
-      <ErrorText code={error} />
-      <button type="submit" disabled={busy || !hydrated}>
-        {t("add")}
-      </button>
-    </form>
-  );
-}
-
-/**
  * The compilation's title and abbreviation, in its settings dialog, saved together (only what
  * changed is sent). A new abbreviation moves the compilation to its new path, at the same chapter
  * and mode.

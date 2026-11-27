@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import type { Checkpoint, LayoutSettings } from "./api.ts";
+import {
+  BLEED_MM,
+  checkpointFor,
+  controlsOf,
+  formIs,
+  formOf,
+  keepSpread,
+  keyOf,
+  lastSpread,
+  phaseOf,
+  presetOf,
+  settingsOf,
+  spreadOf,
+} from "./buildEditor.ts";
+
+const SETTINGS: LayoutSettings = {
+  format: {
+    width: 152,
+    height: 229,
+    bleed: 0,
+    margins: { top: 16, bottom: 18, inner: 19, outer: 13 },
+    gutter: 6,
+    fontSize: 9.5,
+    leading: 11.5,
+    caliper: 0.0399,
+    binding: "perfect",
+    color: false,
+  },
+  fonts: { body: "Gentium", hebrew: "Ezra SIL" },
+};
+
+const checkpoint = (over: Partial<Checkpoint> = {}): Checkpoint => ({
+  id: "c1",
+  settings: SETTINGS,
+  createdAt: "2026-11-28T00:00:00Z",
+  status: "none",
+  pages: null,
+  spine: null,
+  renderer: null,
+  innerMargin: null,
+  error: null,
+  downloaded: false,
+  ...over,
+});
+
+describe("book-designer.md §8, build editor: the settings form", () => {
+  it("holds the settings as typed and gives them back", () => {
+    const form = formOf(SETTINGS);
+    expect(form).toMatchObject({ width: "152", top: "16", font: "Gentium", bleed: false });
+    expect(settingsOf(form)).toEqual(SETTINGS);
+  });
+
+  it("gives no settings while a number isn't one", () => {
+    expect(settingsOf({ ...formOf(SETTINGS), width: "" })).toBeNull();
+    expect(settingsOf({ ...formOf(SETTINGS), leading: "11,5" })).toBeNull();
+  });
+
+  it("prints past the edge by the bleed's millimetres when ticked", () => {
+    expect(settingsOf({ ...formOf(SETTINGS), bleed: true })?.format.bleed).toBe(BLEED_MM);
+  });
+
+  it("tells settings apart whatever order their keys are in", () => {
+    const reordered = { fonts: SETTINGS.fonts, format: { ...SETTINGS.format } } as LayoutSettings;
+    expect(keyOf(reordered)).toBe(keyOf(SETTINGS));
+    expect(formIs(formOf(SETTINGS), SETTINGS)).toBe(true);
+    expect(formIs({ ...formOf(SETTINGS), gutter: "7" }, SETTINGS)).toBe(false);
+    expect(checkpointFor([checkpoint()], reordered)?.id).toBe("c1");
+  });
+
+  it("names the common size a width and height make, else custom", () => {
+    const presets = [{ id: "a5", width: 148, height: 210 }];
+    expect(presetOf({ width: "148", height: "210" }, presets)).toBe("a5");
+    expect(presetOf({ width: "149", height: "210" }, presets)).toBe("custom");
+  });
+});
+
+describe("book-designer.md §8, build editor: the preview's facing pages", () => {
+  it("puts a first page on the right beside a blank one", () => {
+    expect(spreadOf(0, "right", 5)).toEqual({ left: null, right: 1 });
+    expect(spreadOf(1, "right", 5)).toEqual({ left: 2, right: 3 });
+    expect(spreadOf(2, "right", 4)).toEqual({ left: 4, right: null });
+  });
+
+  it("puts a first page on the left beside the second", () => {
+    expect(spreadOf(0, "left", 5)).toEqual({ left: 1, right: 2 });
+    expect(spreadOf(2, "left", 5)).toEqual({ left: 5, right: null });
+  });
+
+  it("turns two pages at a time, never past the book's last", () => {
+    expect(lastSpread("right", 5)).toBe(2);
+    expect(lastSpread("left", 5)).toBe(2);
+    expect(lastSpread("left", 4)).toBe(1);
+    expect(lastSpread("right", 0)).toBe(0);
+    expect(keepSpread(3, "right", 4)).toBe(2);
+    expect(keepSpread(1, "left", 9)).toBe(1);
+  });
+});
+
+describe("book-designer.md §8, build editor: its states", () => {
+  const form = formOf(SETTINGS);
+  const shown = { settings: SETTINGS, book: "Gen", boost: false, first: "right" as const };
+
+  it("is current when the preview shows the form's settings, stale once they change", () => {
+    expect(phaseOf({ form, shown, preview: "done", building: false })).toBe("current");
+    expect(phaseOf({ form: { ...form, top: "20" }, shown, preview: "done", building: false })).toBe(
+      "stale",
+    );
+    expect(phaseOf({ form, shown: null, preview: null, building: false })).toBe("stale");
+  });
+
+  it("is generating, failed or building as the jobs say", () => {
+    expect(phaseOf({ form, shown, preview: "waiting", building: false })).toBe("generating");
+    expect(phaseOf({ form, shown, preview: "failed", building: false })).toBe("previewFailed");
+    expect(phaseOf({ form, shown, preview: "waiting", building: true })).toBe("building");
+  });
+
+  const controls = (over: Partial<Parameters<typeof controlsOf>[0]> = {}) =>
+    controlsOf({
+      phase: "current",
+      checkpoint: checkpoint(),
+      boost: false,
+      spread: 0,
+      first: "right",
+      images: 6,
+      ...over,
+    });
+
+  it("locks the settings while a preview or build is made, and covers it while building", () => {
+    expect(controls({ phase: "generating" })).toMatchObject({ locked: true, covered: false });
+    expect(controls({ phase: "building" })).toMatchObject({ locked: true, covered: true });
+    expect(controls()).toMatchObject({ locked: false, covered: false });
+  });
+
+  it("builds, and switches boost, only settings that have been previewed", () => {
+    expect(controls({ phase: "stale" })).toMatchObject({ buildOff: true, boostOff: true });
+    expect(controls({ phase: "previewFailed" })).toMatchObject({ buildOff: true });
+    expect(controls()).toMatchObject({ buildOff: false, boostOff: false, hasPdf: false });
+  });
+
+  it("publishes once the checkpoint's PDF is built and downloaded", () => {
+    expect(controls({ checkpoint: checkpoint({ status: "done" }) }).publishOff).toBe(true);
+    const ready = controls({ checkpoint: checkpoint({ status: "done", downloaded: true }) });
+    expect([ready.hasPdf, ready.publishOff]).toEqual([true, false]);
+    expect(controls({ checkpoint: checkpoint({ status: "failed" }) }).buildFailed).toBe(true);
+  });
+
+  it("turns pages only out of boost mode, within the book", () => {
+    expect(controls()).toMatchObject({ prevOff: true, nextOff: false });
+    expect(controls({ spread: 3 })).toMatchObject({ prevOff: false, nextOff: true });
+    expect(controls({ boost: true, spread: 1 })).toMatchObject({ prevOff: true, nextOff: true });
+  });
+});

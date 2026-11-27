@@ -1203,108 +1203,8 @@ main:has(> .compilation) {
 }
 
 /* A release's PDF builds, under its name: a row each, linking to the build's own page. */
-.release-builds {
-  max-width: 40rem;
-  margin-top: 2rem;
-  border-top: 1px solid var(--rule);
-}
-
-.release-builds ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.release-builds li {
-  border-top: 1px solid var(--rule);
-  padding: 0.6rem 0;
-}
-
-.release-builds li > a {
-  display: block;
-}
-
-.release-builds li small {
-  color: var(--muted);
-}
-
-.release-builds li .build-actions {
-  margin: 0.5rem 0 0;
-}
-
-.build-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-}
-
-.build-actions a.action-button {
-  display: inline-block;
-  text-decoration: none;
-}
-
 /* A build's own page: its settings (a form while it's a draft) and PDF, then Delete. */
-.edition-build {
-  max-width: 40rem;
-}
-
-.build-pdf {
-  margin-top: 2rem;
-  border-top: 1px solid var(--rule);
-}
-
-.build-settings h3 {
-  margin: 1rem 0 0.25rem;
-  font-size: 1rem;
-}
-
-.build-settings dl {
-  margin: 0;
-}
-
-.build-settings dl div {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  border-top: 1px solid var(--rule);
-  padding: 0.25rem 0;
-}
-
-.build-settings dt {
-  color: var(--muted);
-}
-
-.build-settings dd {
-  margin: 0;
-  text-align: right;
-}
-
-.build-delete {
-  justify-content: center;
-  margin-top: 2rem;
-  border-top: 1px solid var(--rule);
-  padding-top: 1rem;
-}
-
 /* A form's fields in groups, each under its name (a build's paper, margins and type). */
-.account-form .field-group {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-width: 0;
-  margin: 0.5rem 0 0;
-  padding: 0;
-  border: none;
-}
-
-.account-form .field-group legend {
-  margin-bottom: 0.75rem;
-  padding: 0;
-  font-weight: 600;
-  color: var(--ink);
-}
-
 .account-form button:disabled {
   opacity: 0.6;
 }
@@ -2524,42 +2424,8 @@ main:has(> .compilation) {
 }
 
 /* An edition's releases, under their heading, a row each. */
-.edition-releases {
-  margin-top: 0.75rem;
-}
-
 /* Over the list page's own headings (`.compilations h2`). */
-.compilation-card .edition-releases h2 {
-  margin: 0 0 0.25rem;
-  font-size: 1rem;
-}
-
-.edition-releases ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.edition-releases li {
-  border-top: 1px solid var(--rule);
-}
-
 /* Each row is its own link, above the card's: the rest of the card opens the edition. */
-.edition-releases a {
-  position: relative;
-  z-index: 1;
-  display: block;
-  padding: 0.5rem;
-  color: var(--deep);
-  text-decoration: none;
-  overflow-wrap: anywhere;
-}
-
-.edition-releases a:hover,
-.edition-releases a:focus-visible {
-  background: var(--pale);
-}
-
 .compilation-card .composition {
   margin: 0.5rem 0 0;
   max-width: 30rem;
@@ -2591,76 +2457,11 @@ main:has(> .compilation) {
  * Under the composition chart: what the edition prints beside its text, as labels each with a ×,
  * then a + that drops a menu of what can be added.
  */
-.edition-selection ul {
-  list-style: none;
-  margin: 0.75rem 0 0;
-  padding: 0;
-}
-
-.edition-selection li {
-  display: inline-block;
-  vertical-align: middle;
-  margin: 0 0.35rem 0.35rem 0;
-}
-
-.edition-chip {
-  padding: 0.1rem 0.25rem 0.1rem 0.6rem;
-  border: 1px solid var(--rule);
-  border-radius: 1rem;
-  background: var(--pale);
-  font-size: 0.9rem;
-}
-
-.edition-chip button,
-.edition-add-toggle {
-  font: inherit;
-  line-height: 1;
-  color: var(--deep);
-  cursor: pointer;
-}
-
-.edition-chip button {
-  margin-left: 0.25rem;
-  padding: 0.2rem 0.35rem;
-  font-size: 1.1rem;
-  background: none;
-  border: 0;
-  border-radius: 50%;
-}
-
-.edition-chip button:hover,
-.edition-chip button:focus-visible {
-  background: var(--paper);
-}
-
-.edition-add-toggle {
-  width: 2rem;
-  height: 2rem;
-  font-size: 1.3rem;
-  background: #fff;
-  border: 1px solid var(--rule);
-  border-radius: 50%;
-}
-
-.edition-add-toggle:hover,
-.edition-add-toggle:focus-visible {
-  border-color: var(--deep);
-}
-
 /* Its menu drops from the +'s left edge, as the + is near the page's left. */
-.page-menu.edition-add .book-menu-popup {
-  right: auto;
-  left: 0;
-}
-
 .book-menu-popup [role="menuitem"]:disabled {
   color: var(--muted);
   background: none;
   cursor: default;
-}
-
-.edition-add-note {
-  padding: 0.35rem 0.6rem;
 }
 
 /* Under an edition's selection: how much of it is on the chapter shown. */
@@ -2670,11 +2471,6 @@ main:has(> .compilation) {
 }
 
 /* On the Bible printing pages: the compilation an edition is based on. */
-.edition-source {
-  margin: 0.25rem 0 0;
-  color: var(--muted);
-}
-
 .compilations h2 {
   font-size: 1.15rem;
   margin: 2rem 0 0.75rem;
@@ -5068,4 +4864,526 @@ body.annotation-dragging {
 ::highlight(annotation-current) {
   background-color: rgb(255 193 7 / 0.35);
   color: inherit;
+}
+
+/* Bible printing (book-designer.md §8): the list of editions, *Choose compilation*, and the
+   edition editor's two columns, the build editor's among them. Wide screens first; phone and
+   tablet layouts come later, so narrow screens only stack the columns. */
+.printing-welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.edition-cards,
+.choose-cards,
+.include-cards,
+.release-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin: 1rem 0;
+}
+
+.edition-card {
+  width: 13rem;
+  min-height: 11rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+  text-align: center;
+}
+
+.edition-card h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.edition-card:hover,
+.edition-card:focus-visible {
+  border-color: var(--deep);
+}
+
+.edition-card-new {
+  font-size: 3rem;
+  color: var(--deep);
+}
+
+.choose-card,
+.include-card,
+.release-card {
+  width: 28rem;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.include-card,
+.release-card {
+  width: 20rem;
+}
+
+.choose-card h2,
+.include-card h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.choose-card-head,
+.release-card-head {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+
+.choose-card-body {
+  flex: 1 1 auto;
+}
+
+.choose-card-body ul,
+.release-facts {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.choose-card-foot {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+
+.include-card.excluded {
+  opacity: 0.55;
+}
+
+.include-why {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.release-title {
+  font-weight: 600;
+}
+
+.release-open {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  flex: 1 1 auto;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.release-card-head > :last-child {
+  margin-left: auto;
+}
+
+.release-date {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--deep);
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled),
+.icon-button:focus-visible {
+  border-color: var(--deep);
+}
+
+.edition-editor {
+  display: grid;
+  grid-template-columns: 17rem minmax(0, 1fr);
+  gap: 2rem;
+  align-items: start;
+}
+
+.edition-aside {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  position: sticky;
+  top: 1rem;
+}
+
+.edition-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.edition-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.edition-menu a {
+  display: flex;
+  flex-direction: column;
+  padding: 0.6rem 0.75rem;
+  border-radius: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.edition-menu a:hover,
+.edition-menu a:focus-visible {
+  background: var(--pale);
+}
+
+.edition-menu a[aria-current="page"] {
+  background: var(--deep);
+  color: #fff;
+}
+
+.edition-menu-count {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.edition-settings .page-menu .book-menu-popup {
+  bottom: 100%;
+  top: auto;
+  left: 0;
+  right: auto;
+}
+
+.edition-cog {
+  display: inline-flex;
+  padding: 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.edition-cog:hover,
+.edition-cog:focus-visible {
+  color: var(--deep);
+}
+
+.edition-reader .edition-counts {
+  margin: 0.75rem 0;
+}
+
+.build-tools,
+.page-view {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.page-view,
+.preview {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.tool-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.tool-button[aria-pressed="true"] {
+  background: var(--deep);
+  border-color: var(--deep);
+  color: #fff;
+}
+
+.tool-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.toolbox h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.checkpoints {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.checkpoints button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.checkpoints button[aria-current="true"] {
+  background: var(--pale);
+}
+
+.checkpoints button span {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.build-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.build-results {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.25rem 1rem;
+  margin: 0;
+}
+
+.build-results dt {
+  color: var(--muted);
+}
+
+.build-results dd {
+  margin: 0;
+}
+
+.preview-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  margin: 1rem 0;
+}
+
+.preview-book {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+}
+
+.preview-book h2 {
+  margin: 0;
+}
+
+.preview-book h2 button {
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid var(--deep);
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.page-count.muted {
+  color: var(--muted);
+}
+
+.book-picker {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 5;
+  width: min(40rem, 80vw);
+  padding: 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+}
+
+.book-picker [role="tablist"],
+.book-picker [role="tabpanel"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+}
+
+.book-picker [role="tablist"] {
+  margin-bottom: 0.75rem;
+}
+
+.book-picker button {
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.book-picker [aria-selected="true"] {
+  background: var(--deep);
+  color: #fff;
+}
+
+.preview {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.preview .turn {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.preview .turn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.preview-spread {
+  position: relative;
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  min-height: 24rem;
+  background: var(--rule);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 10%);
+}
+
+.preview-page {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fff;
+}
+
+.preview-page.blank {
+  min-height: 24rem;
+  background: #f4f4f1;
+}
+
+.preview-over {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  background: rgb(255 255 255 / 75%);
+}
+
+.preview-over .spinner {
+  width: 2rem;
+  height: 2rem;
+}
+
+.build-wait {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 2rem 0;
+}
+
+.build-wait.cover {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0;
+  background: rgb(255 255 255 / 85%);
+}
+
+.build-wait .spinner {
+  width: 2rem;
+  height: 2rem;
+}
+
+.checkpoint-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.checkpoint-details h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.checkpoint-details dl {
+  margin: 0;
+}
+
+.checkpoint-details dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.checkpoint-details dt {
+  color: var(--muted);
+}
+
+.checkpoint-details dd {
+  margin: 0;
+}
+
+@media (max-width: 48rem) {
+  .edition-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .edition-aside {
+    position: static;
+  }
+
+  .checkpoint-details {
+    grid-template-columns: 1fr;
+  }
 }

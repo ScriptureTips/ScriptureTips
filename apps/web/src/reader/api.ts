@@ -109,12 +109,8 @@ export async function passage(translation: string, ref: string): Promise<Passage
  * A passage of a compilation as one of its editions has it: with the edition's translator's
  * notes, whoever's they are (the signed-in user's own).
  */
-export async function editionPassage(
-  slug: string,
-  edition: string,
-  ref: string,
-): Promise<PassageResponse> {
-  const path = `${API}/compilations/${encodeURIComponent(slug)}/editions/${encodeURIComponent(edition)}`;
+export async function editionPassage(edition: string, ref: string): Promise<PassageResponse> {
+  const path = `${API}/editions/${encodeURIComponent(edition)}`;
   return passageFrom(async () => {
     const cookie = (await cookies()).toString();
     return fetch(`${path}/passages?ref=${encodeURIComponent(ref)}`, {

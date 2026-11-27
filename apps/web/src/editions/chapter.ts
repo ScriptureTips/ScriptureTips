@@ -1,11 +1,6 @@
 import { cache } from "react";
-import {
-  type EditionNote,
-  editionCollections,
-  editionNotes,
-  myCollections,
-} from "../compilations/api.ts";
 import { editionPassage } from "../reader/api.ts";
+import { type EditionNote, editionCollections, editionNotes } from "./api.ts";
 import { canonicalSpans } from "./spans.ts";
 
 /**
@@ -17,8 +12,6 @@ import { canonicalSpans } from "./spans.ts";
 export const editionText = cache(editionPassage);
 
 export interface EditionChapter {
-  /** True when no collection is chosen for the edition. */
-  noneChosen: boolean;
   /** The chosen collections with something on the chapter, by title, each with its notes. */
   groups: { id: string; title: string; notes: EditionNote[] }[];
   /** How many there are, an item in two collections counted once. */
@@ -30,19 +23,16 @@ export interface EditionChapter {
 
 /** What the edition prints on a chapter; null when it can't be had. */
 export const editionChapter = cache(
-  async (slug: string, id: string, ref: string): Promise<EditionChapter | null> => {
-    const [text, all, chosen] = await Promise.all([
-      editionText(slug, id, ref),
-      myCollections(),
-      editionCollections(slug, id),
-    ]);
-    if (!text.ok || !all || !chosen) return null;
+  async (id: string, ref: string): Promise<EditionChapter | null> => {
+    const [text, all] = await Promise.all([editionText(id, ref), editionCollections(id)]);
+    if (!text.ok || !all) return null;
+    const chosen = all.filter((c) => c.included).map((c) => c.id);
     const verses = text.passages.flatMap((p) => p.verses);
     const asked =
       chosen.length > 0
         ? await Promise.all(
             canonicalSpans(verses.flatMap((v) => v.canonical)).map((span) =>
-              editionNotes(slug, id, span),
+              editionNotes(id, span),
             ),
           )
         : [];
@@ -54,7 +44,6 @@ export const editionChapter = cache(
     ];
     const links = notes.filter((n) => n.kind === "link").length;
     return {
-      noneChosen: chosen.length === 0,
       groups: all
         .filter((c) => chosen.includes(c.id))
         .map((c) => ({

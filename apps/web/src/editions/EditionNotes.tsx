@@ -1,29 +1,26 @@
 import { getTranslations } from "next-intl/server";
-import type { EditionNote } from "../compilations/api.ts";
+import type { EditionNote } from "./api.ts";
 import { editionChapter } from "./chapter.ts";
 
 /**
- * The footer of an edition's text (book-designer.md §5): under each chosen collection's name,
- * the links and annotations it holds on the chapter shown (an item in two is in each). With
- * collections chosen and nothing of theirs on the chapter, there's no footer.
+ * The footer of an edition's text (book-designer.md §8, *Reader*): under each chosen collection's
+ * name, the links and annotations it holds on the chapter shown (an item in two is in each).
+ * With nothing of theirs on the chapter, there's no footer.
  */
 export async function EditionNotes({
-  slug,
   id,
   chapter,
 }: {
-  slug: string;
   id: string;
   /** The chapter's reference, in the compilation's numbering. */
   chapter: string;
 }) {
   const t = await getTranslations("printing");
-  const found = await editionChapter(slug, id, chapter);
+  const found = await editionChapter(id, chapter);
   if (!found) return <p className="error">{t("notesUnavailable")}</p>;
-  if (!found.noneChosen && found.groups.length === 0) return null;
+  if (found.groups.length === 0) return null;
   return (
     <div className="notes edition-notes">
-      {found.noneChosen ? <p>{t("noneChosen")}</p> : null}
       {found.groups.map((g) => (
         <section
           key={g.id}
