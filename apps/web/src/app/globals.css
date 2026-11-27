@@ -5058,6 +5058,8 @@ body.annotation-dragging {
   gap: 1rem;
   position: sticky;
   top: 1rem;
+  /* Sticky makes it a stacking context: above the preview beside it, so its help tips show. */
+  z-index: 2;
 }
 
 .edition-name {

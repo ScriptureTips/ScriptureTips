@@ -83,7 +83,16 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
 
   // Boost mode, explained by its help icon: the book's first two pages only, and the arrows off.
   await page.getByRole("button", { name: "About boost mode" }).hover();
-  await expect(page.getByRole("tooltip")).toContainText("first two pages");
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toContainText("first two pages");
+  // It's on top, also where it reaches over the preview beside it.
+  const box = await tip.boundingBox();
+  expect(
+    await page.evaluate(
+      ([x, y]) => !!document.elementFromPoint(x, y)?.closest('[role="tooltip"]'),
+      [(box?.x ?? 0) + (box?.width ?? 0) - 4, (box?.y ?? 0) + (box?.height ?? 0) / 2],
+    ),
+  ).toBe(true);
   await page.screenshot(shot("build-editor-boost-help"));
   await page.mouse.move(0, 0);
   await page.getByRole("checkbox", { name: "Boost mode" }).check();
