@@ -61,6 +61,8 @@ export interface CompilationInput {
   readonly attributions: readonly Attribution[];
   readonly format?: Format;
   readonly fonts?: Book["fonts"];
+  /** `scripture`: only the books' pages, without the title and credits (a preview). */
+  readonly parts?: "whole" | "scripture";
 }
 
 /** The fonts a book is set in unless it asks for others. */
@@ -243,7 +245,8 @@ export function credits(input: CompilationInput): string[] {
 export function describeCompilation(input: CompilationInput): Book {
   const designations = new Map(input.attributions.map((a) => [a.source, a.designation]));
   const designationOf = (v: SourceVerse) => (v.source ? designations.get(v.source) : undefined);
-  const body: Element[] = [{ type: "title" }, { type: "credits" }];
+  const body: Element[] =
+    input.parts === "scripture" ? [] : [{ type: "title" }, { type: "credits" }];
   // A run of one source's verses ends with its designation at the latest where its book ends:
   // a printed Bible names its source on the credits page, so not after every chapter.
   for (const b of input.books) {

@@ -1,27 +1,39 @@
 /**
- * Runs one PDF build: reads its `book.json` from the file store, renders it, and stores the PDFs
- * and the Typst sources beside it (packages/book `BUILD_FILES`).
+ * Runs the jobs (book-designer.md §8, §9): reads a full build's or a preview's `book.json` from the
+ * file store, renders it, and stores what it made beside it (packages/book `BUILD_FILES`,
+ * `previewImage`).
  */
 
-import { BUILD_FILES, buildPrefix, type PdfJob, type PdfResult } from "@scripturetips/book";
+import {
+  BUILD_FILES,
+  checkpointPrefix,
+  type FullJob,
+  type FullResult,
+  type PreviewJob,
+  type PreviewResult,
+  previewImage,
+  previewPrefix,
+} from "@scripturetips/book";
 import type { FileStore } from "@scripturetips/storage";
-import { type RenderSettings, render, type Sources } from "./render.ts";
+import { type RenderSettings, renderFull, renderPreview } from "./render.ts";
 
-export async function build(
-  job: PdfJob,
+async function description(store: FileStore, prefix: string, id: string): Promise<string> {
+  const file = await store.get(`${prefix}book.json`);
+  if (!file) throw new Error(`${id} has no book.json`);
+  return new TextDecoder().decode(file.body);
+}
+
+/** A checkpoint's full build: the three PDFs, and the Typst sources they were compiled from. */
+export async function buildFull(
+  job: FullJob,
   store: FileStore,
   settings: RenderSettings,
-): Promise<PdfResult> {
-  const prefix = buildPrefix(job.buildId);
-  const description = await store.get(`${prefix}book.json`);
-  if (!description) throw new Error(`build ${job.buildId} has no book.json`);
-  const out = await render(
-    new TextDecoder().decode(description.body),
-    settings,
-    job.stored ? await storedSources(store, prefix) : undefined,
-  );
-  await store.put(`${prefix}book.pdf`, out.book, BUILD_FILES["book.pdf"]);
+): Promise<FullResult> {
+  const prefix = checkpointPrefix(job.checkpointId);
+  const out = await renderFull(await description(store, prefix, job.checkpointId), settings);
+  await store.put(`${prefix}print.pdf`, out.print, BUILD_FILES["print.pdf"]);
   await store.put(`${prefix}cover.pdf`, out.cover, BUILD_FILES["cover.pdf"]);
+  await store.put(`${prefix}read.pdf`, out.read, BUILD_FILES["read.pdf"]);
   for (const [name, text] of Object.entries(out.sources))
     await store.put(`${prefix}${name}`, text, BUILD_FILES["book.typ"]);
   return {
@@ -32,14 +44,16 @@ export async function build(
   };
 }
 
-/** The Typst sources kept with a build; none if it never got as far as storing them. */
-async function storedSources(store: FileStore, prefix: string): Promise<Sources | undefined> {
-  const read = async (name: "book.typ" | "cover.typ") => {
-    const file = await store.get(`${prefix}${name}`);
-    return file ? new TextDecoder().decode(file.body) : undefined;
-  };
-  const [book, cover] = await Promise.all([read("book.typ"), read("cover.typ")]);
-  return book !== undefined && cover !== undefined
-    ? { "book.typ": book, "cover.typ": cover }
-    : undefined;
+/** A preview of one book: its page images, replacing any made before. */
+export async function buildPreview(
+  job: PreviewJob,
+  store: FileStore,
+  settings: RenderSettings,
+): Promise<PreviewResult> {
+  const prefix = previewPrefix(job);
+  const out = await renderPreview(await description(store, prefix, prefix), settings, job);
+  await store.removeAll(`${prefix}page-`);
+  for (const [i, image] of out.images.entries())
+    await store.put(`${prefix}${previewImage(i + 1)}`, image, "image/png");
+  return { pages: out.pages, images: out.images.length };
 }

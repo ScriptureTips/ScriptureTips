@@ -1,7 +1,7 @@
 /**
- * An edition build's layout settings (book-designer.md §4): the page, paper, margins, type and
- * font it's printed with. They're the book description's `format` and `fonts`, so a build can
- * take them as they are. Pure.
+ * A release's print settings (book-designer.md §4, §8): the page, paper, margins, type and font
+ * it's printed with, as a checkpoint keeps them. They're the book description's `format` and
+ * `fonts`, so a build can take them as they are. Pure.
  */
 
 import type { Book, Format } from "./book.ts";
@@ -82,4 +82,20 @@ export function layoutSettings(stored: {
     },
     fonts: { ...DEFAULT_LAYOUT.fonts, ...stored.fonts },
   };
+}
+
+/**
+ * The settings as canonical JSON, the same for the same settings whatever order their keys came
+ * in: a checkpoint's identity within its release.
+ */
+export function settingsKey(settings: LayoutSettings): string {
+  const sorted = (v: unknown): unknown =>
+    v && typeof v === "object" && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map((k) => [k, sorted((v as Record<string, unknown>)[k])]),
+        )
+      : v;
+  return JSON.stringify(sorted(layoutSettings(settings)));
 }

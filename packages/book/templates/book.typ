@@ -1,16 +1,23 @@
 // The interior (book-designer.md §9): lays out the neutral book description in book.json
 // (packages/book). Every page is the trim size plus bleed on all sides, so a full-bleed page
 // prints to the trimmed edge. Compile: typst compile --font-path <fonts> book.typ book.pdf
+//
+// Inputs: `inner-extra` (mm the inner margin widens for the page count); `reading=true` for the
+// reading PDF (§6.1: no bleed, the same margin on both sides, the books bookmarked); `first=left`
+// for a preview whose first page is a left-hand one (a blank page comes before it).
 
 #let book = json("book.json")
 #let f = book.format
-#let b = f.bleed * 1mm
+#let reading = sys.inputs.at("reading", default: "false") == "true"
+#let b = if reading { 0mm } else { f.bleed * 1mm }
 #let W = f.width * 1mm
 #let H = f.height * 1mm
 #let gutter = f.gutter * 1mm
 #let center-width = 12mm
 // The inner margin widens with the page count (the worker sets the book again with it).
-#let inner = (f.margins.inner + float(sys.inputs.at("inner-extra", default: "0"))) * 1mm
+#let inner-print = (f.margins.inner + float(sys.inputs.at("inner-extra", default: "0"))) * 1mm
+#let inner = if reading { (inner-print + f.margins.outer * 1mm) / 2 } else { inner-print }
+#let outer = if reading { inner } else { f.margins.outer * 1mm }
 
 #set document(title: book.title)
 #set page(
@@ -20,7 +27,7 @@
     top: f.margins.top * 1mm + b,
     bottom: f.margins.bottom * 1mm + b,
     inside: inner + b,
-    outside: f.margins.outer * 1mm + b,
+    outside: outer + b,
   ),
   binding: left,
 )
@@ -60,8 +67,8 @@
   let p = here().page()
   let notes = query(<cnote>).filter(n => n.location().page() == p)
   if notes.len() == 0 { return }
-  let x = b + (if calc.even(p) { f.margins.outer * 1mm } else { inner })
-  let text-width = W - inner - f.margins.outer * 1mm
+  let x = b + (if calc.even(p) { outer } else { inner })
+  let text-width = W - inner - outer
   let cx = x + (text-width - center-width) / 2
   let y = 0pt
   for n in notes {
@@ -170,6 +177,8 @@
 #let scripture(el) = {
   set page(columns: 2, header: running-head(), footer: page-end(), foreground: if el.notes == "center" { center-notes() })
   set columns(gutter: if el.notes == "center" { center-width + 2 * gutter } else { gutter })
+  // The book's name, as a bookmark in the PDF's outline only.
+  place(hide(heading(outlined: false, bookmarked: true, el.name)))
   place(top + center, scope: "parent", float: true, clearance: 4mm, text(size: 1.8em, smallcaps(el.name)))
   for c in el.chapters {
     counter(footnote).update(0)
@@ -190,6 +199,8 @@
     }
   }
 }
+
+#if sys.inputs.at("first", default: "right") == "left" { pagebreak() }
 
 #for el in book.body {
   if el.type == "title" {

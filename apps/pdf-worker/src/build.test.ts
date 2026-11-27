@@ -5,16 +5,20 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import {
   BUILD_FILES,
-  buildPrefix,
-  DEFAULT_EDITION,
+  checkpointPrefix,
+  DEFAULT_FORMAT,
   describeCompilation,
-  formatOf,
+  type Format,
   innerExtra,
-  templatePath,
+  type PreviewJob,
+  previewImage,
+  previewPrefix,
 } from "@scripturetips/book";
 import { memoryStore } from "@scripturetips/storage";
 import { describe, expect, it } from "vitest";
-import { build } from "./build.ts";
+import { buildFull, buildPreview } from "./build.ts";
+
+const formatOf = (changes: Partial<Format>): Format => ({ ...DEFAULT_FORMAT, ...changes });
 
 const fontPath = process.env["FONT_PATH"] ?? "/fonts";
 
@@ -32,6 +36,25 @@ async function pageSize(bytes: Uint8Array): Promise<{ width: number; height: num
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+/** A PDF's bookmarks (its outline), as pdftohtml lists them. */
+async function bookmarks(bytes: Uint8Array): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "pdf-outline-"));
+  try {
+    await writeFile(join(dir, "x.pdf"), bytes);
+    const xml = (await run("pdftohtml", ["-xml", "-i", "-q", "-stdout", join(dir, "x.pdf")]))
+      .stdout;
+    return /<outline>[\s\S]*<\/outline>/.exec(xml)?.[0] ?? "";
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/** A PNG's width and height in pixels, from its header. */
+function imageSize(png: Uint8Array): { width: number; height: number } {
+  const view = new DataView(png.buffer, png.byteOffset, png.byteLength);
+  return { width: view.getUint32(16), height: view.getUint32(20) };
 }
 
 /** A PDF page's text, laid out as printed. */
@@ -55,14 +78,35 @@ async function pageText(bytes: Uint8Array, page: number): Promise<string> {
   }
 }
 
-/** Builds a description in a memory store, and gives the store, the result and the PDF. */
+/** Builds a description in a memory store, and gives the store, the result and the print PDF. */
 async function made(id: string, book: ReturnType<typeof describeCompilation>) {
   const store = memoryStore();
-  const prefix = buildPrefix(id);
+  const prefix = checkpointPrefix(id);
   await store.put(`${prefix}book.json`, JSON.stringify(book), BUILD_FILES["book.json"]);
-  const result = await build({ buildId: id }, store, { fontPath });
-  const pdf = (await store.get(`${prefix}book.pdf`))?.body ?? new Uint8Array();
-  return { store, result, pdf };
+  const result = await buildFull({ checkpointId: id }, store, { fontPath });
+  const file = async (name: string) =>
+    (await store.get(`${prefix}${name}`))?.body ?? new Uint8Array();
+  return { store, result, pdf: await file("print.pdf"), read: await file("read.pdf") };
+}
+
+/** Previews a description of one book, and gives the result and the page images. */
+async function previewed(
+  book: ReturnType<typeof describeCompilation>,
+  options: Omit<PreviewJob, "checkpointId" | "book">,
+) {
+  const store = memoryStore();
+  const job: PreviewJob = { checkpointId: "p", book: "Ruth", ...options };
+  const prefix = previewPrefix(job);
+  await store.put(`${prefix}book.json`, JSON.stringify(book), BUILD_FILES["book.json"]);
+  const result = await buildPreview(job, store, { fontPath });
+  const images = await Promise.all(
+    Array.from(
+      { length: result.images },
+      async (_, i) =>
+        (await store.get(`${prefix}${previewImage(i + 1)}`))?.body ?? new Uint8Array(),
+    ),
+  );
+  return { store, result, images, prefix, job };
 }
 
 const describeRuth = (format?: Parameters<typeof describeCompilation>[0]["format"]) =>
@@ -100,20 +144,17 @@ const ruthInput: Parameters<typeof describeCompilation>[0] = {
 };
 const ruth = describeRuth();
 
-describe("a PDF build (book-designer.md §8, §9)", () => {
-  it("renders the stored book.json, and stores the PDFs and Typst sources beside it", async () => {
-    const store = memoryStore();
-    const prefix = buildPrefix("b1");
-    await store.put(`${prefix}book.json`, JSON.stringify(ruth), BUILD_FILES["book.json"]);
-
-    const result = await build({ buildId: "b1" }, store, { fontPath });
+describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
+  it("renders the stored book.json, and stores the three PDFs and the Typst sources beside it", async () => {
+    const { store, result } = await made("b1", ruth);
+    const prefix = checkpointPrefix("b1");
 
     expect(result.pages).toBeGreaterThanOrEqual(3);
     expect(result.spine).toBeCloseTo(result.pages * ruth.format.caliper, 1);
     expect((await store.list(prefix)).map((k) => k.slice(prefix.length))).toEqual(
       Object.keys(BUILD_FILES).sort(),
     );
-    for (const name of ["book.pdf", "cover.pdf"]) {
+    for (const name of ["print.pdf", "cover.pdf", "read.pdf"]) {
       const pdf = await store.get(`${prefix}${name}`);
       expect(pdf?.contentType).toBe("application/pdf");
       expect(new TextDecoder().decode(pdf?.body.slice(0, 5))).toBe("%PDF-");
@@ -123,29 +164,35 @@ describe("a PDF build (book-designer.md §8, §9)", () => {
   }, 60_000);
 
   it("fails a build whose book.json is missing", async () => {
-    await expect(build({ buildId: "none" }, memoryStore(), { fontPath })).rejects.toThrow(
+    await expect(buildFull({ checkpointId: "none" }, memoryStore(), { fontPath })).rejects.toThrow(
       "no book.json",
     );
   });
 
-  it("builds each edition at its own trim size (book-designer.md §4)", async () => {
+  it("makes the reading PDF without bleed, and bookmarks its books", async () => {
+    const { read } = await made("read", describeRuth(formatOf({ bleed: 3 })));
+    const size = await pageSize(read);
+    expect(size.width).toBeCloseTo(152, 0);
+    expect(size.height).toBeCloseTo(229, 0);
+    expect(await bookmarks(read)).toContain("Ruth");
+  }, 60_000);
+
+  it("builds at each trim size the settings give (book-designer.md §4)", async () => {
     for (const [width, height] of [
       [152, 229],
       [127, 203],
     ] as const) {
-      const book = describeRuth(formatOf({ ...DEFAULT_EDITION, width, height }));
-      const store = memoryStore();
-      const prefix = buildPrefix(`size-${width}`);
-      await store.put(`${prefix}book.json`, JSON.stringify(book), BUILD_FILES["book.json"]);
-      await build({ buildId: `size-${width}` }, store, { fontPath });
+      const book = describeRuth(formatOf({ width, height }));
+      const { store } = await made(`size-${width}`, book);
+      const prefix = checkpointPrefix(`size-${width}`);
       // Measured on the PDFs themselves, the trim plus the bleed on every side.
       const edge = 2 * book.format.bleed;
-      for (const name of ["book.pdf", "cover.pdf"] as const) {
+      for (const name of ["print.pdf", "cover.pdf"] as const) {
         const size = await pageSize(
           (await store.get(`${prefix}${name}`))?.body ?? new Uint8Array(),
         );
         expect(size.height).toBeCloseTo(height + edge, 0);
-        if (name === "book.pdf") expect(size.width).toBeCloseTo(width + edge, 0);
+        if (name === "print.pdf") expect(size.width).toBeCloseTo(width + edge, 0);
         else expect(size.width).toBeGreaterThan(2 * width + edge);
       }
     }
@@ -155,18 +202,16 @@ describe("a PDF build (book-designer.md §8, §9)", () => {
     const widths: Record<string, number> = {};
     let spine = 0;
     for (const binding of ["perfect", "coil"] as const) {
-      const book = describeRuth(formatOf({ ...DEFAULT_EDITION, binding }));
-      const store = memoryStore();
-      const prefix = buildPrefix(binding);
-      await store.put(`${prefix}book.json`, JSON.stringify(book), BUILD_FILES["book.json"]);
-      const result = await build({ buildId: binding }, store, { fontPath });
+      const book = describeRuth(formatOf({ binding }));
+      const { store, result } = await made(binding, book);
+      const prefix = checkpointPrefix(binding);
       widths[binding] = (
         await pageSize((await store.get(`${prefix}cover.pdf`))?.body ?? new Uint8Array())
       ).width;
       if (binding === "coil") expect(result.spine).toBe(0);
       else {
         expect(result.spine).toBeGreaterThan(0);
-        spine = result.pages * DEFAULT_EDITION.caliper;
+        spine = result.pages * DEFAULT_FORMAT.caliper;
       }
     }
     // The perfect-bound cover is wider by the spine: the pages times the paper's thickness.
@@ -174,37 +219,8 @@ describe("a PDF build (book-designer.md §8, §9)", () => {
   }, 120_000);
 
   it("reports the renderer and its version", async () => {
-    const store = memoryStore();
-    await store.put(`${buildPrefix("r")}book.json`, JSON.stringify(ruth), BUILD_FILES["book.json"]);
-    expect((await build({ buildId: "r" }, store, { fontPath })).renderer).toMatch(/^typst \d/);
+    expect((await made("r", ruth)).result.renderer).toMatch(/^typst \d/);
   }, 60_000);
-
-  it("compiles the Typst sources a build kept when it is a rerun, not the templates as they are", async () => {
-    const store = memoryStore();
-    const prefix = buildPrefix("again");
-    await store.put(`${prefix}book.json`, JSON.stringify(ruth), BUILD_FILES["book.json"]);
-    // The sources of an earlier build: the template, laid out with a larger page number.
-    const source = (await readFile(templatePath("book.typ"), "utf8")).replace(
-      "size: 0.85em",
-      "size: 1.4em",
-    );
-    expect(source).toContain("size: 1.4em");
-    await store.put(`${prefix}book.typ`, source, BUILD_FILES["book.typ"]);
-    await store.put(
-      `${prefix}cover.typ`,
-      await readFile(templatePath("cover.typ"), "utf8"),
-      BUILD_FILES["cover.typ"],
-    );
-
-    await build({ buildId: "again", stored: true }, store, { fontPath });
-
-    const kept = new TextDecoder().decode((await store.get(`${prefix}book.typ`))?.body);
-    expect(kept).toBe(source);
-    // Without the flag, the templates the worker carries are used.
-    await build({ buildId: "again" }, store, { fontPath });
-    const fresh = new TextDecoder().decode((await store.get(`${prefix}book.typ`))?.body);
-    expect(fresh).not.toBe(source);
-  }, 120_000);
 
   it("sets a chapter's number as a drop cap, with its first lines beside it (book-designer.md §4)", async () => {
     const { pdf } = await made("drop-cap", ruth);
@@ -251,9 +267,9 @@ describe("a PDF build (book-designer.md §8, §9)", () => {
     expect(text).toContain("things.⟧");
   }, 60_000);
 
-  it("prints past the trim only when the edition asks (bleed)", async () => {
-    const none = await made("bleed-none", describeRuth(formatOf(DEFAULT_EDITION)));
-    const bled = await made("bleed-3", describeRuth(formatOf({ ...DEFAULT_EDITION, bleed: 3 })));
+  it("prints past the trim only when the settings ask (bleed)", async () => {
+    const none = await made("bleed-none", describeRuth(formatOf({})));
+    const bled = await made("bleed-3", describeRuth(formatOf({ bleed: 3 })));
     const a = await pageSize(none.pdf);
     const b = await pageSize(bled.pdf);
     expect(a.width).toBeCloseTo(152, 0);
@@ -288,8 +304,73 @@ describe("a PDF build (book-designer.md §8, §9)", () => {
     const coil = describeCompilation({
       ...ruthInput,
       books: [{ osis: "Ruth", chapters }],
-      format: formatOf({ ...DEFAULT_EDITION, binding: "coil" }),
+      format: formatOf({ binding: "coil" }),
     });
     expect((await made("thick-coil", coil)).result.innerMargin).toBe(base);
   }, 240_000);
+});
+
+describe("a preview of one book (book-designer.md §8)", () => {
+  // Six chapters: a few pages, so a spread and the boost mode's two pages have something to show.
+  const chapters = Array.from({ length: 6 }, (_, i) => ({
+    chapter: i + 1,
+    verses: Array.from({ length: 22 }, (_, v) => ({
+      chapter: i + 1,
+      verse: v + 1,
+      to: null,
+      published: null,
+      headings: [],
+      content: ["In the days when the judges ruled there was a famine in the land. "],
+      notes: [],
+      source: "leb",
+    })),
+  }));
+  const ruthOnly = describeCompilation({
+    ...ruthInput,
+    books: [{ osis: "Ruth", chapters }],
+    parts: "scripture",
+  });
+
+  it("sets the book's pages as images, and counts them", async () => {
+    const { result, images } = await previewed(ruthOnly, { boost: false, first: "right" });
+    expect(result.pages).toBe(result.images);
+    expect(result.images).toBeGreaterThanOrEqual(2);
+    // The page at the trim size: 152 mm at 110 pixels an inch is about 658 pixels.
+    const size = imageSize(images[0] ?? new Uint8Array());
+    expect(size.width).toBeGreaterThan(640);
+    expect(size.width).toBeLessThan(680);
+    expect(size.height / size.width).toBeCloseTo(229 / 152, 1);
+  }, 60_000);
+
+  it("keeps only the first two pages in boost mode, and can't count the book's", async () => {
+    const { result } = await previewed(ruthOnly, { boost: true, first: "right" });
+    expect(result).toEqual({ pages: null, images: 2 });
+  }, 60_000);
+
+  it("sets a first page on the left as a left-hand page, without the blank before it", async () => {
+    const right = await previewed(ruthOnly, { boost: false, first: "right" });
+    const left = await previewed(ruthOnly, { boost: false, first: "left" });
+    expect(left.result.images).toBe(right.result.images);
+    // The inner margin is on the other side, so the pages differ.
+    expect(Buffer.from(left.images[0] ?? []).equals(Buffer.from(right.images[0] ?? []))).toBe(
+      false,
+    );
+  }, 60_000);
+
+  it("replaces the images of an earlier preview, leaving none of its pages", async () => {
+    const { store, prefix, job, result } = await previewed(ruthOnly, {
+      boost: false,
+      first: "right",
+    });
+    const shorter = describeCompilation({
+      ...ruthInput,
+      books: [{ osis: "Ruth", chapters: chapters.slice(0, 1) }],
+      parts: "scripture",
+    });
+    await store.put(`${prefix}book.json`, JSON.stringify(shorter), BUILD_FILES["book.json"]);
+    const again = await buildPreview(job, store, { fontPath });
+    expect(again.images).toBeLessThan(result.images);
+    const pages = (await store.list(prefix)).filter((k) => k.endsWith(".png"));
+    expect(pages).toHaveLength(again.images);
+  }, 60_000);
 });

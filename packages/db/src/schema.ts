@@ -780,13 +780,10 @@ export const publishRequest = pgTable(
 );
 
 /**
- * An edition (domain-model §8, book-designer.md §4): one printed design of a compilation, so a
- * compilation can have a standard edition and a large-print one. It holds the format: trim size
- * in mm, binding, paper thickness (for the spine) and whether the interior is in color. Margins,
- * columns and type come with the layout settings. Deleted with its compilation.
- *
- * Planned (domain-model §8): an edition holds a book's content, and the format is only among its
- * releases' print settings, saved in their checkpoints.
+ * An edition (domain-model §8, book-designer.md §8): the content of a printed book, drawn from one
+ * compilation (never replaced by another) and always editable. What it prints beside the text is
+ * in `edition_collection` and `edition_translator_notes`; how it's printed belongs to its
+ * releases' checkpoints. Private. Deleted with its compilation or its owner.
  */
 export const edition = pgTable(
   "edition",
@@ -797,113 +794,22 @@ export const edition = pgTable(
       .references(() => compilation.id, { onDelete: "cascade" }),
     ownerId: uuid("owner_id")
       .notNull()
-      .references(() => user.id),
-    title: text("title").notNull(),
-    /** Trim size, in mm. */
-    width: real("width").notNull(),
-    height: real("height").notNull(),
-    binding: text("binding", { enum: ["perfect", "case", "coil", "saddle"] }).notNull(),
-    /** Paper thickness per page, in mm: the spine is the page count times this. */
-    caliper: real("caliper").notNull(),
-    /** A color interior (it matters once there are images), or black and white. */
-    color: boolean("color").notNull().default(false),
-    /** Printed past the trim on every side, in mm; 0 for none. */
-    bleed: real("bleed").notNull().default(0),
-    /** The highest number given to a release of it: numbers aren't used again. */
-    releaseCount: integer("release_count").notNull().default(0),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [uniqueIndex("edition_title_uq").on(t.compilationId, t.title)],
-);
-
-/**
- * A PDF build of an edition (book-designer.md §8, `EditionBuild`). Its files, with the neutral
- * `book.json` and the Typst sources it was compiled from, are kept in the file store under
- * `pdf-builds/{id}/` (packages/book `BUILD_FILES`), so it can be reproduced as it was; the PDF
- * worker renders it from the queue (book-designer.md §9). Deleted with its edition and compilation.
- *
- * A build of a release prints the release's copy of the content in the build's own layout. It's a
- * draft, whose settings can be changed and its PDF built again, until its owner publishes it,
- * which locks and numbers it. A build without a release reads the compilation as it is.
- * Planned (domain-model §8): checkpoints replace these builds. Whether an unreleased edition gets
- * proof builds is open.
- */
-export const pdfBuild = pgTable(
-  "pdf_build",
-  {
-    id: id(),
-    compilationId: uuid("compilation_id")
-      .notNull()
-      .references(() => compilation.id, { onDelete: "cascade" }),
-    editionId: uuid("edition_id")
-      .notNull()
-      .references(() => edition.id, { onDelete: "cascade" }),
-    requestedBy: uuid("requested_by")
-      .notNull()
-      .references(() => user.id),
-    /** The release it's a build of, if one. */
-    releaseId: uuid("release_id").references(() => editionRelease.id, { onDelete: "cascade" }),
-    /** A release's build's layout (packages/book `LayoutSettings`). Fixed once published. */
-    settings: jsonb("settings"),
-    /**
-     * The layout its PDF was last asked for with: where `settings` differ, the PDF is out of
-     * date. Null until it's first built.
-     */
-    builtSettings: jsonb("built_settings"),
-    /** When its owner published it, which locks it; null for a draft. Makes nothing public. */
-    publishedAt: timestamp("published_at", { withTimezone: true }),
-    /** Its number among its release's published builds (the E of R1E2); null for a draft. */
-    number: integer("number"),
-    /** What it covers, as entered ("Ruth"), or null for the whole compilation. */
-    scope: text("scope"),
-    /** The build this one reproduces, when it is a rerun. */
-    rerunOf: uuid("rerun_of"),
-    /** `unbuilt`: a release's draft whose PDF hasn't been asked for yet. */
-    status: text("status", {
-      enum: ["unbuilt", "queued", "building", "done", "failed"],
-    }).notNull(),
-    pages: integer("pages"),
-    /** The cover's spine width, in mm. */
-    spine: real("spine"),
-    /** The renderer and its version, as the worker reports it ("typst 0.15.1"). */
-    renderer: text("renderer"),
-    /** The inner margin it was set with, in mm: the format's, widened for the page count. */
-    innerMargin: real("inner_margin"),
-    error: text("error"),
-    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
-    finishedAt: timestamp("finished_at", { withTimezone: true }),
-  },
-  (t) => [
-    index("pdf_build_compilation_idx").on(t.compilationId, t.requestedAt),
-    index("pdf_build_edition_idx").on(t.editionId, t.requestedAt),
-    index("pdf_build_release_idx").on(t.releaseId, t.requestedAt),
-    uniqueIndex("pdf_build_release_number_uq").on(t.releaseId, t.number),
-    index("pdf_build_requested_by_idx").on(t.requestedBy, t.requestedAt),
-  ],
-);
-
-/**
- * Each time a user queued a PDF build in the last 24 hours, for the daily limit (vision §7.1):
- * apart from the builds, so that deleting one or building it again changes nothing about the
- * count. Older rows are removed.
- */
-export const pdfBuildRun = pgTable(
-  "pdf_build_run",
-  {
-    id: id(),
-    userId: uuid("user_id")
-      .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+    /** Its name, as the user gave it; not unique. */
+    title: text("title").notNull(),
+    /** The highest release version given: versions aren't used again. */
+    publishedCount: integer("published_count").notNull().default(0),
+    ...timestamps,
   },
-  (t) => [index("pdf_build_run_user_idx").on(t.userId, t.requestedAt)],
+  (t) => [index("edition_owner_idx").on(t.ownerId, t.createdAt)],
 );
 
 /**
- * A release of an edition (book-designer.md §4, §8): a numbered, fixed copy of the edition's
- * content, made when the release is created and never changed, with a name its owner can change.
- * How it's printed is each of its builds' (`pdf_build`). Deleted with its edition.
+ * A release of an edition (domain-model §8, book-designer.md §8): a copy of the edition's content
+ * as it was when the release was made, which nothing changes (its text is in
+ * `edition_release_chapter`). A draft has checkpoints, the print settings tried on it; publishing
+ * locks it, gives it the edition's next release version, the name from the publishing
+ * declaration, and the checkpoint it was published from. Deleted with its edition.
  */
 export const editionRelease = pgTable(
   "edition_release",
@@ -912,24 +818,29 @@ export const editionRelease = pgTable(
     editionId: uuid("edition_id")
       .notNull()
       .references(() => edition.id, { onDelete: "cascade" }),
-    /** Its number among its edition's releases (the R of R1E2). */
-    number: integer("number").notNull(),
-    title: text("title").notNull(),
-    /** The highest number given to a published build of it: numbers aren't used again. */
-    publishedCount: integer("published_count").notNull().default(0),
-    /** Not used: layouts are the builds'. Kept so that no data is lost. */
-    settings: jsonb("settings"),
     /**
      * The edition's title, credits, translations and collections as they were when the release
-     * was made (apps/api `ReleaseContent`); its text is in `edition_release_chapter`. Never
-     * changed. Null for a release made before releases kept their content.
+     * was made (apps/api `ReleaseContent`). Never changed.
      */
-    content: jsonb("content"),
+    content: jsonb("content").notNull(),
+    /** Its release version, unique within the edition; null while it's a draft. */
+    version: integer("version"),
+    /** Given in the publishing declaration; null while it's a draft. Not unique. */
+    name: text("name"),
+    /** The version of the declaration's wording accepted when it was published, and when. */
+    declaration: integer("declaration"),
+    declaredAt: timestamp("declared_at", { withTimezone: true }),
+    /** When it was published, which locks it; null for a draft. Makes nothing public. */
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    /** The checkpoint whose PDFs it was published with. */
+    checkpointId: uuid("checkpoint_id").references((): AnyPgColumn => releaseCheckpoint.id, {
+      onDelete: "set null",
+    }),
     ...timestamps,
   },
   (t) => [
-    uniqueIndex("edition_release_title_uq").on(t.editionId, t.title),
-    uniqueIndex("edition_release_number_uq").on(t.editionId, t.number),
+    index("edition_release_edition_idx").on(t.editionId, t.createdAt),
+    uniqueIndex("edition_release_version_uq").on(t.editionId, t.version),
   ],
 );
 
@@ -950,6 +861,98 @@ export const editionReleaseChapter = pgTable(
     verses: jsonb("verses").notNull(),
   },
   (t) => [primaryKey({ columns: [t.releaseId, t.position] })],
+);
+
+/**
+ * A checkpoint of a draft release (domain-model §8, book-designer.md §8): print settings as they
+ * were when a preview was first made with them (packages/book `LayoutSettings`; `key` tells two
+ * apart), with the state of its full PDF build. Its previews are in `checkpoint_preview`, its files
+ * in the file store under `pdf-builds/{id}/` (packages/book). At most 50 per release, the oldest
+ * dropped. Deleted with its release.
+ */
+export const releaseCheckpoint = pgTable(
+  "release_checkpoint",
+  {
+    id: id(),
+    releaseId: uuid("release_id")
+      .notNull()
+      .references(() => editionRelease.id, { onDelete: "cascade" }),
+    settings: jsonb("settings").notNull(),
+    /** The settings as canonical JSON: unique within the release. */
+    key: text("key").notNull(),
+    /** The full PDF build: `none` until it's asked for. */
+    status: text("status", { enum: ["none", "queued", "building", "done", "failed"] })
+      .notNull()
+      .default("none"),
+    pages: integer("pages"),
+    /** The cover's spine width, in mm. */
+    spine: real("spine"),
+    /** The renderer and its version, as the worker reports it ("typst 0.15.1"). */
+    renderer: text("renderer"),
+    /** The inner margin it was set with, in mm: the settings', widened for the page count. */
+    innerMargin: real("inner_margin"),
+    error: text("error"),
+    buildRequestedAt: timestamp("build_requested_at", { withTimezone: true }),
+    builtAt: timestamp("built_at", { withTimezone: true }),
+    /** When its print or reading PDF was first downloaded: publishing needs it. */
+    downloadedAt: timestamp("downloaded_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("release_checkpoint_key_uq").on(t.releaseId, t.key),
+    index("release_checkpoint_release_idx").on(t.releaseId, t.createdAt),
+  ],
+);
+
+/**
+ * A preview of one book with a checkpoint's settings (book-designer.md §8): the whole book or, in
+ * boost mode, its first two pages, with its first page on the left or the right. Its page images
+ * are in the file store (packages/book `previewPrefix`). Deleted with its checkpoint, and when the
+ * release is published.
+ */
+export const checkpointPreview = pgTable(
+  "checkpoint_preview",
+  {
+    checkpointId: uuid("checkpoint_id")
+      .notNull()
+      .references(() => releaseCheckpoint.id, { onDelete: "cascade" }),
+    /** The book's OSIS ID. */
+    book: text("book").notNull(),
+    boost: boolean("boost").notNull(),
+    first: text("first", { enum: ["left", "right"] }).notNull(),
+    status: text("status", { enum: ["queued", "building", "done", "failed"] }).notNull(),
+    /** The book's page count; null in boost mode, which can't count it. */
+    pages: integer("pages"),
+    /** The page images made. */
+    images: integer("images"),
+    error: text("error"),
+    requestedBy: uuid("requested_by")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.checkpointId, t.book, t.boost, t.first] }),
+    index("checkpoint_preview_user_idx").on(t.requestedBy, t.status),
+  ],
+);
+
+/**
+ * Each full PDF build a user asked for in the last 24 hours, for the daily limit (vision §7.1):
+ * apart from the checkpoints, so that deleting one changes nothing about the count. Older rows are
+ * removed. Previews don't count.
+ */
+export const pdfBuildRun = pgTable(
+  "pdf_build_run",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("pdf_build_run_user_idx").on(t.userId, t.requestedAt)],
 );
 
 /*

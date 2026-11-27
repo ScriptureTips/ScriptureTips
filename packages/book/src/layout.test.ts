@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { checkLayout, DEFAULT_LAYOUT, type LayoutSettings, layoutSettings } from "./layout.ts";
+import {
+  checkLayout,
+  DEFAULT_LAYOUT,
+  type LayoutSettings,
+  layoutSettings,
+  settingsKey,
+} from "./layout.ts";
 
 const format = (changes: Partial<LayoutSettings["format"]>): LayoutSettings => ({
   ...DEFAULT_LAYOUT,
@@ -54,5 +60,24 @@ describe("book-designer.md §4: a release's base options", () => {
     expect(kept.format).toMatchObject({ width: 127, height: DEFAULT_LAYOUT.format.height });
     expect(kept.format.margins).toEqual({ ...DEFAULT_LAYOUT.format.margins, top: 10 });
     expect(kept.fonts).toEqual(DEFAULT_LAYOUT.fonts);
+  });
+});
+
+describe("book-designer.md §8: a checkpoint is its settings", () => {
+  it("gives the same key to the same settings, whatever order their keys came in", () => {
+    const { format, fonts } = DEFAULT_LAYOUT;
+    const reordered = { fonts: { hebrew: fonts.hebrew, body: fonts.body }, format: { ...format } };
+    expect(settingsKey(reordered)).toBe(settingsKey(DEFAULT_LAYOUT));
+  });
+
+  it("tells apart settings that differ in any one of them", () => {
+    const keys = new Set([
+      settingsKey(DEFAULT_LAYOUT),
+      settingsKey(margins({ top: 17 })),
+      settingsKey(format({ fontSize: 10 })),
+      settingsKey(format({ binding: "coil" })),
+      settingsKey(format({ color: true })),
+    ]);
+    expect(keys.size).toBe(5);
   });
 });
