@@ -11,14 +11,14 @@ import { CompilationsService } from "./compilations/compilations.service.ts";
 import { DatabaseModule } from "./database.ts";
 import { LinksController } from "./links/links.controller.ts";
 import { LinksService } from "./links/links.service.ts";
+import { CheckpointsService } from "./pdf-builds/checkpoints.service.ts";
+import { CompilationSizesService } from "./pdf-builds/compilation-sizes.service.ts";
 import { EditionContentService } from "./pdf-builds/edition-content.service.ts";
 import { EditionNotesService } from "./pdf-builds/edition-notes.service.ts";
 import { EditionTranslatorNotesService } from "./pdf-builds/edition-translator-notes.service.ts";
-import { EditionsController, OwnEditionsController } from "./pdf-builds/editions.controller.ts";
+import { EditionsController } from "./pdf-builds/editions.controller.ts";
 import { EditionsService } from "./pdf-builds/editions.service.ts";
 import { LayoutOptionsController } from "./pdf-builds/layout-options.controller.ts";
-import { PdfBuildsController } from "./pdf-builds/pdf-builds.controller.ts";
-import { PdfBuildsService } from "./pdf-builds/pdf-builds.service.ts";
 import { ReleasesController } from "./pdf-builds/releases.controller.ts";
 import { ReleasesService } from "./pdf-builds/releases.service.ts";
 import type { BuildSettings } from "./pdf-builds/settings.ts";
@@ -39,9 +39,7 @@ import { WidgetService } from "./widget/widget.service.ts";
     TranslationsController,
     CompilationsController,
     PublicationsController,
-    PdfBuildsController,
     EditionsController,
-    OwnEditionsController,
     LayoutOptionsController,
     ReleasesController,
     StudyController,
@@ -56,8 +54,9 @@ import { WidgetService } from "./widget/widget.service.ts";
     CompilationsService,
     AuthorshipService,
     PublicationsService,
-    PdfBuildsService,
     EditionsService,
+    CompilationSizesService,
+    CheckpointsService,
     EditionNotesService,
     EditionTranslatorNotesService,
     EditionContentService,
@@ -90,6 +89,7 @@ export class AppModule implements OnApplicationShutdown {
   }
 
   async onApplicationShutdown(): Promise<void> {
-    await this.builds.queue.close();
+    const { full, preview, boost } = this.builds.queues;
+    await Promise.all([full.close(), preview.close(), boost.close()]);
   }
 }

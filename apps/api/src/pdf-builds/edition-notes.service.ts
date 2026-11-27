@@ -1,6 +1,8 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import {
+  and,
   annotation,
+  annotationCollection,
   annotationCollectionItem,
   asc,
   editionCollection,
@@ -23,6 +25,22 @@ export interface EditionNote extends ItemView {
   readonly end: "source" | "target";
 }
 
+/** One of the user's collections, as the edition's *Annotations* page shows it. */
+export interface CollectionChoice {
+  readonly id: string;
+  readonly title: string;
+  readonly links: number;
+  readonly annotations: number;
+  /** The words of its annotations and links' notes. */
+  readonly words: number;
+  /** The edition prints it. */
+  readonly included: boolean;
+}
+
+/** How many words a text has: its runs of non-space characters. */
+export const WORDS = (text: SQL) =>
+  sql`coalesce(array_length(regexp_split_to_array(nullif(btrim(${text}), ''), '\\s+'), 1), 0)`;
+
 /**
  * The link and annotation collections chosen for an edition (domain-model §8, `NoteStream`), and
  * what they hold on a passage.
@@ -35,42 +53,63 @@ export class EditionNotesService {
     @Inject(CollectionsService) private readonly collections: CollectionsService,
   ) {}
 
-  /** The IDs of the edition's collections, in the order they were chosen. */
-  async chosen(owner: User, slug: string, id: string): Promise<string[]> {
-    const e = await this.editions.own(owner, slug, id);
-    return this.of(e.id);
+  /**
+   * The user's collections as the *Annotations* page shows them, by title: what each holds, and
+   * whether the edition prints it.
+   */
+  async choices(owner: User, id: string): Promise<CollectionChoice[]> {
+    const e = await this.editions.own(owner, id);
+    const chosen = new Set(await this.of(e.id));
+    const rows = await this.db.execute<{
+      id: string;
+      title: string;
+      links: number;
+      annotations: number;
+      words: number;
+    }>(sql`
+      select c.id, c.title,
+          count(i.link_id)::int as links,
+          count(i.annotation_id)::int as annotations,
+          coalesce(sum(${WORDS(sql`coalesce(a.body, l.note, '')`)}), 0)::int as words
+        from ${annotationCollection} c
+        left join ${annotationCollectionItem} i on i.collection_id = c.id
+        left join ${annotation} a on a.id = i.annotation_id
+        left join ${scriptureLink} l on l.id = i.link_id
+        where c.owner_id = ${owner.id}
+        group by c.id, c.title
+        order by lower(c.title), c.id`);
+    return [...rows].map((r) => ({ ...r, included: chosen.has(r.id) }));
   }
 
-  /** Makes these (the user's own) the edition's collections, and no others. */
-  async choose(owner: User, slug: string, id: string, ids: readonly string[]): Promise<string[]> {
-    const e = await this.editions.own(owner, slug, id);
-    const wanted = await ownCollections(this.db, owner, ids);
-    const had = await this.of(e.id);
-    await this.db.transaction(async (tx) => {
-      // Those kept keep their place.
-      for (const collectionId of had.filter((c) => !wanted.includes(c)))
-        await tx
-          .delete(editionCollection)
-          .where(
-            sql`${editionCollection.editionId} = ${e.id} and ${editionCollection.collectionId} = ${collectionId}`,
-          );
-      const joining = wanted.filter((c) => !had.includes(c));
-      if (joining.length > 0)
-        await tx
-          .insert(editionCollection)
-          .values(joining.map((collectionId) => ({ editionId: e.id, collectionId })))
-          .onConflictDoNothing();
-    });
-    return this.of(e.id);
+  /** Puts one of the user's collections into the edition, or takes it out. */
+  async include(
+    owner: User,
+    id: string,
+    collectionId: string,
+    included: boolean,
+  ): Promise<CollectionChoice[]> {
+    const e = await this.editions.own(owner, id);
+    const [own] = await ownCollections(this.db, owner, [collectionId]);
+    if (!own) throw new NotFoundException({ code: "unknown-collection" });
+    if (included)
+      await this.db
+        .insert(editionCollection)
+        .values({ editionId: e.id, collectionId: own })
+        .onConflictDoNothing();
+    else
+      await this.db
+        .delete(editionCollection)
+        .where(and(eq(editionCollection.editionId, e.id), eq(editionCollection.collectionId, own)));
+    return this.choices(owner, id);
   }
 
   /**
    * The links (with either end in it) and annotations on a canonical passage that are in one of
    * the edition's collections, all of them, in verse order.
    */
-  async notes(owner: User, slug: string, id: string, osis: string): Promise<EditionNote[]> {
+  async notes(owner: User, id: string, osis: string): Promise<EditionNote[]> {
     const range = toOrdinalRange(passageOf(osis));
-    const e = await this.editions.own(owner, slug, id);
+    const e = await this.editions.own(owner, id);
     const within = (column: SQL) => sql`${column} && int4range(${range.start}, ${range.end}, '[]')`;
     const chosen = (column: "link_id" | "annotation_id", item: SQL) =>
       sql`exists (select 1 from ${annotationCollectionItem} i

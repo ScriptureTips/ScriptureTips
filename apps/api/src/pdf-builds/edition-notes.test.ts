@@ -73,9 +73,9 @@ beforeAll(async () => {
   other = await signIn(app, accounts.sent, "other@example.com");
   await call("PUT", "/api/account", { handle: "other3", name: "Someone Else" }, other);
   await call("POST", "/api/compilations", { title: "My Bible", abbreviation: "Mine", base: "kjv" });
-  const added = await call("POST", "/api/compilations/mine/editions", { title: "Study" });
+  const added = await call("POST", "/api/editions", { compilation: "mine", title: "Study" });
   if (added.statusCode !== 201) throw new Error(`no edition: ${added.body}`);
-  base = `/api/compilations/mine/editions/${added.json().edition.id}`;
+  base = `/api/editions/${added.json().edition.id}`;
   first = (await call("POST", "/api/collections", { title: "Alpha" })).json().id;
   second = (await call("POST", "/api/collections", { title: "Beta" })).json().id;
 });
@@ -102,10 +102,16 @@ const link = (source: string, target: string, note: string, collections: string[
     collections,
   });
 const notes = async (ref: string) => (await call("GET", `${base}/notes?ref=${ref}`)).json().notes;
-const choose = (collections: string[], cookie = owner) =>
-  call("PUT", `${base}/collections`, { collections }, cookie);
+const include = (collection: string, included: boolean, cookie = owner) =>
+  call("PUT", `${base}/collections/${collection}`, { included }, cookie);
+/** The collections the edition prints, by title. */
+const included = async (cookie = owner) =>
+  (await call("GET", `${base}/collections`, undefined, cookie))
+    .json()
+    .collections.filter((c: { included: boolean }) => c.included)
+    .map((c: { title: string }) => c.title);
 
-describe("an edition's collections (domain-model §8, book-designer.md §5)", () => {
+describe("an edition's collections (domain-model §8, book-designer.md §8, Annotations)", () => {
   it("are none at first, so it has no notes", async () => {
     expect((await annotate("Joel.1.2", "In Alpha", [first])).statusCode).toBe(201);
     expect((await annotate("Joel.1.1", "In both", [first, second])).statusCode).toBe(201);
@@ -114,12 +120,16 @@ describe("an edition's collections (domain-model §8, book-designer.md §5)", ()
     expect((await link("Joel.2.1", "Joel.1.2", "Comes here", [second])).statusCode).toBe(201);
     expect((await link("Joel.1.1", "Joel.2.1", "Goes on", [first])).statusCode).toBe(201);
 
-    expect((await call("GET", `${base}/collections`)).json()).toEqual({ collections: [] });
+    expect((await call("GET", `${base}/collections`)).json().collections).toEqual([
+      { id: first, title: "Alpha", links: 1, annotations: 2, words: 6, included: false },
+      { id: second, title: "Beta", links: 1, annotations: 1, words: 4, included: false },
+    ]);
     expect(await notes("Joel.1.1-Joel.1.2")).toEqual([]);
   });
 
   it("list the chosen collections' links and annotations on a passage, in verse order", async () => {
-    expect((await choose([first])).json()).toEqual({ collections: [first] });
+    expect((await include(first, true)).statusCode).toBe(200);
+    expect(await included()).toEqual(["Alpha"]);
     expect(
       (await notes("Joel.1.1-Joel.1.2")).map((n: { text: string; end: string }) => [n.text, n.end]),
     ).toEqual([
@@ -128,7 +138,8 @@ describe("an edition's collections (domain-model §8, book-designer.md §5)", ()
       ["In Alpha", "source"],
     ]);
 
-    expect((await choose([first, second])).json().collections).toEqual([first, second]);
+    expect((await include(second, true)).statusCode).toBe(200);
+    expect(await included()).toEqual(["Alpha", "Beta"]);
     const all = await notes("Joel.1.1-Joel.1.2");
     // One in two collections is listed once; a link is found by where it goes too.
     expect(all.map((n: { text: string }) => n.text)).toEqual([
@@ -146,18 +157,19 @@ describe("an edition's collections (domain-model §8, book-designer.md §5)", ()
   });
 
   it("drop one that is no longer chosen, or is deleted", async () => {
-    expect((await choose([second])).json()).toEqual({ collections: [second] });
+    expect((await include(first, false)).statusCode).toBe(200);
+    expect(await included()).toEqual(["Beta"]);
     expect((await call("DELETE", `/api/collections/${second}`)).statusCode).toBe(204);
-    expect((await call("GET", `${base}/collections`)).json()).toEqual({ collections: [] });
+    expect(await included()).toEqual([]);
     expect(await db.select().from(editionCollection)).toEqual([]);
   });
 
   it("are only the owner's, on only the owner's editions", async () => {
     const theirs = (await call("POST", "/api/collections", { title: "Theirs" }, other)).json().id;
-    const res = await choose([theirs]);
+    const res = await include(theirs, true);
     expect(res.statusCode).toBe(404);
     expect(res.json().code).toBe("unknown-collection");
-    expect((await choose([], other)).statusCode).toBe(404);
+    expect((await include(first, true, other)).statusCode).toBe(404);
     expect((await call("GET", `${base}/notes?ref=Joel.1.1`, undefined, other)).statusCode).toBe(
       404,
     );

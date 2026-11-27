@@ -12,7 +12,6 @@ import {
   Put,
   Query,
 } from "@nestjs/common";
-import { BINDINGS, LIMITS } from "@scripturetips/book";
 import { z } from "zod";
 import type { Auth } from "../auth/auth.ts";
 import { signedInUser, type User } from "../auth/session.ts";
@@ -20,178 +19,179 @@ import { AUTH } from "../auth/tokens.ts";
 import { DATABASE, type Database } from "../database.ts";
 import { Osis, TranslationId } from "../links/words.ts";
 import { ZodPipe } from "../zod-pipe.ts";
-import { type EditionNote, EditionNotesService } from "./edition-notes.service.ts";
+import { CheckpointsService } from "./checkpoints.service.ts";
+import { type CompilationChoice, CompilationSizesService } from "./compilation-sizes.service.ts";
+import {
+  type CollectionChoice,
+  type EditionNote,
+  EditionNotesService,
+} from "./edition-notes.service.ts";
 import {
   EditionTranslatorNotesService,
   type NoteSource,
 } from "./edition-translator-notes.service.ts";
-import { EditionsService, type EditionView, type OwnEditionView } from "./editions.service.ts";
+import { EditionsService, type EditionView } from "./editions.service.ts";
+import { ReleasesService, type ReleaseView } from "./releases.service.ts";
 
+const Id = z.uuid();
 const Slug = z.string().regex(/^[a-z0-9]{2,12}$/i);
-const EditionId = z.uuid();
-
-const Format = {
-  width: z.number().min(LIMITS.width.min).max(LIMITS.width.max),
-  height: z.number().min(LIMITS.height.min).max(LIMITS.height.max),
-  binding: z.enum(BINDINGS),
-  caliper: z.number().min(LIMITS.caliper.min).max(LIMITS.caliper.max),
-  color: z.boolean(),
-  bleed: z.number().min(LIMITS.bleed.min).max(LIMITS.bleed.max),
-};
 const Title = z.string().trim().min(1).max(80);
-const Chosen = z.object({ collections: z.array(z.uuid()).max(100) }).strict();
+const NewEdition = z.object({ compilation: Slug, title: Title }).strict();
+const Rename = z.object({ title: Title }).strict();
 const Included = z.object({ included: z.boolean() }).strict();
 /** A reference as typed, in the compilation's numbering. */
 const Reference = z.string().trim().min(1).max(200);
-const NewEdition = z.object({ title: Title, ...partial(Format) }).strict();
-const EditionChanges = z.object({ title: Title.optional(), ...partial(Format) }).strict();
-
-function partial<T extends Record<string, z.ZodType>>(shape: T) {
-  return Object.fromEntries(Object.entries(shape).map(([k, v]) => [k, v.optional()])) as {
-    [K in keyof T]: z.ZodOptional<T[K]>;
-  };
-}
 
 /**
- * The editions of the signed-in user's compilation (book-designer.md §4, §8): the formats its
- * PDFs are built in. Errors come back as codes.
+ * The signed-in user's editions (book-designer.md §8): making one from a compilation, renaming
+ * and deleting it, the annotations and translator's notes it prints, reading it, and its
+ * releases. Every route needs a handle. Errors come back as codes.
  */
-@Controller("compilations/:slug/editions")
+@Controller("editions")
 export class EditionsController {
   constructor(
     @Inject(AUTH) private readonly auth: Auth,
     @Inject(DATABASE) private readonly db: Database,
     @Inject(EditionsService) private readonly editions: EditionsService,
-    @Inject(EditionNotesService) private readonly content: EditionNotesService,
+    @Inject(CompilationSizesService) private readonly sizes: CompilationSizesService,
+    @Inject(EditionNotesService) private readonly notesOf: EditionNotesService,
     @Inject(EditionTranslatorNotesService)
     private readonly translatorNotes: EditionTranslatorNotesService,
+    @Inject(ReleasesService) private readonly releases: ReleasesService,
+    @Inject(CheckpointsService) private readonly checkpoints: CheckpointsService,
   ) {}
 
-  /** A passage of the compilation, with the edition's translator's notes: `?ref=Genesis 1`. */
-  @Get(":id/passages")
-  async passage(
-    @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
-    @Param("id", new ZodPipe(EditionId)) id: string,
-    @Query("ref", new ZodPipe(Reference)) ref: string,
-  ): Promise<unknown> {
-    return this.translatorNotes.passage(await this.user(headers), slug, id, ref);
-  }
-
-  /** Whose translator's notes the edition has, counted on a canonical passage if one's given. */
-  @Get(":id/translator-notes")
-  async noteSources(
-    @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
-    @Param("id", new ZodPipe(EditionId)) id: string,
-    @Query("ref", new ZodPipe(Osis.optional())) ref: string | undefined,
-  ): Promise<{ translations: NoteSource[] }> {
-    const user = await this.user(headers);
-    return { translations: await this.translatorNotes.list(user, slug, id, ref) };
-  }
-
-  /** Puts a translation's notes into the edition, if its license allows, or leaves them out. */
-  @Put(":id/translator-notes/:translation")
-  async includeNotes(
-    @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
-    @Param("id", new ZodPipe(EditionId)) id: string,
-    @Param("translation", new ZodPipe(TranslationId)) translation: string,
-    @Body(new ZodPipe(Included)) body: z.infer<typeof Included>,
-  ): Promise<{ translations: NoteSource[] }> {
-    const user = await this.user(headers);
-    return {
-      translations: await this.translatorNotes.set(user, slug, id, translation, body.included),
-    };
-  }
-
-  /** The IDs of the link and annotation collections the edition prints. */
-  @Get(":id/collections")
-  async chosen(
-    @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
-    @Param("id", new ZodPipe(EditionId)) id: string,
-  ): Promise<{ collections: string[] }> {
-    return { collections: await this.content.chosen(await this.user(headers), slug, id) };
-  }
-
-  /** Makes these the edition's collections, and no others. */
-  @Put(":id/collections")
-  async choose(
-    @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
-    @Param("id", new ZodPipe(EditionId)) id: string,
-    @Body(new ZodPipe(Chosen)) body: z.infer<typeof Chosen>,
-  ): Promise<{ collections: string[] }> {
-    const user = await this.user(headers);
-    return { collections: await this.content.choose(user, slug, id, body.collections) };
-  }
-
-  /** What the edition's collections hold on a canonical passage: `?ref=Gen.1.1-Gen.1.31`. */
-  @Get(":id/notes")
-  async notes(
-    @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
-    @Param("id", new ZodPipe(EditionId)) id: string,
-    @Query("ref", new ZodPipe(Osis)) ref: string,
-  ): Promise<{ notes: EditionNote[] }> {
-    return { notes: await this.content.notes(await this.user(headers), slug, id, ref) };
-  }
-
   @Get()
-  async list(
+  async list(@Headers() headers: Record<string, string>): Promise<{ editions: EditionView[] }> {
+    return { editions: await this.editions.list(await this.user(headers)) };
+  }
+
+  /** The compilations an edition can be made from, with their sizes (*Choose compilation*). */
+  @Get("compilations")
+  async compilations(
     @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
-  ): Promise<{ editions: EditionView[] }> {
-    return { editions: await this.editions.list(await this.user(headers), slug) };
+  ): Promise<{ compilations: CompilationChoice[] }> {
+    return { compilations: await this.sizes.list(await this.user(headers)) };
   }
 
   @Post()
   async create(
     @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
     @Body(new ZodPipe(NewEdition)) body: z.infer<typeof NewEdition>,
   ): Promise<{ edition: EditionView }> {
-    return { edition: await this.editions.create(await this.user(headers), slug, body) };
+    const user = await this.user(headers);
+    return { edition: await this.editions.create(user, body.compilation, body.title) };
+  }
+
+  @Get(":id")
+  async get(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+  ): Promise<{ edition: EditionView }> {
+    return { edition: await this.editions.get(await this.user(headers), id) };
   }
 
   @Patch(":id")
-  async update(
+  async rename(
     @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
-    @Param("id", new ZodPipe(EditionId)) id: string,
-    @Body(new ZodPipe(EditionChanges)) body: z.infer<typeof EditionChanges>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(Rename)) body: z.infer<typeof Rename>,
   ): Promise<{ edition: EditionView }> {
-    return { edition: await this.editions.update(await this.user(headers), slug, id, body) };
+    return { edition: await this.editions.rename(await this.user(headers), id, body.title) };
   }
 
+  /** Deletes it with all its releases, published ones included, and their PDFs. */
   @Delete(":id")
   @HttpCode(204)
   async remove(
     @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
-    @Param("id", new ZodPipe(EditionId)) id: string,
+    @Param("id", new ZodPipe(Id)) id: string,
   ): Promise<void> {
-    await this.editions.remove(await this.user(headers), slug, id);
+    await this.checkpoints.removeEdition(await this.user(headers), id);
+  }
+
+  /** The user's collections, and whether the edition prints each. */
+  @Get(":id/collections")
+  async collections(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+  ): Promise<{ collections: CollectionChoice[] }> {
+    return { collections: await this.notesOf.choices(await this.user(headers), id) };
+  }
+
+  @Put(":id/collections/:collection")
+  async include(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("collection", new ZodPipe(Id)) collection: string,
+    @Body(new ZodPipe(Included)) body: z.infer<typeof Included>,
+  ): Promise<{ collections: CollectionChoice[] }> {
+    const user = await this.user(headers);
+    return { collections: await this.notesOf.include(user, id, collection, body.included) };
+  }
+
+  /** The translations with notes, and whether the edition prints theirs; counted on `?ref=`. */
+  @Get(":id/translator-notes")
+  async translations(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Query("ref", new ZodPipe(Osis.optional())) ref: string | undefined,
+  ): Promise<{ translations: NoteSource[] }> {
+    return { translations: await this.translatorNotes.list(await this.user(headers), id, ref) };
+  }
+
+  @Put(":id/translator-notes/:translation")
+  async setTranslation(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("translation", new ZodPipe(TranslationId)) translation: string,
+    @Body(new ZodPipe(Included)) body: z.infer<typeof Included>,
+  ): Promise<{ translations: NoteSource[] }> {
+    const user = await this.user(headers);
+    return {
+      translations: await this.translatorNotes.set(user, id, translation, body.included),
+    };
+  }
+
+  /** The links and annotations the edition prints on a passage: `?ref=Gen.1.1-Gen.1.31`. */
+  @Get(":id/notes")
+  async notes(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Query("ref", new ZodPipe(Osis)) ref: string,
+  ): Promise<{ notes: EditionNote[] }> {
+    return { notes: await this.notesOf.notes(await this.user(headers), id, ref) };
+  }
+
+  /** A passage of the compilation, with the edition's translator's notes: `?ref=Genesis 1`. */
+  @Get(":id/passages")
+  async passage(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Query("ref", new ZodPipe(Reference)) ref: string,
+  ): Promise<unknown> {
+    return this.translatorNotes.passage(await this.user(headers), id, ref);
+  }
+
+  /** Its releases: published ones by version, newest first, then drafts. */
+  @Get(":id/releases")
+  async releaseList(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+  ): Promise<{ releases: ReleaseView[] }> {
+    return { releases: await this.releases.list(await this.user(headers), id) };
+  }
+
+  /** A new draft release: a copy of the edition's content now, checked against its licenses. */
+  @Post(":id/releases")
+  async release(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+  ): Promise<{ release: ReleaseView }> {
+    return { release: await this.releases.create(await this.user(headers), id) };
   }
 
   private user(headers: Record<string, string>): Promise<User> {
     return signedInUser(this.auth, this.db, headers);
-  }
-}
-
-/** All the signed-in user's editions, whichever compilation each is based on. */
-@Controller("editions")
-export class OwnEditionsController {
-  constructor(
-    @Inject(AUTH) private readonly auth: Auth,
-    @Inject(DATABASE) private readonly db: Database,
-    @Inject(EditionsService) private readonly editions: EditionsService,
-  ) {}
-
-  @Get()
-  async list(@Headers() headers: Record<string, string>): Promise<{ editions: OwnEditionView[] }> {
-    const user = await signedInUser(this.auth, this.db, headers);
-    return { editions: await this.editions.listOwn(user) };
   }
 }

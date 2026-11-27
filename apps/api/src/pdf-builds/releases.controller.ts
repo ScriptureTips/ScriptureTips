@@ -1,101 +1,189 @@
-import { Body, Controller, Get, Headers, Inject, Param, Post, Put } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpCode,
+  Inject,
+  Param,
+  Post,
+  StreamableFile,
+} from "@nestjs/common";
+import { PDF_FILES, type PdfFile, type PreviewJob } from "@scripturetips/book";
 import { z } from "zod";
 import type { Auth } from "../auth/auth.ts";
 import { signedInUser, type User } from "../auth/session.ts";
 import { AUTH } from "../auth/tokens.ts";
 import { DATABASE, type Database } from "../database.ts";
 import { ZodPipe } from "../zod-pipe.ts";
+import {
+  CheckpointsService,
+  type CheckpointView,
+  DECLARATION_VERSION,
+  type PreviewView,
+} from "./checkpoints.service.ts";
 import { LayoutBody } from "./layout-body.ts";
-import { type BuildView, PdfBuildsService } from "./pdf-builds.service.ts";
 import { ReleasesService, type ReleaseView } from "./releases.service.ts";
 
-const Slug = z.string().regex(/^[a-z0-9]{2,12}$/i);
 const Id = z.uuid();
-
-const Release = z.object({ title: z.string().trim().min(1).max(80) }).strict();
-
-const Draft = z
+const Book = z.string().regex(/^[1-4]?[A-Za-z]{2,8}$/);
+const Mode = z.enum(["boost", "full"]);
+const First = z.enum(["left", "right"]);
+const Page = z.coerce.number().int().min(1).max(5000);
+const FileName = z.enum(PDF_FILES);
+const PreviewBody = z
+  .object({ settings: LayoutBody, book: Book, boost: z.boolean(), first: First })
+  .strict();
+const PublishBody = z
   .object({
-    /** The new build's layout; the default one when absent. */
-    settings: LayoutBody.optional(),
-    /** Books or chapters to print ("Ruth"); the whole release when absent. */
-    scope: z.string().trim().min(1).max(200).optional(),
+    checkpoint: Id,
+    name: z.string().trim().min(1).max(120),
+    /** The declaration wording's version the user accepted. */
+    declaration: z.number().int().min(1),
+    accepted: z.literal(true),
   })
-  .strict()
-  .default({});
+  .strict();
 
 /**
- * The releases of the signed-in user's edition (book-designer.md §4, §8): numbered copies of its
- * content, each with the builds made of it (a draft is added here, then changed, built and
- * published as any PDF build is). Errors come back as codes.
+ * A release of one of the user's editions (book-designer.md §8): its checkpoints and their
+ * previews and full builds while it's a draft, publishing it, and its PDFs. Errors come back as
+ * codes.
  */
-@Controller("compilations/:slug/editions/:id/releases")
+@Controller("releases")
 export class ReleasesController {
   constructor(
     @Inject(AUTH) private readonly auth: Auth,
     @Inject(DATABASE) private readonly db: Database,
     @Inject(ReleasesService) private readonly releases: ReleasesService,
-    @Inject(PdfBuildsService) private readonly builds: PdfBuildsService,
+    @Inject(CheckpointsService) private readonly checkpoints: CheckpointsService,
   ) {}
 
-  @Post()
-  async create(
-    @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
-    @Param("id", new ZodPipe(Id)) id: string,
-    @Body(new ZodPipe(Release)) body: z.infer<typeof Release>,
-  ): Promise<{ release: ReleaseView }> {
-    const user = await this.user(headers);
-    return { release: await this.releases.create(user, slug, id, body.title) };
-  }
-
-  @Get(":release")
+  /** The release, its checkpoints (newest first), and the declaration's current version. */
+  @Get(":id")
   async get(
     @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("release", new ZodPipe(Id)) release: string,
+  ): Promise<{ release: ReleaseView; checkpoints: CheckpointView[]; declaration: number }> {
+    const user = await this.user(headers);
+    return {
+      release: await this.releases.get(user, id),
+      checkpoints: await this.checkpoints.list(user, id),
+      declaration: DECLARATION_VERSION,
+    };
+  }
+
+  /** Deletes a draft with its checkpoints and files. */
+  @Delete(":id")
+  @HttpCode(204)
+  async remove(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+  ): Promise<void> {
+    await this.checkpoints.removeRelease(await this.user(headers), id);
+  }
+
+  /** Previews a book with settings, saved as a checkpoint if none has them. */
+  @Post(":id/previews")
+  async preview(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(PreviewBody)) body: z.infer<typeof PreviewBody>,
+  ): Promise<{ checkpoint: CheckpointView; preview: PreviewView }> {
+    return this.checkpoints.preview(await this.user(headers), id, body);
+  }
+
+  @Get(":id/checkpoints/:checkpoint/previews/:book/:mode/:first")
+  async previewState(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+    @Param("book", new ZodPipe(Book)) book: string,
+    @Param("mode", new ZodPipe(Mode)) mode: "boost" | "full",
+    @Param("first", new ZodPipe(First)) first: "left" | "right",
+  ): Promise<{ preview: PreviewView }> {
+    const key: PreviewJob = { checkpointId: checkpoint, book, boost: mode === "boost", first };
+    return { preview: await this.checkpoints.previewState(await this.user(headers), id, key) };
+  }
+
+  /** A preview's page image, from 1. */
+  @Get(":id/checkpoints/:checkpoint/previews/:book/:mode/:first/:page")
+  async previewPage(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+    @Param("book", new ZodPipe(Book)) book: string,
+    @Param("mode", new ZodPipe(Mode)) mode: "boost" | "full",
+    @Param("first", new ZodPipe(First)) first: "left" | "right",
+    @Param("page", new ZodPipe(Page)) page: number,
+  ): Promise<StreamableFile> {
+    const key: PreviewJob = { checkpointId: checkpoint, book, boost: mode === "boost", first };
+    const file = await this.checkpoints.previewPage(await this.user(headers), id, key, page);
+    return new StreamableFile(file.body, { type: file.contentType, length: file.size });
+  }
+
+  /** Deletes a draft's checkpoint and its files. */
+  @Delete(":id/checkpoints/:checkpoint")
+  @HttpCode(204)
+  async removeCheckpoint(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+  ): Promise<void> {
+    await this.checkpoints.remove(await this.user(headers), id, checkpoint);
+  }
+
+  /** Queues the checkpoint's full PDF build. */
+  @Post(":id/checkpoints/:checkpoint/build")
+  async build(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+  ): Promise<{ checkpoint: CheckpointView }> {
+    return { checkpoint: await this.checkpoints.build(await this.user(headers), id, checkpoint) };
+  }
+
+  /** A draft checkpoint's PDF; the print or reading PDF lets the release be published. */
+  @Get(":id/checkpoints/:checkpoint/files/:file")
+  async checkpointFile(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+    @Param("file", new ZodPipe(FileName)) name: PdfFile,
+  ): Promise<StreamableFile> {
+    const user = await this.user(headers);
+    return download(await this.checkpoints.file(user, id, checkpoint, name));
+  }
+
+  /** Publishes the draft from a checkpoint, with a name and the declaration accepted. */
+  @Post(":id/publish")
+  async publish(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(PublishBody)) body: z.infer<typeof PublishBody>,
   ): Promise<{ release: ReleaseView }> {
-    const user = await this.user(headers);
-    return { release: await this.releases.get(user, slug, id, release) };
+    return { release: await this.checkpoints.publish(await this.user(headers), id, body) };
   }
 
-  @Put(":release")
-  async rename(
+  /** A published release's PDF. */
+  @Get(":id/files/:file")
+  async file(
     @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("release", new ZodPipe(Id)) release: string,
-    @Body(new ZodPipe(Release)) body: z.infer<typeof Release>,
-  ): Promise<{ release: ReleaseView }> {
-    const user = await this.user(headers);
-    return { release: await this.releases.rename(user, slug, id, release, body.title) };
-  }
-
-  @Get(":release/builds")
-  async built(
-    @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
-    @Param("id", new ZodPipe(Id)) id: string,
-    @Param("release", new ZodPipe(Id)) release: string,
-  ): Promise<{ builds: BuildView[] }> {
-    return { builds: await this.builds.forRelease(await this.user(headers), slug, id, release) };
-  }
-
-  /** Adds a draft build of the release; nothing is built yet. */
-  @Post(":release/builds")
-  async draft(
-    @Headers() headers: Record<string, string>,
-    @Param("slug", new ZodPipe(Slug)) slug: string,
-    @Param("id", new ZodPipe(Id)) id: string,
-    @Param("release", new ZodPipe(Id)) release: string,
-    @Body(new ZodPipe(Draft)) body: z.infer<typeof Draft>,
-  ): Promise<{ build: BuildView }> {
-    const user = await this.user(headers);
-    return { build: await this.builds.draft(user, slug, id, release, body) };
+    @Param("file", new ZodPipe(FileName)) name: PdfFile,
+  ): Promise<StreamableFile> {
+    return download(await this.checkpoints.publishedFile(await this.user(headers), id, name));
   }
 
   private user(headers: Record<string, string>): Promise<User> {
     return signedInUser(this.auth, this.db, headers);
   }
+}
+
+function download(file: { body: unknown; contentType: string; size: number; name: string }) {
+  return new StreamableFile(file.body as ConstructorParameters<typeof StreamableFile>[0], {
+    type: file.contentType,
+    length: file.size,
+    disposition: `attachment; filename="${file.name}"`,
+  });
 }

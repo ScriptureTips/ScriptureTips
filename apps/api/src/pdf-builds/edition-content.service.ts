@@ -5,7 +5,6 @@ import {
   annotationCollection,
   annotationCollectionItem,
   asc,
-  type edition,
   editionCollection,
   eq,
   inArray,
@@ -18,6 +17,7 @@ import { CompilationsService } from "../compilations/compilations.service.ts";
 import { DATABASE, type Database } from "../database.ts";
 import { checkSnapshot, type Problem } from "../publications/checks.ts";
 import { EditionTranslatorNotesService } from "./edition-translator-notes.service.ts";
+import type { EditionRow } from "./editions.service.ts";
 import { type NoteVerse, regroup } from "./translator-notes.ts";
 
 /** A verse as an edition prints it, with its canonical verses and the notes the edition has. */
@@ -75,9 +75,8 @@ export interface ContentCollection {
   }[];
 }
 
-/** Some of the chapters. */
+/** Some of the chapters: a preview's book, and in boost mode only its first ones. */
 export interface Chosen {
-  readonly books: ReadonlySet<string>;
   has(book: string, chapter: number): boolean;
 }
 
@@ -101,23 +100,12 @@ export class EditionContentService {
   ) {}
 
   /**
-   * The edition's text as it is now, whole or only the chosen chapters. Refuses what a license
-   * doesn't let be used or changed at all.
+   * The edition's text as it is now, whole. Refuses what a license doesn't let be used or changed
+   * at all.
    */
-  async gather(
-    owner: User,
-    slug: string,
-    ed: typeof edition.$inferSelect,
-    chosen?: Chosen,
-  ): Promise<EditionContent> {
-    const whole = await this.compilations.snapshot(owner, slug, chosen?.books);
-    // Only the chosen chapters, and only the sources they draw on, are checked and credited.
-    const books = whole.books
-      .map((b) => ({
-        ...b,
-        chapters: b.chapters.filter((ch) => !chosen || chosen.has(b.osis, ch.chapter)),
-      }))
-      .filter((b) => b.chapters.length > 0);
+  async gather(owner: User, ed: EditionRow): Promise<EditionContent> {
+    const whole = await this.compilations.snapshot(owner, ed.slug);
+    const books = whole.books.filter((b) => b.chapters.length > 0);
     const used = new Set(
       books.flatMap((b) => b.chapters.flatMap((ch) => ch.verses.map((v) => v.source))),
     );

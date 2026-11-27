@@ -1,0 +1,688 @@
+import {
+  BadRequestException,
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import {
+  BUILD_FILES,
+  checkLayout,
+  checkpointPrefix,
+  describeCompilation,
+  type FirstPage,
+  fullJobId,
+  type LayoutSettings,
+  layoutSettings,
+  type PdfFile,
+  type PreviewJob,
+  previewImage,
+  previewJobId,
+  previewPrefix,
+  type SourceVerse,
+  settingsKey,
+} from "@scripturetips/book";
+import {
+  and,
+  asc,
+  checkpointPreview,
+  compilation,
+  desc,
+  edition,
+  editionRelease,
+  eq,
+  gt,
+  inArray,
+  lt,
+  ne,
+  pdfBuildRun,
+  releaseCheckpoint,
+  sql,
+} from "@scripturetips/db";
+import type { User } from "../auth/session.ts";
+import { DATABASE, type Database } from "../database.ts";
+import { type EditionContent, EditionContentService } from "./edition-content.service.ts";
+import { EditionsService } from "./editions.service.ts";
+import { type ReleaseRow, ReleasesService } from "./releases.service.ts";
+import type { BuildSettings } from "./settings.ts";
+import { BUILD_SETTINGS } from "./tokens.ts";
+
+/** A release keeps at most this many checkpoints, the oldest dropped (book-designer.md §8). */
+export const MAX_CHECKPOINTS = 50;
+
+/** Chapters a boost preview sets: enough for its two pages, far fewer than most books have. */
+export const BOOST_CHAPTERS = 3;
+
+/**
+ * The publishing declaration's wording, by version (book-designer.md §8): the web app shows the
+ * current one, and a release keeps which it accepted. A new wording takes the next version.
+ */
+export const DECLARATION_VERSION = 1;
+
+type CheckpointRow = typeof releaseCheckpoint.$inferSelect;
+type PreviewRow = typeof checkpointPreview.$inferSelect;
+
+export interface CheckpointView {
+  readonly id: string;
+  readonly settings: LayoutSettings;
+  readonly createdAt: string;
+  /** The full PDF build: `none` until it's asked for. */
+  readonly status: CheckpointRow["status"];
+  readonly pages: number | null;
+  /** The cover's spine width, in mm. */
+  readonly spine: number | null;
+  readonly renderer: string | null;
+  /** The inner margin as printed, in mm. */
+  readonly innerMargin: number | null;
+  readonly error: string | null;
+  /** Its print or reading PDF has been downloaded: it may be published. */
+  readonly downloaded: boolean;
+}
+
+export interface PreviewView {
+  readonly checkpointId: string;
+  readonly book: string;
+  readonly boost: boolean;
+  readonly first: FirstPage;
+  readonly status: PreviewRow["status"];
+  /** The book's page count; null in boost mode. */
+  readonly pages: number | null;
+  /** The page images there are, `1` to this. */
+  readonly images: number;
+  readonly error: string | null;
+}
+
+export interface PreviewRequest {
+  readonly settings: LayoutSettings;
+  readonly book: string;
+  readonly boost: boolean;
+  readonly first: FirstPage;
+}
+
+const pending = (status: string) => status === "queued" || status === "building";
+
+const checkpointView = (r: CheckpointRow): CheckpointView => ({
+  id: r.id,
+  settings: layoutSettings(r.settings as LayoutSettings),
+  createdAt: r.createdAt.toISOString(),
+  status: r.status,
+  pages: r.pages,
+  spine: r.spine,
+  renderer: r.renderer,
+  innerMargin: r.innerMargin,
+  error: r.error,
+  downloaded: r.downloadedAt !== null,
+});
+
+const previewView = (r: PreviewRow): PreviewView => ({
+  checkpointId: r.checkpointId,
+  book: r.book,
+  boost: r.boost,
+  first: r.first,
+  status: r.status,
+  pages: r.pages,
+  images: r.status === "done" ? (r.images ?? 0) : 0,
+  error: r.error,
+});
+
+const jobOf = (r: Pick<PreviewRow, "checkpointId" | "book" | "boost" | "first">): PreviewJob => ({
+  checkpointId: r.checkpointId,
+  book: r.book,
+  boost: r.boost,
+  first: r.first,
+});
+
+/**
+ * A draft release's checkpoints (book-designer.md §8): previewing a book with settings saves
+ * them as a checkpoint, if none has them; a checkpoint's full PDF build makes its three PDFs;
+ * downloading the print or reading PDF lets the release be published, which locks it and keeps
+ * only that checkpoint's PDFs. A build is private, for the user's own use, so only the license
+ * problems that forbid any use or change stop it (domain-model §7).
+ */
+@Injectable()
+export class CheckpointsService {
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    @Inject(BUILD_SETTINGS) private readonly settings: BuildSettings,
+    @Inject(EditionsService) private readonly editions: EditionsService,
+    @Inject(ReleasesService) private readonly releases: ReleasesService,
+    @Inject(EditionContentService) private readonly editionContent: EditionContentService,
+  ) {}
+
+  /** The release's checkpoints, newest first, their builds brought up to date. */
+  async list(owner: User, releaseId: string): Promise<CheckpointView[]> {
+    const { release } = await this.releases.own(owner, releaseId);
+    const rows = await this.db
+      .select()
+      .from(releaseCheckpoint)
+      .where(eq(releaseCheckpoint.releaseId, release.id))
+      .orderBy(desc(releaseCheckpoint.createdAt), desc(releaseCheckpoint.id));
+    return (await this.refresh(rows)).map(checkpointView);
+  }
+
+  /**
+   * Previews a book of a draft release with settings: saves them as a checkpoint if none has
+   * them (dropping the oldest past the limit), and queues the preview unless it's made already.
+   * One preview at a time per user.
+   */
+  async preview(
+    owner: User,
+    releaseId: string,
+    input: PreviewRequest,
+  ): Promise<{ checkpoint: CheckpointView; preview: PreviewView }> {
+    const { release } = await this.draft(owner, releaseId);
+    const settings = layoutSettings(input.settings);
+    const problem = checkLayout(settings);
+    if (problem) throw new BadRequestException({ code: problem });
+    const content = release.content as { contents: { osis: string }[] };
+    if (!content.contents.some((b) => b.osis === input.book))
+      throw new NotFoundException({ code: "unknown-book" });
+    const checkpoint = await this.checkpoint(release, settings);
+    const key = {
+      checkpointId: checkpoint.id,
+      book: input.book,
+      boost: input.boost,
+      first: input.first,
+    };
+    const [found] = await this.db.select().from(checkpointPreview).where(this.previewWhere(key));
+    const [current] = found ? await this.refreshPreviews([found]) : [];
+    if (
+      current &&
+      (pending(current.status) || (current.status === "done" && (await this.hasImages(current))))
+    )
+      return { checkpoint: checkpointView(checkpoint), preview: previewView(current) };
+    await this.onePreviewAtATime(owner);
+    // Only the book, and in boost mode only its first chapters.
+    let chapters = 0;
+    const chosen = await this.releases.content(
+      release,
+      (book) => book === input.book && (!input.boost || ++chapters <= BOOST_CHAPTERS),
+    );
+    const checked = await this.editionContent.checked(chosen);
+    const job: PreviewJob = jobOf(key);
+    const book = describe(checked, settings, "scripture");
+    await this.settings.store.put(
+      `${previewPrefix(job)}book.json`,
+      JSON.stringify(book),
+      BUILD_FILES["book.json"],
+    );
+    const queue = input.boost ? this.settings.queues.boost : this.settings.queues.preview;
+    await queue.remove(previewJobId(job));
+    await queue.add(previewJobId(job), job);
+    const values = {
+      status: "queued" as const,
+      pages: null,
+      images: null,
+      error: null,
+      requestedBy: owner.id,
+      requestedAt: new Date(),
+      finishedAt: null,
+    };
+    const [row] = await this.db
+      .insert(checkpointPreview)
+      .values({ ...key, ...values })
+      .onConflictDoUpdate({
+        target: [
+          checkpointPreview.checkpointId,
+          checkpointPreview.book,
+          checkpointPreview.boost,
+          checkpointPreview.first,
+        ],
+        set: values,
+      })
+      .returning();
+    if (!row) throw new Error("no preview");
+    return { checkpoint: checkpointView(checkpoint), preview: previewView(row) };
+  }
+
+  /** A preview, brought up to date with its queue. */
+  async previewState(
+    owner: User,
+    releaseId: string,
+    key: Omit<PreviewJob, never>,
+  ): Promise<PreviewView> {
+    const row = await this.previewRow(owner, releaseId, key);
+    const [current] = await this.refreshPreviews([row]);
+    return previewView(current ?? row);
+  }
+
+  /** A preview's page image `n` (from 1). */
+  async previewPage(owner: User, releaseId: string, key: PreviewJob, n: number) {
+    const row = await this.previewRow(owner, releaseId, key);
+    if (row.status !== "done" || n < 1 || n > (row.images ?? 0))
+      throw new NotFoundException({ code: "file-not-ready" });
+    const file = await this.settings.store.get(`${previewPrefix(jobOf(row))}${previewImage(n)}`);
+    if (!file) throw new NotFoundException({ code: "file-not-ready" });
+    return file;
+  }
+
+  /** Deletes a draft's checkpoint, its settings and its files. Not while it's being built. */
+  async remove(owner: User, releaseId: string, id: string): Promise<void> {
+    const { release } = await this.draft(owner, releaseId);
+    const row = await this.row(release.id, id);
+    await this.notBusy([row]);
+    await this.settings.store.removeAll(checkpointPrefix(row.id));
+    await this.db.delete(releaseCheckpoint).where(eq(releaseCheckpoint.id, row.id));
+  }
+
+  /**
+   * Queues the full PDF build of a draft's checkpoint: the whole release in its settings. Not
+   * where its PDFs are there already (the same settings would make the same files). One full
+   * build at a time per user, and at most the daily limit (vision §7.1).
+   */
+  async build(owner: User, releaseId: string, id: string): Promise<CheckpointView> {
+    const { release } = await this.draft(owner, releaseId);
+    const [row] = await this.refresh([await this.row(release.id, id)]);
+    if (!row) throw new NotFoundException({ code: "unknown-checkpoint" });
+    if (pending(row.status)) throw new ConflictException({ code: "build-in-progress" });
+    if (row.status === "done" && (await this.hasPdfs(row.id)))
+      throw new ConflictException({ code: "file-exists" });
+    await this.mayBuild(owner);
+    const settings = layoutSettings(row.settings as LayoutSettings);
+    const content = await this.editionContent.checked(await this.releases.content(release));
+    const prefix = checkpointPrefix(row.id);
+    await this.settings.store.put(
+      `${prefix}book.json`,
+      JSON.stringify(describe(content, settings, "whole")),
+      BUILD_FILES["book.json"],
+    );
+    // The job goes in before the checkpoint is marked as waiting for it: one marked so without
+    // a job is taken as lost.
+    const queue = this.settings.queues.full;
+    await queue.remove(fullJobId({ checkpointId: row.id }));
+    await queue.add(fullJobId({ checkpointId: row.id }), { checkpointId: row.id });
+    await this.db.insert(pdfBuildRun).values({ userId: owner.id });
+    const [queued] = await this.db
+      .update(releaseCheckpoint)
+      .set({
+        status: "queued",
+        pages: null,
+        spine: null,
+        renderer: null,
+        innerMargin: null,
+        error: null,
+        buildRequestedAt: new Date(),
+        builtAt: null,
+        downloadedAt: null,
+      })
+      .where(eq(releaseCheckpoint.id, row.id))
+      .returning();
+    if (!queued) throw new NotFoundException({ code: "unknown-checkpoint" });
+    return checkpointView(queued);
+  }
+
+  /**
+   * One of a checkpoint's PDFs, for a draft. Downloading the print or the reading PDF lets the
+   * release be published (the cover alone doesn't).
+   */
+  async file(owner: User, releaseId: string, id: string, name: PdfFile) {
+    const { release, edition: e } = await this.draft(owner, releaseId);
+    const [row] = await this.refresh([await this.row(release.id, id)]);
+    if (row?.status !== "done") throw new NotFoundException({ code: "file-not-ready" });
+    const file = await this.settings.store.get(`${checkpointPrefix(row.id)}${name}`);
+    if (!file) throw new NotFoundException({ code: "file-not-ready" });
+    if (name !== "cover.pdf" && !row.downloadedAt)
+      await this.db
+        .update(releaseCheckpoint)
+        .set({ downloadedAt: new Date() })
+        .where(eq(releaseCheckpoint.id, row.id));
+    return { ...file, name: `${e.slug}-draft-${name}` };
+  }
+
+  /** One of a published release's PDFs. */
+  async publishedFile(owner: User, releaseId: string, name: PdfFile) {
+    const { release, edition: e } = await this.releases.own(owner, releaseId);
+    if (!release.publishedAt || !release.checkpointId)
+      throw new NotFoundException({ code: "file-not-ready" });
+    const file = await this.settings.store.get(`${checkpointPrefix(release.checkpointId)}${name}`);
+    if (!file) throw new NotFoundException({ code: "file-not-ready" });
+    return { ...file, name: `${e.slug}-v${release.version}-${name}` };
+  }
+
+  /**
+   * Publishes a draft from one of its checkpoints, once that checkpoint's print or reading PDF
+   * has been downloaded, with the name and the declaration the user gave: it's locked, takes the
+   * edition's next release version, and keeps only that checkpoint's PDFs (every checkpoint's
+   * settings stay). Makes nothing public.
+   */
+  async publish(
+    owner: User,
+    releaseId: string,
+    input: { checkpoint: string; name: string; declaration: number },
+  ) {
+    const { release } = await this.draft(owner, releaseId);
+    if (input.declaration !== DECLARATION_VERSION)
+      throw new ConflictException({ code: "declaration-outdated" });
+    const [row] = await this.refresh([await this.row(release.id, input.checkpoint)]);
+    if (row?.status !== "done" || !(await this.hasPdfs(row.id)))
+      throw new ConflictException({ code: "file-not-ready" });
+    if (!row.downloadedAt) throw new ConflictException({ code: "not-downloaded" });
+    const published = await this.db.transaction(async (tx) => {
+      // Held while it's checked, so it can't be published twice.
+      const [now] = await tx
+        .select()
+        .from(editionRelease)
+        .where(eq(editionRelease.id, release.id))
+        .for("update");
+      if (!now) throw new NotFoundException({ code: "unknown-release" });
+      if (now.publishedAt) throw new ConflictException({ code: "release-published" });
+      const [counted] = await tx
+        .update(edition)
+        .set({ publishedCount: sql`${edition.publishedCount} + 1` })
+        .where(eq(edition.id, now.editionId))
+        .returning({ version: edition.publishedCount });
+      if (!counted) throw new NotFoundException({ code: "unknown-edition" });
+      const at = new Date();
+      const [saved] = await tx
+        .update(editionRelease)
+        .set({
+          version: counted.version,
+          name: input.name,
+          declaration: input.declaration,
+          declaredAt: at,
+          publishedAt: at,
+          checkpointId: row.id,
+          updatedAt: at,
+        })
+        .where(eq(editionRelease.id, now.id))
+        .returning();
+      return saved ?? now;
+    });
+    // Only once it's published: the previews, and the other checkpoints' PDFs.
+    const all = await this.db
+      .select({ id: releaseCheckpoint.id })
+      .from(releaseCheckpoint)
+      .where(eq(releaseCheckpoint.releaseId, release.id));
+    for (const c of all) {
+      await this.settings.store.removeAll(`${checkpointPrefix(c.id)}previews/`);
+      if (c.id !== row.id) await this.settings.store.removeAll(checkpointPrefix(c.id));
+    }
+    await this.db.delete(checkpointPreview).where(
+      inArray(
+        checkpointPreview.checkpointId,
+        all.map((c) => c.id),
+      ),
+    );
+    await this.db
+      .update(releaseCheckpoint)
+      .set({ status: "none", pages: null, spine: null, renderer: null, innerMargin: null })
+      .where(and(eq(releaseCheckpoint.releaseId, release.id), ne(releaseCheckpoint.id, row.id)));
+    return this.releases.get(owner, published.id);
+  }
+
+  /** Deletes a draft release, with its checkpoints and files. Not while one is being built. */
+  async removeRelease(owner: User, releaseId: string): Promise<void> {
+    const { release } = await this.draft(owner, releaseId);
+    await this.removeFiles([release.id]);
+    await this.db.delete(editionRelease).where(eq(editionRelease.id, release.id));
+  }
+
+  /** Deletes an edition with all its releases, published ones included, and their files. */
+  async removeEdition(owner: User, editionId: string): Promise<void> {
+    const e = await this.editions.own(owner, editionId);
+    const releases = await this.db
+      .select({ id: editionRelease.id })
+      .from(editionRelease)
+      .where(eq(editionRelease.editionId, e.id));
+    await this.removeFiles(releases.map((r) => r.id));
+    await this.db.delete(edition).where(eq(edition.id, e.id));
+  }
+
+  /** Deletes the files of every edition of a compilation, before the compilation goes. */
+  async removeCompilationFiles(owner: User, slug: string): Promise<void> {
+    const releases = await this.db
+      .select({ id: editionRelease.id })
+      .from(editionRelease)
+      .innerJoin(edition, eq(edition.id, editionRelease.editionId))
+      .innerJoin(compilation, eq(compilation.id, edition.compilationId))
+      .where(and(eq(compilation.ownerId, owner.id), eq(compilation.slug, slug.toLowerCase())));
+    await this.removeFiles(releases.map((r) => r.id));
+  }
+
+  /** Removes the releases' checkpoints' files, once none of them is being made. */
+  private async removeFiles(releaseIds: string[]): Promise<void> {
+    if (releaseIds.length === 0) return;
+    const rows = await this.db
+      .select()
+      .from(releaseCheckpoint)
+      .where(inArray(releaseCheckpoint.releaseId, releaseIds));
+    await this.notBusy(rows);
+    for (const r of rows) await this.settings.store.removeAll(checkpointPrefix(r.id));
+  }
+
+  /** A 409 while any of the checkpoints' builds or previews is waiting or being made. */
+  private async notBusy(rows: CheckpointRow[]): Promise<void> {
+    const builds = await this.refresh(rows);
+    const previews =
+      rows.length === 0
+        ? []
+        : await this.refreshPreviews(
+            await this.db
+              .select()
+              .from(checkpointPreview)
+              .where(
+                inArray(
+                  checkpointPreview.checkpointId,
+                  rows.map((r) => r.id),
+                ),
+              ),
+          );
+    if (builds.some((b) => pending(b.status)) || previews.some((p) => pending(p.status)))
+      throw new ConflictException({ code: "build-in-progress" });
+  }
+
+  /** The user's draft release, or a 409 for a published one. */
+  private async draft(owner: User, releaseId: string) {
+    const found = await this.releases.own(owner, releaseId);
+    if (found.release.publishedAt) throw new ConflictException({ code: "release-published" });
+    return found;
+  }
+
+  /** The checkpoint with these settings, made if there's none, dropping the oldest past the limit. */
+  private async checkpoint(release: ReleaseRow, settings: LayoutSettings): Promise<CheckpointRow> {
+    const key = settingsKey(settings);
+    const [made] = await this.db
+      .insert(releaseCheckpoint)
+      .values({ releaseId: release.id, settings, key })
+      .onConflictDoNothing()
+      .returning();
+    if (!made) {
+      const [found] = await this.db
+        .select()
+        .from(releaseCheckpoint)
+        .where(and(eq(releaseCheckpoint.releaseId, release.id), eq(releaseCheckpoint.key, key)));
+      if (!found) throw new NotFoundException({ code: "unknown-checkpoint" });
+      return found;
+    }
+    // Past the limit, the oldest go, even with a built PDF; never one being made.
+    const all = await this.refresh(
+      await this.db
+        .select()
+        .from(releaseCheckpoint)
+        .where(eq(releaseCheckpoint.releaseId, release.id))
+        .orderBy(asc(releaseCheckpoint.createdAt), asc(releaseCheckpoint.id)),
+    );
+    let over = all.length - MAX_CHECKPOINTS;
+    for (const old of all) {
+      if (over <= 0) break;
+      if (old.id === made.id || pending(old.status)) continue;
+      const previews = await this.db
+        .select()
+        .from(checkpointPreview)
+        .where(eq(checkpointPreview.checkpointId, old.id));
+      if ((await this.refreshPreviews(previews)).some((p) => pending(p.status))) continue;
+      await this.settings.store.removeAll(checkpointPrefix(old.id));
+      await this.db.delete(releaseCheckpoint).where(eq(releaseCheckpoint.id, old.id));
+      over--;
+    }
+    return made;
+  }
+
+  private async row(releaseId: string, id: string): Promise<CheckpointRow> {
+    const [found] = await this.db
+      .select()
+      .from(releaseCheckpoint)
+      .where(and(eq(releaseCheckpoint.id, id), eq(releaseCheckpoint.releaseId, releaseId)));
+    if (!found) throw new NotFoundException({ code: "unknown-checkpoint" });
+    return found;
+  }
+
+  private previewWhere(key: Pick<PreviewRow, "checkpointId" | "book" | "boost" | "first">) {
+    return and(
+      eq(checkpointPreview.checkpointId, key.checkpointId),
+      eq(checkpointPreview.book, key.book),
+      eq(checkpointPreview.boost, key.boost),
+      eq(checkpointPreview.first, key.first),
+    );
+  }
+
+  private async previewRow(owner: User, releaseId: string, key: PreviewJob): Promise<PreviewRow> {
+    const { release } = await this.releases.own(owner, releaseId);
+    await this.row(release.id, key.checkpointId);
+    const [found] = await this.db.select().from(checkpointPreview).where(this.previewWhere(key));
+    if (!found) throw new NotFoundException({ code: "unknown-preview" });
+    return found;
+  }
+
+  private async hasImages(r: PreviewRow): Promise<boolean> {
+    const kept = await this.settings.store.list(`${previewPrefix(jobOf(r))}page-`);
+    return kept.length > 0 && kept.length === (r.images ?? 0);
+  }
+
+  /** A full build's three PDFs are all in the store. */
+  private async hasPdfs(id: string): Promise<boolean> {
+    const prefix = checkpointPrefix(id);
+    const kept = new Set(await this.settings.store.list(prefix));
+    return ["print.pdf", "cover.pdf", "read.pdf"].every((f) => kept.has(`${prefix}${f}`));
+  }
+
+  /** One preview at a time per user: a 409 while another is waiting or being made. */
+  private async onePreviewAtATime(owner: User): Promise<void> {
+    const waiting = await this.db
+      .select()
+      .from(checkpointPreview)
+      .where(
+        and(
+          eq(checkpointPreview.requestedBy, owner.id),
+          inArray(checkpointPreview.status, ["queued", "building"]),
+        ),
+      );
+    if ((await this.refreshPreviews(waiting)).some((p) => pending(p.status)))
+      throw new ConflictException({ code: "preview-in-progress" });
+  }
+
+  /** One full build at a time per user, and at most the daily limit. */
+  private async mayBuild(owner: User): Promise<void> {
+    const building = await this.db
+      .select({ row: releaseCheckpoint })
+      .from(releaseCheckpoint)
+      .innerJoin(editionRelease, eq(editionRelease.id, releaseCheckpoint.releaseId))
+      .innerJoin(edition, eq(edition.id, editionRelease.editionId))
+      .where(
+        and(
+          eq(edition.ownerId, owner.id),
+          inArray(releaseCheckpoint.status, ["queued", "building"]),
+        ),
+      );
+    if ((await this.refresh(building.map((b) => b.row))).some((r) => pending(r.status)))
+      throw new ConflictException({ code: "build-in-progress" });
+    const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await this.db
+      .delete(pdfBuildRun)
+      .where(and(eq(pdfBuildRun.userId, owner.id), lt(pdfBuildRun.requestedAt, dayAgo)));
+    const today = await this.db
+      .select({ id: pdfBuildRun.id })
+      .from(pdfBuildRun)
+      .where(and(eq(pdfBuildRun.userId, owner.id), gt(pdfBuildRun.requestedAt, dayAgo)));
+    if (today.length >= this.settings.dailyLimit)
+      throw new HttpException(
+        { code: "daily-build-limit", limit: this.settings.dailyLimit },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+  }
+
+  /** Brings waiting and running full builds up to date with their queue. */
+  private async refresh(rows: CheckpointRow[]): Promise<CheckpointRow[]> {
+    return Promise.all(
+      rows.map(async (r) => {
+        if (!pending(r.status)) return r;
+        const job = await this.settings.queues.full.state(fullJobId({ checkpointId: r.id }));
+        const change: Partial<CheckpointRow> | null = !job
+          ? { status: "failed", error: "lost", builtAt: new Date() }
+          : job.state === "completed"
+            ? {
+                status: "done",
+                pages: job.result.pages,
+                spine: job.result.spine,
+                renderer: job.result.renderer,
+                innerMargin: job.result.innerMargin,
+                builtAt: new Date(),
+              }
+            : job.state === "failed"
+              ? { status: "failed", error: job.error, builtAt: new Date() }
+              : job.state === "active" && r.status === "queued"
+                ? { status: "building" }
+                : null;
+        if (!change) return r;
+        const [updated] = await this.db
+          .update(releaseCheckpoint)
+          .set(change)
+          .where(eq(releaseCheckpoint.id, r.id))
+          .returning();
+        return updated ?? r;
+      }),
+    );
+  }
+
+  /** Brings waiting and running previews up to date with their queues. */
+  private async refreshPreviews(rows: PreviewRow[]): Promise<PreviewRow[]> {
+    return Promise.all(
+      rows.map(async (r) => {
+        if (!pending(r.status)) return r;
+        const queue = r.boost ? this.settings.queues.boost : this.settings.queues.preview;
+        const job = await queue.state(previewJobId(jobOf(r)));
+        const change: Partial<PreviewRow> | null = !job
+          ? { status: "failed", error: "lost", finishedAt: new Date() }
+          : job.state === "completed"
+            ? {
+                status: "done",
+                pages: job.result.pages,
+                images: job.result.images,
+                finishedAt: new Date(),
+              }
+            : job.state === "failed"
+              ? { status: "failed", error: job.error, finishedAt: new Date() }
+              : job.state === "active" && r.status === "queued"
+                ? { status: "building" }
+                : null;
+        if (!change) return r;
+        const [updated] = await this.db
+          .update(checkpointPreview)
+          .set(change)
+          .where(this.previewWhere(r))
+          .returning();
+        return updated ?? r;
+      }),
+    );
+  }
+}
+
+/** The book a release's content describes, with print settings: whole, or only its pages. */
+function describe(content: EditionContent, settings: LayoutSettings, parts: "whole" | "scripture") {
+  return describeCompilation({
+    ...settings,
+    parts,
+    title: content.title,
+    subtitle: content.abbreviation,
+    books: content.books.map((b) => ({
+      osis: b.osis,
+      chapters: b.chapters.map((ch) => ({
+        chapter: ch.chapter,
+        verses: ch.verses as unknown as SourceVerse[],
+      })),
+    })),
+    attributions: content.attributions,
+  });
+}

@@ -1,5 +1,5 @@
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import { buildPrefix } from "@scripturetips/book";
+import { checkpointPrefix, DEFAULT_LAYOUT } from "@scripturetips/book";
 import {
   type Database,
   translation,
@@ -86,9 +86,9 @@ beforeAll(async () => {
     ["net1", "engnet"],
   ] as const) {
     await call("POST", "/api/compilations", { title: slug, abbreviation: slug, base });
-    const added = await call("POST", `/api/compilations/${slug}/editions`, { title: "Study" });
+    const added = await call("POST", "/api/editions", { compilation: slug, title: "Study" });
     if (added.statusCode !== 201) throw new Error(`no edition: ${added.body}`);
-    edition[slug] = `/api/compilations/${slug}/editions/${added.json().edition.id}`;
+    edition[slug] = `/api/editions/${added.json().edition.id}`;
   }
 });
 
@@ -152,12 +152,22 @@ describe("domain-model §2.6, §8: an edition's translator's notes", () => {
     expect(await notes("net1")).toEqual([]);
   });
 
-  it("are what a PDF build prints, crediting a translation that supplies only notes", async () => {
+  it("are what a release prints, crediting a translation that supplies only notes", async () => {
     expect((await include("bsb1", "bsb", false)).statusCode).toBe(200);
     expect((await include("bsb1", "leb", true)).statusCode).toBe(200);
-    const res = await call("POST", "/api/compilations/bsb1/pdf-builds", {});
+    const release = (await call("POST", `${edition["bsb1"]}/releases`)).json().release.id;
+    // A preview saves the settings as a checkpoint; its full build describes the whole book.
+    const previewed = await call("POST", `/api/releases/${release}/previews`, {
+      settings: DEFAULT_LAYOUT,
+      book: "Joel",
+      boost: true,
+      first: "right",
+    });
+    expect(previewed.statusCode).toBe(201);
+    const checkpoint = previewed.json().checkpoint.id;
+    const res = await call("POST", `/api/releases/${release}/checkpoints/${checkpoint}/build`);
     expect(res.statusCode).toBe(201);
-    const file = await builds.store.get(`${buildPrefix(res.json().build.id)}book.json`);
+    const file = await builds.store.get(`${checkpointPrefix(checkpoint)}book.json`);
     const book = new TextDecoder().decode(file?.body as Uint8Array);
     expect(book).toContain("LEB note 1");
     expect(book).toContain(" (LEB)");

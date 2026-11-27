@@ -19,6 +19,7 @@ import type { User } from "../auth/session.ts";
 import { CompilationsService } from "../compilations/compilations.service.ts";
 import { DATABASE, type Database } from "../database.ts";
 import { passageOf } from "../links/words.ts";
+import { WORDS } from "./edition-notes.service.ts";
 import { EditionsService } from "./editions.service.ts";
 import { type NoteVerse, type OtherNote, regroup, withEditionNotes } from "./translator-notes.ts";
 
@@ -35,6 +36,9 @@ export interface NoteSource {
   readonly included: boolean;
   /** How many notes it has on the passage asked about; null when none was. */
   readonly count: number | null;
+  /** How many notes it has in all, and their words. */
+  readonly notes: number;
+  readonly words: number;
 }
 
 type Translation = typeof translation.$inferSelect;
@@ -60,14 +64,9 @@ export class EditionTranslatorNotesService {
   ) {}
 
   /** Every translation with notes, the compilation's sources first; counted on `ref` if given. */
-  async list(
-    owner: User,
-    slug: string,
-    id: string,
-    ref?: string | undefined,
-  ): Promise<NoteSource[]> {
+  async list(owner: User, id: string, ref?: string | undefined): Promise<NoteSource[]> {
     const range = ref ? toOrdinalRange(passageOf(ref)) : undefined;
-    const e = await this.editions.own(owner, slug, id);
+    const e = await this.editions.own(owner, id);
     const choices = await this.choices(e.compilationId, e.id);
     const counts = range
       ? new Map(
@@ -83,6 +82,7 @@ export class EditionTranslatorNotesService {
           ).map((r) => [r.id, r.count]),
         )
       : undefined;
+    const totals = await this.totals();
     return choices.map(({ t, source, allowed, included }) => ({
       id: t.catalogId,
       abbreviation: t.abbreviation,
@@ -91,18 +91,14 @@ export class EditionTranslatorNotesService {
       allowed,
       included,
       count: counts ? (counts.get(t.id) ?? 0) : null,
+      notes: totals.get(t.id)?.notes ?? 0,
+      words: totals.get(t.id)?.words ?? 0,
     }));
   }
 
   /** Puts a translation's notes into the edition, or leaves them out. */
-  async set(
-    owner: User,
-    slug: string,
-    id: string,
-    catalogId: string,
-    included: boolean,
-  ): Promise<NoteSource[]> {
-    const e = await this.editions.own(owner, slug, id);
+  async set(owner: User, id: string, catalogId: string, included: boolean): Promise<NoteSource[]> {
+    const e = await this.editions.own(owner, id);
     const found = (await this.choices(e.compilationId, e.id)).find(
       (c) => c.t.catalogId === catalogId,
     );
@@ -126,13 +122,13 @@ export class EditionTranslatorNotesService {
           target: [editionTranslatorNotes.editionId, editionTranslatorNotes.translationId],
           set: { included },
         });
-    return this.list(owner, slug, id);
+    return this.list(owner, id);
   }
 
   /** A passage of the compilation with the edition's translator's notes. */
-  async passage(owner: User, slug: string, id: string, reference: string) {
-    const e = await this.editions.own(owner, slug, id);
-    const read = await this.compilations.passage(owner, slug, reference);
+  async passage(owner: User, id: string, reference: string) {
+    const e = await this.editions.own(owner, id);
+    const read = await this.compilations.passage(owner, e.slug, reference);
     const { verses } = await this.apply(
       e.compilationId,
       e.id,
@@ -219,6 +215,25 @@ export class EditionTranslatorNotesService {
       body: r.body as unknown[],
     }));
   }
+
+  /** Each translation's notes and their words, counted once (translations change only on import). */
+  private async totals(): Promise<Map<string, { notes: number; words: number }>> {
+    if (!this.counted)
+      this.counted = this.db
+        .execute<{ id: string; notes: number; words: number }>(sql`
+          select v.translation_id as id, count(*)::int as notes,
+              sum(${WORDS(sql`n.body::text`)})::int as words
+            from ${translatorNote} n join ${verseText} v on v.id = n.verse_text_id
+            group by v.translation_id`)
+        .then((rows) => new Map([...rows].map((r) => [r.id, r])))
+        .catch((error: unknown) => {
+          this.counted = undefined;
+          throw error;
+        });
+    return this.counted;
+  }
+
+  private counted: Promise<Map<string, { notes: number; words: number }>> | undefined;
 
   /** What the edition does with each translation that has notes. */
   private async choices(compilationId: string, editionId: string): Promise<Choice[]> {
