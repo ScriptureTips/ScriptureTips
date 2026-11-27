@@ -387,6 +387,12 @@ main {
   cursor: pointer;
 }
 
+/* A link that looks like a button (New release) isn't underlined. */
+a.action-button {
+  display: inline-block;
+  text-decoration: none;
+}
+
 .action-button:hover {
   background: #00478c;
 }
@@ -5177,6 +5183,12 @@ body.annotation-dragging {
   gap: 0.75rem;
 }
 
+.build-actions .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .build-results {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -5289,8 +5301,8 @@ body.annotation-dragging {
   flex: 1 1 auto;
   display: grid;
   grid-template-columns: 1fr 1fr;
+  align-items: start;
   gap: 2px;
-  min-height: 24rem;
   background: var(--rule);
   box-shadow: 0 2px 12px rgb(0 0 0 / 10%);
 }
@@ -5302,9 +5314,14 @@ body.annotation-dragging {
   background: #fff;
 }
 
+/* A blank page beside a page image is as tall as it; with no image yet, the spread keeps a height. */
 .preview-page.blank {
-  min-height: 24rem;
+  align-self: stretch;
   background: #f4f4f1;
+}
+
+.preview-spread:not(:has(img)) .preview-page.blank {
+  min-height: 24rem;
 }
 
 .preview-over {
