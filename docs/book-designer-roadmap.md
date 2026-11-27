@@ -12,7 +12,7 @@ PDF builds of a compilation exist (book-designer.md §9, "Built"): the API descr
 - **Editions before print polish.** Everything else hangs from an edition and its settings, so the edition comes first.
 - **Functionality before layout.** The user interface is designed later (the owner's plan); each phase builds the data, the API and the output, with only the plain forms needed to drive them.
 - **Production data is kept.** Editions and builds are new tables; existing PDF builds map to a default edition.
-- **Content is versioned, appearance isn't** (decided 2026-11-26, revised 2026-11-27, book-designer.md §8): a release is a snapshot of the edition under an edition version, each of its builds has its own settings, and publishing one build makes the release final.
+- **Content is versioned, appearance isn't** (decided 2026-11-26, revised 2026-11-27, book-designer.md §8): a release is a snapshot of the edition under an edition version, its print settings are saved as checkpoints, and publishing it from one checkpoint's PDFs makes it final.
 - **No monetization** of the platform in any form (AGENTS.md). "Intended use: sell" (§4) is about the user's own printing and the license rules that follow.
 
 ## Phase 0: finish the end-to-end tests
@@ -41,17 +41,21 @@ The end-to-end suite runs reliably in parallel on its own stack (`./e2e run`, te
 
 ## Releases and edition versions (proposed, before Phase 3)
 
-> **Partly built 2026-11-26** as releases and builds, to an earlier description. The owner's explanation of 2026-11-27 (book-designer.md §8) replaces it, and the list below follows that one. What it leaves open is in sources.md §8, item 38.
+> **Partly built 2026-11-26** as releases and builds, to an earlier description. The owner's explanation of 2026-11-27 and its revision the same day, checkpoints in place of edition builds (book-designer.md §8), replace it, and the list below follows them. What they leave open is in sources.md §8, item 38.
 
-Layout settings (Phase 3) belong to builds, so this comes first.
+Layout settings (Phase 3) are a release's print settings, so this comes first.
 
-- A **release** freezes everything printed. The books and chapters are chosen on the edition, not per build.
+- A **release** freezes everything printed. The books and chapters are chosen on the edition, not when building.
 - `EditionVersion`: a new number when a release is made from an edition that has changed since the previous version.
-- Publishing a build publishes and locks its release, gives it a release version and deletes its other drafts.
-- Copying a published release: the same content and the one build, as a draft.
-- The format moves from `edition` to the build, with each build's intended use and delivery countries. Existing editions and builds are kept (production data).
+- A draft release can be deleted from the releases page, after asking.
+- The build editor: previews of one book (full or boost), print settings saved as checkpoints, and one full build (print, cover and reading PDFs) for a checkpoint.
+- A published release's three PDFs are downloaded from a modal on its card.
+- Full builds in a queue and worker apart from the previews', ideally with boost previews apart from standard ones too, ready for outside services (book-designer.md §9).
+- Publishing a release from one checkpoint's PDFs locks it, gives it a release version, and deletes its preview PDFs and the other checkpoints' PDFs, keeping their settings.
+- Later: copying a published release, with the same content and all its checkpoints, as a draft.
+- The format moves from `edition` to the releases' checkpoints; the intended use and delivery countries wait for the license checks, which are deferred (Phase 4). Existing editions, releases and builds are kept (production data).
 - Releases are deleted with their edition and compilation.
-- **Done when** one release builds at two page sizes, neither build changes when the compilation is edited, and a published release can be copied and adjusted without changing the original.
+- **Done when** one release previews and builds at two page sizes, restoring a checkpoint brings its PDF back, nothing in the release changes when the compilation is edited, and a published release can't be changed.
 
 ## Phase 3: layout settings (book-designer.md §4)
 
@@ -65,9 +69,9 @@ Layout settings (Phase 3) belong to builds, so this comes first.
 - Fonts embedded and licensed for embedding.
 - Content inside the margins and the gutter.
 - Image resolution (once images exist, Phase 6).
-- The license check against the build's intended use and delivery countries, from `packages/licenses`, with the reason for any refusal in the build report.
+- **Deferred (project owner, 2026-11-27):** the license check against the intended use and delivery countries, from `packages/licenses`, with the reason for any refusal in the build report.
 - Not needed: page limits for a binding, a printer's PDF standard.
-- **Done when** a build marked "sell" is refused where the LEB 25% rule or a delivery-country limit fails, and says why.
+- **Done when** (for the deferred license check, once it's taken up) a build marked "sell" is refused where the LEB 25% rule or a delivery-country limit fails, and says why.
 
 ## Phase 5: note streams and printing collections (book-designer.md §5)
 
@@ -97,7 +101,7 @@ Items come from the annotation collections that exist. Includes the density limi
 ## Later (not blocking)
 
 - Rule-based "smart" collections and the curation view.
-- A reading PDF (hyperlinks and bookmarks), live preview, the link index, glossary, research appendix and the default map library.
+- A reading PDF (hyperlinks and bookmarks), live preview, the link index, glossary, research appendix and the default map library. (A published release's download modal needs the reading PDF: *Releases and edition versions* above, 2026-11-28.)
 - EPUB and HTML export.
 - Printer profiles for particular services, if the owner ever wants them (book-designer.md §6.4 and §11, question 2).
 

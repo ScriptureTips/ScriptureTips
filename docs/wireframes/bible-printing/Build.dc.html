@@ -1,0 +1,676 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<title>Edition editor: build editor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#222222}a:hover{color:#000000}
+</style>
+</helmet>
+<div style="position: relative; min-height: 900px; display: flex; flex-direction: column; background: #ffffff; color: #222222; font-family: system-ui, sans-serif; font-size: 16px; line-height: 1.4">
+  <header style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: #e6e6e6">
+    <div style="font-weight: 700">ScriptureTips</div>
+    <div>@handle</div>
+  </header>
+  <div style="position: relative; flex: 1 1 auto; display: flex; align-items: stretch">
+    <aside style="flex: none; width: 280px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; padding: 24px 16px; border-right: 1px solid #8a8a8a">
+      <h1 style="margin: 0; font-size: 22px">Edition name</h1>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <div role="img" aria-label="Composition figure" style="display: flex; gap: 2px; height: 20px">
+          <div style="flex: 6 1 0; background: #444444"></div>
+          <div style="flex: 3 1 0; background: #8a8a8a"></div>
+          <div style="flex: 1 1 0; background: #c4c4c4"></div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px">
+          <div style="display: flex; align-items: center; gap: 6px"><div style="width: 12px; height: 12px; background: #444444"></div>KEY1 xx%</div>
+          <div style="display: flex; align-items: center; gap: 6px"><div style="width: 12px; height: 12px; background: #8a8a8a"></div>KEY2 xx%</div>
+          <div style="display: flex; align-items: center; gap: 6px"><div style="width: 12px; height: 12px; background: #c4c4c4"></div>KEY3 xx%</div>
+        </div>
+      </div>
+      <div role="toolbar" aria-label="Tools" style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button type="button" onClick="{{ pickPage }}" disabled="{{ covered }}" aria-pressed="{{ isPage }}" aria-label="Page Size" title="Page Size" style="width: 48px; height: 48px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #222222; background: {{ pageBg }}; color: {{ pageFg }}">
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h9l5 5v13H5z"></path><path d="M14 3v5h5"></path></svg>
+        </button>
+        <button type="button" onClick="{{ pickMargins }}" disabled="{{ covered }}" aria-pressed="{{ isMargins }}" aria-label="Margins" title="Margins" style="width: 48px; height: 48px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #222222; background: {{ marginsBg }}; color: {{ marginsFg }}">
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18"></rect><rect x="8" y="7" width="8" height="10" stroke-dasharray="2 2"></rect></svg>
+        </button>
+        <button type="button" onClick="{{ pickFont }}" disabled="{{ covered }}" aria-pressed="{{ isFont }}" aria-label="Font" title="Font" style="width: 48px; height: 48px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #222222; background: {{ fontBg }}; color: {{ fontFg }}">
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 20L12 4l7 16"></path><path d="M8 14h8"></path></svg>
+        </button>
+        <button type="button" onClick="{{ pickPaper }}" disabled="{{ covered }}" aria-pressed="{{ isPaper }}" aria-label="Paper and binding" title="Paper and binding" style="width: 48px; height: 48px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #222222; background: {{ paperBg }}; color: {{ paperFg }}">
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 19V5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2a2 2 0 0 0 2 2h12v-4"></path></svg>
+        </button>
+        <button type="button" onClick="{{ pickHistory }}" disabled="{{ covered }}" aria-pressed="{{ isHistory }}" aria-label="History" title="History" style="width: 48px; height: 48px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #222222; background: {{ historyBg }}; color: {{ historyFg }}">
+          <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path><path d="M12 7v5l3 2"></path></svg>
+        </button>
+      </div>
+      <label style="display: flex; align-items: center; gap: 8px; min-height: 44px; opacity: {{ boostOpacity }}">
+        <input type="checkbox" checked="{{ boost }}" onChange="{{ toggleBoost }}" disabled="{{ boostOff }}" style="width: 24px; height: 24px; margin: 0">
+        Boost mode
+      </label>
+      <section aria-label="Toolbox" style="display: flex; flex-direction: column; border: 1px solid #8a8a8a">
+        <h2 style="margin: 0; padding: 8px 12px; font-size: 16px; background: #e6e6e6">{{ toolName }}</h2>
+        <div style="padding: 12px">
+          <sc-if value="{{ isPage }}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column; gap: 12px">
+              <label style="display: flex; flex-direction: column; gap: 4px">Width (mm)
+                <input type="number" value="{{ width }}" onChange="{{ setWidth }}" disabled="{{ locked }}" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 4px">Height (mm)
+                <input type="number" value="{{ height }}" onChange="{{ setHeight }}" disabled="{{ locked }}" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 4px">Common sizes
+                <select value="{{ preset }}" onChange="{{ setPreset }}" disabled="{{ locked }}" style="width: 100%; box-sizing: border-box; min-height: 44px; font: inherit">
+                  <option value="a4">A4 (210 × 297 mm)</option>
+                  <option value="a5">A5 (148 × 210 mm)</option>
+                  <option value="6x9">6 × 9 in (152 × 229 mm)</option>
+                  <option value="5.5x8.5">5.5 × 8.5 in (140 × 216 mm)</option>
+                  <option value="5x8">5 × 8 in (127 × 203 mm)</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </label>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isMargins }}" hint-placeholder-val="{{ false }}">
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+              <label style="display: flex; flex-direction: column; gap: 4px; justify-content: flex-end">Top (mm)
+                <input type="number" step="any" min="5" max="60" value="{{ top }}" onChange="{{ setTop }}" disabled="{{ locked }}" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 4px; justify-content: flex-end">Bottom (mm)
+                <input type="number" step="any" min="5" max="60" value="{{ bottom }}" onChange="{{ setBottom }}" disabled="{{ locked }}" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 4px; justify-content: flex-end">Inside (mm)
+                <input type="number" step="any" min="5" max="60" value="{{ inner }}" onChange="{{ setInner }}" disabled="{{ locked }}" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 4px; justify-content: flex-end">Outside (mm)
+                <input type="number" step="any" min="5" max="60" value="{{ outer }}" onChange="{{ setOuter }}" disabled="{{ locked }}" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+              </label>
+              <label style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; justify-content: flex-end">Space between columns (mm)
+                <input type="number" step="any" min="2" max="20" value="{{ gutter }}" onChange="{{ setGutter }}" disabled="{{ locked }}" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+              </label>
+              <small style="grid-column: 1 / -1; font-size: 13px; color: #555555">Inside is the bound side. A thick book's is widened by up to 6 mm.</small>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isFont }}" hint-placeholder-val="{{ false }}">
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+              <label style="grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px">Font
+                <select value="{{ font }}" onChange="{{ setFont }}" disabled="{{ locked }}" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+                  <option value="Gentium">Gentium</option>
+                </select>
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 4px; justify-content: flex-end">Text size (points)
+                <input type="number" step="any" min="6" max="24" value="{{ fontSize }}" onChange="{{ setFontSize }}" disabled="{{ locked }}" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 4px; justify-content: flex-end">Line spacing (points)
+                <input type="number" step="any" min="7" max="36" value="{{ leading }}" onChange="{{ setLeading }}" disabled="{{ locked }}" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+              </label>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isPaper }}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 8px">
+              <label style="display: flex; flex-direction: column; gap: 4px">Binding
+                <select value="{{ binding }}" onChange="{{ setBinding }}" disabled="{{ locked }}" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+                  <option value="perfect">Perfect-bound</option>
+                  <option value="case">Hardcover</option>
+                  <option value="coil">Coil-bound</option>
+                  <option value="saddle">Saddle-stitched</option>
+                </select>
+              </label>
+              <label style="display: flex; flex-direction: column; gap: 4px; justify-content: flex-end">Paper thickness (mm a page)
+                <input type="number" step="any" min="0.01" max="1" value="{{ caliper }}" onChange="{{ setCaliper }}" disabled="{{ locked }}" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+              </label>
+              <small style="font-size: 13px; color: #555555">The spine is the number of pages times this. Check your paper's specification.</small>
+              <label style="display: flex; align-items: center; gap: 8px; min-height: 44px">
+                <input type="checkbox" checked="{{ color }}" onChange="{{ setColor }}" disabled="{{ locked }}" style="flex: none; width: 24px; height: 24px; margin: 0">
+                Colour pages
+              </label>
+              <label style="display: flex; align-items: center; gap: 8px; min-height: 44px">
+                <input type="checkbox" checked="{{ bleed }}" onChange="{{ setBleed }}" disabled="{{ locked }}" style="flex: none; width: 24px; height: 24px; margin: 0">
+                Print past the edge (3 mm bleed)
+              </label>
+              <small style="font-size: 13px; color: #555555">For a printer that trims the pages to size.</small>
+            </div>
+          </sc-if>
+          <sc-if value="{{ isHistory }}" hint-placeholder-val="{{ false }}">
+            <ul style="max-height: 420px; overflow-y: auto; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column">
+              <sc-for list="{{ checkpoints }}" as="point" hint-placeholder-count="2">
+                <li style="display: flex; border-bottom: 1px solid #c4c4c4">
+                  <button type="button" onClick="{{ point.open }}" aria-haspopup="dialog" aria-current="{{ point.current }}" disabled="{{ locked }}" style="width: 100%; min-height: 56px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; padding: 8px; border: 0; background: {{ point.background }}; color: #222222; font: inherit; text-align: left; cursor: pointer; opacity: {{ lockOpacity }}">
+                    <span>(date and time)</span>
+                    <span style="font-size: 14px; color: #555555">{{ point.size }}</span>
+                  </button>
+                </li>
+              </sc-for>
+            </ul>
+          </sc-if>
+        </div>
+      </section>
+      <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+        <sc-if value="{{ buildFailed }}" hint-placeholder-val="{{ false }}">
+          <p role="alert" style="margin: 0; color: #a4161a">The PDF couldn't be built.</p>
+        </sc-if>
+        <sc-if value="{{ needsPdf }}" hint-placeholder-val="{{ true }}">
+          <button type="button" onClick="{{ askBuild }}" aria-haspopup="dialog" disabled="{{ buildOff }}" style="width: 100%; min-height: 48px; border: 1px solid #222222; background: #222222; color: #ffffff; font: inherit; opacity: {{ buildOpacity }}">Build PDF</button>
+        </sc-if>
+        <sc-if value="{{ hasPdf }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <dl aria-label="Build results" style="margin: 0 0 8px; display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 14px">
+              <dt style="color: #555555">Pages</dt>
+              <dd style="margin: 0">xxx</dd>
+              <dt style="color: #555555">Spine</dt>
+              <dd style="margin: 0">xxx mm</dd>
+              <dt style="color: #555555">Inside margin as printed</dt>
+              <dd style="margin: 0">xxx mm</dd>
+              <dt style="color: #555555">Made with</dt>
+              <dd style="margin: 0">xxx</dd>
+            </dl>
+            <button type="button" onClick="{{ openDownload }}" aria-haspopup="dialog" disabled="{{ buildOff }}" style="width: 100%; min-height: 48px; border: 1px solid #222222; background: #ffffff; color: #222222; font: inherit; opacity: {{ buildOpacity }}">Download PDF</button>
+            <button type="button" onClick="{{ askPublish }}" aria-haspopup="dialog" disabled="{{ publishOff }}" style="width: 100%; min-height: 48px; border: 1px solid #222222; background: #222222; color: #ffffff; font: inherit; opacity: {{ publishOpacity }}">Publish</button>
+          </div>
+        </sc-if>
+      </div>
+    </aside>
+    <main style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 24px; padding: 24px">
+      <nav aria-label="Breadcrumbs" style="position: relative; z-index: 7; font-size: 14px; color: #555555">Home › Bible printing › Edition name › <a href="Publications.dc.html" style="color: #555555">Publications</a> › Build editor</nav>
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px">
+        <div style="position: relative; display: flex; align-items: baseline; gap: 16px">
+          <h2 style="margin: 0; font-size: 28px">
+            <button type="button" onClick="{{ toggleMenu }}" aria-expanded="{{ menuOpen }}" disabled="{{ locked }}" style="padding: 0; border: 0; background: transparent; color: #222222; font: inherit; cursor: pointer; opacity: {{ lockOpacity }}">{{ bookName }}</button>
+          </h2>
+          <sc-if value="{{ fullCount }}" hint-placeholder-val="{{ true }}">
+            <div style="font-size: 14px; color: #555555">xxx pages</div>
+          </sc-if>
+          <sc-if value="{{ boost }}" hint-placeholder-val="{{ false }}">
+            <div title="The page count can't be calculated in boost mode." style="font-size: 14px; color: #a6a6a6; cursor: help">2 pages</div>
+          </sc-if>
+          <sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
+            <div style="position: absolute; top: 100%; left: 0; z-index: 2; width: 640px; display: flex; flex-direction: column; background: #ffffff; border: 1px solid #222222">
+              <div role="tablist" aria-label="Books by section" style="display: flex; border-bottom: 1px solid #8a8a8a">
+                <button type="button" role="tab" aria-selected="{{ isOt }}" onClick="{{ pickOt }}" style="flex: 1 1 0; min-height: 44px; border: 0; background: {{ otBg }}; color: {{ otFg }}; font: inherit">Old Testament</button>
+                <button type="button" role="tab" aria-selected="{{ isNt }}" onClick="{{ pickNt }}" style="flex: 1 1 0; min-height: 44px; border: 0; background: {{ ntBg }}; color: {{ ntFg }}; font: inherit">New Testament</button>
+                <button type="button" role="tab" aria-selected="{{ isAdditional }}" onClick="{{ pickAdditional }}" style="flex: 1 1 0; min-height: 44px; border: 0; background: {{ additionalBg }}; color: {{ additionalFg }}; font: inherit">Additional writings</button>
+              </div>
+              <div role="tabpanel" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 8px; padding: 12px">
+                <sc-for list="{{ books }}" as="book" hint-placeholder-count="12">
+                  <button type="button" onClick="{{ book.pick }}" style="min-height: 36px; padding: 0 4px; border: 0; background: transparent; color: #222222; font: inherit; font-size: 14px; text-align: left">{{ book.name }}</button>
+                </sc-for>
+              </div>
+            </div>
+          </sc-if>
+        </div>
+        <div role="group" aria-label="Page view" style="display: flex; opacity: {{ lockOpacity }}">
+          <button type="button" onClick="{{ pickFirstLeft }}" aria-pressed="{{ isFirstLeft }}" aria-label="First page on the left" title="First page on the left" disabled="{{ locked }}" style="width: 48px; height: 48px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #222222; background: {{ firstLeftBg }}; color: {{ firstLeftFg }}">
+            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="9" height="14" fill="currentColor"></rect><rect x="12" y="5" width="9" height="14"></rect></svg>
+          </button>
+          <button type="button" onClick="{{ pickFirstRight }}" aria-pressed="{{ isFirstRight }}" aria-label="First page on the right" title="First page on the right" disabled="{{ locked }}" style="width: 48px; height: 48px; padding: 0; display: flex; align-items: center; justify-content: center; border: 1px solid #222222; border-left: 0; background: {{ firstRightBg }}; color: {{ firstRightFg }}">
+            <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="9" height="14"></rect><rect x="12" y="5" width="9" height="14" fill="currentColor"></rect></svg>
+          </button>
+        </div>
+      </div>
+      <div role="group" aria-label="Preview" style="display: flex; justify-content: center; align-items: center; gap: 16px">
+        <button type="button" onClick="{{ turnBack }}" aria-label="Previous page" disabled="{{ prevOff }}" style="flex: none; width: 44px; height: 44px; border: 1px solid {{ prevBorder }}; background: #ffffff; color: {{ prevInk }}; font: inherit; font-size: 24px; opacity: {{ lockOpacity }}">‹</button>
+        <div style="position: relative; flex: 0 1 760px; display: flex">
+          <div style="flex: 1 1 0; aspect-ratio: 152 / 229; display: flex; justify-content: center; padding-top: 48px; border: 1px solid #8a8a8a; background: #f7f7f7">{{ firstPage }}</div>
+          <div style="flex: 1 1 0; aspect-ratio: 152 / 229; display: flex; justify-content: center; padding-top: 48px; border: 1px solid #8a8a8a; border-left: 0; background: #f7f7f7">{{ secondPage }}</div>
+          <sc-if value="{{ stale }}" hint-placeholder-val="{{ false }}">
+            <div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center">
+              <button type="button" onClick="{{ regenerate }}" style="min-height: 48px; padding: 0 24px; border: 1px solid #222222; background: #222222; color: #ffffff; font: inherit">Regenerate preview</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{ previewFailed }}" hint-placeholder-val="{{ false }}">
+            <div role="alert" style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: rgba(255, 255, 255, 0.85)">
+              <p style="margin: 0">The preview couldn't be made.</p>
+              <button type="button" onClick="{{ tryAgain }}" style="min-height: 48px; padding: 0 24px; border: 1px solid #222222; background: #222222; color: #ffffff; font: inherit">Try again</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{ generating }}" hint-placeholder-val="{{ false }}">
+            <div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; background: rgba(255, 255, 255, 0.85)">
+              <svg role="img" aria-label="Generating preview" width="64" height="64" viewBox="0 0 48 48" fill="none" stroke-width="6">
+                <circle cx="24" cy="24" r="18" stroke="#c4c4c4"></circle>
+                <path d="M24 6a18 18 0 0 1 18 18" stroke="#222222">
+                  <animateTransform attributeName="transform" type="rotate" from="0 24 24" to="360 24 24" dur="1s" repeatCount="indefinite"></animateTransform>
+                </path>
+              </svg>
+            </div>
+          </sc-if>
+        </div>
+        <button type="button" onClick="{{ turnOn }}" aria-label="Next page" disabled="{{ nextOff }}" style="flex: none; width: 44px; height: 44px; border: 1px solid {{ nextBorder }}; background: #ffffff; color: {{ nextInk }}; font: inherit; font-size: 24px; opacity: {{ lockOpacity }}">›</button>
+      </div>
+    </main>
+    <sc-if value="{{ building }}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: rgba(255, 255, 255, 0.92)">
+        <svg aria-hidden="true" width="64" height="64" viewBox="0 0 48 48" fill="none" stroke-width="6">
+          <circle cx="24" cy="24" r="18" stroke="#c4c4c4"></circle>
+          <path d="M24 6a18 18 0 0 1 18 18" stroke="#222222">
+            <animateTransform attributeName="transform" type="rotate" from="0 24 24" to="360 24 24" dur="1s" repeatCount="indefinite"></animateTransform>
+          </path>
+        </svg>
+        <p style="margin: 0">Building your PDF. The editor is unavailable until it finishes. You can leave this page and come back.</p>
+      </div>
+    </sc-if>
+    <sc-if value="{{ copying }}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: rgba(255, 255, 255, 0.92)">
+        <svg aria-hidden="true" width="64" height="64" viewBox="0 0 48 48" fill="none" stroke-width="6">
+          <circle cx="24" cy="24" r="18" stroke="#c4c4c4"></circle>
+          <path d="M24 6a18 18 0 0 1 18 18" stroke="#222222">
+            <animateTransform attributeName="transform" type="rotate" from="0 24 24" to="360 24 24" dur="1s" repeatCount="indefinite"></animateTransform>
+          </path>
+        </svg>
+        <p style="margin: 0">Copying the edition into this release…</p>
+      </div>
+    </sc-if>
+  </div>
+  <sc-if value="{{ askingBuild }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 8; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4)">
+      <div role="dialog" aria-modal="true" aria-label="Build PDF" style="width: 480px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; background: #ffffff; border: 1px solid #222222">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px">
+          <h2 style="margin: 0; font-size: 20px">Build PDF</h2>
+          <button type="button" onClick="{{ closeAsk }}" aria-label="Close" style="width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: #222222; font: inherit; font-size: 24px">×</button>
+        </div>
+        <p style="margin: 0">A full build typically takes several minutes to process. The editor will be unavailable during that time, so be sure that you are happy with all your changes.</p>
+        <sc-if value="{{ queueBusy }}" hint-placeholder-val="{{ true }}">
+          <p style="margin: 0">Build jobs are queued in the order they are received.</p>
+        </sc-if>
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px">
+          <button type="button" onClick="{{ closeAsk }}" style="min-height: 44px; padding: 0 20px; border: 1px solid #555555; background: #ffffff; color: #222222; font: inherit">Cancel</button>
+          <button type="button" onClick="{{ startBuild }}" style="min-height: 44px; padding: 0 20px; border: 1px solid #222222; background: #222222; color: #ffffff; font: inherit">Build PDF</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ downloading }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 8; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4)">
+      <div role="dialog" aria-modal="true" aria-label="Download PDF" style="width: 480px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; background: #ffffff; border: 1px solid #222222">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px">
+          <h2 style="margin: 0; font-size: 20px">Download PDF</h2>
+          <button type="button" onClick="{{ closeAsk }}" aria-label="Close" style="width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: #222222; font: inherit; font-size: 24px">×</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px">
+          <button type="button" style="min-height: 44px; min-width: 100px; padding: 0 20px; border: 1px solid #222222; background: #222222; color: #ffffff; font: inherit">Cover</button>
+          <button type="button" onClick="{{ reviewed }}" style="min-height: 44px; min-width: 100px; padding: 0 20px; border: 1px solid #222222; background: #222222; color: #ffffff; font: inherit">Print</button>
+          <button type="button" onClick="{{ reviewed }}" style="min-height: 44px; min-width: 100px; padding: 0 20px; border: 1px solid #222222; background: #222222; color: #ffffff; font: inherit">Read</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ askingPublish }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 8; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4)">
+      <div role="dialog" aria-modal="true" aria-label="Publish release" style="width: 480px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; background: #ffffff; border: 1px solid #222222">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px">
+          <h2 style="margin: 0; font-size: 20px">Publish release</h2>
+          <button type="button" onClick="{{ closeAsk }}" aria-label="Close" style="width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: #222222; font: inherit; font-size: 24px">×</button>
+        </div>
+        <p style="margin: 0">Publishing locks this release. No further changes can be made to it, and it will become a published release.</p>
+        <label style="display: flex; flex-direction: column; gap: 4px">Publication name
+          <input type="text" value="{{ publishName }}" onChange="{{ setPublishName }}" style="width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 8px; font: inherit">
+        </label>
+        <label style="display: flex; align-items: flex-start; gap: 8px">
+          <input type="checkbox" checked="{{ declared }}" onChange="{{ setDeclared }}" style="flex: none; width: 24px; height: 24px; margin: 0">
+          To the best of my ability, I have ensured that this publication is lawful and true, and that it does not infringe any copyright or other rights.
+        </label>
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px">
+          <button type="button" onClick="{{ closeAsk }}" style="min-height: 44px; padding: 0 20px; border: 1px solid #555555; background: #ffffff; color: #222222; font: inherit">Cancel</button>
+          <sc-if value="{{ canPublish }}" hint-placeholder-val="{{ false }}">
+            <a href="Publications.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 1px solid #222222; background: #222222; color: #ffffff; text-decoration: none">Publish</a>
+          </sc-if>
+          <sc-if value="{{ cannotPublish }}" hint-placeholder-val="{{ true }}">
+            <button type="button" disabled="{{ true }}" style="min-height: 44px; padding: 0 20px; border: 1px solid #222222; background: #222222; color: #ffffff; font: inherit; opacity: 0.4">Publish</button>
+          </sc-if>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ refused }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4)">
+      <div role="alertdialog" aria-modal="true" aria-label="The release wasn't made" style="width: 420px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; background: #ffffff; border: 1px solid #222222">
+        <h2 style="margin: 0; font-size: 20px">The release wasn't made</h2>
+        <p style="margin: 0">(The reason, for example a licence that doesn't allow a text.)</p>
+        <div style="display: flex; justify-content: flex-end; gap: 8px">
+          <a href="Publications.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 1px solid #222222; background: #222222; color: #ffffff; text-decoration: none">Back to Publications</a>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ viewing }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 8; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4)">
+      <div role="dialog" aria-modal="true" aria-label="Checkpoint" style="width: 480px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; background: #ffffff; border: 1px solid #222222">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 16px">
+          <h2 style="margin: 0; font-size: 20px">(date and time)</h2>
+          <button type="button" onClick="{{ closeCheckpoint }}" aria-label="Close" style="width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: #222222; font: inherit; font-size: 24px">×</button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h3 style="margin: 0; font-size: 16px">Page Size</h3>
+          <dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px">
+            <dt style="color: #555555">Width</dt>
+            <dd style="margin: 0">{{ detail.width }} mm</dd>
+            <dt style="color: #555555">Height</dt>
+            <dd style="margin: 0">{{ detail.height }} mm</dd>
+            <dt style="color: #555555">Common size</dt>
+            <dd style="margin: 0">{{ detail.preset }}</dd>
+          </dl>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h3 style="margin: 0; font-size: 16px">Margins</h3>
+          <dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px">
+            <dt style="color: #555555">Top</dt>
+            <dd style="margin: 0">{{ detail.top }} mm</dd>
+            <dt style="color: #555555">Bottom</dt>
+            <dd style="margin: 0">{{ detail.bottom }} mm</dd>
+            <dt style="color: #555555">Inside</dt>
+            <dd style="margin: 0">{{ detail.inner }} mm</dd>
+            <dt style="color: #555555">Outside</dt>
+            <dd style="margin: 0">{{ detail.outer }} mm</dd>
+            <dt style="color: #555555">Space between columns</dt>
+            <dd style="margin: 0">{{ detail.gutter }} mm</dd>
+          </dl>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h3 style="margin: 0; font-size: 16px">Font</h3>
+          <dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px">
+            <dt style="color: #555555">Font</dt>
+            <dd style="margin: 0">{{ detail.font }}</dd>
+            <dt style="color: #555555">Text size</dt>
+            <dd style="margin: 0">{{ detail.fontSize }} points</dd>
+            <dt style="color: #555555">Line spacing</dt>
+            <dd style="margin: 0">{{ detail.leading }} points</dd>
+          </dl>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <h3 style="margin: 0; font-size: 16px">Paper and binding</h3>
+          <dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 16px">
+            <dt style="color: #555555">Binding</dt>
+            <dd style="margin: 0">{{ detail.binding }}</dd>
+            <dt style="color: #555555">Paper thickness</dt>
+            <dd style="margin: 0">{{ detail.caliper }} mm a page</dd>
+            <dt style="color: #555555">Colour pages</dt>
+            <dd style="margin: 0">{{ detail.color }}</dd>
+            <dt style="color: #555555">Bleed</dt>
+            <dd style="margin: 0">{{ detail.bleed }}</dd>
+          </dl>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-around; gap: 8px">
+          <button type="button" onClick="{{ restoreViewed }}" style="min-height: 44px; padding: 0 20px; border: 1px solid #222222; background: #222222; color: #ffffff; font: inherit">Restore</button>
+          <button type="button" onClick="{{ askTrash }}" disabled="{{ deleteOff }}" style="min-height: 44px; padding: 0 20px; border: 1px solid #555555; background: #ffffff; color: #222222; font: inherit; opacity: {{ deleteOpacity }}">Delete</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{ confirming }}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.4)">
+      <div role="alertdialog" aria-modal="true" aria-label="{{ confirmTitle }}" style="width: 420px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px; padding: 24px; background: #ffffff; border: 1px solid #222222">
+        <h2 style="margin: 0; font-size: 20px">{{ confirmTitle }}</h2>
+        <p style="margin: 0">{{ confirmText }}</p>
+        <div style="display: flex; justify-content: flex-end; gap: 8px">
+          <button type="button" onClick="{{ confirmNo }}" style="min-height: 44px; padding: 0 20px; border: 1px solid #555555; background: #ffffff; color: #222222; font: inherit">Cancel</button>
+          <button type="button" onClick="{{ confirmYes }}" style="min-height: 44px; padding: 0 20px; border: 1px solid #222222; background: #222222; color: #ffffff; font: inherit">{{ confirmLabel }}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"start":{"editor":"enum","options":["current","stale","generating","books","history","confirm","boost","checkpoint","trash","turned","buildModal","building","built","download","publish","margins","font","paper","previewFailed","buildFailed","copying","refused"],"default":"current"},"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  state = {};
+
+  componentWillUnmount() {
+    clearTimeout(this.timer);
+    clearTimeout(this.buildTimer);
+  }
+
+  // A full build takes minutes; a few seconds stand in for it here.
+  build(built) {
+    clearTimeout(this.buildTimer);
+    this.setState({ asking: null, phase: 'building', menuOpen: false, failed: false });
+    this.buildTimer = setTimeout(() => this.setState({ phase: 'current', built }), 4000);
+  }
+
+  generate(values) {
+    clearTimeout(this.timer);
+    // The preview stays on the same pages unless the values say otherwise.
+    this.setState({ ...values, phase: 'generating', menuOpen: false });
+    // Boost mode renders only the book's first two pages, so its preview comes back almost at once.
+    const boost = values.boost ?? this.state.boost ?? this.props.start === 'boost';
+    this.timer = setTimeout(() => this.setState({ phase: 'current' }), boost ? 500 : 3000);
+  }
+
+  renderVals() {
+    const state = this.state;
+    const start = this.props.start ?? 'current';
+    const first = start === 'confirm' ? 'stale' : ['stale', 'generating', 'building', 'previewFailed', 'copying'].includes(start) ? start : 'current';
+    const phase = state.phase ?? first;
+    const generating = phase === 'generating';
+    const building = phase === 'building';
+    const copying = phase === 'copying';
+    const locked = generating || building || copying;
+    const menuOpen = !locked && (state.menuOpen ?? start === 'books');
+    const tool = state.tool ?? (['history', 'confirm', 'checkpoint', 'trash'].includes(start) ? 'history' : ['margins', 'font', 'paper'].includes(start) ? start : 'page');
+    const section = state.section ?? 'ot';
+    // Two layouts, each its own PDF: the book's first page on the left or on the right.
+    const view = state.view ?? 'right';
+    const changed = ['stale', 'generating', 'previewFailed'].includes(first);
+    const boost = state.boost ?? start === 'boost';
+    // Boost mode can't be switched while there are settings that haven't been generated.
+    // The settings haven't been previewed: changed since, or their preview failed.
+    const unseen = phase === 'stale' || phase === 'previewFailed';
+    const boostOff = locked || unseen;
+    // The print settings, with the app's defaults. A checkpoint holds all of them.
+    const defaults = { preset: '6x9', width: '152', height: '229', top: '16', bottom: '18', inner: '19', outer: '13', gutter: '6', font: 'Gentium', fontSize: '9.5', leading: '11.5', binding: 'perfect', caliper: '0.0399', color: false, bleed: false };
+    const small = { ...defaults, preset: 'a5', width: '148', height: '210' };
+    const settings = state.settings ?? (changed ? small : defaults);
+    // What tells settings apart: everything but the name of a common size.
+    const key = (values) => Object.keys(defaults).filter((name) => name !== 'preset').map((name) => String(values[name])).join('|');
+    const saved = [defaults, { ...defaults, preset: 'a4', width: '210', height: '297' }];
+    const history = state.history ?? (start === 'generating' ? [small, ...saved] : saved);
+    const hasCheckpoint = (values) => history.some((point) => key(point) === key(values));
+    // Generating settings that have no checkpoint yet saves one; at most 50 are kept.
+    const run = (values, extra) => {
+      const next = { ...values };
+      const kept = hasCheckpoint(next) ? history : [next, ...history].slice(0, 50);
+      this.generate({ settings: next, ...extra, shown: next, pending: null, opened: null, trashing: false, history: kept });
+    };
+    // The settings the preview shows, or is generating. Changes not yet generated don't move it.
+    const shown = state.shown ?? (start === 'generating' ? small : defaults);
+    const isActive = (point) => key(point) === key(shown);
+    // Which pair of facing pages shows: the arrows turn two pages at a time.
+    const spread = state.spread ?? (start === 'turned' ? 1 : 0);
+    const leftPage = view === 'left' ? 2 * spread + 1 : 2 * spread;
+    const atFirst = boost || spread === 0;
+    const pending = state.pending !== undefined ? state.pending : start === 'confirm' ? saved[1] : null;
+    // The checkpoint whose details are open, by its place in the list.
+    const opened = state.opened !== undefined ? state.opened : ['confirm', 'checkpoint', 'trash'].includes(start) ? 1 : null;
+    const viewed = opened === null ? undefined : history[opened];
+    const trashing = state.trashing ?? start === 'trash';
+    const presetNames = { a4: 'A4', a5: 'A5', '6x9': '6 × 9 in', '5.5x8.5': '5.5 × 8.5 in', '5x8': '5 × 8 in', custom: 'Custom' };
+    // Full PDFs, kept against the settings of their checkpoint.
+    const built = state.built ?? (['built', 'download', 'publish'].includes(start) ? [key(defaults)] : []);
+    const downloaded = state.downloaded ?? (start === 'publish' ? [key(defaults)] : []);
+    const hasPdf = built.includes(key(shown));
+    const buildOff = locked || unseen;
+    const publishOff = buildOff || !downloaded.includes(key(shown));
+    const asking = state.asking !== undefined ? state.asking : start === 'buildModal' ? 'build' : start === 'publish' ? 'publish' : start === 'download' ? 'download' : null;
+    const trash = () => this.setState({
+      history: history.filter((_, index) => index !== opened),
+      built: built.filter((item) => item !== key(viewed)),
+      downloaded: downloaded.filter((item) => item !== key(viewed)),
+      opened: null,
+      trashing: false,
+    });
+    const sizes = {
+      a4: ['210', '297'],
+      a5: ['148', '210'],
+      '6x9': ['152', '229'],
+      '5.5x8.5': ['140', '216'],
+      '5x8': ['127', '203'],
+    };
+    const names = {
+      ot: ['Genesis', 'Exodus', 'Leviticus', 'Numbers', 'Deuteronomy', 'Joshua', 'Judges', 'Ruth', '1 Samuel', '2 Samuel', '1 Kings', '2 Kings', '1 Chronicles', '2 Chronicles', 'Ezra', 'Nehemiah', 'Esther', 'Job', 'Psalms', 'Proverbs', 'Ecclesiastes', 'Song of Songs', 'Isaiah', 'Jeremiah', 'Lamentations', 'Ezekiel', 'Daniel', 'Hosea', 'Joel', 'Amos', 'Obadiah', 'Jonah', 'Micah', 'Nahum', 'Habakkuk', 'Zephaniah', 'Haggai', 'Zechariah', 'Malachi'],
+      nt: ['Matthew', 'Mark', 'Luke', 'John', 'Acts', 'Romans', '1 Corinthians', '2 Corinthians', 'Galatians', 'Ephesians', 'Philippians', 'Colossians', '1 Thessalonians', '2 Thessalonians', '1 Timothy', '2 Timothy', 'Titus', 'Philemon', 'Hebrews', 'James', '1 Peter', '2 Peter', '1 John', '2 John', '3 John', 'Jude', 'Revelation'],
+      additional: ['Tobit', 'Judith', 'Wisdom', 'Sirach', 'Baruch', '1 Maccabees', '2 Maccabees'],
+    };
+    const on = (selected) => (selected ? '#222222' : '#ffffff');
+    const ink = (selected) => (selected ? '#ffffff' : '#222222');
+    const change = (values) => this.setState({ settings: { ...settings, ...values }, phase: 'stale' });
+    const type = (name) => (e) => change({ [name]: e.target.value });
+    const tick = (name) => (e) => change({ [name]: e.target.checked });
+    const bindings = { perfect: 'Perfect-bound', case: 'Hardcover', coil: 'Coil-bound', saddle: 'Saddle-stitched' };
+    return {
+      toolName: { page: 'Page Size', margins: 'Margins', font: 'Font', paper: 'Paper and binding', history: 'History' }[tool],
+      isPage: tool === 'page',
+      isMargins: tool === 'margins',
+      isFont: tool === 'font',
+      isPaper: tool === 'paper',
+      isHistory: tool === 'history',
+      pickPage: () => this.setState({ tool: 'page' }),
+      pickMargins: () => this.setState({ tool: 'margins' }),
+      pickFont: () => this.setState({ tool: 'font' }),
+      pickPaper: () => this.setState({ tool: 'paper' }),
+      paperBg: on(tool === 'paper'),
+      paperFg: ink(tool === 'paper'),
+      pickHistory: () => this.setState({ tool: 'history' }),
+      pageBg: on(tool === 'page'),
+      pageFg: ink(tool === 'page'),
+      marginsBg: on(tool === 'margins'),
+      marginsFg: ink(tool === 'margins'),
+      fontBg: on(tool === 'font'),
+      fontFg: ink(tool === 'font'),
+      historyBg: on(tool === 'history'),
+      historyFg: ink(tool === 'history'),
+      ...settings,
+      setWidth: (e) => change({ width: e.target.value, preset: 'custom' }),
+      setHeight: (e) => change({ height: e.target.value, preset: 'custom' }),
+      setPreset: (e) => {
+        const next = e.target.value;
+        const size = sizes[next] ?? [settings.width, settings.height];
+        change({ preset: next, width: size[0], height: size[1] });
+      },
+      setTop: type('top'),
+      setBottom: type('bottom'),
+      setInner: type('inner'),
+      setOuter: type('outer'),
+      setGutter: type('gutter'),
+      setFont: type('font'),
+      setFontSize: type('fontSize'),
+      setLeading: type('leading'),
+      setBinding: type('binding'),
+      setCaliper: type('caliper'),
+      setColor: tick('color'),
+      setBleed: tick('bleed'),
+      checkpoints: history.map((point, index) => {
+        const active = isActive(point);
+        return {
+          size: point.width + ' × ' + point.height + ' mm',
+          open: () => this.setState({ opened: index }),
+          current: active ? 'true' : 'false',
+          background: active ? '#cfe0ff' : 'transparent',
+        };
+      }),
+      viewing: Boolean(viewed),
+      detail: viewed ? { ...viewed, preset: presetNames[viewed.preset], binding: bindings[viewed.binding], color: viewed.color ? 'Yes' : 'No', bleed: viewed.bleed ? '3 mm' : 'None' } : {},
+      closeCheckpoint: () => this.setState({ opened: null }),
+      // Asks first when the current settings would be lost.
+      restoreViewed: () => (hasCheckpoint(settings) ? run(viewed) : this.setState({ pending: viewed })),
+      askTrash: () => this.setState({ trashing: true }),
+      // The checkpoint in the preview can't be deleted.
+      deleteOff: Boolean(viewed) && isActive(viewed),
+      deleteOpacity: viewed && isActive(viewed) ? '0.4' : '1',
+      // One prompt serves both questions.
+      confirming: Boolean(pending) || trashing,
+      confirmTitle: trashing ? 'Delete this checkpoint?' : 'Restore these settings?',
+      confirmText: trashing
+        ? "Its settings and PDFs will be deleted. This can't be undone."
+        : "Your current settings aren't saved in History, so you will lose them.",
+      confirmLabel: trashing ? 'Delete' : 'Restore',
+      confirmYes: () => (trashing ? trash() : run(pending)),
+      confirmNo: () => this.setState({ pending: null, trashing: false }),
+      prevOff: locked || atFirst,
+      prevBorder: atFirst ? '#c4c4c4' : '#222222',
+      prevInk: atFirst ? '#8a8a8a' : '#222222',
+      turnBack: () => this.setState({ spread: spread - 1 }),
+      turnOn: () => this.setState({ spread: spread + 1 }),
+      boost,
+      fullCount: !boost,
+      boostOff,
+      boostOpacity: boostOff ? '0.4' : '1',
+      toggleBoost: () => run(settings, { boost: !boost, spread: 0 }),
+      nextOff: locked || boost,
+      nextBorder: boost ? '#c4c4c4' : '#222222',
+      nextInk: boost ? '#8a8a8a' : '#222222',
+      locked,
+      generating,
+      building,
+      needsPdf: !hasPdf,
+      hasPdf,
+      buildOff,
+      buildOpacity: buildOff ? '0.4' : '1',
+      publishOff,
+      publishOpacity: publishOff ? '0.4' : '1',
+      askBuild: () => this.setState({ asking: 'build' }),
+      askingBuild: asking === 'build',
+      // Shown only when more than two build jobs are waiting; this board draws that case.
+      queueBusy: start === 'buildModal',
+      startBuild: () => this.build([...built, key(shown)]),
+      openDownload: () => this.setState({ asking: 'download' }),
+      downloading: asking === 'download',
+      // Downloading the print or the reading PDF counts as reviewing it; the cover doesn't.
+      reviewed: () => this.setState({ downloaded: [...downloaded, key(shown)] }),
+      askPublish: () => this.setState({ asking: 'publish', publishName: '', declared: false }),
+      publishName: state.publishName ?? '',
+      declared: state.declared ?? false,
+      setPublishName: (e) => this.setState({ publishName: e.target.value }),
+      setDeclared: (e) => this.setState({ declared: e.target.checked }),
+      // A name and the ticked declaration, both.
+      canPublish: Boolean((state.publishName ?? '').trim()) && Boolean(state.declared),
+      cannotPublish: !(Boolean((state.publishName ?? '').trim()) && Boolean(state.declared)),
+      askingPublish: asking === 'publish',
+      closeAsk: () => this.setState({ asking: null }),
+      lockOpacity: locked ? '0.4' : '1',
+      stale: phase === 'stale',
+      regenerate: () => run(settings),
+      tryAgain: () => run(settings),
+      previewFailed: phase === 'previewFailed',
+      buildFailed: state.failed ?? start === 'buildFailed',
+      covered: building || copying,
+      copying,
+      refused: start === 'refused',
+      bookName: state.bookName ?? 'Genesis',
+      menuOpen,
+      toggleMenu: () => this.setState({ menuOpen: !menuOpen }),
+      isOt: section === 'ot',
+      isNt: section === 'nt',
+      isAdditional: section === 'additional',
+      pickOt: () => this.setState({ section: 'ot' }),
+      pickNt: () => this.setState({ section: 'nt' }),
+      pickAdditional: () => this.setState({ section: 'additional' }),
+      otBg: on(section === 'ot'),
+      otFg: ink(section === 'ot'),
+      ntBg: on(section === 'nt'),
+      ntFg: ink(section === 'nt'),
+      additionalBg: on(section === 'additional'),
+      additionalFg: ink(section === 'additional'),
+      books: names[section].map((name) => ({
+        name,
+        pick: () => run(settings, { bookName: name, spread: 0 }),
+      })),
+      isFirstLeft: view === 'left',
+      isFirstRight: view === 'right',
+      pickFirstLeft: () => this.setState({ view: 'left' }),
+      pickFirstRight: () => this.setState({ view: 'right' }),
+      firstLeftBg: on(view === 'left'),
+      firstLeftFg: ink(view === 'left'),
+      firstRightBg: on(view === 'right'),
+      firstRightFg: ink(view === 'right'),
+      firstPage: leftPage === 0 ? 'Blank' : 'Page ' + leftPage,
+      secondPage: 'Page ' + (leftPage + 1),
+    };
+  }
+}
+</script>
+</body>
+</html>

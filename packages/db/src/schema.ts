@@ -785,8 +785,8 @@ export const publishRequest = pgTable(
  * in mm, binding, paper thickness (for the spine) and whether the interior is in color. Margins,
  * columns and type come with the layout settings. Deleted with its compilation.
  *
- * Planned (domain-model §8): an edition holds a book's content, and the format is only its
- * builds'.
+ * Planned (domain-model §8): an edition holds a book's content, and the format is only among its
+ * releases' print settings, saved in their checkpoints.
  */
 export const edition = pgTable(
   "edition",
@@ -826,7 +826,8 @@ export const edition = pgTable(
  * A build of a release prints the release's copy of the content in the build's own layout. It's a
  * draft, whose settings can be changed and its PDF built again, until its owner publishes it,
  * which locks and numbers it. A build without a release reads the compilation as it is.
- * Planned (domain-model §8): proof builds of an unreleased edition, marked as such.
+ * Planned (domain-model §8): checkpoints replace these builds. Whether an unreleased edition gets
+ * proof builds is open.
  */
 export const pdfBuild = pgTable(
   "pdf_build",

@@ -2,8 +2,8 @@
  * An edition's format (book-designer.md §4): trim size, binding, paper thickness and color. The
  * trim presets are the usual sizes; any size within the limits is allowed. Pure.
  *
- * Today the edition holds it, beside each release's own; planned (domain-model §8), only releases
- * and their builds do.
+ * Today the edition holds it, beside each release's own; planned (domain-model §8), only a
+ * release's print settings do, saved in its checkpoints.
  */
 
 import type { Binding, Format } from "./book.ts";

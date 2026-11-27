@@ -87,7 +87,8 @@ export function checkFormat(f: FormatChanges): void {
  * Editions of a compilation (book-designer.md §4, §8): the format its PDFs are built in. They're
  * only the ones the user adds: none is made automatically, and a build needs one.
  *
- * Planned (domain-model §8): the format is only each build's.
+ * Planned (domain-model §8): the format is only among a release's print settings, saved in its
+ * checkpoints.
  */
 @Injectable()
 export class EditionsService {
