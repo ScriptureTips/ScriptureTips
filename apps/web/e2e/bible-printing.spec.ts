@@ -150,7 +150,12 @@ test("book-designer.md §8: the edition editor chooses what it prints, reads it,
   await nav.getByRole("link", { name: "Reader" }).click();
   const chapter = (name: string) => page.getByRole("heading", { level: 2, name, exact: true });
   await expect(chapter("Genesis 1")).toBeVisible();
-  await page.getByRole("tab", { name: "New Testament" }).click();
+  // A click before the page has hydrated selects nothing, so it's tried again.
+  const nt = page.getByRole("tab", { name: "New Testament" });
+  await expect(async () => {
+    await nt.click();
+    await expect(nt).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
+  }).toPass();
   await page
     .getByRole("tabpanel")
     .getByRole("link", { name: /^Matthew/ })
