@@ -200,8 +200,8 @@ export function BuildEditor({
   // A full build is asked about until it's done; it carries on when the page is left.
   useEffect(() => {
     if (!building) return;
-    const timer = setTimeout(reload, 5000);
-    return () => clearTimeout(timer);
+    const timer = setInterval(reload, 5000);
+    return () => clearInterval(timer);
   }, [building, reload]);
 
   const setField = (change: Partial<SettingsForm>) => setForm((f) => ({ ...f, ...change }));
