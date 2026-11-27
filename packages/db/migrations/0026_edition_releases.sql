@@ -1,8 +1,12 @@
--- pdf_build (v1.3.0) gives way to releases' checkpoints. Production has had no accounts to make
--- builds with; where a build exists, this stops the migration, changing nothing.
+-- pdf_build (v1.3.0) gives way to releases' checkpoints. Production had accounts from v1.3.1, but no
+-- PDF worker, so a build there was never made; the owner found the table empty before v1.4.0.
+-- Where a build exists, this stops the migration, changing nothing. (The inner query is only
+-- planned when the table is there.)
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM "pdf_build") THEN
-    RAISE EXCEPTION 'pdf_build has rows: move or remove them before this migration';
+  IF to_regclass('public.pdf_build') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM "pdf_build") THEN
+      RAISE EXCEPTION 'pdf_build has rows: move or remove them before this migration';
+    END IF;
   END IF;
 END $$;--> statement-breakpoint
 CREATE TABLE "checkpoint_preview" (
@@ -90,7 +94,7 @@ CREATE TABLE "release_checkpoint" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-DROP TABLE "pdf_build" CASCADE;--> statement-breakpoint
+DROP TABLE IF EXISTS "pdf_build" CASCADE;--> statement-breakpoint
 ALTER TABLE "checkpoint_preview" ADD CONSTRAINT "checkpoint_preview_checkpoint_id_release_checkpoint_id_fk" FOREIGN KEY ("checkpoint_id") REFERENCES "public"."release_checkpoint"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "checkpoint_preview" ADD CONSTRAINT "checkpoint_preview_requested_by_user_id_fk" FOREIGN KEY ("requested_by") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "edition" ADD CONSTRAINT "edition_compilation_id_compilation_id_fk" FOREIGN KEY ("compilation_id") REFERENCES "public"."compilation"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
