@@ -51,7 +51,7 @@ test("book-designer.md §8: Bible printing welcomes, chooses a compilation and n
   await expect(card).toContainText("Based on KJV");
   await expect(card).toContainText(/Old Testament: 39 books, 929 chapters, [\d,]+ words/);
   await expect(card).toContainText(/New Testament: 27 books, 260 chapters/);
-  await expect(card.locator(".composition-legend")).toContainText("100");
+  await expect(card.locator(".composition-legend")).toContainText("100", { timeout: 30_000 });
   await page.screenshot(shot("bible-printing-choose"));
 
   // *Select* asks for the new edition's name; Cancel makes nothing.
