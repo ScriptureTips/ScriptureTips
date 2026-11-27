@@ -26,8 +26,10 @@ const pageImage = (page: Page, n: number) => page.getByRole("img", { name: `Page
 test("book-designer.md §8: a release is previewed, built, downloaded and published", async ({
   page,
 }) => {
-  // Previews and a full build by the worker, of a whole Bible.
-  test.setTimeout(600_000);
+  // Previews and a full build by the worker, of a whole Bible (about 5 minutes). One worker
+  // builds one book at a time, so only the desktop project builds one.
+  test.skip(test.info().project.name !== "desktop", "one full build per run");
+  test.setTimeout(720_000);
   await signUp(page);
   const base = await edition(page);
 
@@ -115,8 +117,8 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(page.getByRole("status").filter({ hasText: "Building your PDF" })).toBeVisible();
   // It carries on when the page is left.
   await page.goto(editor);
-  const results = page.getByRole("definition").first();
-  await expect(page.locator(".build-results")).toBeVisible({ timeout: 480_000 });
+  const results = page.locator(".build-results dd").first();
+  await expect(page.locator(".build-results")).toBeVisible({ timeout: 600_000 });
   await expect(results).toHaveText(/^\d+$/);
   await expect(page.locator(".build-results")).toContainText("Inside margin as printed");
   await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
