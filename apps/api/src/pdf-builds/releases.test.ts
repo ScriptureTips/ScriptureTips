@@ -433,11 +433,18 @@ describe("previews and checkpoints (book-designer.md §8, the build editor)", ()
 });
 
 describe("a boost preview's chapters (book-designer.md §8, boost mode)", () => {
+  // Each word printed twice: as plain text, and as a word element with a Strong's number.
   const chapter = (...words: string[]) => ({
-    verses: words.map((w) => ({ content: [w, { children: [w] }] })),
+    verses: words.map((w) => ({
+      content: [
+        { type: "block", marker: "p" },
+        w,
+        { type: "char", marker: "w", content: [w], attributes: { strong: "H1961" } },
+      ],
+    })),
   });
   it("sets whole chapters until they hold enough to fill its two pages", () => {
-    // 10, 6 and 8 characters, counting each word twice (it's text and inside a word's markup).
+    // 10, 6 and 8 printed characters: the markup's types, markers and attributes don't count.
     const chapters = [chapter("abcde"), chapter("abc"), chapter("abcd")];
     expect(boostChapters(chapters, 10)).toBe(1);
     expect(boostChapters(chapters, 11)).toBe(2);

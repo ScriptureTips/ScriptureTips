@@ -53,12 +53,15 @@ import { BUILD_SETTINGS } from "./tokens.ts";
 /** A release keeps at most this many checkpoints, the oldest dropped (book-designer.md §8). */
 export const MAX_CHECKPOINTS = 50;
 
-/** The characters of a verse's wording: every string in its markup. */
+/**
+ * The characters a verse prints: the text in its markup, its strings and each element's
+ * `content`, not the element's type, marker or attributes (a word's Strong's number).
+ */
 function wordingLength(content: unknown): number {
   if (typeof content === "string") return content.length;
   if (Array.isArray(content)) return content.reduce((n: number, c) => n + wordingLength(c), 0);
-  if (content && typeof content === "object")
-    return Object.values(content).reduce((n: number, c) => n + wordingLength(c), 0);
+  if (content && typeof content === "object" && "content" in content)
+    return wordingLength(content.content);
   return 0;
 }
 
