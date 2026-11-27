@@ -76,6 +76,7 @@ Markdown isn't formatted by Biome yet (it's excluded in `biome.json`), and cspel
 - **UI strings:** New Zealand English ("colour", "organise"). The default locale is `en-NZ`.
 - **The `scripture.tips` site (`apps/site`):** US English (`en-US`), the owner's exception for that site.
 - **Code, CSS, comments, docs and commit messages:** US English (`color`, `organize`).
+- **"Additional writings"** is the only name for the third section of books, those outside the user's canon (vision.md §3.4), beside the Old and New Testaments: in the interface, docs, comments and wireframes. Never call it "Other scriptures", "Other writings" or "Other"; by the owner's decision the website plugin's book picker keeps *Other* as it is. Mentioning the **Apocrypha** to show what the section holds is good guidance: keep it (domain-model.md, *CanonBook*). (vision.md's "Other scriptures" decision is about something else: other traditions' scriptures.)
 
 ## Git
 

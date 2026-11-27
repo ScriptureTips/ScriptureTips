@@ -24,7 +24,7 @@ export interface WidgetBook {
   readonly name: string;
   /** Its chapters, in the translation's numbering. */
   readonly chapters: readonly number[];
-  /** Where the book is listed: the Old Testament, the New Testament, or other writings. */
+  /** Where the book is listed: the Old Testament, the New Testament, or Additional writings. */
   readonly section: "ot" | "nt" | "other";
 }
 

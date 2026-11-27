@@ -28,8 +28,8 @@ export interface BookTab {
 }
 
 /**
- * The compilation's books by section (Old Testament, New Testament, other writings) as tabs: one
- * section's books show at a time. Arrow keys move between tabs, as the ARIA tabs pattern has it;
+ * The compilation's books by section (Old Testament, New Testament, Additional writings) as tabs:
+ * one section's books show at a time. Arrow keys move between tabs, as the ARIA tabs pattern has it;
  * Tab moves through the books, each followed by its menu. A book's link opens it in the
  * reading area. Each tab is followed by its section's menu, to give the whole section a new
  * translation. On a phone, which can't hover to show the menus' ⋮, a long press on a tab or a
