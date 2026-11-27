@@ -6,30 +6,49 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-11-28
+
 ### Added
 - *Bible printing*, in the account menu (it needs a handle): a welcome with *Get started*, then your editions as cards. *Choose compilation* shows each of your compilations with its composition and the size of each section; *Select* names a new edition of it. An edition's editor has a *Reader* (its text as it prints, a chapter at a time, with its notes), *Annotations* and *Translator's Notes* (tick the collections and translations it includes; a translation whose license doesn't allow its notes is greyed), *Publications*, and a cog to rename or delete it.
 - Releases of an edition: *New release* keeps a copy of the edition's text, translator's notes and chosen collections, which later changes don't touch, and opens its build editor. There you set the page size (common sizes or your own), margins, font, text size, line spacing, binding, paper thickness, color pages and bleed, and preview any book as facing pages, its first page on the left or right; boost mode previews a book's first two pages almost at once. Each set of settings you preview is kept in *History*, to restore or delete. *Build PDF* builds the whole book in the background, then shows its page count, spine and inside margin, and gives the cover, print and reading PDFs to download. Once you've downloaded the print or reading PDF, *Publish* names the release, asks you to declare it lawful and true, and locks it with the next version number (#1, #2 …); nothing is made public. Draft releases can be deleted from *Publications*. Links and annotations aren't printed in the PDF yet.
-- Every sign-in email says what to do if you didn't ask for it: a link that stops us emailing your address again (and a one-click unsubscribe for mail programs that offer one). We keep a one-way fingerprint of the address to honour it, never the address itself, and you can change your mind on the same page. Once someone has signed in with a code, that link stops working and says to close the account instead.
-- The time and IP address of each request for a sign-in code are kept for 90 days to trace abuse. The privacy policy now says what sign-in collects and where email goes.
 - PDF books open each chapter with its number as a drop cap two lines tall, with the first lines of text set beside it.
 - A thick book's inner margin widens with its page count, so it opens flat; a coil or saddle-stitched book keeps its margin. Each build shows the margin it used.
 - A book can print past the trim (3 mm bleed). It's off by default: before, every PDF was set with a bleed.
 - The LEB's 〚 〛 marks print as ⟦ ⟧, which the book's font has.
 
 ### Changed
+- The production deployment runs the PDF worker (`infra/deploy/compose.app.yaml`, its own image), limited to 2 CPUs and 1 GB by default. Previews fit in that easily; a whole Bible's full build needs about 5 GB, so under the default limit it fails (cleanly, without retrying).
 - Every page but the home page shows breadcrumbs at its top left (*Home*, the pages above, the page you're on). They replace a verse's *Back to …* link.
 - In a compilation's reading area, *Read*, *Compare* and *Edit* sit at the left, and *Study* at the right.
 - Reading a compilation, the translation being read is shown by its full name and abbreviation, and chosen from that underlined link (with a down arrow) under the blue chapter bar at the right, instead of a button beside *Study*.
 - A compilation's page has a ☰ menu at the end of its section tabs, with *Compilation settings* and *Delete*, which was a button beside *Publish* and *Build PDF*. The title and abbreviation are changed in *Compilation settings*, no longer by clicking them on the page.
 - On the annotations page, a collection is renamed where its name stands (the pencil beside it; Enter saves, Escape cancels) and deleted with the trash icon at the end of its row. *+ Add* sits at the right, under the list, and *+ New collection* is centered under the collections.
-- The production deployment (`infra/deploy/compose.app.yaml`) opens accounts: sign-in codes are emailed over SMTP (Amazon SES), with Valkey and Garage added to the stack.
 
 ### Removed
 - *Build PDF* is no longer on a compilation's page. PDFs are built from an edition's releases, on *Bible printing*; a build's book description and Typst sources aren't offered for download there for now.
 
 ### Fixed
 - Adding an annotation or a link on the annotations page no longer asks you to make a compilation first. They belong to no compilation: words selected in a translation need none, and the passage to link to is picked from that translation.
+
+## [1.3.3] - 2026-11-25
+
+No changes people would notice: the end-to-end tests reload their reference data when another branch migrated it.
+
+## [1.3.2] - 2026-11-25
+
+### Added
+- Every sign-in email says what to do if you didn't ask for it: a link that stops us emailing your address again (and a one-click unsubscribe for mail programs that offer one). We keep a one-way fingerprint of the address to honour it, never the address itself, and you can change your mind on the same page. Once someone has signed in with a code, that link stops working and says to close the account instead.
+- The time and IP address of each request for a sign-in code are kept for 90 days to trace abuse. The privacy policy now says what sign-in collects and where email goes.
+
+### Fixed
 - Sign-in no longer fails behind a shared cache: the bot-check puzzle, account and sign-in answers are sent as `no-store`, and the sign-in form asks for a new puzzle after a failed request.
+
+## [1.3.1] - 2026-11-24
+
+### Changed
+- The production deployment (`infra/deploy/compose.app.yaml`) opens accounts: sign-in codes are emailed over SMTP (Amazon SES), with Valkey and Garage added to the stack.
+
+### Fixed
 - The study window keeps its size and place when the browser window is made smaller and then larger again. Before, it stayed shrunk to fit the smaller window.
 - After saving a verse's wording or your own rendering, the confirmation ("Saved as a correction." and the like) stays on screen. Before, it vanished as soon as the page updated.
 
@@ -191,6 +210,13 @@ The first tagged version: the extension release.
 ### Security
 - Next.js, nodemailer and NestJS upgraded for security advisories.
 
-[Unreleased]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.0.0...HEAD
+[Unreleased]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.4.0...HEAD
+[1.4.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.3.3...v1.4.0
+[1.3.3]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.3.2...v1.3.3
+[1.3.2]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.3.1...v1.3.2
+[1.3.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.3.0...v1.3.1
+[1.3.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.2.0...v1.3.0
+[1.2.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.1.0...v1.2.0
+[1.1.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.0.0...v1.1.0
 [1.0.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v0.0.1...v1.0.0
 [0.0.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/releases/tag/v0.0.1
