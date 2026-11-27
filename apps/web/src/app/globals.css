@@ -923,9 +923,27 @@ main:has(> .compilation) {
   margin: 0 1rem;
 }
 
+/*
+ * The wide panel: the Bible printing pages take the whole width, keeping the margin as the
+ * compilation editor does, and their panel reaches down to the footer at least: the page is a
+ * column whose main grows to fill the window.
+ */
+body:has(main > .printing) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
+main:has(> .printing) {
+  flex: 1 0 auto;
+  max-width: none;
+  margin: 0 1rem;
+}
+
 @media (max-width: 48rem) {
   main,
-  main:has(> .compilation) {
+  main:has(> .compilation),
+  main:has(> .printing) {
     margin: 0;
     border-radius: 0;
     padding: 1.25rem 1rem 2.5rem;
