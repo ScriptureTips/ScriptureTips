@@ -542,6 +542,7 @@ export function BuildEditor({
                         key={b.osis}
                         type="button"
                         onClick={() => {
+                          setMenuOpen(false);
                           setSpread(0);
                           run(settingsOf(form), { book: b.osis });
                         }}

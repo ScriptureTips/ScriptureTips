@@ -1,23 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { arriveFromOwnAddress, openNewCompilation, shot, signUp } from "./support.ts";
 
-// cspell:ignore spinbutton Colour
 arriveFromOwnAddress();
 
-// fixme: the release and build pages, and the list of editions, are parked while they're
-// redesigned (`page.parked.tsx`). Bring this back, changed to fit, with the new pages.
-test.fixme("book-designer.md §8: release an edition, then lay out, build and publish it", async ({
-  page,
-}) => {
-  // With a PDF built by the worker, of one book.
-  test.setTimeout(300_000);
-  // React warns of two siblings with one key. Only its development build does, so this checks
-  // something when the test runs against the development stack.
-  const keyWarnings: string[] = [];
-  page.on("console", (message) => {
-    if (message.text().includes("same key")) keyWarnings.push(message.text());
-  });
-  await signUp(page);
+/** A compilation and an edition of it, made through the API; the edition's address. */
+async function edition(page: Page): Promise<string> {
   await page.goto("/compilations");
   await openNewCompilation(page);
   await page.getByRole("textbox", { name: "Title" }).fill("Printed Words");
@@ -25,230 +12,184 @@ test.fixme("book-designer.md §8: release an edition, then lay out, build and pu
   await page.getByRole("combobox", { name: "Base translation" }).selectOption("eng-kjv");
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/compilations\/print$/, { timeout: 15_000 });
+  const added = await page.request.post("/api/editions", {
+    data: { compilation: "print", title: "Family Bible" },
+  });
+  expect(added.ok()).toBe(true);
+  return `/bible-printing/${(await added.json()).edition.id}`;
+}
 
-  await page.goto("/bible-printing");
-  await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "+ New edition" }).click();
-  const dialog = page.getByRole("dialog", { name: "New edition" });
-  await dialog.getByRole("combobox", { name: "Compilation" }).selectOption("print");
-  await dialog.getByRole("textbox", { name: "Name" }).fill("Family Bible");
-  await dialog.getByRole("button", { name: "Add edition" }).click();
-  await page.locator(".compilation-card").click();
-  await expect(page).toHaveURL(/\/bible-printing\/[0-9a-f-]{36}$/);
-  const edition = page.url();
+/** The preview's page images, once the preview is made. */
+const pageImage = (page: Page, n: number) => page.getByRole("img", { name: `Page ${n}` });
 
-  // The edition's ☰ opens the page of a new release.
-  const openNew = async () => {
-    await page.getByRole("button", { name: "Edition menu" }).click();
-    await page.getByRole("menuitem", { name: "Build Release" }).click();
-    await expect(page).toHaveURL(/\/releases\/new$/);
-  };
-  await openNew();
-  await expect(page.getByRole("heading", { name: "Build Release", level: 1 })).toBeVisible();
+test("book-designer.md §8: a release is previewed, built, downloaded and published", async ({
+  page,
+}) => {
+  // Previews and a full build by the worker, of a whole Bible.
+  test.setTimeout(600_000);
+  await signUp(page);
+  const base = await edition(page);
+
+  // *Publications* has nothing yet but its button for a new release.
+  await page.goto(`${base}/releases`);
   const trail = page.getByRole("navigation", { name: "Breadcrumbs" }).getByRole("listitem");
-  await expect(trail).toHaveText(["Home", "Bible printing", "Family Bible", "Build Release"]);
+  await expect(trail).toHaveText(["Home", "Bible printing", "Family Bible", "Publications"]);
+  await expect(page.locator(".release-card")).toHaveCount(0);
+  await page.getByRole("link", { name: "New release" }).click();
 
-  await expect(page.getByText("Create keeps a copy of the edition as it is now.")).toBeVisible();
-  const name = page.getByRole("textbox", { name: "Name" });
-  // A release is the content only: how it's printed is each build's.
-  await expect(page.getByRole("combobox", { name: "Paper size" })).toHaveCount(0);
-  await name.fill("First printing");
-  await page.getByRole("button", { name: "Create" }).click();
+  // Copying, then the build editor, at once.
+  await expect(page).toHaveURL(/\/releases\/[0-9a-f-]{36}$/, { timeout: 60_000 });
+  const editor = page.url();
+  await expect(trail).toHaveText([
+    "Home",
+    "Bible printing",
+    "Family Bible",
+    "Publications",
+    "Build editor",
+  ]);
+  const tools = page.getByRole("toolbar", { name: "Tools" });
+  await expect(tools.getByRole("button")).toHaveCount(5);
+  await expect(page.getByRole("heading", { name: "Page Size", level: 2 })).toBeVisible();
 
-  // The release has its own address and number. Making it copies the whole edition.
-  await expect(page).toHaveURL(/\/releases\/[0-9a-f-]{36}\?created/, { timeout: 60_000 });
-  const release = page.url().replace(/\?.*/, "");
-  const saved = page.locator("form [role=status]");
-  await expect(saved).toHaveText("Release created.");
-  const heading = page.getByRole("heading", { level: 1 });
-  await expect(heading).toHaveText("R1 · First printing");
-  // book-designer.md §8: it holds the edition's content as it was then.
-  await expect(page.getByText(/This release is a copy of the edition made on /)).toBeVisible();
-  await page.goto(release);
-  await page.waitForLoadState("networkidle");
-  await name.fill("Sermons");
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(saved).toHaveText("Saved.");
-  await expect(heading).toHaveText("R1 · Sermons");
-  const builds = page.getByRole("region", { name: "PDF builds" });
-  await expect(builds).toContainText("No builds yet.");
-  await page.screenshot({ ...shot("release-saved"), fullPage: true });
-  // The release's form and its list of builds are both on the page by now.
-  expect(keyWarnings).toEqual([]);
+  // The first book's preview comes on its own, its first page on the right of a blank one.
+  await expect(pageImage(page, 1)).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole("button", { name: "Genesis" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Previous page" })).toBeDisabled();
 
-  // A new build is a draft with its own layout, on its own page.
-  await builds.getByRole("button", { name: "New build" }).click();
-  await expect(page).toHaveURL(/\/builds\/[0-9a-f-]{36}$/);
-  await expect(heading).toHaveText("Draft build");
-  await expect(trail.last()).toHaveText("PDF build");
-  await page.waitForLoadState("networkidle");
-  const paper = page.getByRole("combobox", { name: "Paper size" });
-  const binding = page.getByRole("combobox", { name: "Binding" });
-  const number = (field: string) => page.getByRole("spinbutton", { name: field });
-  const buildButton = page.getByRole("button", { name: "Build PDF" });
-  const publishButton = page.getByRole("button", { name: "Publish" });
-  // It starts with the usual settings.
-  await expect(paper).toHaveValue("152x229");
-  await expect(number("Inside (mm)")).toHaveValue("19");
-  await expect(page.getByRole("combobox", { name: "Font" })).toHaveValue("Gentium");
-  await expect(number("Width (mm)")).toHaveCount(0);
-  await expect(page.getByText("No PDF has been built yet.")).toBeVisible();
-  await expect(publishButton).toHaveCount(0);
+  // Another book, from the book menu.
+  await page.getByRole("button", { name: "Genesis" }).click();
+  await page.getByRole("tab", { name: "Old Testament" }).click();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Ruth", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Ruth" })).toBeVisible();
+  await expect(pageImage(page, 1)).toBeVisible({ timeout: 120_000 });
+  await expect(page.locator(".page-count")).toHaveText(/^\d+ pages$/);
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(pageImage(page, 2)).toBeVisible();
+  await expect(pageImage(page, 3)).toBeVisible();
+  await page.screenshot(shot("build-editor"));
 
-  await paper.selectOption("a4");
-  await expect(buildButton).toBeDisabled();
-  await expect(page.getByText("Save your changes first.")).toBeVisible();
-  await binding.selectOption("coil");
-  await number("Top (mm)").fill("20");
-  await number("Text size (points)").fill("14");
-  await number("Line spacing (points)").fill("12");
-  await page.getByRole("button", { name: "Save changes" }).click();
-  // (The page has other alerts: Next's route announcer.)
-  await expect(page.locator("form [role=alert]")).toHaveText(
-    "The line spacing can't be less than the text size.",
-  );
-  await page.screenshot({ ...shot("release-build-error"), fullPage: true });
-  await number("Line spacing (points)").fill("18");
-  await paper.selectOption("custom");
-  await expect(number("Width (mm)")).toHaveValue("152");
-  await number("Width (mm)").fill("100");
-  await number("Height (mm)").fill("160");
-  await page.getByRole("checkbox", { name: /Colour pages/ }).check();
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(saved).toHaveText("Saved.");
-  await page.reload();
-  await page.waitForLoadState("networkidle");
-  await expect(paper).toHaveValue("custom");
-  await expect(number("Width (mm)")).toHaveValue("100");
-  await expect(page.getByRole("checkbox", { name: /Colour pages/ })).toBeChecked();
-  await expect(buildButton).toBeEnabled();
-  const size = page.viewportSize();
-  await page.screenshot({ ...shot("release-build-draft"), fullPage: true });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ ...shot("release-build-draft-phone"), fullPage: true });
-  if (size) await page.setViewportSize(size);
-  const firstDraft = page.url();
+  // Boost mode: the book's first two pages only, and the arrows off.
+  await page.getByRole("checkbox", { name: "Boost mode" }).check();
+  await expect(page.locator(".page-count")).toHaveText("2 pages");
+  await expect(pageImage(page, 1)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
+  await page.screenshot(shot("build-editor-boost"));
 
-  // *Build PDF* builds the whole release, which takes minutes with a whole Bible, so the PDF is
-  // made here with a second draft of one book of it.
-  const ids = release.match(/bible-printing\/([^/]+)\/releases\/([^/]+)$/);
-  const draft = await page.evaluate(
-    async ({ edition, release }) => {
-      const url = `/api/compilations/print/editions/${edition}/releases/${release}/builds`;
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ scope: "Ruth" }),
-      });
-      return ((await res.json()) as { build: { id: string } }).build.id;
-    },
-    { edition: ids?.[1], release: ids?.[2] },
-  );
-  const built = `${release}/builds/${draft}`;
-  await page.goto(built);
-  await page.waitForLoadState("networkidle");
-  await buildButton.click();
-  const download = page.getByRole("link", { name: "Download book (PDF)" });
-  await expect(download).toBeVisible({ timeout: 180_000 });
-  await expect(page.getByText("The PDF matches the saved settings.")).toBeVisible();
-  await expect(buildButton).toBeDisabled();
-  const file = await download.evaluate(async (a: HTMLAnchorElement) => {
-    const res = await fetch(a.href);
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    return { status: res.status, start: new TextDecoder().decode(bytes.subarray(0, 5)) };
-  });
-  expect(file).toEqual({ status: 200, start: "%PDF-" });
+  // A change isn't applied by itself: *Regenerate preview* saves it as a checkpoint.
+  await tools.getByRole("button", { name: "Margins" }).click();
+  await page.getByRole("spinbutton", { name: "Top (mm)" }).fill("20");
+  const regenerate = page.getByRole("button", { name: "Regenerate preview" });
+  await expect(regenerate).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Boost mode" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Build PDF" })).toBeDisabled();
+  await page.screenshot(shot("build-editor-stale"));
+  await regenerate.click();
+  await expect(regenerate).toBeHidden();
+  await expect(pageImage(page, 1)).toBeVisible({ timeout: 60_000 });
 
-  // Changing the settings leaves the PDF out of date until it's built again.
-  await number("Text size (points)").fill("10");
-  await page.getByRole("button", { name: "Save changes" }).click();
-  await expect(page.getByText("The settings have changed since this PDF was built.")).toBeVisible();
-  await expect(publishButton).toHaveCount(0);
-  await buildButton.click();
-  await expect(page.getByText("The PDF matches the saved settings.")).toBeVisible({
-    timeout: 180_000,
-  });
-  await page.screenshot({ ...shot("release-build-ready"), fullPage: true });
-
-  // Publishing asks first, numbers the build and locks it.
-  await publishButton.click();
-  await page
-    .getByRole("alertdialog", { name: "Publish this build?" })
-    .getByRole("button", { name: "Publish" })
-    .click();
-  await expect(heading).toHaveText("R1E1");
-  await expect(trail.last()).toHaveText("R1E1");
-  await expect(publishButton).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Build again" })).toHaveCount(0);
-  const settings = page.getByRole("region", { name: "Settings" });
-  const setting = (label: string) =>
-    settings.locator("dl div").filter({ hasText: label }).locator("dd");
-  await expect(setting("Text size (points)")).toHaveText("10");
-  await page.screenshot({ ...shot("release-build"), fullPage: true });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ ...shot("release-build-phone"), fullPage: true });
-  if (size) await page.setViewportSize(size);
-
-  // The other draft can still be changed, and the release lists both.
-  await page.goto(firstDraft);
-  await expect(paper).toBeEnabled();
-  await page.goto(release);
-  const rows = builds.getByRole("listitem");
-  await expect(rows).toHaveCount(2);
-  await expect(rows.filter({ hasText: "R1E1" })).toContainText(/Ruth, \d+ pages/);
-  await expect(rows.filter({ hasText: "Draft" })).toContainText(
-    "100 × 160 mm, coil-bound, 14 pt, not built yet",
-  );
-  await page.screenshot({ ...shot("release-builds"), fullPage: true });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({ ...shot("release-builds-phone"), fullPage: true });
-  if (size) await page.setViewportSize(size);
-
-  // Delete, at the bottom of a build's page, asks first and leaves the release.
-  await rows.getByRole("link", { name: /R1E1/ }).click();
-  await expect(page).toHaveURL(built);
-  await page.waitForLoadState("networkidle");
-  const remove = page.getByRole("button", { name: "Delete" });
-  const sure = page.getByRole("alertdialog", { name: "Delete this build?" });
-  await remove.click();
-  await expect(sure).toContainText("R1E1 is published.");
-  await page.screenshot(shot("release-build-delete"));
-  await sure.getByRole("button", { name: "Cancel" }).click();
-  await expect(sure).toBeHidden();
-  await expect(page).toHaveURL(built);
-  await remove.click();
+  // *History*: both checkpoints, the one in the preview marked; the other can be deleted.
+  await tools.getByRole("button", { name: "History" }).click();
+  const points = page.locator(".checkpoints button");
+  await expect(points).toHaveCount(2);
+  await expect(points.first()).toHaveAttribute("aria-current", "true");
+  await points.first().click();
+  let details = page.getByRole("dialog");
+  await expect(details.getByRole("button", { name: "Delete" })).toBeDisabled();
+  await expect(details).toContainText("20 mm");
+  await page.screenshot(shot("build-editor-checkpoint"));
+  await details.getByRole("button", { name: "Close" }).click();
+  await points.last().click();
+  details = page.getByRole("dialog");
+  await details.getByRole("button", { name: "Delete" }).click();
+  const sure = page.getByRole("alertdialog", { name: "Delete this checkpoint?" });
   await sure.getByRole("button", { name: "Delete" }).click();
-  await expect(page).toHaveURL(release);
-  await expect(rows).toHaveCount(1);
+  await expect(points).toHaveCount(1);
 
-  // Bible printing lists it on its edition's card, and its name there leads back to it.
-  await page.goto("/bible-printing");
-  await expect(page.getByRole("heading", { name: "Releases", level: 2 })).toBeVisible();
-  const releases = page.getByRole("list", { name: "Releases" });
-  await expect(releases.getByRole("link")).toHaveText(["R1 · Sermons"]);
-  await page.screenshot(shot("bible-printing-releases"));
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot(shot("bible-printing-releases-phone"));
-  if (size) await page.setViewportSize(size);
-  await releases.getByRole("link", { name: "R1 · Sermons" }).click();
-  await expect(page).toHaveURL(release);
-  await expect(name).toHaveValue("Sermons");
-  // The rest of the card still opens the edition.
-  await page.goto("/bible-printing");
-  await page.locator(".compilation-card .edition-source").click({ force: true });
-  await expect(page).toHaveURL(edition);
+  // *Build PDF* asks first, then the editor waits for the whole book.
+  await page.getByRole("button", { name: "Build PDF" }).click();
+  const ask = page.getByRole("dialog", { name: "Build PDF" });
+  await expect(ask).toContainText("several minutes");
+  await page.screenshot(shot("build-editor-build"));
+  await ask.getByRole("button", { name: "Build PDF" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Building your PDF" })).toBeVisible();
+  // It carries on when the page is left.
+  await page.goto(editor);
+  const results = page.getByRole("definition").first();
+  await expect(page.locator(".build-results")).toBeVisible({ timeout: 480_000 });
+  await expect(results).toHaveText(/^\d+$/);
+  await expect(page.locator(".build-results")).toContainText("Inside margin as printed");
+  await expect(page.getByRole("button", { name: "Publish" })).toBeDisabled();
+  await page.screenshot(shot("build-editor-built"));
 
-  // A second release can't take the first one's name.
-  await page.goto(edition);
-  await page.waitForLoadState("networkidle");
-  await openNew();
-  await name.fill("Sermons");
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page.locator("form [role=alert]")).toHaveText(
-    "This edition already has a release with that name.",
+  // Downloading the print PDF lets it be published (the cover alone doesn't).
+  await page.getByRole("button", { name: "Download PDF" }).click();
+  const files = page.getByRole("dialog", { name: "Download PDF" });
+  await expect(files.getByRole("link")).toHaveText(["Cover", "Print", "Read"]);
+  const download = page.waitForEvent("download");
+  await files.getByRole("link", { name: "Print" }).click();
+  expect((await download).suggestedFilename()).toMatch(/-draft-print\.pdf$/);
+  await files.getByRole("button", { name: "Close" }).click();
+  const publish = page.getByRole("button", { name: "Publish" });
+  await expect(publish).toBeEnabled({ timeout: 15_000 });
+
+  // The declaration: *Publish* stays off until it's named and the box is ticked.
+  await publish.click();
+  const form = page.getByRole("dialog", { name: "Publish release" });
+  const go = form.getByRole("button", { name: "Publish" });
+  await expect(go).toBeDisabled();
+  await form.getByRole("textbox", { name: "Publication name" }).fill("Christmas 2026");
+  await expect(go).toBeDisabled();
+  await form.getByRole("checkbox", { name: /lawful and true/ }).check();
+  await page.screenshot(shot("build-editor-publish"));
+  await go.click();
+
+  // Published: on *Publications*, with its version and name, its PDFs to download.
+  await expect(page).toHaveURL(new RegExp(`${base}/releases$`));
+  const card = page.locator(".release-card");
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText("#1 · Christmas 2026");
+  await expect(card).toContainText(/\d+ pages/);
+  await page.screenshot(shot("publications"));
+  await card.getByRole("button", { name: "Download PDF" }).click();
+  await expect(page.getByRole("dialog", { name: "Download PDF" }).getByRole("link")).toHaveText([
+    "Cover",
+    "Print",
+    "Read",
+  ]);
+  await page
+    .getByRole("dialog", { name: "Download PDF" })
+    .getByRole("button", { name: "Close" })
+    .click();
+  // A published release isn't opened again: its editor goes back here.
+  await page.goto(editor);
+  await expect(page).toHaveURL(new RegExp(`${base}/releases$`));
+});
+
+test("book-designer.md §8: a draft release is listed, and deleted after asking", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await signUp(page);
+  const base = await edition(page);
+  const made = await page.request.post(`/api/editions/${base.split("/").at(-1)}/releases`);
+  expect(made.ok()).toBe(true);
+  // An edition with a release opens at *Publications*.
+  await page.goto(base);
+  await expect(page).toHaveURL(new RegExp(`${base}/releases$`));
+  await expect(page.getByRole("heading", { name: "Draft releases" })).toBeVisible();
+  const card = page.locator(".release-card");
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText("Created");
+  await expect(card.getByRole("link", { name: "Open this draft release" })).toHaveAttribute(
+    "href",
+    new RegExp(`${base}/releases/[0-9a-f-]{36}$`),
   );
-
-  const none = await page.goto(`${edition}/releases/00000000-0000-7000-8000-000000000000`);
-  expect(none?.status()).toBe(404);
+  await page.screenshot(shot("publications-drafts"));
+  await page.waitForLoadState("networkidle");
+  await card.getByRole("button", { name: "Delete release" }).click();
+  const sure = page.getByRole("alertdialog", { name: "Delete this release?" });
+  await expect(sure).toContainText("can't be undone");
+  await page.screenshot(shot("publications-delete"));
+  await sure.getByRole("button", { name: "Delete" }).click();
+  await expect(card).toHaveCount(0);
 });
