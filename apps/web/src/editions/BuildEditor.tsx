@@ -7,6 +7,7 @@ import { Modal } from "../annotations/Modal.tsx";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
 import { LocalDateTime } from "../dates.tsx";
 import { useHydrated } from "../hydrated.ts";
+import { HelpTip } from "../ui/HelpTip.tsx";
 import type { Checkpoint, LayoutOptions, LayoutSettings, ReleaseState } from "./api.ts";
 import {
   boostKey,
@@ -311,15 +312,19 @@ export function BuildEditor({
             </button>
           ))}
         </div>
-        <label className="choice">
-          <input
-            type="checkbox"
-            checked={boost}
-            disabled={controls.boostOff || !hydrated}
-            onChange={toggleBoost}
-          />
-          <span>{t("boost")}</span>
-        </label>
+        {/* The help icon is a button, so it sits beside the label rather than in it. */}
+        <div className="boost-field">
+          <label className="choice">
+            <input
+              type="checkbox"
+              checked={boost}
+              disabled={controls.boostOff || !hydrated}
+              onChange={toggleBoost}
+            />
+            <span>{t("boost")}</span>
+          </label>
+          <HelpTip label={t("boostHelpLabel")}>{t("boostHelp")}</HelpTip>
+        </div>
         <section className="toolbox account-form" aria-labelledby="toolbox-heading">
           <h2 id="toolbox-heading">{t(`tool.${tool}`)}</h2>
           {tool === "page" ? (

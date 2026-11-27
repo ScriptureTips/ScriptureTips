@@ -71,7 +71,11 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(pageImage(page, 3)).toBeVisible();
   await page.screenshot(shot("build-editor"));
 
-  // Boost mode: the book's first two pages only, and the arrows off.
+  // Boost mode, explained by its help icon: the book's first two pages only, and the arrows off.
+  await page.getByRole("button", { name: "About boost mode" }).hover();
+  await expect(page.getByRole("tooltip")).toContainText("first two pages");
+  await page.screenshot(shot("build-editor-boost-help"));
+  await page.mouse.move(0, 0);
   await page.getByRole("checkbox", { name: "Boost mode" }).check();
   await expect(page.locator(".page-count")).toHaveText("2 pages");
   await expect(pageImage(page, 1)).toBeVisible({ timeout: 60_000 });

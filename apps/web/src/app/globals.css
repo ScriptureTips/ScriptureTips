@@ -5201,6 +5201,13 @@ body.annotation-dragging {
   gap: 0.75rem;
 }
 
+/* Boost mode's checkbox, with its help icon just after it. */
+.boost-field {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .build-actions .actions {
   display: flex;
   flex-wrap: wrap;

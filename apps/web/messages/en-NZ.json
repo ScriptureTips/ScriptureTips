@@ -643,6 +643,8 @@
       "history": "History"
     },
     "boost": "Boost mode",
+    "boostHelpLabel": "About boost mode",
+    "boostHelp": "Boost mode makes previews much faster by typesetting only the first two pages of the book you're looking at. Use it while you try out settings. The page count isn't shown in boost mode; turn it off to preview a whole book.",
     "boostCount": "The page count can't be calculated in boost mode.",
     "width": "Width (mm)",
     "height": "Height (mm)",
