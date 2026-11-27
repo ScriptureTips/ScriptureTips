@@ -85,6 +85,8 @@ export function BuildEditor({
     formOf(state.checkpoints[0]?.settings ?? options.defaults),
   );
   const [tool, setTool] = useState<Tool>("page");
+  // *Custom* chosen in Common sizes, even while the size still matches a common one.
+  const [customSize, setCustomSize] = useState(false);
   const [book, setBook] = useState(books[0]?.osis ?? "");
   const [first, setFirst] = useState<FirstPage>("right");
   const [boost, setBoost] = useState(false);
@@ -206,18 +208,24 @@ export function BuildEditor({
   }, [building, reload]);
 
   const setField = (change: Partial<SettingsForm>) => setForm((f) => ({ ...f, ...change }));
-  const number = (name: keyof SettingsForm, label: string, limits?: string) => {
+  const number = (
+    name: keyof SettingsForm,
+    label: string,
+    limits?: string,
+    { readOnly = false, step = "any" }: { readOnly?: boolean; step?: string } = {},
+  ) => {
     const range = limits ? options.limits[limits] : undefined;
     return (
       <label>
         <span>{label}</span>
         <input
           type="number"
-          step="any"
+          step={step}
           min={range?.min}
           max={range?.max}
           value={String(form[name])}
           disabled={controls.locked}
+          readOnly={readOnly}
           onChange={(e) => {
             const v = e.currentTarget.value;
             setField({ [name]: v });
@@ -291,6 +299,8 @@ export function BuildEditor({
     );
   const bookName = books.find((b) => b.osis === book)?.name ?? book;
   const presets = options.presets;
+  // A size that matches no common one (from a checkpoint, say) is custom too.
+  const size = customSize ? "custom" : presetOf(form, presets);
 
   return (
     <div className="edition-editor build-editor">
@@ -329,15 +339,14 @@ export function BuildEditor({
           <h2 id="toolbox-heading">{t(`tool.${tool}`)}</h2>
           {tool === "page" ? (
             <>
-              {number("width", t("width"), "width")}
-              {number("height", t("height"), "height")}
               <label>
                 <span>{t("commonSizes")}</span>
                 <select
-                  value={presetOf(form, presets)}
+                  value={size}
                   disabled={controls.locked}
                   onChange={(e) => {
                     const p = presets.find((x) => x.id === e.currentTarget.value);
+                    setCustomSize(!p);
                     if (p) setField({ width: String(p.width), height: String(p.height) });
                   }}
                 >
@@ -349,6 +358,9 @@ export function BuildEditor({
                   <option value="custom">{t("custom")}</option>
                 </select>
               </label>
+              {/* Typed in only for a custom size; a common size fills them in. */}
+              {number("width", t("width"), "width", { readOnly: size !== "custom" })}
+              {number("height", t("height"), "height", { readOnly: size !== "custom" })}
             </>
           ) : null}
           {tool === "margins" ? (
@@ -377,8 +389,8 @@ export function BuildEditor({
                   ))}
                 </select>
               </label>
-              {number("fontSize", t("fontSize"), "fontSize")}
-              {number("leading", t("leading"), "leading")}
+              {number("fontSize", t("fontSize"), "fontSize", { step: "0.1" })}
+              {number("leading", t("leading"), "leading", { step: "0.1" })}
             </>
           ) : null}
           {tool === "paper" ? (

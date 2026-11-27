@@ -5201,6 +5201,12 @@ body.annotation-dragging {
   gap: 0.75rem;
 }
 
+/* A size field filled in by a common size: shown, but not typed in, as the account's are. */
+.toolbox input:read-only {
+  background: rgb(0 0 0 / 0.04);
+  color: var(--muted);
+}
+
 /* Boost mode's checkbox, with its help icon just after it. */
 .boost-field {
   display: flex;

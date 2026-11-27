@@ -53,6 +53,16 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   const tools = page.getByRole("toolbar", { name: "Tools" });
   await expect(tools.getByRole("button")).toHaveCount(5);
   await expect(page.getByRole("heading", { name: "Page Size", level: 2 })).toBeVisible();
+  // A common size fills in the width and height; they're typed in only for a custom size.
+  const sizes = page.getByRole("combobox", { name: "Common sizes" });
+  const width = page.getByRole("spinbutton", { name: "Width (mm)" });
+  await expect(sizes).toHaveValue("152x229");
+  await expect(width).not.toBeEditable();
+  await sizes.selectOption("custom");
+  await expect(width).toBeEditable();
+  await sizes.selectOption("152x229");
+  await expect(width).not.toBeEditable();
+  await expect(width).toHaveValue("152");
 
   // The first book's preview comes on its own, its first page on the right of a blank one.
   await expect(pageImage(page, 1)).toBeVisible({ timeout: 120_000 });
@@ -81,6 +91,17 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(pageImage(page, 1)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
   await page.screenshot(shot("build-editor-boost"));
+
+  // The text size and line spacing go up and down by a tenth of a point.
+  await tools.getByRole("button", { name: "Font" }).click();
+  for (const name of ["Text size (points)", "Line spacing (points)"]) {
+    const field = page.getByRole("spinbutton", { name });
+    const before = Number(await field.inputValue());
+    await field.press("ArrowUp");
+    await expect(field).toHaveValue(String(Math.round((before + 0.1) * 10) / 10));
+    await field.press("ArrowDown");
+    await expect(field).toHaveValue(String(before));
+  }
 
   // A change isn't applied by itself: *Regenerate preview* saves it as a checkpoint.
   await tools.getByRole("button", { name: "Margins" }).click();
