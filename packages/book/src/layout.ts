@@ -69,6 +69,22 @@ export function checkLayout({ format: f, fonts }: LayoutSettings): LayoutProblem
 
 const includes = (list: readonly string[], v: string): boolean => list.includes(v);
 
+/** A narrow character's width, as a share of the text size: fewer than most, so more fit. */
+const NARROW_CHARACTER = 0.4;
+
+/**
+ * More characters than a boost preview's two pages can hold with these settings: their text
+ * area, both columns, filled with narrow characters line after line, and half as many again. A
+ * boost preview sets at least this much of its book, so its pages are full.
+ */
+export function boostCharacters(f: Format): number {
+  const width = f.width - f.margins.inner - f.margins.outer - f.gutter;
+  const height = f.height - f.margins.top - f.margins.bottom;
+  const perLine = width / (NARROW_CHARACTER * f.fontSize * MM_PER_POINT);
+  const lines = height / (f.leading * MM_PER_POINT);
+  return Math.ceil(2 * perLine * lines * 1.5);
+}
+
 /** Settings as they were kept, with the default for any option added since. */
 export function layoutSettings(stored: {
   format?: Partial<Format>;

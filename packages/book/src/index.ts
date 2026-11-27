@@ -39,6 +39,7 @@ export {
   TRIM_PRESETS,
 } from "./edition.ts";
 export {
+  boostCharacters,
   checkLayout,
   DEFAULT_LAYOUT,
   FONTS,

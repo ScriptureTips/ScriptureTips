@@ -28,7 +28,7 @@ import { testDatabase } from "@scripturetips/db/test-support";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { signIn, testAccounts } from "../auth/test-support.ts";
-import { BOOST_CHAPTERS, DECLARATION_VERSION, MAX_CHECKPOINTS } from "./checkpoints.service.ts";
+import { boostChapters, DECLARATION_VERSION, MAX_CHECKPOINTS } from "./checkpoints.service.ts";
 import { testBuilds } from "./test-support.ts";
 
 let db: Database;
@@ -313,10 +313,9 @@ describe("previews and checkpoints (book-designer.md §8, the build editor)", ()
     expect(res.json().preview).toMatchObject({ status: "queued", images: 0, boost: true });
     expect(builds.queues.boost.added.at(-1)).toEqual({ id: previewJobId(job()), job: job() });
     const book = await bookJson(`${previewPrefix(job())}book.json`);
-    // Only the book's pages, and in boost mode only its first chapters.
+    // Only the book's pages, and in boost mode only its first chapters (all of this short one).
     expect(JSON.stringify(book)).not.toContain("Amos");
-    expect(JSON.stringify(book)).toContain(`Joel ${BOOST_CHAPTERS}:1.`);
-    expect(JSON.stringify(book)).not.toContain(`Joel ${BOOST_CHAPTERS + 1}:1.`);
+    expect(JSON.stringify(book)).toContain("Joel 1:1.");
     const [row] = await db
       .select()
       .from(releaseCheckpoint)
@@ -430,6 +429,24 @@ describe("previews and checkpoints (book-designer.md §8, the build editor)", ()
     expect((await call("DELETE", `/api/releases/${own}/checkpoints/${id}`)).statusCode).toBe(204);
     expect(await builds.store.list(checkpointPrefix(id))).toEqual([]);
     expect((await call("GET", `/api/releases/${own}`)).json().checkpoints).toEqual([]);
+  });
+});
+
+describe("a boost preview's chapters (book-designer.md §8, boost mode)", () => {
+  const chapter = (...words: string[]) => ({
+    verses: words.map((w) => ({ content: [w, { children: [w] }] })),
+  });
+  it("sets whole chapters until they hold enough to fill its two pages", () => {
+    // 10, 6 and 8 characters, counting each word twice (it's text and inside a word's markup).
+    const chapters = [chapter("abcde"), chapter("abc"), chapter("abcd")];
+    expect(boostChapters(chapters, 10)).toBe(1);
+    expect(boostChapters(chapters, 11)).toBe(2);
+    expect(boostChapters(chapters, 16)).toBe(2);
+    expect(boostChapters(chapters, 17)).toBe(3);
+  });
+  it("sets the whole book when it's shorter, and one chapter at least", () => {
+    expect(boostChapters([chapter("ab")], 1000)).toBe(1);
+    expect(boostChapters([chapter("ab"), chapter("ab")], 0)).toBe(1);
   });
 });
 

@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import {
   BUILD_FILES,
+  boostCharacters,
   checkLayout,
   checkpointPrefix,
   describeCompilation,
@@ -52,8 +53,30 @@ import { BUILD_SETTINGS } from "./tokens.ts";
 /** A release keeps at most this many checkpoints, the oldest dropped (book-designer.md §8). */
 export const MAX_CHECKPOINTS = 50;
 
-/** Chapters a boost preview sets: enough for its two pages, far fewer than most books have. */
-export const BOOST_CHAPTERS = 3;
+/** The characters of a verse's wording: every string in its markup. */
+function wordingLength(content: unknown): number {
+  if (typeof content === "string") return content.length;
+  if (Array.isArray(content)) return content.reduce((n: number, c) => n + wordingLength(c), 0);
+  if (content && typeof content === "object")
+    return Object.values(content).reduce((n: number, c) => n + wordingLength(c), 0);
+  return 0;
+}
+
+/**
+ * A boost preview's chapters of a book: its first ones, whole, until they hold `characters`
+ * (more than its two pages can), so both pages are full. At least one.
+ */
+export function boostChapters(
+  chapters: readonly { readonly verses: readonly { readonly content: unknown }[] }[],
+  characters: number,
+): number {
+  let held = 0;
+  for (const [i, ch] of chapters.entries()) {
+    held += ch.verses.reduce((n, v) => n + wordingLength(v.content), 0);
+    if (held >= characters) return i + 1;
+  }
+  return chapters.length;
+}
 
 /**
  * The publishing declaration's wording, by version (book-designer.md §8): the web app shows the
@@ -194,12 +217,11 @@ export class CheckpointsService {
     )
       return { checkpoint: checkpointView(checkpoint), preview: previewView(current) };
     await this.onePreviewAtATime(owner);
-    // Only the book, and in boost mode only its first chapters.
-    let chapters = 0;
-    const chosen = await this.releases.content(
-      release,
-      (book) => book === input.book && (!input.boost || ++chapters <= BOOST_CHAPTERS),
-    );
+    // Only the book, and in boost mode only enough of its first chapters to fill two pages.
+    const chosen = await this.releases.content(release, (book) => book === input.book);
+    if (input.boost)
+      for (const b of chosen.books)
+        b.chapters.splice(boostChapters(b.chapters, boostCharacters(settings.format)));
     const checked = await this.editionContent.checked(chosen);
     const job: PreviewJob = jobOf(key);
     const book = describe(checked, settings, "scripture");

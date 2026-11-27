@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  boostCharacters,
   checkLayout,
   DEFAULT_LAYOUT,
   type LayoutSettings,
@@ -60,6 +61,23 @@ describe("book-designer.md §4: a release's base options", () => {
     expect(kept.format).toMatchObject({ width: 127, height: DEFAULT_LAYOUT.format.height });
     expect(kept.format.margins).toEqual({ ...DEFAULT_LAYOUT.format.margins, top: 10 });
     expect(kept.fonts).toEqual(DEFAULT_LAYOUT.fonts);
+  });
+});
+
+describe("book-designer.md §8: a boost preview fills its two pages", () => {
+  it("asks for more text than two pages hold: two A4 pages of Genesis are about 16,800 characters", () => {
+    const a4 = format({
+      width: 210,
+      height: 297,
+      margins: { top: 10, bottom: 18, inner: 15, outer: 7 },
+    }).format;
+    expect(boostCharacters(a4)).toBeGreaterThan(16_800);
+  });
+  it("asks for more as the page grows and the text shrinks", () => {
+    const base = boostCharacters(DEFAULT_LAYOUT.format);
+    expect(boostCharacters(format({ width: 210, height: 297 }).format)).toBeGreaterThan(base);
+    expect(boostCharacters(format({ fontSize: 7, leading: 8 }).format)).toBeGreaterThan(base);
+    expect(boostCharacters(format({ fontSize: 12, leading: 14 }).format)).toBeLessThan(base);
   });
 });
 
