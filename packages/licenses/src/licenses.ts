@@ -188,6 +188,13 @@ export function attributionFor(key: string): Extract<LicenseRule, { type: "attri
 export const restrictedNames = (key: string): string[] =>
   (licenseFor(key)?.rules ?? []).flatMap((r) => (r.type === "name_restriction" ? [r.term] : []));
 
+/**
+ * True if the translators' notes of a text under this license may go into a work, such as an
+ * edition: the license is recorded, and doesn't exclude them. An unknown license allows nothing.
+ */
+export const canIncludeNotes = (key: string): boolean =>
+  LICENSES.has(key) && !has(key, "notes_excluded");
+
 /** True if the translators' notes of a text under this license may not be passed on. */
 export const notesExcluded = (key: string): boolean =>
   (licenseFor(key)?.rules ?? []).some((r) => r.type === "notes_excluded");

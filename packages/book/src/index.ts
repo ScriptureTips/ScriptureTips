@@ -32,4 +32,16 @@ export {
   LIMITS,
   TRIM_PRESETS,
 } from "./edition.ts";
+export {
+  checkLayout,
+  DEFAULT_LAYOUT,
+  FONTS,
+  LAYOUT_LIMITS,
+  type LayoutProblem,
+  type LayoutSettings,
+  layoutSettings,
+  MIN_COLUMN_EMS,
+  MIN_COLUMN_WIDTH,
+  MIN_TEXT_HEIGHT,
+} from "./layout.ts";
 export { TEMPLATES, templatePath } from "./templates.ts";

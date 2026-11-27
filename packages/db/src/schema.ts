@@ -785,8 +785,8 @@ export const publishRequest = pgTable(
  * in mm, binding, paper thickness (for the spine) and whether the interior is in color. Margins,
  * columns and type come with the layout settings. Deleted with its compilation.
  *
- * Planned (domain-model §8): an edition holds a book's content and is released as versions, which
- * outlive the compilation; the format moves to each edition build.
+ * Planned (domain-model §8): an edition holds a book's content, and the format is only its
+ * builds'.
  */
 export const edition = pgTable(
   "edition",
@@ -809,6 +809,8 @@ export const edition = pgTable(
     color: boolean("color").notNull().default(false),
     /** Printed past the trim on every side, in mm; 0 for none. */
     bleed: real("bleed").notNull().default(0),
+    /** The highest number given to a release of it: numbers aren't used again. */
+    releaseCount: integer("release_count").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -821,8 +823,10 @@ export const edition = pgTable(
  * `pdf-builds/{id}/` (packages/book `BUILD_FILES`), so it can be reproduced as it was; the PDF
  * worker renders it from the queue (book-designer.md §9). Deleted with its edition and compilation.
  *
- * Planned (domain-model §8): a build prints a released edition version (or proofs the unreleased
- * edition) and keeps its settings, which never change.
+ * A build of a release prints the release's copy of the content in the build's own layout. It's a
+ * draft, whose settings can be changed and its PDF built again, until its owner publishes it,
+ * which locks and numbers it. A build without a release reads the compilation as it is.
+ * Planned (domain-model §8): proof builds of an unreleased edition, marked as such.
  */
 export const pdfBuild = pgTable(
   "pdf_build",
@@ -837,11 +841,27 @@ export const pdfBuild = pgTable(
     requestedBy: uuid("requested_by")
       .notNull()
       .references(() => user.id),
+    /** The release it's a build of, if one. */
+    releaseId: uuid("release_id").references(() => editionRelease.id, { onDelete: "cascade" }),
+    /** A release's build's layout (packages/book `LayoutSettings`). Fixed once published. */
+    settings: jsonb("settings"),
+    /**
+     * The layout its PDF was last asked for with: where `settings` differ, the PDF is out of
+     * date. Null until it's first built.
+     */
+    builtSettings: jsonb("built_settings"),
+    /** When its owner published it, which locks it; null for a draft. Makes nothing public. */
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    /** Its number among its release's published builds (the E of R1E2); null for a draft. */
+    number: integer("number"),
     /** What it covers, as entered ("Ruth"), or null for the whole compilation. */
     scope: text("scope"),
     /** The build this one reproduces, when it is a rerun. */
     rerunOf: uuid("rerun_of"),
-    status: text("status", { enum: ["queued", "building", "done", "failed"] }).notNull(),
+    /** `unbuilt`: a release's draft whose PDF hasn't been asked for yet. */
+    status: text("status", {
+      enum: ["unbuilt", "queued", "building", "done", "failed"],
+    }).notNull(),
     pages: integer("pages"),
     /** The cover's spine width, in mm. */
     spine: real("spine"),
@@ -856,8 +876,79 @@ export const pdfBuild = pgTable(
   (t) => [
     index("pdf_build_compilation_idx").on(t.compilationId, t.requestedAt),
     index("pdf_build_edition_idx").on(t.editionId, t.requestedAt),
+    index("pdf_build_release_idx").on(t.releaseId, t.requestedAt),
+    uniqueIndex("pdf_build_release_number_uq").on(t.releaseId, t.number),
     index("pdf_build_requested_by_idx").on(t.requestedBy, t.requestedAt),
   ],
+);
+
+/**
+ * Each time a user queued a PDF build in the last 24 hours, for the daily limit (vision §7.1):
+ * apart from the builds, so that deleting one or building it again changes nothing about the
+ * count. Older rows are removed.
+ */
+export const pdfBuildRun = pgTable(
+  "pdf_build_run",
+  {
+    id: id(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("pdf_build_run_user_idx").on(t.userId, t.requestedAt)],
+);
+
+/**
+ * A release of an edition (book-designer.md §4, §8): a numbered, fixed copy of the edition's
+ * content, made when the release is created and never changed, with a name its owner can change.
+ * How it's printed is each of its builds' (`pdf_build`). Deleted with its edition.
+ */
+export const editionRelease = pgTable(
+  "edition_release",
+  {
+    id: id(),
+    editionId: uuid("edition_id")
+      .notNull()
+      .references(() => edition.id, { onDelete: "cascade" }),
+    /** Its number among its edition's releases (the R of R1E2). */
+    number: integer("number").notNull(),
+    title: text("title").notNull(),
+    /** The highest number given to a published build of it: numbers aren't used again. */
+    publishedCount: integer("published_count").notNull().default(0),
+    /** Not used: layouts are the builds'. Kept so that no data is lost. */
+    settings: jsonb("settings"),
+    /**
+     * The edition's title, credits, translations and collections as they were when the release
+     * was made (apps/api `ReleaseContent`); its text is in `edition_release_chapter`. Never
+     * changed. Null for a release made before releases kept their content.
+     */
+    content: jsonb("content"),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("edition_release_title_uq").on(t.editionId, t.title),
+    uniqueIndex("edition_release_number_uq").on(t.editionId, t.number),
+  ],
+);
+
+/**
+ * A chapter of a release's text, as the edition had it when the release was made: its verses with
+ * the translator's notes the edition printed. Written once; deleted with its release.
+ */
+export const editionReleaseChapter = pgTable(
+  "edition_release_chapter",
+  {
+    releaseId: uuid("release_id")
+      .notNull()
+      .references(() => editionRelease.id, { onDelete: "cascade" }),
+    /** The chapter's place in the book printed. */
+    position: integer("position").notNull(),
+    book: text("book").notNull(),
+    chapter: integer("chapter").notNull(),
+    verses: jsonb("verses").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.releaseId, t.position] })],
 );
 
 /*
@@ -1178,4 +1269,45 @@ export const annotationCollectionItem = pgTable(
       sql`(${t.linkId} IS NULL) <> (${t.annotationId} IS NULL)`,
     ),
   ],
+);
+
+/**
+ * A collection chosen for an edition (domain-model §8, `NoteStream`; book-designer.md §5): the
+ * links and annotations it prints. Part of the edition's content. Deleting the edition or the
+ * collection deletes the row. Order, placement and numbering come with note streams.
+ */
+export const editionCollection = pgTable(
+  "edition_collection",
+  {
+    editionId: uuid("edition_id")
+      .notNull()
+      .references(() => edition.id, { onDelete: "cascade" }),
+    collectionId: uuid("collection_id")
+      .notNull()
+      .references(() => annotationCollection.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.editionId, t.collectionId] }),
+    index("edition_collection_collection_idx").on(t.collectionId),
+  ],
+);
+
+/**
+ * Whether an edition has a translation's translator's notes (domain-model §2.6, §8), where its
+ * owner chose otherwise than the default: the notes of translations its compilation takes text
+ * from, and no others. Part of the edition's content. The license is checked again on every use.
+ */
+export const editionTranslatorNotes = pgTable(
+  "edition_translator_notes",
+  {
+    editionId: uuid("edition_id")
+      .notNull()
+      .references(() => edition.id, { onDelete: "cascade" }),
+    translationId: uuid("translation_id")
+      .notNull()
+      .references(() => translation.id, { onDelete: "cascade" }),
+    included: boolean("included").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.editionId, t.translationId] })],
 );

@@ -27,6 +27,7 @@ import { ReaderNav } from "../../../../reader/ReaderNav.tsx";
 import { ReaderSearch } from "../../../../reader/ReaderSearch.tsx";
 import { ReaderTabs } from "../../../../reader/ReaderTabs.tsx";
 import { translationOptions } from "../../../../translations/menu.ts";
+import { Breadcrumbs } from "../../../../ui/Breadcrumbs.tsx";
 
 /** How many verses each side the context button adds. */
 const CONTEXT = 3;
@@ -90,15 +91,18 @@ export default async function Read(props: Props) {
   if (loaded.kind === "books") {
     const { compilation } = loaded;
     return (
-      <BookList
-        id={id}
-        abbreviation={compilation.abbreviation}
-        name={compilation.title}
-        direction={compilation.direction}
-        books={(await books(id)) ?? []}
-        canon={canon}
-        signedIn
-      />
+      <>
+        <Breadcrumbs trail={[{ label: compilation.abbreviation }]} />
+        <BookList
+          id={id}
+          abbreviation={compilation.abbreviation}
+          name={compilation.title}
+          direction={compilation.direction}
+          books={(await books(id)) ?? []}
+          canon={canon}
+          signedIn
+        />
+      </>
     );
   }
   const { reference, result, tail } = loaded;
@@ -283,6 +287,9 @@ export default async function Read(props: Props) {
       : "";
   return (
     <div className="reader">
+      <Breadcrumbs
+        trail={[{ label: abbreviationOf(id), href: `/read/${id}` }, { label: fullTitle }]}
+      />
       {/* Held at the top of the window while the chapter scrolls, as in the editor. */}
       {only && available ? (
         <div className="reader-head">

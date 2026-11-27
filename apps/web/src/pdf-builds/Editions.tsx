@@ -12,6 +12,7 @@ const PRESETS = [
   { id: "140x216", width: 140, height: 216, label: "140 × 216 mm" },
   { id: "127x203", width: 127, height: 203, label: "127 × 203 mm (5 × 8 in)" },
   { id: "a5", width: 148, height: 210, label: "A5 (148 × 210 mm)" },
+  { id: "a4", width: 210, height: 297, label: "A4 (210 × 297 mm)" },
 ] as const;
 const BINDINGS = ["perfect", "case", "coil", "saddle"] as const;
 
@@ -109,11 +110,9 @@ export function Editions({
             <button type="button" className="action-button secondary" onClick={() => setEditing(e)}>
               {t("editEdition")}
             </button>{" "}
-            {editions.length > 1 ? (
-              <button type="button" className="action-button danger" onClick={() => remove(e)}>
-                {t("deleteEdition")}
-              </button>
-            ) : null}
+            <button type="button" className="action-button danger" onClick={() => remove(e)}>
+              {t("deleteEdition")}
+            </button>
           </li>
         ))}
       </ul>

@@ -130,11 +130,11 @@ export interface VerseEditor {
 
 const API = process.env["API_URL"] ?? "http://api:3001/api";
 
-async function get<T>(path: string): Promise<T | null> {
+async function get<T>(path: string, root = "/compilations"): Promise<T | null> {
   const cookie = (await cookies()).toString();
   if (!cookie) return null;
   try {
-    const res = await fetch(`${API}/compilations${path}`, {
+    const res = await fetch(`${API}${root}${path}`, {
       headers: { cookie },
       cache: "no-store",
     });
@@ -179,6 +179,16 @@ export interface PdfBuild {
   /** The edition it was built in, and its title. */
   editionId: string;
   edition: string;
+  /** The release it was built from; null for a build without one. */
+  releaseId: string | null;
+  /** A release's build's layout, fixed once published; null for a build without a release. */
+  settings: LayoutSettings | null;
+  /** Its PDF was made with other settings than it has now. */
+  outdated: boolean;
+  /** When it was published, which locks it; null for a draft. */
+  publishedAt: string | null;
+  /** Its number among its release's published builds (the E of R1E2); null for a draft. */
+  number: number | null;
   /** The build it reproduces, when it is a rerun. */
   rerunOf: string | null;
   /** The renderer and its version ("typst 0.15.1"). */
@@ -187,7 +197,8 @@ export interface PdfBuild {
   innerMargin: number | null;
   /** The books or chapters it covers, as entered; null for the whole compilation. */
   scope: string | null;
-  status: "queued" | "building" | "done" | "failed";
+  /** `unbuilt` until a release's draft has had its PDF asked for. */
+  status: "unbuilt" | "queued" | "building" | "done" | "failed";
   pages: number | null;
   /** The cover's spine width, in mm. */
   spine: number | null;
@@ -215,12 +226,171 @@ export interface Edition {
   preset: string | null;
 }
 
+/** An edition with the compilation it's based on (apps/api `OwnEditionsController`). */
+export interface OwnEdition extends Edition {
+  compilation: { slug: string; title: string };
+  /** In their order. */
+  releases: { id: string; number: number; title: string }[];
+}
+
 export type PdfBuildFile = "book.pdf" | "cover.pdf" | "book.json" | "book.typ" | "cover.typ";
 
 export async function myEditions(slug: string): Promise<Edition[]> {
   return (
     (await get<{ editions: Edition[] }>(`/${encodeURIComponent(slug)}/editions`))?.editions ?? []
   );
+}
+
+/**
+ * All of the user's editions, oldest first. Fetched once per request: an edition page's title and
+ * the page itself both ask for them.
+ */
+export const allMyEditions = cache(
+  async (): Promise<OwnEdition[]> =>
+    (await get<{ editions: OwnEdition[] }>("", "/editions"))?.editions ?? [],
+);
+
+/** One of the user's editions, by ID. */
+export const myEdition = async (id: string): Promise<OwnEdition | undefined> =>
+  (await allMyEditions()).find((e) => e.id === id);
+
+/** A build's layout (packages/book `LayoutSettings`): mm, and type in points. */
+export interface LayoutSettings {
+  format: {
+    width: number;
+    height: number;
+    bleed: number;
+    margins: { top: number; bottom: number; inner: number; outer: number };
+    gutter: number;
+    fontSize: number;
+    leading: number;
+    caliper: number;
+    binding: Edition["binding"];
+    color: boolean;
+  };
+  fonts: { body: string; hebrew: string };
+}
+
+interface Range {
+  min: number;
+  max: number;
+}
+
+/** What a build's layout form offers (apps/api `LayoutOptions`). */
+export interface LayoutOptions {
+  presets: { id: string; width: number; height: number }[];
+  bindings: Edition["binding"][];
+  fonts: { body: string[]; hebrew: string[] };
+  limits: Record<
+    "width" | "height" | "caliper" | "margin" | "gutter" | "fontSize" | "leading",
+    Range
+  >;
+  /** A new build's settings. */
+  defaults: LayoutSettings;
+}
+
+/** A release of an edition (apps/api `ReleaseView`). */
+export interface Release {
+  id: string;
+  /** Its number among the edition's releases (the R of R1E2). */
+  number: number;
+  title: string;
+  /** False for a release made before releases kept their content: it can't be built. */
+  hasContent: boolean;
+  /** When its content was copied from the edition. */
+  createdAt: string;
+}
+
+/** A release's builds, newest first, with the files each has stored now. */
+export async function releaseBuilds(
+  slug: string,
+  edition: string,
+  release: string,
+): Promise<PdfBuild[] | null> {
+  const path = `/${slug}/editions/${edition}/releases/${release}/builds`;
+  return (await get<{ builds: PdfBuild[] }>(path))?.builds ?? null;
+}
+
+export const layoutOptions = (): Promise<LayoutOptions | null> =>
+  get<LayoutOptions>("", "/layout-options");
+
+/** The release, or null when there's no such one (or it can't be had). */
+export async function editionRelease(
+  slug: string,
+  edition: string,
+  id: string,
+): Promise<Release | null> {
+  const path = `/${slug}/editions/${edition}/releases/${encodeURIComponent(id)}`;
+  return (await get<{ release: Release }>(path))?.release ?? null;
+}
+
+/** One of the user's link and annotation collections (apps/api `CollectionView`). */
+export interface OwnCollection {
+  id: string;
+  title: string;
+  /** How many links and annotations are in it. */
+  count: number;
+}
+
+/** A link or an annotation an edition prints on a passage (apps/api `EditionNote`). */
+export interface EditionNote {
+  kind: "link" | "annotation";
+  id: string;
+  quote: string | null;
+  /** The verses its words are in, and (for a link) where it goes. */
+  passage: { osis: string; label: string };
+  target: { osis: string; label: string } | null;
+  /** An annotation's text, or a link's note. */
+  text: string | null;
+  collections: string[];
+  /** Which end is in the passage asked about. */
+  end: "source" | "target";
+}
+
+/** The user's collections, by title; null when they can't be had. */
+export async function myCollections(): Promise<OwnCollection[] | null> {
+  return (await get<{ collections: OwnCollection[] }>("", "/collections"))?.collections ?? null;
+}
+
+const editionPath = (slug: string, id: string) =>
+  `/${encodeURIComponent(slug)}/editions/${encodeURIComponent(id)}`;
+
+/** The IDs of the edition's collections; null when they can't be had. */
+export async function editionCollections(slug: string, id: string): Promise<string[] | null> {
+  const found = await get<{ collections: string[] }>(`${editionPath(slug, id)}/collections`);
+  return found?.collections ?? null;
+}
+
+/** A translation with translator's notes, and what an edition does with them (apps/api). */
+export interface NoteSource {
+  /** Its catalog ID. */
+  id: string;
+  abbreviation: string;
+  name: string;
+  /** The compilation takes text from it. */
+  source: boolean;
+  /** Its license lets its notes go into an edition. */
+  allowed: boolean;
+  included: boolean;
+  /** How many notes it has on the passage asked about. */
+  count: number | null;
+}
+
+/** Whose translator's notes the edition has; null when unknown. */
+export async function editionNoteSources(slug: string, id: string): Promise<NoteSource[] | null> {
+  const path = `${editionPath(slug, id)}/translator-notes`;
+  return (await get<{ translations: NoteSource[] }>(path))?.translations ?? null;
+}
+
+/** What the edition's collections hold on a canonical passage; null when it can't be had. */
+export async function editionNotes(
+  slug: string,
+  id: string,
+  ref: string,
+): Promise<EditionNote[] | null> {
+  const query = new URLSearchParams({ ref });
+  const found = await get<{ notes: EditionNote[] }>(`${editionPath(slug, id)}/notes?${query}`);
+  return found?.notes ?? null;
 }
 
 export async function myPdfBuilds(slug: string): Promise<PdfBuild[]> {

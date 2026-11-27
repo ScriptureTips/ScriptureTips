@@ -21,12 +21,6 @@ CREATE UNIQUE INDEX "edition_title_uq" ON "edition" USING btree ("compilation_id
 ALTER TABLE "pdf_build" ADD CONSTRAINT "pdf_build_edition_id_edition_id_fk" FOREIGN KEY ("edition_id") REFERENCES "public"."edition"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "pdf_build_edition_idx" ON "pdf_build" USING btree ("edition_id","requested_at");
 --> statement-breakpoint
--- Builds made before editions existed: each compilation that has any gets a "Standard" edition
--- in the format they were built in (152 x 229 mm, perfect-bound, black and white), and its
--- builds move into it.
-INSERT INTO "edition" ("compilation_id", "owner_id", "title", "width", "height", "binding", "caliper", "color")
-SELECT c."id", c."owner_id", 'Standard', 152, 229, 'perfect', 0.0399, false
-FROM "compilation" c
-WHERE EXISTS (SELECT 1 FROM "pdf_build" b WHERE b."compilation_id" = c."id");--> statement-breakpoint
-UPDATE "pdf_build" b SET "edition_id" = e."id" FROM "edition" e WHERE e."compilation_id" = b."compilation_id";--> statement-breakpoint
+-- No edition is made for builds from before editions: editions are only the ones users add, and
+-- production has no such builds. Where there is one, this stops the migration, changing nothing.
 ALTER TABLE "pdf_build" ALTER COLUMN "edition_id" SET NOT NULL;

@@ -3,6 +3,7 @@ export {
   CORRECTION_LIMIT,
   canBeBase,
   canCompile,
+  canIncludeNotes,
   canModify,
   correctionLimit,
   LICENSES,

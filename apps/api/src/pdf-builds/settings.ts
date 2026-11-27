@@ -11,7 +11,10 @@ export type JobState =
 
 /** The PDF build queue: BullMQ on Valkey in the stack, memory in tests. */
 export interface PdfQueue {
+  /** Queues a build. Does nothing while the queue still holds a job of that build (`remove`). */
   add(job: PdfJob): Promise<void>;
+  /** Forgets a build's finished or waiting job, so that it can be queued again. */
+  remove(buildId: string): Promise<void>;
   state(buildId: string): Promise<JobState | null>;
   close(): Promise<void>;
 }
@@ -39,6 +42,9 @@ export function bullmqQueue(url: string): PdfQueue {
         removeOnComplete: KEEP,
         removeOnFail: KEEP,
       });
+    },
+    async remove(buildId) {
+      await queue.remove(buildId);
     },
     async state(buildId) {
       const job = await queue.getJob(buildId);
@@ -69,8 +75,13 @@ export function memoryQueue() {
     jobs,
     added,
     async add(job) {
+      // As BullMQ does with a job ID it holds.
+      if (jobs.has(job.buildId)) return;
       added.push(job);
       jobs.set(job.buildId, { state: "waiting" });
+    },
+    async remove(buildId) {
+      jobs.delete(buildId);
     },
     async state(buildId) {
       return jobs.get(buildId) ?? null;

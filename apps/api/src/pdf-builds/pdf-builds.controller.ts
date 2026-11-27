@@ -1,11 +1,14 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
+  HttpCode,
   Inject,
   Param,
   Post,
+  Put,
   StreamableFile,
 } from "@nestjs/common";
 import { BUILD_FILES, type BuildFile } from "@scripturetips/book";
@@ -15,6 +18,7 @@ import { signedInUser, type User } from "../auth/session.ts";
 import { AUTH } from "../auth/tokens.ts";
 import { DATABASE, type Database } from "../database.ts";
 import { ZodPipe } from "../zod-pipe.ts";
+import { LayoutBody } from "./layout-body.ts";
 import { type BuildView, PdfBuildsService } from "./pdf-builds.service.ts";
 
 const Slug = z.string().regex(/^[a-z0-9]{2,12}$/i);
@@ -30,10 +34,13 @@ const NewBuild = z
   })
   .strict();
 
+const Change = z.object({ settings: LayoutBody }).strict();
+
 /**
- * PDF builds of the signed-in user's compilation (book-designer.md §8, §9): request one in an
- * edition, follow it, rebuild it as it was, and download its files (the PDFs, `book.json` and the Typst sources). Errors come back as
- * codes.
+ * PDF builds of the signed-in user's compilation (book-designer.md §8, §9): request one of it as
+ * it is, follow it, run it again; change, build and publish a release's build (added under its
+ * release, `ReleasesController`); delete a build, and download its files (the PDFs, `book.json`
+ * and the Typst sources). Errors come back as codes.
  */
 @Controller("compilations/:slug/pdf-builds")
 export class PdfBuildsController {
@@ -60,7 +67,10 @@ export class PdfBuildsController {
     return { build: await this.builds.request(await this.user(headers), slug, body) };
   }
 
-  /** Builds a past build again from the files it kept. */
+  /**
+   * Builds a past build again from the files it kept: as a new one, but a release's in its own
+   * place.
+   */
   @Post(":id/rerun")
   async rerun(
     @Headers() headers: Record<string, string>,
@@ -68,6 +78,49 @@ export class PdfBuildsController {
     @Param("id", new ZodPipe(BuildId)) id: string,
   ): Promise<{ build: BuildView }> {
     return { build: await this.builds.rerun(await this.user(headers), slug, id) };
+  }
+
+  /** Changes a release's draft's layout. */
+  @Put(":id")
+  async change(
+    @Headers() headers: Record<string, string>,
+    @Param("slug", new ZodPipe(Slug)) slug: string,
+    @Param("id", new ZodPipe(BuildId)) id: string,
+    @Body(new ZodPipe(Change)) body: z.infer<typeof Change>,
+  ): Promise<{ build: BuildView }> {
+    return {
+      build: await this.builds.change(await this.user(headers), slug, id, body.settings),
+    };
+  }
+
+  /** Builds a release's build in its own place. */
+  @Post(":id/build")
+  async build(
+    @Headers() headers: Record<string, string>,
+    @Param("slug", new ZodPipe(Slug)) slug: string,
+    @Param("id", new ZodPipe(BuildId)) id: string,
+  ): Promise<{ build: BuildView }> {
+    return { build: await this.builds.build(await this.user(headers), slug, id) };
+  }
+
+  /** Locks and numbers a release's draft. */
+  @Post(":id/publish")
+  async publish(
+    @Headers() headers: Record<string, string>,
+    @Param("slug", new ZodPipe(Slug)) slug: string,
+    @Param("id", new ZodPipe(BuildId)) id: string,
+  ): Promise<{ build: BuildView }> {
+    return { build: await this.builds.publish(await this.user(headers), slug, id) };
+  }
+
+  @Delete(":id")
+  @HttpCode(204)
+  async remove(
+    @Headers() headers: Record<string, string>,
+    @Param("slug", new ZodPipe(Slug)) slug: string,
+    @Param("id", new ZodPipe(BuildId)) id: string,
+  ): Promise<void> {
+    await this.builds.remove(await this.user(headers), slug, id);
   }
 
   @Get(":id/:file")

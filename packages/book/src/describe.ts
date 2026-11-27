@@ -25,7 +25,12 @@ export interface SourceVerse {
   readonly published: string | null;
   readonly headings: readonly { readonly marker: string; readonly content: readonly Inline[] }[];
   readonly content: readonly Inline[];
-  readonly notes: readonly { readonly position: number; readonly body: readonly Inline[] }[];
+  readonly notes: readonly {
+    readonly position: number;
+    readonly body: readonly Inline[];
+    /** Another translation's note on this verse: its abbreviation, printed after it. */
+    readonly from?: string;
+  }[];
   readonly source?: string;
   readonly edit?: "correction" | "adaptation";
   readonly rendering?: "own" | "pasted";
@@ -55,7 +60,11 @@ export interface CompilationInput {
   readonly books: readonly SourceBook[];
   readonly attributions: readonly Attribution[];
   readonly format?: Format;
+  readonly fonts?: Book["fonts"];
 }
+
+/** The fonts a book is set in unless it asks for others. */
+export const DEFAULT_FONTS: Book["fonts"] = { body: "Gentium", hebrew: "Ezra SIL" };
 
 /** The trial's format: 152 × 229 mm (6 × 9 in), as the `tex-bible` LEB edition. */
 export const DEFAULT_FORMAT: Format = {
@@ -156,7 +165,9 @@ export function chapterOf(
       const n = byPosition.get(position);
       if (!n) return null;
       placed.add(position);
-      return { t: "note", cv, body: runs(n.body, () => null) };
+      const body = runs(n.body, () => null);
+      if (n.from) body.push({ t: "text", text: ` (${n.from})` });
+      return { t: "note", cv, body };
     };
     for (const h of v.headings) {
       open = undefined;
@@ -251,7 +262,7 @@ export function describeCompilation(input: CompilationInput): Book {
     title: input.title,
     subtitle: input.subtitle,
     format: input.format ?? DEFAULT_FORMAT,
-    fonts: { body: "Gentium", hebrew: "Ezra SIL" },
+    fonts: input.fonts ?? DEFAULT_FONTS,
     credits: credits(input),
     body,
   };

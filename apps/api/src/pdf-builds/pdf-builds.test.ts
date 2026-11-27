@@ -74,6 +74,8 @@ beforeAll(async () => {
     scope: { reference: "Joel 1" },
     source: "leb",
   });
+  const added = await call("POST", "/api/compilations/mine/editions", { title: "Standard" });
+  if (added.statusCode !== 201) throw new Error(`no edition: ${added.body}`);
   other = await signIn(app, accounts.sent, "other@example.com");
   await call("PUT", "/api/account", { handle: "other", name: "Someone Else" }, other);
 });
@@ -194,6 +196,12 @@ describe("PDF builds (book-designer.md §8, §9)", () => {
     const res = await call("POST", "/api/compilations/mine/pdf-builds", {});
     expect(res.statusCode).toBe(429);
     expect(res.json()).toMatchObject({ code: "daily-build-limit", limit: 3 });
+    // Deleting a build gives nothing back.
+    const [latest] = await list();
+    expect(
+      (await call("DELETE", `/api/compilations/mine/pdf-builds/${latest.id}`)).statusCode,
+    ).toBe(204);
+    expect((await call("POST", "/api/compilations/mine/pdf-builds", {})).statusCode).toBe(429);
   });
 
   it("are private to the compilation's owner", async () => {

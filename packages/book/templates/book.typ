@@ -118,7 +118,8 @@
 // two lines of text set beside it. Typst has no text that wraps around a shape, so the paragraph
 // is cut: the words that fit in two lines of the width left of the numeral are found by measuring,
 // set next to it, and the rest flows as the same paragraph (its last line stretched to the
-// width, as the line before a wrapped one is).
+// width, as the line before a wrapped one is). With under 4em beside the numeral, there's no drop
+// cap.
 #let drop-cap-par(first, rest-runs, name, notes) = {
   let body = render(rest-runs, name, notes, words: true)
   context layout(size => {
@@ -129,6 +130,11 @@
     let cap = if first.at("mark", default: none) != none { [#cap#box(height: 0pt, align(top, text(size: 0.12 * cap-size, first.mark)))] } else { cap }
     let cw = measure(cap).width + 0.28em.to-absolute()
     let narrow = size.width - cw
+    // Large type in a narrow column leaves no room for words beside the numeral (they would run
+    // into the next column): an ordinary paragraph, opening with the large numeral.
+    if narrow < 4em.to-absolute() {
+      return par(first-line-indent: 0pt, render((first,) + rest-runs, name, notes))
+    }
     let kids = if body.has("children") { body.children } else { (body,) }
     let space = [ ].func()
     let join(a, b) = kids.slice(a, b).join()

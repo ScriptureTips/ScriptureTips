@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { currentAccount } from "../../../account/api.ts";
 import { books, translations } from "../../../reader/api.ts";
 import { ReaderTabs } from "../../../reader/ReaderTabs.tsx";
+import { Breadcrumbs } from "../../../ui/Breadcrumbs.tsx";
 
 interface Props {
   params: Promise<{ translation: string }>;
@@ -33,11 +34,14 @@ export default async function Books(props: Props) {
   const t = await getTranslations("reader");
   const canon = account?.canon ?? null;
   return (
-    <div className="reader" dir={summary.direction}>
-      <h1>{t("booksTitle", { translation: summary.abbreviation })}</h1>
-      {canon ? null : <p className="canon-note">{t(account ? "noCanon" : "noCanonSignedOut")}</p>}
-      <ReaderTabs id={translation} books={found} canon={canon} />
-      <p className="translation-credit">{summary.name}</p>
-    </div>
+    <>
+      <Breadcrumbs trail={[{ label: summary.abbreviation }]} />
+      <div className="reader" dir={summary.direction}>
+        <h1>{t("booksTitle", { translation: summary.abbreviation })}</h1>
+        {canon ? null : <p className="canon-note">{t(account ? "noCanon" : "noCanonSignedOut")}</p>}
+        <ReaderTabs id={translation} books={found} canon={canon} />
+        <p className="translation-credit">{summary.name}</p>
+      </div>
+    </>
   );
 }

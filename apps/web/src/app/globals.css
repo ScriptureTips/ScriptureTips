@@ -238,6 +238,32 @@ main {
   box-shadow: 0 0.25rem 1.5rem rgb(0 40 80 / 0.15);
 }
 
+/* Where the page is, at the top left of every page but the home page. */
+.breadcrumbs {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+  text-align: start;
+}
+
+.breadcrumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.breadcrumbs li + li::before {
+  content: "\203A";
+  margin-right: 0.5rem;
+  color: var(--muted);
+}
+
+.breadcrumbs [aria-current] {
+  color: var(--muted);
+}
+
 .site-footer {
   padding: 1rem;
   display: flex;
@@ -256,8 +282,8 @@ main {
 
 /*
  * The top of the compilation editor: the heading (logo and title, then the abbreviation) and the
- * composition chart under it, then the Publish, Build PDF and Delete buttons, on the left, and the
- * books by section on the right.
+ * composition chart under it, then the Publish button, on the left, and the books
+ * by section, with the compilation's ☰ at the end of their tabs, on the right.
  */
 .compilation-top {
   display: flex;
@@ -282,7 +308,7 @@ main {
 }
 
 /* The books by section, as tabs: one section's books at a time, in columns. */
-/* The tab row: the tabs, then the editor's actions (Publish, Build PDF) at the right end. */
+/* The tab row: the tabs, then (in the editor) the compilation's ☰ at the right end. */
 .book-tabs-bar {
   display: flex;
   flex-wrap: wrap;
@@ -299,6 +325,36 @@ main {
   display: contents;
 }
 
+/* Held at the row's top right, in room of its own, so tabs that wrap (a phone) don't move it. */
+.book-tabs-bar:has(.book-tabs-end) {
+  position: relative;
+  min-height: 2.5rem;
+  padding-right: 2.75rem;
+}
+
+.book-tabs-end {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+/* The ☰'s menu drops from its right edge. It scrolls with the page, above the reading area. */
+.page-menu {
+  position: relative;
+}
+
+.page-menu .book-menu-popup {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  right: 0;
+}
+
+.book-menu-toggle.page-menu-toggle {
+  width: 2.25rem;
+  height: 2.25rem;
+  opacity: 1;
+}
+
 .book-tab-menu {
   position: relative;
   align-self: center;
@@ -312,7 +368,7 @@ main {
   opacity: 1;
 }
 
-/* After the tabs and their menus (each placed by its `order`), at the right. */
+/* Publish, under the composition chart. */
 .compilation-actions {
   display: flex;
   flex-wrap: wrap;
@@ -672,6 +728,10 @@ main {
   outline: none;
 }
 
+.book-menu-popup [role="menuitem"].danger {
+  color: #b42318;
+}
+
 .book-menu-popup [role="menuitem"] small {
   color: var(--muted);
 }
@@ -831,8 +891,7 @@ main {
 }
 
 /*
- * The compilation editor's heading: the logo at the heading's height and the title, then the
- * abbreviation under them (in grey, to set it apart), each changed in place.
+ * The compilation editor's heading: the logo at the heading's height and the title.
  */
 .compilation-heading {
   /* The browser's h1 size (2rem) on wide windows, smaller as the window narrows. */
@@ -847,85 +906,6 @@ main {
   width: 1.4em;
   height: 1.4em;
   flex: none;
-}
-
-/*
- * The text and its input share one box (padding and border, with a negative margin so it lines up
- * with the heading), so the text doesn't move when it becomes an input.
- */
-.in-place,
-.in-place-editor input,
-.in-place-editor::after {
-  font: inherit;
-  line-height: 1.25;
-  padding: 0 0.25rem;
-  margin: -1px calc(-0.25rem - 1px);
-  border: 1px solid transparent;
-  border-radius: 0.3rem;
-}
-
-.in-place {
-  color: inherit;
-  background: none;
-  cursor: text;
-  text-align: start;
-}
-
-.in-place:hover,
-.in-place:focus-visible {
-  border-bottom-style: dashed;
-  border-bottom-color: var(--deep);
-  border-radius: 0;
-}
-
-/* A hidden copy of the text sets the width; the input fills the same grid cell. */
-.in-place-editor {
-  position: relative;
-  display: inline-grid;
-  max-width: 100%;
-}
-
-.in-place-editor::after {
-  content: attr(data-text) " ";
-  grid-area: 1 / 1;
-  visibility: hidden;
-  white-space: pre;
-  overflow: hidden;
-}
-
-.in-place-editor input {
-  grid-area: 1 / 1;
-  /* The cell is the text's width less the shared negative margins; this adds them back. */
-  width: calc(100% + 0.5rem + 2px);
-  min-width: 0;
-  color: inherit;
-  background: none;
-}
-
-/* Editing shows only by the caret: no border or focus ring. */
-.in-place-editor input:focus,
-.in-place-editor input:focus-visible {
-  outline: none;
-}
-
-.in-place-notes {
-  position: absolute;
-  top: calc(100% + 0.2rem);
-  left: 0;
-  z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  width: max-content;
-  max-width: min(32rem, 90vw);
-  padding: 0.3rem 0.5rem;
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  border-radius: 0.3rem;
-  box-shadow: 0 0.15rem 0.5rem rgb(0 40 80 / 0.12);
-  font-size: 0.8rem;
-  font-weight: 400;
-  line-height: 1.4;
 }
 
 /*
@@ -1220,6 +1200,109 @@ main:has(> .compilation) {
 .account-form .choice small {
   display: block;
   color: var(--muted);
+}
+
+/* A release's PDF builds, under its name: a row each, linking to the build's own page. */
+.release-builds {
+  max-width: 40rem;
+  margin-top: 2rem;
+  border-top: 1px solid var(--rule);
+}
+
+.release-builds ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.release-builds li {
+  border-top: 1px solid var(--rule);
+  padding: 0.6rem 0;
+}
+
+.release-builds li > a {
+  display: block;
+}
+
+.release-builds li small {
+  color: var(--muted);
+}
+
+.release-builds li .build-actions {
+  margin: 0.5rem 0 0;
+}
+
+.build-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.build-actions a.action-button {
+  display: inline-block;
+  text-decoration: none;
+}
+
+/* A build's own page: its settings (a form while it's a draft) and PDF, then Delete. */
+.edition-build {
+  max-width: 40rem;
+}
+
+.build-pdf {
+  margin-top: 2rem;
+  border-top: 1px solid var(--rule);
+}
+
+.build-settings h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+}
+
+.build-settings dl {
+  margin: 0;
+}
+
+.build-settings dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  border-top: 1px solid var(--rule);
+  padding: 0.25rem 0;
+}
+
+.build-settings dt {
+  color: var(--muted);
+}
+
+.build-settings dd {
+  margin: 0;
+  text-align: right;
+}
+
+.build-delete {
+  justify-content: center;
+  margin-top: 2rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 1rem;
+}
+
+/* A form's fields in groups, each under its name (a build's paper, margins and type). */
+.account-form .field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border: none;
+}
+
+.account-form .field-group legend {
+  margin-bottom: 0.75rem;
+  padding: 0;
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .account-form button:disabled {
@@ -2440,13 +2523,158 @@ main:has(> .compilation) {
   inset: 0;
 }
 
+/* An edition's releases, under their heading, a row each. */
+.edition-releases {
+  margin-top: 0.75rem;
+}
+
+/* Over the list page's own headings (`.compilations h2`). */
+.compilation-card .edition-releases h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+}
+
+.edition-releases ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edition-releases li {
+  border-top: 1px solid var(--rule);
+}
+
+/* Each row is its own link, above the card's: the rest of the card opens the edition. */
+.edition-releases a {
+  position: relative;
+  z-index: 1;
+  display: block;
+  padding: 0.5rem;
+  color: var(--deep);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.edition-releases a:hover,
+.edition-releases a:focus-visible {
+  background: var(--pale);
+}
+
 .compilation-card .composition {
   margin: 0.5rem 0 0;
   max-width: 30rem;
   pointer-events: none;
 }
 
-.compilation h2,
+.compilation h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+/* Under an edition's text: its notes on the chapter, then the choice of collections. */
+.edition-notes ol {
+  list-style: none;
+  padding: 0;
+}
+
+.edition-notes li {
+  margin-bottom: 0.35rem;
+}
+
+.edition-notes .user-note-body {
+  white-space: pre-line;
+}
+
+/*
+ * Under the composition chart: what the edition prints beside its text, as labels each with a ×,
+ * then a + that drops a menu of what can be added.
+ */
+.edition-selection ul {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+}
+
+.edition-selection li {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 0.35rem 0.35rem 0;
+}
+
+.edition-chip {
+  padding: 0.1rem 0.25rem 0.1rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 1rem;
+  background: var(--pale);
+  font-size: 0.9rem;
+}
+
+.edition-chip button,
+.edition-add-toggle {
+  font: inherit;
+  line-height: 1;
+  color: var(--deep);
+  cursor: pointer;
+}
+
+.edition-chip button {
+  margin-left: 0.25rem;
+  padding: 0.2rem 0.35rem;
+  font-size: 1.1rem;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+}
+
+.edition-chip button:hover,
+.edition-chip button:focus-visible {
+  background: var(--paper);
+}
+
+.edition-add-toggle {
+  width: 2rem;
+  height: 2rem;
+  font-size: 1.3rem;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+}
+
+.edition-add-toggle:hover,
+.edition-add-toggle:focus-visible {
+  border-color: var(--deep);
+}
+
+/* Its menu drops from the +'s left edge, as the + is near the page's left. */
+.page-menu.edition-add .book-menu-popup {
+  right: auto;
+  left: 0;
+}
+
+.book-menu-popup [role="menuitem"]:disabled {
+  color: var(--muted);
+  background: none;
+  cursor: default;
+}
+
+.edition-add-note {
+  padding: 0.35rem 0.6rem;
+}
+
+/* Under an edition's selection: how much of it is on the chapter shown. */
+.edition-counts {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+}
+
+/* On the Bible printing pages: the compilation an edition is based on. */
+.edition-source {
+  margin: 0.25rem 0 0;
+  color: var(--muted);
+}
+
 .compilations h2 {
   font-size: 1.15rem;
   margin: 2rem 0 0.75rem;
@@ -2650,6 +2878,12 @@ button.secondary {
   /* The sticky head's height, which the comparison table's sticky headings sit under. */
   --reading-head: 6.75rem;
   border-bottom: 3px solid var(--deep);
+}
+
+/* Only the chapter bar in the head (an edition's page), and no rule closing the pane. */
+.reading.text-only {
+  --reading-head: 4rem;
+  border-bottom: 0;
 }
 
 /* The mode buttons and the chapter bar, held at the top of the window. Fixed heights, so the
@@ -2877,17 +3111,21 @@ a.reading-step:focus-visible {
   flex: none;
   height: 2.25rem;
   width: fit-content;
-  margin-left: auto;
   border: 1px solid var(--rule);
   border-radius: 6px;
   overflow: hidden;
 }
 
-/* The mode buttons, and while comparing, the ⋮ that picks the translations compared with. */
+/* The mode buttons at the left; Study at the right, followed while comparing by the ⋮ that picks
+   the translations compared with. */
 .reading-tools {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+.reading-tools > .study-tools {
+  margin-left: auto;
 }
 
 .compare-choice-toggle {
@@ -2897,64 +3135,40 @@ a.reading-step:focus-visible {
   opacity: 1;
 }
 
-/* Read mode's ⋮ while another translation is read: its abbreviation, then the dots. */
-.compare-choice-toggle.naming {
+/* Read mode's choice of what to read: a link under the chapter bar, at the right. The sticky
+   head is that much taller. */
+.reading:has(.reading-source) {
+  --reading-head: 8.5rem;
+}
+
+/* Inset from the right about as far as the text is below the bar (the head's gap, and the room
+   above the letters). */
+.reading-source {
   display: flex;
-  gap: 0.2rem;
-  width: auto;
-  padding: 0 0.3rem 0 0.6rem;
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: var(--deep);
-  border-color: var(--deep);
+  justify-content: flex-end;
+  height: 1.25rem;
+  padding: 0 0.75rem;
 }
 
-/* The abbreviation, changed here on a phone only (the comparison table's heading elsewhere). */
-.compare-choice-abbreviation {
-  display: none;
-  padding: 0 0.6rem 0.5rem;
-  margin-bottom: 0.3rem;
-  border-bottom: 1px solid var(--rule);
+.read-choice-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  min-width: 0;
+  font-size: 0.95rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
 }
 
-.compare-choice-abbreviation .book-menu-heading {
-  padding: 0.35rem 0;
+/* Only the name gives way on a narrow screen: the abbreviation and the arrow stay. */
+.read-choice-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* In the menu, a plain full-width field, its help under it rather than over the list. */
-.compare-choice-abbreviation .in-place,
-.compare-choice-abbreviation .in-place-editor,
-.compare-choice-abbreviation .in-place-editor input {
-  display: block;
-  width: 100%;
-  margin: 0;
-}
-
-.compare-choice-abbreviation .in-place,
-.compare-choice-abbreviation .in-place-editor input {
-  padding: 0.3rem 0.4rem;
-  font-weight: 600;
-  border-color: var(--rule);
-  background: #fff;
-}
-
-.compare-choice-abbreviation .in-place-editor::after {
-  display: none;
-}
-
-.compare-choice-abbreviation .in-place-notes {
-  position: static;
-  width: auto;
-  max-width: none;
-  margin-top: 0.3rem;
-  box-shadow: none;
-}
-
-@media (max-width: 48rem) {
-  .compare-choice-abbreviation {
-    display: block;
-  }
+.read-choice-toggle svg {
+  flex: none;
+  fill: currentColor;
 }
 
 .compare-choice label {
@@ -3373,15 +3587,6 @@ a.reading-step:focus-visible {
 }
 
 @media (max-width: 48rem) {
-  .reading-modes {
-    margin-left: 0;
-  }
-
-  /* The modes at the left, the ⋮ against the right edge. */
-  .compare-choice-toggle {
-    margin-left: auto;
-  }
-
   .compare-pane,
   .compare-scrollbar {
     display: none;

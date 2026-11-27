@@ -6,6 +6,7 @@ import { AccountForm } from "../../account/AccountForm.tsx";
 import { currentAccount } from "../../account/api.ts";
 import { translations } from "../../reader/api.ts";
 import { translationOptions } from "../../translations/menu.ts";
+import { Breadcrumbs } from "../../ui/Breadcrumbs.tsx";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("account"))("title") };
@@ -22,6 +23,7 @@ export default async function AccountPage() {
   );
   return (
     <>
+      <Breadcrumbs trail={[{ label: t("title") }]} />
       <h1>{t("title")}</h1>
       {account.handle === null && <p className="welcome">{t("welcome")}</p>}
       <p>{t("emailPrivate", { email: account.email })}</p>

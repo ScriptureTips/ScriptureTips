@@ -1,6 +1,7 @@
 import { expect as baseExpect, type Locator, type Page, test } from "@playwright/test";
 import {
   arriveFromOwnAddress,
+  expectModesApartFromStudy,
   headAtTop,
   longPress,
   openNewCompilation,
@@ -138,15 +139,24 @@ test("vision §3.1: on a phone, the book's name in the head opens the books", as
   await expect(picker).toBeHidden();
 });
 
-test("vision §3.1: on a phone, read mode's ⋮ names what's read, the compilation too", async ({
+test("vision §3.1: on a phone, read mode's link names what's read, the compilation too", async ({
   page,
 }) => {
   test.setTimeout(90_000);
   await create(page, "Read Phone", "Glance");
   await page.goto("/compilations/glance?book=Gen&chapter=1&mode=read");
   await page.waitForLoadState("networkidle");
-  const toggle = page.getByRole("button", { name: "Translation to read: reading the Glance" });
-  await expect(toggle).toHaveText("Glance");
+  const toggle = page.getByRole("button", {
+    name: "Translation to read: reading Read Phone (Glance)",
+  });
+  await expect(toggle).toHaveText("Read Phone (Glance)");
+  await expectModesApartFromStudy(page);
+  // Under the chapter bar, and inside the head, which holds both while the chapter scrolls.
+  const bar = await box(page, ".reading-bar");
+  const head = await box(page, ".reading-head");
+  const link = await box(page, ".read-choice-toggle");
+  expect(link.top).toBeGreaterThanOrEqual(bar.bottom);
+  expect(link.bottom).toBeLessThanOrEqual(head.bottom);
   await page.screenshot({ ...shot("reading-area-phone-read-choice"), fullPage: false });
   // Held back a moment, so the spinner can be seen while it loads.
   await page.route(/read=bsb/, async (route) => {
@@ -158,7 +168,7 @@ test("vision §3.1: on a phone, read mode's ⋮ names what's read, the compilati
   await page.getByRole("menuitemradio", { name: /^BSB:/ }).click();
   const named = page.getByRole("button", { name: /^Translation to read/ });
   await expect(named.locator(".spinner")).toBeVisible();
-  await expect(named).toHaveText("BSB");
+  await expect(named).toHaveText("Berean Standard Bible (BSB)");
   await expect(named.locator(".spinner")).toBeHidden();
 });
 
@@ -284,10 +294,14 @@ test("vision §3.1: on a narrow phone, nothing runs off the right edge", async (
     await page.waitForLoadState("networkidle");
     const width = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(width, mode).toBeLessThanOrEqual(360);
-    for (const name of ["Publish", "Build PDF", "Delete"]) {
+    for (const name of ["Publish", "Compilation menu"]) {
       const r = await page.getByRole("button", { name, exact: true }).boundingBox();
       expect((r?.x ?? 0) + (r?.width ?? 0), `${name} in ${mode}`).toBeLessThanOrEqual(360);
     }
+    // The ☰ stays on the tabs' first row, though the tabs wrap onto a second.
+    const first = await page.getByRole("tab").first().boundingBox();
+    const menu = await page.getByRole("button", { name: "Compilation menu" }).boundingBox();
+    expect(Math.abs((menu?.y ?? 0) - (first?.y ?? 0)), mode).toBeLessThan(10);
   }
   await page.goto("/compilations/narrow?book=Gen&chapter=1&mode=read");
   await page.screenshot({ ...shot("reading-area-phone-narrow"), fullPage: false });
@@ -551,7 +565,7 @@ test("vision §3.2: on a phone, study mode in the read tab marks the words and k
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true,
   );
-  // The modes have left the head for the Read menu, whose ⋮ also lists what to read.
+  // The modes have left the head for the menu of the link that chooses what to read.
   const head = page.locator(".reading-head");
   await expect(head.getByRole("navigation", { name: "Reading mode" })).toBeHidden();
   await head.getByRole("button", { name: "Translation to read" }).click();

@@ -121,7 +121,7 @@ export function PdfBuilds({
             {text(error)}
           </p>
         ) : null}
-        <button type="submit" disabled={!hydrated || busy || pending}>
+        <button type="submit" disabled={!hydrated || busy || pending || editions.length === 0}>
           {t("build")}
         </button>
       </form>

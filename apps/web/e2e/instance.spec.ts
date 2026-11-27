@@ -58,6 +58,8 @@ test.describe("accounts closed", () => {
       "/account",
       "/compilations",
       "/compilations/anything",
+      "/bible-printing",
+      "/bible-printing/anything",
       "/p/someone/something",
       "/read/@someone/something/genesis/1",
     ]) {

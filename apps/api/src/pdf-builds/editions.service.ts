@@ -12,7 +12,16 @@ import {
   LIMITS,
   TRIM_PRESETS,
 } from "@scripturetips/book";
-import { and, asc, compilation, edition, eq, pdfBuild } from "@scripturetips/db";
+import {
+  and,
+  asc,
+  compilation,
+  edition,
+  editionRelease,
+  eq,
+  inArray,
+  pdfBuild,
+} from "@scripturetips/db";
 import type { User } from "../auth/session.ts";
 import { DATABASE, type Database } from "../database.ts";
 import type { BuildSettings } from "./settings.ts";
@@ -26,10 +35,24 @@ export interface EditionView extends EditionFormat {
   readonly createdAt: string;
 }
 
+/** An edition with the compilation it's based on, and its releases, in their order. */
+export interface OwnEditionView extends EditionView {
+  readonly compilation: { readonly slug: string; readonly title: string };
+  readonly releases: readonly ReleaseSummary[];
+}
+
+/** A release as an edition's list shows it: its number and name. */
+export interface ReleaseSummary {
+  readonly id: string;
+  readonly number: number;
+  readonly title: string;
+}
+
 type Row = typeof edition.$inferSelect;
 
-/** What a new edition is called when the compilation has none yet. */
-export const FIRST_EDITION_TITLE = "Standard";
+/** The preset a trim size is (`152x229`, `a5` …), or null for a custom size. */
+const presetOf = (width: number, height: number): string | null =>
+  TRIM_PRESETS.find((p) => p.width === width && p.height === height)?.id ?? null;
 
 const view = (r: Row): EditionView => ({
   id: r.id,
@@ -40,7 +63,7 @@ const view = (r: Row): EditionView => ({
   caliper: r.caliper,
   color: r.color,
   bleed: r.bleed,
-  preset: TRIM_PRESETS.find((p) => p.width === r.width && p.height === r.height)?.id ?? null,
+  preset: presetOf(r.width, r.height),
   createdAt: r.createdAt.toISOString(),
 });
 
@@ -61,12 +84,10 @@ export function checkFormat(f: FormatChanges): void {
 }
 
 /**
- * Editions of a compilation (book-designer.md §4, §8): the format its PDFs are built in. A
- * compilation always has at least one: the first is made on demand, so compilations that were
- * built before editions existed keep working.
+ * Editions of a compilation (book-designer.md §4, §8): the format its PDFs are built in. They're
+ * only the ones the user adds: none is made automatically, and a build needs one.
  *
- * Planned (domain-model §8): the format moves to each build, and an edition's content is released
- * as versions.
+ * Planned (domain-model §8): the format is only each build's.
  */
 @Injectable()
 export class EditionsService {
@@ -75,10 +96,42 @@ export class EditionsService {
     @Inject(BUILD_SETTINGS) private readonly settings: BuildSettings,
   ) {}
 
+  /** All of the user's editions, oldest first. */
+  async listOwn(owner: User): Promise<OwnEditionView[]> {
+    const all = await this.db
+      .select({ row: edition, slug: compilation.slug, compilationTitle: compilation.title })
+      .from(edition)
+      .innerJoin(compilation, eq(edition.compilationId, compilation.id))
+      .where(eq(compilation.ownerId, owner.id))
+      .orderBy(asc(edition.createdAt), asc(edition.id));
+    const releases = await this.db
+      .select({
+        id: editionRelease.id,
+        number: editionRelease.number,
+        title: editionRelease.title,
+        editionId: editionRelease.editionId,
+      })
+      .from(editionRelease)
+      .where(
+        inArray(
+          editionRelease.editionId,
+          all.map((e) => e.row.id),
+        ),
+      )
+      .orderBy(asc(editionRelease.number));
+    return all.map((e) => ({
+      ...view(e.row),
+      compilation: { slug: e.slug, title: e.compilationTitle },
+      releases: releases
+        .filter((r) => r.editionId === e.row.id)
+        .map(({ id, number, title }) => ({ id, number, title })),
+    }));
+  }
+
   /** The compilation's editions, oldest first (the first is the default). */
   async list(owner: User, slug: string): Promise<EditionView[]> {
     const c = await this.compilation(owner, slug);
-    return (await this.rows(c.id, owner.id)).map(view);
+    return (await this.rows(c.id)).map(view);
   }
 
   async create(
@@ -88,7 +141,6 @@ export class EditionsService {
   ): Promise<EditionView> {
     const c = await this.compilation(owner, slug);
     checkFormat(input);
-    await this.rows(c.id, owner.id);
     const [row] = await this.db
       .insert(edition)
       .values({
@@ -131,12 +183,19 @@ export class EditionsService {
     return view(row ?? existing);
   }
 
-  /** Deletes an edition and its builds, files and all. A compilation keeps at least one. */
+  /** The user's edition `id` of their compilation `slug`, or a 404. */
+  async own(owner: User, slug: string, id: string): Promise<Row> {
+    const c = await this.compilation(owner, slug);
+    const found = (await this.rows(c.id)).find((e) => e.id === id);
+    if (!found) throw new NotFoundException({ code: "unknown-edition" });
+    return found;
+  }
+
+  /** Deletes an edition and its builds, files and all. */
   async remove(owner: User, slug: string, id: string): Promise<void> {
     const c = await this.compilation(owner, slug);
-    const all = await this.rows(c.id, owner.id);
+    const all = await this.rows(c.id);
     if (!all.some((e) => e.id === id)) throw new NotFoundException({ code: "unknown-edition" });
-    if (all.length === 1) throw new ConflictException({ code: "last-edition" });
     const builds = await this.db
       .select({ id: pdfBuild.id })
       .from(pdfBuild)
@@ -146,25 +205,15 @@ export class EditionsService {
   }
 
   /** The edition a build is made in: the one asked for, or the compilation's first. */
-  async resolve(c: typeof compilation.$inferSelect, owner: User, id?: string): Promise<Row> {
-    const all = await this.rows(c.id, owner.id);
+  async resolve(c: typeof compilation.$inferSelect, id?: string): Promise<Row> {
+    const all = await this.rows(c.id);
     const found = id ? all.find((e) => e.id === id) : all[0];
     if (!found) throw new NotFoundException({ code: "unknown-edition" });
     return found;
   }
 
-  private async rows(compilationId: string, ownerId: string): Promise<Row[]> {
-    const all = await this.db
-      .select()
-      .from(edition)
-      .where(eq(edition.compilationId, compilationId))
-      .orderBy(asc(edition.createdAt), asc(edition.id));
-    if (all.length > 0) return all;
-    // Made on demand; if two requests race, the unique title keeps one of them.
-    await this.db
-      .insert(edition)
-      .values({ ...DEFAULT_EDITION, title: FIRST_EDITION_TITLE, compilationId, ownerId })
-      .onConflictDoNothing();
+  /** The compilation's editions, oldest first. */
+  private rows(compilationId: string): Promise<Row[]> {
     return this.db
       .select()
       .from(edition)

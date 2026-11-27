@@ -62,6 +62,8 @@ const ACCOUNT_ROUTES = [
   ["GET", "/api/account"],
   ["GET", "/api/account/bot-check"],
   ["GET", "/api/compilations"],
+  ["GET", "/api/editions"],
+  ["GET", "/api/layout-options"],
   ["GET", "/api/publications/someone/something/books"],
   ["GET", "/api/links?ref=Joel.2.27"],
   ["GET", "/api/annotations?ref=Joel.2.27"],

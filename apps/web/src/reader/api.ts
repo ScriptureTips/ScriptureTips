@@ -28,6 +28,8 @@ export interface Note {
   body: Inline[];
   /** In a compilation: the source's note reworded, or a note the compilation added. */
   origin?: "modified" | "own";
+  /** In an edition: another translation's note on the verse, named by its abbreviation. */
+  from?: string;
 }
 
 export interface Verse {
@@ -100,9 +102,32 @@ async function request(id: string, path: string): Promise<Response> {
 }
 
 export async function passage(translation: string, ref: string): Promise<PassageResponse> {
+  return passageFrom(() => request(translation, `/passages?ref=${encodeURIComponent(ref)}`));
+}
+
+/**
+ * A passage of a compilation as one of its editions has it: with the edition's translator's
+ * notes, whoever's they are (the signed-in user's own).
+ */
+export async function editionPassage(
+  slug: string,
+  edition: string,
+  ref: string,
+): Promise<PassageResponse> {
+  const path = `${API}/compilations/${encodeURIComponent(slug)}/editions/${encodeURIComponent(edition)}`;
+  return passageFrom(async () => {
+    const cookie = (await cookies()).toString();
+    return fetch(`${path}/passages?ref=${encodeURIComponent(ref)}`, {
+      headers: { cookie },
+      cache: "no-store",
+    });
+  });
+}
+
+async function passageFrom(ask: () => Promise<Response>): Promise<PassageResponse> {
   let res: Response;
   try {
-    res = await request(translation, `/passages?ref=${encodeURIComponent(ref)}`);
+    res = await ask();
   } catch {
     return { ok: false, code: "unavailable" };
   }

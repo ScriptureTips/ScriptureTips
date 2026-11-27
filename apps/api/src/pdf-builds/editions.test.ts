@@ -95,7 +95,17 @@ async function finish(id: string, pages = 12) {
 }
 
 describe("editions (book-designer.md §4, §8)", () => {
-  it("start with a standard edition, made on demand", async () => {
+  it("are only the ones added: none is made automatically", async () => {
+    expect(await editions()).toEqual([]);
+    const early = await call("POST", "/api/compilations/mine/pdf-builds", {});
+    expect(early.statusCode).toBe(404);
+    expect(early.json().code).toBe("unknown-edition");
+    expect(await editions()).toEqual([]);
+  });
+
+  it("start at 152 × 229 mm, perfect-bound, when no format is given", async () => {
+    const res = await call("POST", "/api/compilations/mine/editions", { title: "Standard" });
+    expect(res.statusCode).toBe(201);
     const [first, ...rest] = await editions();
     expect(rest).toEqual([]);
     expect(first).toMatchObject({
@@ -223,6 +233,44 @@ describe("editions (book-designer.md §4, §8)", () => {
   });
 });
 
+describe("all of the user's editions (book-designer.md §8)", () => {
+  const own = async (cookie = owner) =>
+    (await call("GET", "/api/editions", undefined, cookie)).json().editions;
+  // The tests after these expect "mine" to be the only compilation.
+  afterAll(async () => {
+    await call("DELETE", "/api/compilations/two");
+  });
+
+  it("are listed with their compilations", async () => {
+    const before = await own();
+    expect(before[0]).toMatchObject({ compilation: { slug: "mine", title: "My Bible" } });
+    const made = await call("POST", "/api/compilations", {
+      title: "Second Book",
+      abbreviation: "Two",
+      base: "kjv",
+    });
+    expect(made.statusCode).toBe(201);
+    expect(await own()).toEqual(before);
+
+    const res = await call("POST", "/api/compilations/two/editions", { title: "Standard" });
+    expect(res.statusCode).toBe(201);
+    const after = await own();
+    expect(after).toHaveLength(before.length + 1);
+    expect(after.at(-1)).toMatchObject({
+      title: "Standard",
+      compilation: { slug: "two", title: "Second Book" },
+    });
+    const theirs = await call("GET", "/api/compilations/two/editions");
+    expect(theirs.json().editions).toHaveLength(1);
+  });
+
+  it("are nobody else's, and need a session", async () => {
+    expect(await own(other)).toEqual([]);
+    const anonymous = await call("GET", "/api/editions", undefined, "");
+    expect(anonymous.statusCode).toBe(401);
+  });
+});
+
 describe("rebuilding a build (book-designer.md §8, EditionBuild)", () => {
   it("queue the build again from its own book.json, in its edition, and keep it apart", async () => {
     const original = (await call("GET", "/api/compilations/mine/pdf-builds"))
@@ -286,7 +334,7 @@ describe("rebuilding a build (book-designer.md §8, EditionBuild)", () => {
 });
 
 describe("deleting editions", () => {
-  it("remove an edition's builds, files and all, but keep one edition", async () => {
+  it("remove an edition's builds, files and all, down to none", async () => {
     const all = await editions();
     const pocket = all.find((e: { title: string }) => e.title === "Pocket");
     const ids = (
@@ -303,17 +351,15 @@ describe("deleting editions", () => {
 
     for (const e of await editions()) {
       const res = await call("DELETE", `/api/compilations/mine/editions/${e.id}`);
-      if ((await editions()).length === 0) break;
-      expect([204, 409]).toContain(res.statusCode);
+      expect(res.statusCode).toBe(204);
     }
-    const left = await editions();
-    expect(left).toHaveLength(1);
-    const last = await call("DELETE", `/api/compilations/mine/editions/${left[0].id}`);
-    expect(last.statusCode).toBe(409);
-    expect(last.json().code).toBe("last-edition");
+    expect(await editions()).toEqual([]);
+    expect(await builds.store.list("pdf-builds/")).toEqual([]);
   });
 
   it("go with their compilation", async () => {
+    await call("POST", "/api/compilations/mine/editions", { title: "Again" });
+    await finish((await call("POST", "/api/compilations/mine/pdf-builds", {})).json().build.id);
     expect((await call("DELETE", "/api/compilations/mine")).statusCode).toBe(204);
     expect(await db.select().from(edition)).toEqual([]);
     expect(await db.select().from(compilation)).toEqual([]);

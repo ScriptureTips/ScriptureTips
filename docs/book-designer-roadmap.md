@@ -12,7 +12,7 @@ PDF builds of a compilation exist (book-designer.md §9, "Built"): the API descr
 - **Editions before print polish.** Everything else hangs from an edition and its settings, so the edition comes first.
 - **Functionality before layout.** The user interface is designed later (the owner's plan); each phase builds the data, the API and the output, with only the plain forms needed to drive them.
 - **Production data is kept.** Editions and builds are new tables; existing PDF builds map to a default edition.
-- **Content is versioned, appearance isn't** (decided 2026-11-26, book-designer.md §8): an edition is released as numbered versions that freeze everything printed, and each build of a version has its own settings.
+- **Content is versioned, appearance isn't** (decided 2026-11-26, revised 2026-11-27, book-designer.md §8): a release is a snapshot of the edition under an edition version, each of its builds has its own settings, and publishing one build makes the release final.
 - **No monetization** of the platform in any form (AGENTS.md). "Intended use: sell" (§4) is about the user's own printing and the license rules that follow.
 
 ## Phase 0: finish the end-to-end tests
@@ -21,7 +21,7 @@ The end-to-end suite runs reliably in parallel on its own stack (`./e2e run`, te
 
 ## Phase 1: editions and settings
 
-> **Built 2026-11-23** (branch `feat/editions-phase-1`). Color has no visible effect until images exist (Phase 6). It holds the format on the edition and builds from the compilation as it is; *Edition versions* below changes that.
+> **Built 2026-11-23** (branch `feat/editions-phase-1`). Color has no visible effect until images exist (Phase 6). It holds the format on the edition and builds from the compilation as it is; *Releases and edition versions* below changes that. Since 2026-11-26 there's no default edition, and *Build PDF* is off the compilation page: it's back on the pages of edition builds, under the *Bible printing* page's releases (the layout settings of Phase 3 that a draft build already offers are margins, column spacing, text size and line spacing).
 
 - An `Edition` entity, separate from the compilation it prints: format (trim size, binding, paper caliper, color or black-and-white interior).
 - `EditionBuild`: an immutable snapshot of a build's inputs and output files, so a past print can be reproduced.
@@ -39,15 +39,19 @@ The end-to-end suite runs reliably in parallel on its own stack (`./e2e run`, te
 - Not needed: TrimBox/BleedBox, PDF/X. Optional later, only if a use appears.
 - **Done when** the interior and cover print cleanly on the owner's printer and bind to the right spine width.
 
-## Edition versions (proposed, before Phase 3)
+## Releases and edition versions (proposed, before Phase 3)
+
+> **Partly built 2026-11-26** as releases and builds, to an earlier description. The owner's explanation of 2026-11-27 (book-designer.md §8) replaces it, and the list below follows that one. What it leaves open is in sources.md §8, item 38.
 
 Layout settings (Phase 3) belong to builds, so this comes first.
 
-- `EditionVersion`: releasing an edition freezes everything printed, as a numbered version. The books and chapters are chosen on the edition, not per build.
+- A **release** freezes everything printed. The books and chapters are chosen on the edition, not per build.
+- `EditionVersion`: a new number when a release is made from an edition that has changed since the previous version.
+- Publishing a build publishes and locks its release, gives it a release version and deletes its other drafts.
+- Copying a published release: the same content and the one build, as a draft.
 - The format moves from `edition` to the build, with each build's intended use and delivery countries. Existing editions and builds are kept (production data).
-- Proof builds of an unreleased edition, marked as proofs.
-- Released versions survive the deletion of their compilation.
-- **Done when** one released version builds at two page sizes, and neither build changes when the compilation is edited.
+- Releases are deleted with their edition and compilation.
+- **Done when** one release builds at two page sizes, neither build changes when the compilation is edited, and a published release can be copied and adjusted without changing the original.
 
 ## Phase 3: layout settings (book-designer.md §4)
 
@@ -82,13 +86,13 @@ Items come from the annotation collections that exist. Includes the density limi
 - Assets in the file store, with a rights status and a credit line.
 - `image` and `map` inserts, with placements in this order: `next_page` and `page_top`, then `facing_page`, `spread` and `full_bleed`. The list of maps. The resolution and bleed checks (Phase 4).
 - Rich-text pages (preface, essays) need a rich-text editor, a new dependency: ask before adding it (recommended: TipTap's MIT core).
-- **Done when** a map anchored to Exodus 13:17 survives a swap of the compilation.
+- **Done when** a map anchored to Exodus 13:17 stays with its verse when edits to the compilation move the verse to another page.
 
-## Phase 7: swapping and reproducing (book-designer.md §7, §8)
+## Phase 7: the impact report and reproducing (book-designer.md §7, §8)
 
 - The impact report: page count and spine, missing anchors, versification and canon differences, license shift.
 - Clone an edition's content. The proof-copy checklist.
-- **Done when** swapping an unreleased edition's compilation lists every exception with a suggested fix.
+- **Done when** a change to the compilation that affects an edition's book lists every exception with a suggested fix. (Swapping the compilation belonged here until an edition was pinned to its compilation, 2026-11-27: sources.md §8, item 38.)
 
 ## Later (not blocking)
 

@@ -9,9 +9,11 @@ import { useMoreTranslations } from "../translations/MoreTranslations.tsx";
 import { usePopupClose } from "./popup.ts";
 
 /**
- * Which translation read mode shows, chosen behind a ⋮ beside the mode buttons: the compilation
- * (first), or any translation, read whole. The choice is in the page's address (`read`), so the
- * chapter links keep it. The ⋮ names the one being read, with a spinner while a new choice loads.
+ * Which translation read mode shows, chosen from a link under the chapter bar that names the one
+ * being read, in full, then its abbreviation in brackets (a name too long for the line is cut
+ * short): the compilation (first), or any translation, read whole. The choice is in the page's
+ * address (`read`), so the chapter links keep it. A spinner follows the name while a new choice
+ * loads.
  */
 export function ReadChoice({
   current,
@@ -23,7 +25,15 @@ export function ReadChoice({
   /** The one being read: the compilation's, or a translation's (catalog ID). */
   current: string;
   /** The compilation first, then the translations, each with where it's read. */
-  options: { id: string; abbreviation: string; label: string; href: string; more?: true }[];
+  options: {
+    id: string;
+    abbreviation: string;
+    /** The translation's name, or the compilation's title. */
+    name: string;
+    label: string;
+    href: string;
+    more?: true;
+  }[];
 }) {
   const t = useTranslations("reading");
   const tSearch = useTranslations("search");
@@ -53,19 +63,27 @@ export function ReadChoice({
       <button
         ref={toggle}
         type="button"
-        className="book-menu-toggle compare-choice-toggle naming"
+        className="link-button read-choice-toggle"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={
-          reading ? t("readChoiceNamed", { source: reading.abbreviation }) : t("readChoice")
+          reading
+            ? t("readChoiceNamed", { name: reading.name, abbreviation: reading.abbreviation })
+            : t("readChoice")
         }
         onClick={() => (open ? close() : show())}
       >
-        {reading ? <span aria-hidden="true">{reading.abbreviation}</span> : null}
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-          <circle cx="8" cy="3" r="1.5" />
-          <circle cx="8" cy="8" r="1.5" />
-          <circle cx="8" cy="13" r="1.5" />
+        {reading ? (
+          <>
+            <span className="read-choice-name">{reading.name}</span>{" "}
+            <span className="read-choice-abbreviation">({reading.abbreviation})</span>
+          </>
+        ) : (
+          t("readChoice")
+        )}
+        {/* It opens a list. */}
+        <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true">
+          <path d="M0 0h10L5 6z" />
         </svg>
         {/* Dims the reading area while it shows (globals.css). */}
         {loading ? <span className="spinner link-pending" aria-hidden="true" /> : null}
@@ -91,7 +109,7 @@ export function ReadChoice({
                   onClick={(e) => {
                     close();
                     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                    // Loaded in a transition, so the ⋮ can show it's on its way.
+                    // Loaded in a transition, so the link can show it's on its way.
                     e.preventDefault();
                     startLoading(() => router.push(o.href, { scroll: false }));
                   }}

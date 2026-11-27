@@ -18,7 +18,11 @@ export interface Choice {
 }
 
 /** Sends JSON to the API (through the web app's proxy); returns the error code, if any. */
-async function send(method: "POST" | "DELETE", url: string, body?: object): Promise<string | null> {
+async function send(
+  method: "POST" | "PATCH" | "DELETE",
+  url: string,
+  body?: object,
+): Promise<string | null> {
   try {
     const res = await fetch(url, {
       method,
@@ -110,6 +114,127 @@ export function NewCompilationForm({ bases }: { bases: TranslationOption[] }) {
       <ErrorText code={error} />
       <button type="submit" disabled={busy || !hydrated}>
         {t("create")}
+      </button>
+    </form>
+  );
+}
+
+/**
+ * Adds an edition based on one of the user's compilations (book-designer.md §8), then reloads the
+ * page so its list shows it.
+ */
+export function NewEditionForm({
+  compilations,
+}: {
+  compilations: { slug: string; title: string; abbreviation: string }[];
+}) {
+  const t = useTranslations("printing");
+  const { error, busy, hydrated, run } = useSubmit();
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const slug = String(form.get("compilation") ?? "");
+    run(
+      () =>
+        send("POST", `/api/compilations/${slug}/editions`, {
+          title: String(form.get("title") ?? "").trim(),
+        }),
+      () => window.location.reload(),
+    );
+  };
+  return (
+    <form className="account-form" onSubmit={submit}>
+      <label>
+        <span>{t("compilation")}</span>
+        <select name="compilation" required defaultValue="">
+          <option value="" disabled />
+          {compilations.map((c) => (
+            <option key={c.slug} value={c.slug}>
+              {c.title} ({c.abbreviation})
+            </option>
+          ))}
+        </select>
+        <small>{t("compilationHelp")}</small>
+      </label>
+      <label>
+        <span>{t("name")}</span>
+        <input name="title" required maxLength={80} />
+        <small>{t("nameHelp")}</small>
+      </label>
+      <ErrorText code={error} />
+      <button type="submit" disabled={busy || !hydrated}>
+        {t("add")}
+      </button>
+    </form>
+  );
+}
+
+/**
+ * The compilation's title and abbreviation, in its settings dialog, saved together (only what
+ * changed is sent). A new abbreviation moves the compilation to its new path, at the same chapter
+ * and mode.
+ */
+export function CompilationSettingsForm({
+  slug,
+  title,
+  abbreviation,
+  onSaved,
+}: {
+  slug: string;
+  title: string;
+  abbreviation: string;
+  /** Saved, or nothing to save: the dialog closes. */
+  onSaved: () => void;
+}) {
+  const t = useTranslations("compilations");
+  const router = useRouter();
+  const { error, busy, run } = useSubmit();
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const next = {
+      title: String(form.get("title") ?? "").trim(),
+      abbreviation: String(form.get("abbreviation") ?? ""),
+    };
+    const changed = {
+      ...(next.title !== title ? { title: next.title } : {}),
+      ...(next.abbreviation !== abbreviation ? { abbreviation: next.abbreviation } : {}),
+    };
+    if (Object.keys(changed).length === 0) return onSaved();
+    run(
+      () => send("PATCH", `/api/compilations/${slug}`, changed),
+      () => {
+        const moved = next.abbreviation.toLowerCase();
+        if (changed.abbreviation && moved !== slug)
+          window.location.replace(`/compilations/${moved}${window.location.search}`);
+        else {
+          router.refresh();
+          onSaved();
+        }
+      },
+    );
+  };
+  return (
+    <form className="account-form" onSubmit={submit}>
+      <label>
+        <span>{t("titleField")}</span>
+        <input name="title" required maxLength={100} defaultValue={title} />
+        <small>{t("titleHelp")}</small>
+      </label>
+      <label>
+        <span>{t("abbreviation")}</span>
+        <input
+          name="abbreviation"
+          required
+          pattern="[A-Za-z0-9]{2,12}"
+          maxLength={12}
+          defaultValue={abbreviation}
+        />
+        <small>{t("abbreviationHelp")}</small>
+      </label>
+      <ErrorText code={error} />
+      <button type="submit" disabled={busy}>
+        {t("save")}
       </button>
     </form>
   );
@@ -1013,111 +1138,5 @@ export function PublishForm({
         </button>
       )}
     </form>
-  );
-}
-
-/**
- * A heading part changed in place: the compilation's title or abbreviation, shown as text until
- * clicked, then an input with the create form's rules. Enter or leaving the field saves; Escape
- * cancels. A new abbreviation moves the compilation to its new path, at the same chapter and mode.
- */
-export function InPlaceField({
-  slug,
-  field,
-  value,
-}: {
-  slug: string;
-  field: "title" | "abbreviation";
-  value: string;
-}) {
-  const t = useTranslations("compilations");
-  const router = useRouter();
-  const [editing, setEditing] = useState(false);
-  // What's typed, mirrored into the wrapper so the input is exactly as wide as its text.
-  const [text, setText] = useState(value);
-  const { error, busy, hydrated, run } = useSubmit();
-  const errorText = useErrorText();
-  const input = useRef<HTMLInputElement>(null);
-  const label = field === "title" ? t("titleField") : t("abbreviation");
-
-  const save = () => {
-    const el = input.current;
-    if (!el || busy) return;
-    const next = el.value.trim();
-    if (next === value) return setEditing(false);
-    if (!el.reportValidity()) return;
-    run(
-      async () => {
-        try {
-          const res = await fetch(`/api/compilations/${slug}`, {
-            method: "PATCH",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ [field]: next }),
-          });
-          return res.ok ? null : await errorCode(res);
-        } catch {
-          return "unavailable";
-        }
-      },
-      () => {
-        setEditing(false);
-        if (field === "abbreviation" && next.toLowerCase() !== slug)
-          window.location.replace(`/compilations/${next.toLowerCase()}${window.location.search}`);
-        else router.refresh();
-      },
-    );
-  };
-
-  if (!editing)
-    return (
-      <button
-        type="button"
-        className={`in-place in-place-${field}`}
-        disabled={!hydrated}
-        title={field === "title" ? t("changeTitle") : t("changeAbbreviation")}
-        onClick={() => {
-          setText(value);
-          setEditing(true);
-        }}
-      >
-        {value}
-      </button>
-    );
-  return (
-    <span className={`in-place-editor in-place-${field}`} data-text={text}>
-      <input
-        ref={input}
-        // biome-ignore lint/a11y/noAutofocus: the user just asked to edit this field.
-        autoFocus
-        defaultValue={value}
-        aria-label={label}
-        aria-describedby={`in-place-help-${field}`}
-        required
-        {...(field === "title"
-          ? { maxLength: 100 }
-          : { maxLength: 12, pattern: "[A-Za-z0-9]{2,12}" })}
-        size={1}
-        onInput={(e) => setText(e.currentTarget.value)}
-        disabled={busy}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            save();
-          } else if (e.key === "Escape") setEditing(false);
-        }}
-        onBlur={save}
-      />
-      {/* Floats below the field, over what follows, so the heading keeps its size. */}
-      <span className="in-place-notes">
-        <small id={`in-place-help-${field}`}>
-          {field === "abbreviation" ? t("abbreviationHelp") : t("inPlaceHelp")}
-        </small>
-        {error ? (
-          <span role="alert" className="error">
-            {errorText(error)}
-          </span>
-        ) : null}
-      </span>
-    </span>
   );
 }

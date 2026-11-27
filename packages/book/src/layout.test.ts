@@ -1,0 +1,58 @@
+import { describe, expect, it } from "vitest";
+import { checkLayout, DEFAULT_LAYOUT, type LayoutSettings, layoutSettings } from "./layout.ts";
+
+const format = (changes: Partial<LayoutSettings["format"]>): LayoutSettings => ({
+  ...DEFAULT_LAYOUT,
+  format: { ...DEFAULT_LAYOUT.format, ...changes },
+});
+const margins = (changes: Partial<LayoutSettings["format"]["margins"]>) =>
+  format({ margins: { ...DEFAULT_LAYOUT.format.margins, ...changes } });
+
+describe("book-designer.md §4: a release's base options", () => {
+  it("accepts the defaults, and A4 and A5 pages", () => {
+    expect(checkLayout(DEFAULT_LAYOUT)).toBeNull();
+    expect(checkLayout(format({ width: 210, height: 297 }))).toBeNull();
+    expect(checkLayout(format({ width: 148, height: 210 }))).toBeNull();
+  });
+
+  it.each([
+    [format({ width: 79 }), "width-out-of-range"],
+    [format({ height: 401 }), "height-out-of-range"],
+    [format({ caliper: 0.5 }), "caliper-out-of-range"],
+    [format({ bleed: 7 }), "bleed-out-of-range"],
+    [margins({ outer: 4 }), "margin-out-of-range"],
+    [format({ gutter: 21 }), "gutter-out-of-range"],
+    [format({ fontSize: 5 }), "fontSize-out-of-range"],
+    [format({ leading: Number.NaN }), "leading-out-of-range"],
+    [format({ fontSize: 14, leading: 12 }), "leading-too-tight"],
+    [{ ...DEFAULT_LAYOUT, fonts: { body: "Comic", hebrew: "Ezra SIL" } }, "unknown-font"],
+    [margins({ inner: 60, outer: 60 }), "text-too-narrow"],
+    [
+      format({ height: 120, margins: { top: 30, bottom: 30, inner: 19, outer: 13 } }),
+      "text-too-short",
+    ],
+  ])("refuses what a book can't be set with (%#)", (settings, code) => {
+    expect(checkLayout(settings)).toBe(code);
+  });
+
+  it("leaves room for the inner margin of a thick bound book, which grows", () => {
+    // 22 mm a column with 6 mm between: 50 mm of text. 82 − 19 − 13 = 50.
+    const page = { width: 82, height: 229 };
+    expect(checkLayout(format({ ...page, binding: "coil" }))).toBeNull();
+    expect(checkLayout(format({ ...page, binding: "perfect" }))).toBe("text-too-narrow");
+  });
+
+  it("asks for wider columns as the text grows: 6 times its size", () => {
+    // 24 pt text needs columns of 50.8 mm: the 152 mm page has 54 mm, a 140 mm one 48 mm.
+    const large = { fontSize: 24, leading: 28 };
+    expect(checkLayout(format(large))).toBeNull();
+    expect(checkLayout(format({ ...large, width: 140 }))).toBe("text-too-narrow");
+  });
+
+  it("fills in what wasn't kept from the defaults", () => {
+    const kept = layoutSettings({ format: { width: 127, margins: { top: 10 } as never } });
+    expect(kept.format).toMatchObject({ width: 127, height: DEFAULT_LAYOUT.format.height });
+    expect(kept.format.margins).toEqual({ ...DEFAULT_LAYOUT.format.margins, top: 10 });
+    expect(kept.fonts).toEqual(DEFAULT_LAYOUT.fonts);
+  });
+});

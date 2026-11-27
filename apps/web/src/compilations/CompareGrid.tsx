@@ -21,7 +21,6 @@ import type { CompareView } from "./api.ts";
 import { CompareList } from "./CompareList.tsx";
 import { VerseText, verseLabel } from "./CompareVerse.tsx";
 import { errorCode, useErrorText } from "./errors.ts";
-import { InPlaceField } from "./forms.tsx";
 import { type BookSourceChoice, SourceMenu } from "./SourceMenu.tsx";
 import { VerseInPlace } from "./VerseInPlace.tsx";
 
@@ -346,8 +345,7 @@ export function CompareGrid({
           <thead>
             <tr>
               <th scope="col" className="compare-own">
-                {/* The compilation's abbreviation, changed here in place. */}
-                <InPlaceField slug={slug} field="abbreviation" value={abbreviation} />
+                {abbreviation}
                 {mode === "edit" ? (
                   <SourceMenu
                     label={t("chapterMenu", { chapter: view.label })}

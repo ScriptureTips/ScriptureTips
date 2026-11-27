@@ -2,9 +2,8 @@ import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   arriveFromOwnAddress,
-  headAtTop,
   longPress,
-  openEditorDialog,
+  openCompilationMenu,
   openNewCompilation,
   shot,
   signUp,
@@ -108,7 +107,7 @@ test("domain-model §2.3: build a compilation in layers, read it, and delete it"
   });
 
   // Deleting asks for the phrase to be typed first.
-  const dialog = await openEditorDialog(page, "Delete", "Delete this compilation");
+  const dialog = await openCompilationMenu(page, "Delete", "Delete this compilation");
   await expect(dialog).toContainText("This can't be undone.");
   const confirm = dialog.getByRole("button", { name: "Delete this compilation" });
   await expect(confirm).toBeDisabled();
@@ -119,6 +118,72 @@ test("domain-model §2.3: build a compilation in layers, read it, and delete it"
   await confirm.click();
   await expect(page).toHaveURL(/\/compilations$/);
   await expect(page.getByText("You haven't made a compilation yet.")).toBeVisible();
+});
+
+test("vision §3.1: the ☰ menu's settings change the title and abbreviation", async ({ page }) => {
+  test.setTimeout(90_000);
+  await signUp(page);
+  for (const [title, abbreviation] of [
+    ["Other", "OTH"],
+    ["Settings", "SET"],
+  ] as const) {
+    await page.goto("/compilations");
+    await openNewCompilation(page);
+    await page.getByRole("textbox", { name: "Title" }).fill(title);
+    await page.getByRole("textbox", { name: "Abbreviation" }).fill(abbreviation);
+    await page.getByRole("combobox", { name: "Base translation" }).selectOption("eng-kjv");
+    await page.getByRole("button", { name: "Create" }).click();
+    await expect(page).toHaveURL(new RegExp(`/compilations/${abbreviation.toLowerCase()}$`), {
+      timeout: 15_000,
+    });
+  }
+  await page.goto("/compilations/set?mode=compare");
+  await page.waitForLoadState("networkidle");
+  const menu = page.getByRole("button", { name: "Compilation menu" });
+  await menu.click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Compilation settings", "Delete"]);
+  await page.screenshot(shot("compilation-menu"));
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
+  await expect(menu).toBeFocused();
+
+  // The title alone: the dialog closes and the heading follows.
+  let dialog = await openCompilationMenu(page, "Compilation settings", "Compilation settings");
+  const title = dialog.getByRole("textbox", { name: "Title" });
+  const abbreviation = dialog.getByRole("textbox", { name: "Abbreviation" });
+  await expect(title).toHaveValue("Settings");
+  await expect(abbreviation).toHaveValue("SET");
+  await page.screenshot(shot("compilation-settings"));
+  await title.fill("My settings");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(menu).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("My settings");
+
+  // The heading and the compilation's column are plain text: they're changed here only.
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading.getByRole("button")).toHaveCount(0);
+  await expect(page.locator("th.compare-own").getByRole("button")).toHaveCount(0);
+
+  // A published translation's abbreviation is refused, as when creating.
+  dialog = await openCompilationMenu(page, "Compilation settings", "Compilation settings");
+  await abbreviation.fill("KJV");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(/name of a published translation/);
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  // Another compilation's abbreviation is refused, and the dialog stays.
+  dialog = await openCompilationMenu(page, "Compilation settings", "Compilation settings");
+  await abbreviation.fill("OTH");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+
+  // Both at once: it moves to its new path, in the same mode.
+  await title.fill("Renamed");
+  await abbreviation.fill("NEW");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL(/\/compilations\/new\?mode=compare$/);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Renamed");
 });
 
 test("domain-model §2.3: take a single verse, correct one and adapt another, credited in the reader", async ({
@@ -325,74 +390,6 @@ test("domain-model §2.3: reword a translation's note, editing its verse, and ad
 test("a compilation is private to its owner", async ({ page }) => {
   await page.goto("/read/@someone/mine/genesis/1");
   await expect(page.getByText(/not found|could not be found/i).first()).toBeVisible();
-});
-
-test("vision §3.1: rename a compilation in place, its title and its abbreviation, checked as when created", async ({
-  page,
-  isMobile,
-}) => {
-  test.setTimeout(90_000);
-  await signUp(page);
-  await page.goto("/compilations");
-  await openNewCompilation(page);
-  await page.getByRole("textbox", { name: "Title" }).fill("Draft Words");
-  await page.getByRole("textbox", { name: "Abbreviation" }).fill("Draft");
-  await page.getByRole("combobox", { name: "Base translation" }).selectOption("eng-kjv");
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page).toHaveURL(/\/compilations\/draft$/, { timeout: 15_000 });
-  const heading = page.getByRole("heading", { level: 1 });
-  await expect(heading).toHaveText("Draft Words");
-  await page.screenshot(shot("compilation-heading"));
-
-  // The title: click, type, Enter.
-  await heading.getByRole("button", { name: "Draft Words" }).click();
-  const title = page.getByRole("textbox", { name: "Title" });
-  await expect(title).toBeFocused();
-  await title.fill("Final Words");
-  await title.press("Enter");
-  await expect(heading.getByRole("button", { name: "Final Words" })).toBeVisible();
-
-  // Escape leaves it as it was.
-  await heading.getByRole("button", { name: "Final Words" }).click();
-  await page.getByRole("textbox", { name: "Title" }).fill("Not this");
-  await page.getByRole("textbox", { name: "Title" }).press("Escape");
-  await expect(heading.getByRole("button", { name: "Final Words" })).toBeVisible();
-
-  // The abbreviation heads the compilation's own column when comparing, and changes there; on a
-  // phone (no table), in the ⋮ menu beside the modes. It keeps the create form's rules: a
-  // published translation's is refused.
-  await page
-    .getByRole("navigation", { name: "Reading mode" })
-    .getByRole("link", { name: "Compare" })
-    .click();
-  // Arrived: the navigation scrolls the page as it finishes.
-  await expect(page).toHaveURL(/mode=compare/);
-  await expect(page.locator(isMobile ? ".compare-list" : "th.compare-own")).toBeVisible();
-  const openMenu = async () => {
-    await headAtTop(page);
-    await page.getByRole("button", { name: "Translations to compare with" }).click();
-  };
-  const own = isMobile
-    ? page.getByRole("dialog", { name: /^Compare with/ })
-    : page.locator("th.compare-own");
-  if (isMobile) await openMenu();
-  await own.getByRole("button", { name: "Draft", exact: true }).click();
-  const abbreviation = page.getByRole("textbox", { name: "Abbreviation" });
-  await abbreviation.fill("KJV");
-  await abbreviation.press("Enter");
-  await expect(own.getByRole("alert")).toHaveText(/name of a published translation/);
-  await expect(abbreviation).toHaveJSProperty("scrollLeft", 0);
-  await page.screenshot({ ...shot("compilation-heading-error"), fullPage: false });
-
-  // A new one moves the compilation to its new link.
-  await abbreviation.fill("Final");
-  await abbreviation.press("Enter");
-  await expect(page).toHaveURL(/\/compilations\/final\?.*mode=compare/, { timeout: 15_000 });
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Final Words");
-  // After the new page's scripts have run, so the ⋮ opens.
-  await page.waitForLoadState("networkidle");
-  if (isMobile) await openMenu();
-  await expect(own.getByRole("button", { name: "Final", exact: true })).toBeVisible();
 });
 
 test("vision §3.1: the editor shows where the verses come from, and each section's books", async ({

@@ -350,9 +350,7 @@ export class CollectionsService {
   }
 
   /** The items' views, by `kind:id`. */
-  private async views(
-    items: readonly { kind: ItemKind; id: string }[],
-  ): Promise<Map<string, ItemView>> {
+  async views(items: readonly { kind: ItemKind; id: string }[]): Promise<Map<string, ItemView>> {
     const ids = (kind: ItemKind) => items.filter((i) => i.kind === kind).map((i) => i.id);
     const links = ids("link").length
       ? await this.db

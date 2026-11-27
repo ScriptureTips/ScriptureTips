@@ -107,8 +107,7 @@ container so its fields still look the same.
 - The reader's search and passage forms (`SearchForm` `.search`, `HomeSearch` `.home-fallback`,
   `ReaderSearch` `.reader-search-fallback`, `PassageEdit` `.passage-title-form`): GET forms to
   `/read` that work without script, styled for their places.
-- `InPlaceField` (editing a title or abbreviation where it's shown), the account page's field cards
-  (`.account-profile`, `.account-row`), and the study tooltip's buttons (`.study-tip-actions`).
+- The account page's field cards (`.account-profile`, `.account-row`), and the study tooltip's buttons (`.study-tip-actions`).
 - Not converted yet: the annotations page's inline rename form (in a collection's box).
 
 ## 7. Checking it

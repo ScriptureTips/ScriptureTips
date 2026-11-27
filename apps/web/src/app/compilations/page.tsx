@@ -11,6 +11,7 @@ import { NewCompilationForm } from "../../compilations/forms.tsx";
 import { ModalButton } from "../../compilations/ModalButton.tsx";
 import { translations } from "../../reader/api.ts";
 import { translationOptions } from "../../translations/menu.ts";
+import { Breadcrumbs } from "../../ui/Breadcrumbs.tsx";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("compilations"))("title") };
@@ -24,9 +25,12 @@ export default async function Compilations() {
   const account = await currentAccount();
   if (!account) redirect("/sign-in");
   const t = await getTranslations("compilations");
+  const site = await getTranslations("site");
+  const crumbs = <Breadcrumbs trail={[{ label: site("compilations") }]} />;
   if (!account.handle)
     return (
       <>
+        {crumbs}
         <h1>{t("title")}</h1>
         <p>
           <a href="/account">{t("needHandle")}</a>
@@ -35,43 +39,46 @@ export default async function Compilations() {
     );
   const [mine, all] = await Promise.all([myCompilations(), translations().catch(() => [])]);
   return (
-    <div className="compilations">
-      <h1>{t("title")}</h1>
-      <p>{t("intro")}</p>
-      {mine.length === 0 ? (
-        <p>{t("none")}</p>
-      ) : (
-        <ul className="compilation-cards">
-          {mine.map((c) => (
-            <li key={c.id} className="compilation-card">
-              <div className="compilation-card-icon">
-                <Image src="/brand/logo-128.png" width={128} height={128} alt="" />
-              </div>
-              <div className="compilation-card-body">
-                {/* The link covers the whole card (globals.css). */}
-                <ForgetStudyBoxLink
-                  href={`/compilations/${c.slug}`}
-                  className="compilation-card-title"
-                >
-                  {c.title}
-                </ForgetStudyBoxLink>
-                <CompositionChart slug={c.slug} base={c.base.id} choices="" />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      {/* Design convention: the button that adds to a list sits at its bottom right. */}
-      <div className="list-add">
-        <ModalButton label={t("newButton")} title={t("new")} closeLabel={t("close")}>
-          <NewCompilationForm
-            bases={translationOptions(
-              all.filter((tr) => canBeBase(tr.license)),
-              account,
-            )}
-          />
-        </ModalButton>
+    <>
+      {crumbs}
+      <div className="compilations">
+        <h1>{t("title")}</h1>
+        <p>{t("intro")}</p>
+        {mine.length === 0 ? (
+          <p>{t("none")}</p>
+        ) : (
+          <ul className="compilation-cards">
+            {mine.map((c) => (
+              <li key={c.id} className="compilation-card">
+                <div className="compilation-card-icon">
+                  <Image src="/brand/logo-128.png" width={128} height={128} alt="" />
+                </div>
+                <div className="compilation-card-body">
+                  {/* The link covers the whole card (globals.css). */}
+                  <ForgetStudyBoxLink
+                    href={`/compilations/${c.slug}`}
+                    className="compilation-card-title"
+                  >
+                    {c.title}
+                  </ForgetStudyBoxLink>
+                  <CompositionChart slug={c.slug} base={c.base.id} choices="" />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {/* Design convention: the button that adds to a list sits at its bottom right. */}
+        <div className="list-add">
+          <ModalButton label={t("newButton")} title={t("new")} closeLabel={t("close")}>
+            <NewCompilationForm
+              bases={translationOptions(
+                all.filter((tr) => canBeBase(tr.license)),
+                account,
+              )}
+            />
+          </ModalButton>
+        </div>
       </div>
-    </div>
+    </>
   );
 }

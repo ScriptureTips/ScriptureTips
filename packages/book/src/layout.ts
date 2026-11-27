@@ -1,0 +1,85 @@
+/**
+ * An edition build's layout settings (book-designer.md §4): the page, paper, margins, type and
+ * font it's printed with. They're the book description's `format` and `fonts`, so a build can
+ * take them as they are. Pure.
+ */
+
+import type { Book, Format } from "./book.ts";
+import { DEFAULT_FONTS, DEFAULT_FORMAT } from "./describe.ts";
+import { innerExtra, LIMITS } from "./edition.ts";
+
+export type LayoutSettings = Pick<Book, "format" | "fonts">;
+
+/** The fonts the PDF worker has (infra/docker/pdf-worker), by what they set. */
+export const FONTS = { body: ["Gentium"], hebrew: ["Ezra SIL"] } as const;
+
+export const DEFAULT_LAYOUT: LayoutSettings = {
+  format: DEFAULT_FORMAT,
+  fonts: DEFAULT_FONTS,
+};
+
+/** What a layout's measurements may be: mm, but the type size and line spacing in points. */
+export const LAYOUT_LIMITS = {
+  ...LIMITS,
+  margin: { min: 5, max: 60 },
+  gutter: { min: 2, max: 20 },
+  fontSize: { min: 6, max: 24 },
+  leading: { min: 7, max: 36 },
+} as const;
+
+/** The least room the margins may leave, in mm: for each of the two columns, and down the page. */
+export const MIN_COLUMN_WIDTH = 22;
+export const MIN_TEXT_HEIGHT = 80;
+/** A column is also at least this many times the text size wide, or long words don't fit it. */
+export const MIN_COLUMN_EMS = 6;
+const MM_PER_POINT = 25.4 / 72;
+
+export type LayoutProblem =
+  | `${"width" | "height" | "caliper" | "bleed" | "margin" | "gutter" | "fontSize" | "leading"}-out-of-range`
+  | "unknown-font"
+  | "leading-too-tight"
+  | "text-too-narrow"
+  | "text-too-short";
+
+/** What's wrong with the settings, as an error code; null when a book can be set with them. */
+export function checkLayout({ format: f, fonts }: LayoutSettings): LayoutProblem | null {
+  const values: [keyof typeof LAYOUT_LIMITS, number][] = [
+    ["width", f.width],
+    ["height", f.height],
+    ["caliper", f.caliper],
+    ["bleed", f.bleed],
+    ...Object.values(f.margins).map((m): ["margin", number] => ["margin", m]),
+    ["gutter", f.gutter],
+    ["fontSize", f.fontSize],
+    ["leading", f.leading],
+  ];
+  for (const [key, v] of values)
+    if (!(v >= LAYOUT_LIMITS[key].min && v <= LAYOUT_LIMITS[key].max)) return `${key}-out-of-range`;
+  if (!includes(FONTS.body, fonts.body) || !includes(FONTS.hebrew, fonts.hebrew))
+    return "unknown-font";
+  if (f.leading < f.fontSize) return "leading-too-tight";
+  // A thick book's inner margin grows (`innerExtra`): leave room for the most it can.
+  const inner = f.margins.inner + innerExtra(f, Number.POSITIVE_INFINITY);
+  const column = (f.width - inner - f.margins.outer - f.gutter) / 2;
+  if (column < Math.max(MIN_COLUMN_WIDTH, MIN_COLUMN_EMS * f.fontSize * MM_PER_POINT))
+    return "text-too-narrow";
+  if (f.height - f.margins.top - f.margins.bottom < MIN_TEXT_HEIGHT) return "text-too-short";
+  return null;
+}
+
+const includes = (list: readonly string[], v: string): boolean => list.includes(v);
+
+/** Settings as they were kept, with the default for any option added since. */
+export function layoutSettings(stored: {
+  format?: Partial<Format>;
+  fonts?: Partial<LayoutSettings["fonts"]>;
+}): LayoutSettings {
+  return {
+    format: {
+      ...DEFAULT_LAYOUT.format,
+      ...stored.format,
+      margins: { ...DEFAULT_LAYOUT.format.margins, ...stored.format?.margins },
+    },
+    fonts: { ...DEFAULT_LAYOUT.fonts, ...stored.fonts },
+  };
+}

@@ -9,7 +9,11 @@ import {
 
 arriveFromOwnAddress();
 
-test("book-designer.md §9: build a PDF of part of a compilation, and download the book and its sources", async ({
+// fixme: *Build PDF* is off the compilation page, and its modal (`BuildPdfModal`) is on no page.
+// A release's page builds PDFs now (releases.spec.ts); what this covers that it doesn't (a scope,
+// the file list, rebuilding) waits for a page that offers it. Update the way in then, and add an
+// edition before the first build: none is made automatically.
+test.fixme("book-designer.md §9: build a PDF of part of a compilation, and download the book and its sources", async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -87,7 +91,7 @@ test("book-designer.md §9: build a PDF of part of a compilation, and download t
   await expect(again).toContainText("Made with typst");
   await page.screenshot(shot("pdf-builds-editions"));
 
-  // An edition and its builds can be deleted, after asking; one always stays.
+  // An edition and its builds can be deleted, after asking.
   await page
     .locator(".editions li", { hasText: "Pocket" })
     .getByRole("button", { name: "Delete" })
@@ -98,5 +102,4 @@ test("book-designer.md §9: build a PDF of part of a compilation, and download t
     .click();
   await expect(page.getByText("127 × 203 mm, coil-bound")).toHaveCount(0);
   await expect(builds.getByText("Pocket")).toHaveCount(0);
-  await expect(page.locator(".editions").getByRole("button", { name: "Delete" })).toHaveCount(0);
 });

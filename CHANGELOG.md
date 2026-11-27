@@ -7,6 +7,8 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 ## [Unreleased]
 
 ### Added
+- A *Bible printing* page, in the account menu under *Annotations*: it lists your editions and adds one based on any of your compilations. An edition opens on its own page, where you can read its compilation (choose a book, step through chapters), choose the link and annotation collections it prints, seeing what they add to each chapter, choose whose translator's notes it has (where each translation's license allows) with their count for each chapter (what's chosen shows as labels to remove, with a + to add more), and delete it from its ☰ menu.
+- *Build Release*, in an edition's ☰ menu: name a release and create it. A release has a number within its edition (R1, R2 …) and keeps a copy of the edition's text, translator's notes and chosen collections as they are when it's created, which later changes don't touch. *Bible printing* lists each edition's releases. *New build* on a release's page makes a draft with its own paper size (A4 included, or any size), binding, paper thickness, color pages, bleed, margins, column spacing, font, text size and line spacing: change them, *Build PDF*, and download the book and cover, as often as you like and in as many drafts as you like. *Publish* gives a build a number under its release (R1E2) and locks that build's settings; nothing is made public. A published build's PDF can be built again if it's no longer stored, and any build can be deleted. Links and annotations aren't printed in the PDF yet.
 - Every sign-in email says what to do if you didn't ask for it: a link that stops us emailing your address again (and a one-click unsubscribe for mail programs that offer one). We keep a one-way fingerprint of the address to honour it, never the address itself, and you can change your mind on the same page. Once someone has signed in with a code, that link stops working and says to close the account instead.
 - The time and IP address of each request for a sign-in code are kept for 90 days to trace abuse. The privacy policy now says what sign-in collects and where email goes.
 - Editions of a compilation: each has its own page size (152 × 229 mm, 140 × 216 mm, 127 × 203 mm, A5 or your own), binding, paper thickness and color setting, and PDFs are built in an edition. A build can be made again, as it was, from the files it kept. A coil or saddle-stitched book gets a cover without a spine.
@@ -16,8 +18,15 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 - The LEB's 〚 〛 marks print as ⟦ ⟧, which the book's font has.
 
 ### Changed
+- Every page but the home page shows breadcrumbs at its top left (*Home*, the pages above, the page you're on). They replace a verse's *Back to …* link.
+- In a compilation's reading area, *Read*, *Compare* and *Edit* sit at the left, and *Study* at the right.
+- Reading a compilation, the translation being read is shown by its full name and abbreviation, and chosen from that underlined link (with a down arrow) under the blue chapter bar at the right, instead of a button beside *Study*.
+- A compilation's page has a ☰ menu at the end of its section tabs, with *Compilation settings* and *Delete*, which was a button beside *Publish* and *Build PDF*. The title and abbreviation are changed in *Compilation settings*, no longer by clicking them on the page.
 - On the annotations page, a collection is renamed where its name stands (the pencil beside it; Enter saves, Escape cancels) and deleted with the trash icon at the end of its row. *+ Add* sits at the right, under the list, and *+ New collection* is centered under the collections.
 - The production deployment (`infra/deploy/compose.app.yaml`) opens accounts: sign-in codes are emailed over SMTP (Amazon SES), with Valkey and Garage added to the stack.
+
+### Removed
+- *Build PDF* is no longer on a compilation's page. PDFs are built from an edition's releases, on *Bible printing*; a build's book description and Typst sources aren't offered for download there for now.
 
 ### Fixed
 - Adding an annotation or a link on the annotations page no longer asks you to make a compilation first. They belong to no compilation: words selected in a translation need none, and the passage to link to is picked from that translation.
