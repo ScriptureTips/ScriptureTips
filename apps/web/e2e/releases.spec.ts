@@ -27,9 +27,9 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   page,
 }) => {
   // Previews and a full build by the worker, of a whole Bible (about 5 minutes). One worker
-  // builds one book at a time, so only the desktop project builds one.
-  test.skip(test.info().project.name !== "desktop", "one full build per run");
-  test.setTimeout(720_000);
+  // builds one book at a time, so only the desktop project goes on to build one.
+  const builds = test.info().project.name === "desktop";
+  test.setTimeout(builds ? 720_000 : 300_000);
   await signUp(page);
   const base = await edition(page);
 
@@ -107,6 +107,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   const sure = page.getByRole("alertdialog", { name: "Delete this checkpoint?" });
   await sure.getByRole("button", { name: "Delete" }).click();
   await expect(points).toHaveCount(1);
+  if (!builds) return;
 
   // *Build PDF* asks first, then the editor waits for the whole book.
   await page.getByRole("button", { name: "Build PDF" }).click();
