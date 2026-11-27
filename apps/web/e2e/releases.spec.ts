@@ -4,7 +4,9 @@ import { arriveFromOwnAddress, openNewCompilation, shot, signUp } from "./suppor
 // cspell:ignore spinbutton Colour
 arriveFromOwnAddress();
 
-test("book-designer.md §8: release an edition, then lay out, build and publish it", async ({
+// fixme: the release and build pages, and the list of editions, are parked while they're
+// redesigned (`page.parked.tsx`). Bring this back, changed to fit, with the new pages.
+test.fixme("book-designer.md §8: release an edition, then lay out, build and publish it", async ({
   page,
 }) => {
   // With a PDF built by the worker, of one book.

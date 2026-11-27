@@ -1,9 +1,24 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { arriveFromOwnAddress, openNewCompilation, shot, signUp } from "./support.ts";
 
 arriveFromOwnAddress();
 
-test("book-designer.md §8: the Bible printing page lists editions, and adds one based on a compilation", async ({
+async function makeCompilation(page: Page): Promise<void> {
+  await page.goto("/compilations");
+  await openNewCompilation(page);
+  await page.getByRole("textbox", { name: "Title" }).fill("Printed Words");
+  await page.getByRole("textbox", { name: "Abbreviation" }).fill("Print");
+  await page.getByRole("combobox", { name: "Base translation" }).selectOption("eng-kjv");
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page).toHaveURL(/\/compilations\/print$/, { timeout: 15_000 });
+  // The compilation page no longer builds PDFs.
+  await expect(page.getByRole("button", { name: "Publish" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Build PDF" })).toHaveCount(0);
+}
+
+// fixme: the list of editions is parked while it's redesigned (`page.parked.tsx`). Bring this
+// back, changed to fit, with the new page.
+test.fixme("book-designer.md §8: the Bible printing page lists editions, and adds one based on a compilation", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -15,16 +30,7 @@ test("book-designer.md §8: the Bible printing page lists editions, and adds one
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "+ New edition" })).toBeHidden();
 
-  await page.goto("/compilations");
-  await openNewCompilation(page);
-  await page.getByRole("textbox", { name: "Title" }).fill("Printed Words");
-  await page.getByRole("textbox", { name: "Abbreviation" }).fill("Print");
-  await page.getByRole("combobox", { name: "Base translation" }).selectOption("eng-kjv");
-  await page.getByRole("button", { name: "Create" }).click();
-  await expect(page).toHaveURL(/\/compilations\/print$/, { timeout: 15_000 });
-  // The compilation page no longer builds PDFs.
-  await expect(page.getByRole("button", { name: "Publish" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Build PDF" })).toHaveCount(0);
+  await makeCompilation(page);
 
   // The page is in the account menu.
   const menu = page.getByRole("menu", { name: `@${handle}` });
@@ -67,6 +73,34 @@ test("book-designer.md §8: the Bible printing page lists editions, and adds one
   await cards.click();
   await expect(page).toHaveURL(/\/bible-printing\/[0-9a-f-]{36}$/);
   const edition = page.url();
+  await expect(page.getByRole("heading", { name: "Family Bible", level: 1 })).toBeVisible();
+});
+
+test("book-designer.md §8: an edition's page reads its text, chooses what it prints, and deletes it", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const handle = await signUp(page);
+  await makeCompilation(page);
+
+  // The page is in the account menu; its list of editions is being redesigned.
+  const menu = page.getByRole("menu", { name: `@${handle}` });
+  await expect(async () => {
+    await page.getByRole("button", { name: `@${handle}` }).click();
+    await expect(menu).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await menu.getByRole("menuitem", { name: "Bible printing" }).click();
+  await expect(page).toHaveURL(/\/bible-printing$/);
+  await expect(page.getByRole("heading", { name: "Bible printing", level: 1 })).toBeVisible();
+  await expect(page.getByText("This page is being redesigned.")).toBeVisible();
+  await page.screenshot(shot("bible-printing"));
+
+  const added = await page.request.post("/api/compilations/print/editions", {
+    data: { title: "Family Bible" },
+  });
+  expect(added.ok()).toBe(true);
+  const edition = `/bible-printing/${(await added.json()).edition.id}`;
+  await page.goto(edition);
   await expect(page.getByRole("heading", { name: "Family Bible", level: 1 })).toBeVisible();
 
   const trail = page.getByRole("navigation", { name: "Breadcrumbs" });
@@ -190,9 +224,9 @@ test("book-designer.md §8: the Bible printing page lists editions, and adds one
   await expect(toggle).toBeFocused();
   question = await askToDelete();
   await question.getByRole("button", { name: "Delete" }).click();
-  // The last edition goes too, leaving an empty list.
+  // The last edition goes too.
   await expect(page).toHaveURL(/\/bible-printing$/);
-  await expect(page.getByText("You haven't added an edition yet.")).toBeVisible();
+  await expect(page.getByText("This page is being redesigned.")).toBeVisible();
   const gone = await page.goto(edition);
   expect(gone?.status()).toBe(404);
 });

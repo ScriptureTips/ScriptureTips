@@ -565,6 +565,7 @@
   },
   "printing": {
     "title": "Bible printing",
+    "redesign": "This page is being redesigned.",
     "intro": "Each edition is a book you're preparing to print, based on one of your compilations.",
     "none": "You haven't added an edition yet.",
     "needHandle": "Choose a handle on your account page first.",

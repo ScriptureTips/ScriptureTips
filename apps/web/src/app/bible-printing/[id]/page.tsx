@@ -19,8 +19,7 @@ export async function generateMetadata({ params }: Pick<Props, "params">): Promi
 }
 
 /**
- * One edition (book-designer.md §8): its name, the ☰ (build a release, delete) and its text to
- * read, laid out as
+ * One edition (book-designer.md §8): its name, the ☰ (delete) and its text to read, laid out as
  * the compilation editor is (`EditionReader`).
  */
 export default async function EditionPage({ params, searchParams }: Props) {

@@ -1,3 +1,4 @@
+// Parked (2026-11-27): not a route while the page is redesigned from the owner's wireframes.
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";

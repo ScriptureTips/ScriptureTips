@@ -10,9 +10,9 @@ import {
 arriveFromOwnAddress();
 
 // fixme: *Build PDF* is off the compilation page, and its modal (`BuildPdfModal`) is on no page.
-// A release's page builds PDFs now (releases.spec.ts); what this covers that it doesn't (a scope,
-// the file list, rebuilding) waits for a page that offers it. Update the way in then, and add an
-// edition before the first build: none is made automatically.
+// The release pages that build PDFs now are parked too (releases.spec.ts). What this covers
+// (a scope, the file list, rebuilding) waits for a page that offers it. Update the way in then,
+// and add an edition before the first build: none is made automatically.
 test.fixme("book-designer.md §9: build a PDF of part of a compilation, and download the book and its sources", async ({
   page,
 }) => {
