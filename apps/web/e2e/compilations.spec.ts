@@ -449,11 +449,13 @@ test("vision §3.1: the editor shows where the verses come from, and each sectio
   await page.keyboard.press("ArrowLeft");
   await expect(tabs.getByRole("tab", { name: "Old Testament" })).toBeFocused();
   await expect(bookLink(panel, "Genesis")).toBeVisible();
-  // Tab moves from the tab to each section's menu, then into the books.
+  // Tab moves from the tab to each section's menu, the ☰, then into the books.
   for (const section of ["Old Testament", "New Testament", "Additional writings"]) {
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: `Options for the ${section}` })).toBeFocused();
   }
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Compilation menu" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(bookLink(panel, "Genesis")).toBeFocused();
   await page.screenshot(shot("compilation-top"));
@@ -546,9 +548,11 @@ test("vision §3.1: give a whole book a new base from its menu, after a warning"
   await expect(page.getByText("From the LEB.")).toBeVisible({ timeout: 15_000 });
   await page.goto("/compilations/bases");
 
-  // Tab goes from the tabs past the sections' menus, then through each book and its menu.
+  // Tab goes from the tabs past the sections' menus and the ☰, then through each book and its menu.
   const panel = page.getByRole("tabpanel");
   await page.getByRole("button", { name: "Options for the Additional writings" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Compilation menu" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(bookLink(panel, "Genesis")).toBeFocused();
   await page.keyboard.press("Tab");
