@@ -240,3 +240,5 @@ pdftohtml
 cpus
 mmin
 regclass
+shamayim
+unseed

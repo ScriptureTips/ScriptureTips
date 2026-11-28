@@ -6,6 +6,9 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+### Added
+- Test accounts for trying the site: the API image seeds an account for each email address given, with compilations and about a year of study (hundreds of annotations and links in collections, dated through the past year), and tears them down again with everything added to them since. It touches only accounts it made (`infra/deploy/README.md`, Test accounts).
+
 ## [1.4.0] - 2026-11-28
 
 ### Added

@@ -44,7 +44,8 @@ export interface BuildSettings {
 const KEEP = { age: 7 * 24 * 60 * 60 };
 
 function bullmqQueue<J, R>(name: string, url: string): JobQueue<J, R> {
-  const queue = new Queue(name, { connection: new Redis(url, { maxRetriesPerRequest: null }) });
+  const connection = new Redis(url, { maxRetriesPerRequest: null });
+  const queue = new Queue(name, { connection });
   return {
     async add(id, job) {
       await queue.add("job", job, {
@@ -67,6 +68,8 @@ function bullmqQueue<J, R>(name: string, url: string): JobQueue<J, R> {
     },
     async close() {
       await queue.close();
+      // BullMQ leaves a connection it was given open.
+      await connection.quit().catch(() => {});
     },
   };
 }

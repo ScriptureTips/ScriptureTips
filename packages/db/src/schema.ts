@@ -343,6 +343,19 @@ export const emailRedeemed = pgTable("email_redeemed", {
 });
 
 /**
+ * Accounts made by the test data seeder (apps/api/src/seed), so its teardown deletes only those,
+ * never a real account at an address it's given. Deleted with the user.
+ */
+export const seededAccount = pgTable("seeded_account", {
+  userId: uuid("user_id")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  /** The scenario's persona the account was seeded as. */
+  persona: text("persona").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * A compilation (domain-model §2.3): the user's own translation, built on a base. Always
  * private to its owner while it's a draft. `slug` is the abbreviation in lowercase, unique per
  * owner, used in its reader path (`/read/@handle/{slug}`).

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Start or stop the local development stack (testing.md §2): ./dev up, ./dev down, ./dev logs,
-# ./dev migrate (applies pending database migrations to the development database), ./dev site
+# ./dev migrate (applies pending database migrations to the development database), ./dev seed and
+# ./dev unseed (test accounts with data, and their teardown: apps/api/src/seed), ./dev site
 # (builds the scripture.tips site's pages again, apps/site), ./dev launch [--app=NAME] [--print]
 # (opens one of the sites in the browser), ./dev config.launchers (lists them as JSON, for
 # LanProjectsControlPanel's launch buttons) and ./dev config.logs (lists the log sources as JSON,
@@ -191,6 +192,10 @@ case "${1:-}" in
   down) exec docker compose --profile dev stop ;;
   logs) exec docker compose --profile dev logs -f "${@:2}" ;;
   migrate) exec ./toolbox pnpm --filter @scripturetips/db migrate ;;
+  # Test accounts (apps/api/src/seed): `./dev seed EMAIL…`, `./dev unseed EMAIL… [--confirm]`. Run in
+  # the running API container, which compiles them with the API.
+  seed) exec docker compose exec api node apps/api/dist/seed/cli.js seed "${@:2}" ;;
+  unseed) exec docker compose exec api node apps/api/dist/seed/cli.js teardown "${@:2}" ;;
   site) site ;;
   launch) shift; launch "$@" ;;
   config.launchers) config_launchers ;;
@@ -200,7 +205,7 @@ case "${1:-}" in
     exit 2
     ;;
   *)
-    echo "Usage: ./dev up [--lan | --bind=IP] [--local-bind=IP] | down | logs [service] | migrate | site | launch [--app=NAME] [--print] | config.launchers | config.logs" >&2
+    echo "Usage: ./dev up [--lan | --bind=IP] [--local-bind=IP] | down | logs [service] | migrate | seed EMAIL… | unseed EMAIL… [--confirm] | site | launch [--app=NAME] [--print] | config.launchers | config.logs" >&2
     exit 1
     ;;
 esac
