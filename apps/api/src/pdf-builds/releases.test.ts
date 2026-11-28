@@ -28,6 +28,7 @@ import { testDatabase } from "@scripturetips/db/test-support";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { signIn, testAccounts } from "../auth/test-support.ts";
+import { prepareBook } from "../prepare/prepare.ts";
 import { boostChapters, DECLARATION_VERSION, MAX_CHECKPOINTS } from "./checkpoints.service.ts";
 import { testBuilds } from "./test-support.ts";
 
@@ -179,6 +180,7 @@ async function builtCheckpoint(release: string, layout = settings()) {
   await finishPreview({ checkpointId: checkpoint.id, book: "Joel", boost: true, first: "right" });
   const asked = await call("POST", `/api/releases/${release}/checkpoints/${checkpoint.id}/build`);
   expect(asked.statusCode).toBe(201);
+  await prepareBook(db, builds.store, checkpoint.id);
   await finishBuild(checkpoint.id);
   return checkpoint.id as string;
 }
@@ -258,10 +260,12 @@ describe("a release keeps a copy of its edition (book-designer.md §8)", () => {
     await license("alt", "public-domain");
   });
 
-  it("is checked against the licenses as they are now when it's printed", async () => {
+  it("isn't checked against the licenses again when it's printed: it was when it was made", async () => {
     await license("kjv", "not-recorded");
     const res = await preview(frozen, { layout: settings({ width: 140 }) });
-    expect([res.statusCode, res.json().code]).toEqual([400, "build-not-allowed"]);
+    expect(res.statusCode).toBe(201);
+    const checkpointId = res.json().checkpoint.id;
+    await finishPreview({ checkpointId, book: "Joel", boost: true, first: "right" });
     await license("kjv", "public-domain");
   });
 
@@ -479,6 +483,9 @@ describe("full PDF builds (book-designer.md §8, Build PDF)", () => {
       id: checkpoint,
       job: { checkpointId: checkpoint },
     });
+    // Answered at once: the description is written apart from the request (apps/api/src/prepare).
+    expect(await builds.store.get(`${checkpointPrefix(checkpoint)}book.json`)).toBeNull();
+    await prepareBook(db, builds.store, checkpoint);
     const book = await bookJson(`${checkpointPrefix(checkpoint)}book.json`);
     expect(book.format).toMatchObject({ width: 127, height: 203 });
     expect(JSON.stringify(book)).toContain("Amos");

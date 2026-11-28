@@ -53,7 +53,7 @@ certificate() {
   echo "$names" >.dev-certs/names
 }
 
-SERVICES=(caddy web api api-data pdf-worker pdf-worker-remote mailpit)
+SERVICES=(caddy web api api-jobs api-data pdf-worker pdf-worker-remote mailpit)
 
 # The scripture.tips site's pages (apps/site), with the website plugin's script they serve: plain
 # files in apps/site/dist, which Caddy serves. `./dev site` builds them again after a change.
@@ -110,6 +110,7 @@ config_logs() {
   cat <<'EOF'
 [{"id":"containers","title":"All containers","cmd":"docker compose --profile dev logs -f --tail=200"},
  {"id":"api","title":"API (accounts and compilations)","cmd":"docker compose --profile dev logs -f --tail=200 api"},
+ {"id":"api-jobs","title":"Build preparation (api-jobs)","cmd":"docker compose --profile dev logs -f --tail=200 api-jobs"},
  {"id":"api-data","title":"Data server API (scripture.tips)","cmd":"docker compose --profile dev logs -f --tail=200 api-data"},
  {"id":"web","title":"Web app","cmd":"docker compose --profile dev logs -f --tail=200 web"},
  {"id":"caddy","title":"Caddy (both sites, access log)","cmd":"docker compose --profile dev logs -f --tail=200 caddy"},

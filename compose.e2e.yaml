@@ -38,6 +38,13 @@ services:
     deploy:
       replicas: 4
 
+  api-jobs:
+    image: scripturetips-api:e2e
+    user: !reset null
+    working_dir: /repo/apps/api
+    command: [node, dist/prepare/main.js]
+    volumes: !reset []
+
   api-data:
     image: scripturetips-api:e2e
     working_dir: /repo/apps/api

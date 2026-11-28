@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Run } from "./book.ts";
-import { type Attribution, describeCompilation, type SourceVerse } from "./describe.ts";
+import {
+  type Attribution,
+  describeCompilation,
+  describeCompilationJson,
+  type SourceBook,
+  type SourceVerse,
+} from "./describe.ts";
 
 const verse = (chapter: number, n: number, text: string, more: Partial<SourceVerse> = {}) =>
   ({
@@ -218,5 +224,43 @@ describe("describeCompilation (book-designer.md §9: the neutral book descriptio
     const text = JSON.stringify(runsOf(book));
     expect(text).toContain("⟦So they reported.⟧");
     expect(text).not.toContain("〚");
+  });
+});
+
+describe("the description made one book at a time (book-designer.md §9)", () => {
+  const books: SourceBook[] = [
+    {
+      osis: "Gen",
+      chapters: [
+        { chapter: 1, verses: [verse(1, 1, "In the beginning"), own(verse(1, 2, "Mine"))] },
+        { chapter: 2, verses: [verse(2, 1, "Finished", { source: "kjv" })] },
+      ],
+    },
+    { osis: "Ruth", chapters: [{ chapter: 1, verses: [verse(1, 1, "In the days")] }] },
+  ];
+  const input = { title: "My Bible", subtitle: "MB", attributions: [LEB, KJV] };
+  const each = async function* () {
+    yield* books;
+  };
+  const joined = async (pieces: AsyncIterable<string>) => {
+    let out = "";
+    for await (const p of pieces) out += p;
+    return out;
+  };
+
+  it("is exactly the whole description's JSON, title and credits too", async () => {
+    expect(await joined(describeCompilationJson(input, each()))).toBe(
+      JSON.stringify(describeCompilation({ ...input, books })),
+    );
+  });
+
+  it("is the same for a preview's pages only, and for no books", async () => {
+    const scripture = { ...input, parts: "scripture" as const };
+    expect(await joined(describeCompilationJson(scripture, each()))).toBe(
+      JSON.stringify(describeCompilation({ ...scripture, books })),
+    );
+    expect(await joined(describeCompilationJson(scripture, (async function* () {})()))).toBe(
+      JSON.stringify(describeCompilation({ ...scripture, books: [] })),
+    );
   });
 });

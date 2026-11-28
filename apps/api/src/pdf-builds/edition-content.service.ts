@@ -9,9 +9,8 @@ import {
   eq,
   inArray,
   scriptureLink,
-  translation,
 } from "@scripturetips/db";
-import { attributionFor, canCompile, canIncludeNotes, canModify } from "@scripturetips/licenses";
+import { attributionFor } from "@scripturetips/licenses";
 import type { User } from "../auth/session.ts";
 import { CompilationsService } from "../compilations/compilations.service.ts";
 import { DATABASE, type Database } from "../database.ts";
@@ -24,12 +23,6 @@ import { type NoteVerse, regroup } from "./translator-notes.ts";
 export type ContentVerse = NoteVerse & {
   readonly edit?: "correction" | "adaptation";
 };
-
-/** What a note says of where it's from: another translation, or the user (`origin` "own"). */
-interface NoteFrom {
-  readonly from?: string;
-  readonly origin?: string;
-}
 
 export interface ContentChapter {
   readonly chapter: number;
@@ -73,11 +66,6 @@ export interface ContentCollection {
     readonly anchor: unknown;
     readonly body: string;
   }[];
-}
-
-/** Some of the chapters: a preview's book, and in boost mode only its first ones. */
-export interface Chosen {
-  has(book: string, chapter: number): boolean;
 }
 
 /** Problems that stop even a private PDF: the text may not be used, or not changed, at all. */
@@ -158,57 +146,6 @@ export class EditionContentService {
         catalogId: t.catalogId,
         abbreviation: t.abbreviation,
       })),
-    };
-  }
-
-  /**
-   * The chosen chapters of content kept earlier, credited for what they hold, after checking that
-   * each translation's license, as recorded now, still lets its text and notes be used.
-   */
-  async checked(content: EditionContent, chosen?: Chosen): Promise<EditionContent> {
-    const books = content.books
-      .map((b) => ({
-        ...b,
-        chapters: b.chapters.filter((ch) => !chosen || chosen.has(b.osis, ch.chapter)),
-      }))
-      .filter((b) => b.chapters.length > 0);
-    const verses = books.flatMap((b) => b.chapters.flatMap((ch) => ch.verses));
-    const ids = content.sources.map((s) => s.catalogId);
-    const licenses = new Map(
-      ids.length === 0
-        ? []
-        : (
-            await this.db
-              .select({ id: translation.catalogId, key: translation.licenseKey })
-              .from(translation)
-              .where(inArray(translation.catalogId, ids))
-          ).map((t) => [t.id, t.key]),
-    );
-    const used = new Set<string>();
-    const problems: Problem[] = [];
-    for (const { catalogId, abbreviation: source } of content.sources) {
-      const key = licenses.get(catalogId) ?? "";
-      const text = verses.filter((v) => v.source === catalogId);
-      // Its notes: those on its own text, and those it adds to other verses.
-      const notes = verses.some((v) =>
-        (v.notes as readonly NoteFrom[]).some((n) =>
-          n.from ? n.from === source : v.source === catalogId && n.origin !== "own",
-        ),
-      );
-      if (text.length === 0 && !notes) continue;
-      used.add(catalogId);
-      if (text.length > 0 && !canCompile(key)) problems.push({ code: "unknown-license", source });
-      const changed = text.filter((v) => v.edit).length;
-      if (changed > 0 && !canModify(key))
-        problems.push({ code: "modification-not-allowed", source, verses: changed });
-      if (notes && !canIncludeNotes(key))
-        problems.push({ code: "notes-excluded", source, verses: text.length });
-    }
-    refuse(problems);
-    return {
-      ...content,
-      books,
-      attributions: content.attributions.filter((a) => used.has(a.source)),
     };
   }
 

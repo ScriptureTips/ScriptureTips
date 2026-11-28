@@ -98,6 +98,18 @@ export function remoteSettings(
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
+/**
+ * A response's body for the log: the app's JSON error as it is, anything else (a proxy's HTML
+ * error page, which can carry the worker's own IP address) cut to its first line, at most 200
+ * characters.
+ */
+export async function brief(res: Response): Promise<string> {
+  const text = (await res.text().catch(() => "")).trim();
+  if (/^[{[]/.test(text) && text.length <= 500) return text;
+  const line = /<title>([^<]*)<\/title>/i.exec(text)?.[1] ?? text.split("\n", 1)[0] ?? "";
+  return line.trim().slice(0, 200);
+}
+
 export class RemoteWorker {
   private readonly remote: RemoteSettings;
   private readonly render: RenderSettings;
@@ -134,9 +146,9 @@ export class RemoteWorker {
   private async jobCall(path: string, init: RequestInit = {}, json?: unknown): Promise<Response> {
     const res = await this.call(path, { method: "POST", ...init }, json);
     if (res.status === 404 || res.status === 409)
-      throw new JobLost(`${res.status} ${await res.text()}`);
+      throw new JobLost(`${res.status} ${await brief(res)}`);
     if (!res.ok && res.status !== 422)
-      throw new Error(`${path}: ${res.status} ${await res.text()}`);
+      throw new Error(`${path}: ${res.status} ${await brief(res)}`);
     return res;
   }
 
@@ -154,7 +166,7 @@ export class RemoteWorker {
     if (res.status === 204) return "idle";
     if (res.status === 401)
       throw new Error("the app refused the worker's token (401): register it again");
-    if (!res.ok) throw new Error(`claim: ${res.status} ${await res.text()}`);
+    if (!res.ok) throw new Error(`claim: ${res.status} ${await brief(res)}`);
     const claimed = (await res.json()) as Claimed;
     const abort = new AbortController();
     const label = `full ${claimed.job.id} (attempt ${claimed.job.attempt})`;
@@ -230,7 +242,7 @@ export class RemoteWorker {
       sha256: sha256(body),
     }));
     const done = await this.jobCall(claimed.urls.complete, {}, { result, files: declared });
-    if (!done.ok) throw new Error(`complete: ${done.status} ${await done.text()}`);
+    if (!done.ok) throw new Error(`complete: ${done.status} ${await brief(done)}`);
     const { chunkBytes, uploads } = (await done.json()) as {
       chunkBytes: number;
       uploads: { name: string; url: string }[];
@@ -279,7 +291,7 @@ export class RemoteWorker {
         }
       }
       if (!put.ok) {
-        this.deps.log(`${upload.name} chunk ${i}: refused (${put.status} ${await put.text()})`);
+        this.deps.log(`${upload.name} chunk ${i}: refused (${put.status} ${await brief(put)})`);
         return;
       }
     }

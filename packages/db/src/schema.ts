@@ -992,7 +992,9 @@ export const pdfWorker = pgTable(
 
 /**
  * The queue of full PDF builds, taken by workers over HTTPS (apps/api/src/workers): one job per
- * checkpoint. A worker claims the next waiting job, which records it and the attempt; it then
+ * checkpoint. It's added `preparing`: the server's `api-jobs` process writes its `book.json`
+ * (apps/api/src/prepare), using `claimed_at` and `heartbeat_at` meanwhile, and makes it
+ * `waiting`. A worker claims the next waiting job, which records it and the attempt; it then
  * keeps it with heartbeats, and one that stops beating loses it to the next worker. `files` are
  * what it declared when done, `uploaded` what arrived, by name with size and SHA-256. Deleted with
  * its checkpoint.
@@ -1006,7 +1008,7 @@ export const pdfJob = pgTable(
       .notNull()
       .references(() => releaseCheckpoint.id, { onDelete: "cascade" }),
     payload: jsonb("payload").notNull(),
-    state: text("state", { enum: ["waiting", "active", "completed", "failed"] })
+    state: text("state", { enum: ["preparing", "waiting", "active", "completed", "failed"] })
       .notNull()
       .default("waiting"),
     workerId: uuid("worker_id").references(() => pdfWorker.id, { onDelete: "set null" }),

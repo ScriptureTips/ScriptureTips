@@ -101,6 +101,31 @@ services:
         condition: service_completed_successfully
     profiles: [dev]
 
+  # Prepares full PDF builds (apps/api/src/prepare): each one's book description, one Bible book
+  # at a time, apart from the API, then hands it on to the remote workers. From source, restarted
+  # on every change.
+  api-jobs:
+    image: scripturetips-toolbox:dev
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    working_dir: /workspace
+    command: [node, --watch, apps/api/src/prepare/main.ts]
+    healthcheck:
+      test: [CMD-SHELL, "find /tmp/api-jobs-alive -mmin -2 | grep -q ."]
+      interval: 10s
+      start_period: 20s
+      retries: 3
+    volumes:
+      - .:/workspace
+    environment:
+      DATABASE_URL: postgres://scripturetips:scripturetips@postgres:5432/scripturetips
+      <<: *storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
+    profiles: [dev]
+
   # The API in the data role (vision §7.2), the data server at https://dev.scripture.tips. It
   # runs the build the `api` service keeps up to date, restarting when it changes.
   api-data:

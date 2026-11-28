@@ -83,6 +83,32 @@ services:
         condition: service_completed_successfully
     mem_limit: ${API_MEMORY:-384m}
 
+  # Prepares full PDF builds (apps/api/src/prepare, README.md "Remote PDF workers"): writes each
+  # one's book description, a Bible book at a time, apart from the API, and hands it on to the
+  # remote workers. A whole Bible takes about 60 MB of heap and a few seconds.
+  api-jobs:
+    image: ${API_IMAGE:?set API_IMAGE to a tagged image, never latest}
+    restart: unless-stopped
+    command: [node, dist/prepare/main.js]
+    environment:
+      DATABASE_URL: postgres://scripturetips:${POSTGRES_PASSWORD}@postgres:5432/scripturetips
+      STORAGE_ENDPOINT: http://garage:3900
+      STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY}
+      STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY}
+      STORAGE_BUCKET: scripturetips
+    healthcheck:
+      test: [CMD-SHELL, "find /tmp/api-jobs-alive -mmin -2 | grep -q ."]
+      interval: 30s
+      start_period: 30s
+      retries: 3
+    depends_on:
+      postgres:
+        condition: service_healthy
+      garage-init:
+        condition: service_completed_successfully
+    cpus: ${API_JOBS_CPUS:-1}
+    mem_limit: ${API_JOBS_MEMORY:-256m}
+
   web:
     image: ${WEB_IMAGE:?set WEB_IMAGE to a tagged image, never latest}
     restart: unless-stopped

@@ -1,6 +1,7 @@
 /**
  * The queue of full PDF builds (`pdf_job`), and the work as a remote worker does it over HTTPS
- * (worker.controller.ts, book-designer.md §9):
+ * (worker.controller.ts, book-designer.md §9). A job is queued `preparing`: the server's
+ * `api-jobs` process writes its `book.json` (../prepare/prepare.ts) and makes it `waiting`. Then:
  *
  * 1. `claim`: the next waiting job is locked to the worker, as a new attempt.
  * 2. It downloads the job's assets (`book.json`), says it has `started`, and sends a heartbeat
@@ -32,6 +33,7 @@ import {
 import { and, type Database, eq, pdfJob, pdfWorker, sql } from "@scripturetips/db";
 import type { FileStore } from "@scripturetips/storage";
 import type { JobQueue, JobState } from "../pdf-builds/settings.ts";
+import { PREPARE_LEASE_SECONDS } from "../prepare/prepare.ts";
 import type { WorkerRow } from "./registry.ts";
 import { MAX_FILE_BYTES } from "./settings.ts";
 
@@ -75,8 +77,15 @@ export class JobRefused extends Error {
   }
 }
 
-/** Jobs whose worker went quiet: back in the queue, or failed after the last attempt. */
+/**
+ * Jobs whose worker went quiet: back in the queue, or failed after the last attempt; and jobs
+ * whose preparation went quiet, failed (never tried again: what stopped it would again).
+ */
 async function reap(db: Database): Promise<void> {
+  await db.execute(sql`
+    UPDATE pdf_job SET state = 'failed', error = 'prepare-lost', finished_at = now()
+    WHERE state = 'preparing' AND claimed_at IS NOT NULL
+      AND heartbeat_at < now() - make_interval(secs => ${PREPARE_LEASE_SECONDS})`);
   await db.execute(sql`
     UPDATE pdf_job SET
       state = CASE WHEN attempt >= ${MAX_ATTEMPTS} THEN 'failed' ELSE 'waiting' END,
@@ -87,13 +96,22 @@ async function reap(db: Database): Promise<void> {
       AND heartbeat_at < now() - make_interval(secs => ${LEASE_SECONDS})`);
 }
 
-/** The full-build queue in PostgreSQL, as the checkpoints service uses it. */
+/**
+ * The full-build queue in PostgreSQL, as the checkpoints service uses it: a job is added to be
+ * prepared, and is waiting (queued) until a worker has it.
+ */
 export function pgJobQueue(db: Database): JobQueue<FullJob, FullResult> {
   return {
     async add(id, job) {
       await db
         .insert(pdfJob)
-        .values({ id, kind: "full", checkpointId: job.checkpointId, payload: job })
+        .values({
+          id,
+          kind: "full",
+          checkpointId: job.checkpointId,
+          payload: job,
+          state: "preparing",
+        })
         .onConflictDoNothing();
     },
     async remove(id) {
@@ -106,7 +124,8 @@ export function pgJobQueue(db: Database): JobQueue<FullJob, FullResult> {
       if (row.state === "completed")
         return { state: "completed", result: row.result as FullResult };
       if (row.state === "failed") return { state: "failed", error: row.error ?? "failed" };
-      return { state: row.state };
+      if (row.state === "preparing") return { state: "waiting" };
+      return { state: row.state as "waiting" | "active" };
     },
     async close() {},
   };

@@ -11,6 +11,7 @@ import { testDatabase } from "@scripturetips/db/test-support";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { signIn, testAccounts } from "../auth/test-support.ts";
+import { prepareBook } from "../prepare/prepare.ts";
 import { testBuilds } from "./test-support.ts";
 
 let db: Database;
@@ -167,6 +168,7 @@ describe("domain-model §2.6, §8: an edition's translator's notes", () => {
     const checkpoint = previewed.json().checkpoint.id;
     const res = await call("POST", `/api/releases/${release}/checkpoints/${checkpoint}/build`);
     expect(res.statusCode).toBe(201);
+    await prepareBook(db, builds.store, checkpoint);
     const file = await builds.store.get(`${checkpointPrefix(checkpoint)}book.json`);
     const book = new TextDecoder().decode(file?.body as Uint8Array);
     expect(book).toContain("LEB note 1");

@@ -242,25 +242,62 @@ export function credits(input: CompilationInput): string[] {
   return lines;
 }
 
+/** A verse's source's designation, from the attributions. */
+function designations(attributions: readonly Attribution[]) {
+  const map = new Map(attributions.map((a) => [a.source, a.designation]));
+  return (v: SourceVerse) => (v.source ? map.get(v.source) : undefined);
+}
+
+/** One Bible book of the description. */
+function scriptureOf(
+  b: SourceBook,
+  designationOf: (v: SourceVerse) => string | undefined,
+): Element {
+  return {
+    type: "scripture",
+    book: b.osis,
+    name: english.name(b.osis, "full", "several"),
+    headName: english.name(b.osis, "full", "one"),
+    chapters: b.chapters.map((c, j) =>
+      chapterOf(c.chapter, c.verses, designationOf, b.chapters[j + 1]?.verses[0]),
+    ),
+    notes: "foot",
+  };
+}
+
+/**
+ * `describeCompilation`'s description as JSON, made one Bible book at a time: `books` gives each
+ * in order, and only one is held at once (a whole Bible's description is more than a small
+ * server's memory takes whole). Yields it in pieces; joined, they're exactly what
+ * `JSON.stringify(describeCompilation(input))` gives.
+ */
+export async function* describeCompilationJson(
+  input: Omit<CompilationInput, "books">,
+  books: AsyncIterable<SourceBook>,
+): AsyncGenerator<string> {
+  const { body, ...head } = describeCompilation({ ...input, books: [] });
+  const open = JSON.stringify(head);
+  yield `${open.slice(0, -1)}${open === "{}" ? "" : ","}"body":[`;
+  let first = true;
+  for (const element of body) {
+    yield `${first ? "" : ","}${JSON.stringify(element)}`;
+    first = false;
+  }
+  const designationOf = designations(input.attributions);
+  for await (const b of books) {
+    yield `${first ? "" : ","}${JSON.stringify(scriptureOf(b, designationOf))}`;
+    first = false;
+  }
+  yield "]}";
+}
+
 export function describeCompilation(input: CompilationInput): Book {
-  const designations = new Map(input.attributions.map((a) => [a.source, a.designation]));
-  const designationOf = (v: SourceVerse) => (v.source ? designations.get(v.source) : undefined);
+  const designationOf = designations(input.attributions);
   const body: Element[] =
     input.parts === "scripture" ? [] : [{ type: "title" }, { type: "credits" }];
   // A run of one source's verses ends with its designation at the latest where its book ends:
   // a printed Bible names its source on the credits page, so not after every chapter.
-  for (const b of input.books) {
-    body.push({
-      type: "scripture",
-      book: b.osis,
-      name: english.name(b.osis, "full", "several"),
-      headName: english.name(b.osis, "full", "one"),
-      chapters: b.chapters.map((c, j) =>
-        chapterOf(c.chapter, c.verses, designationOf, b.chapters[j + 1]?.verses[0]),
-      ),
-      notes: "foot",
-    });
-  }
+  for (const b of input.books) body.push(scriptureOf(b, designationOf));
   return {
     title: input.title,
     subtitle: input.subtitle,

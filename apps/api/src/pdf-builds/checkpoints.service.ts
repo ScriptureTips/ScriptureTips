@@ -174,7 +174,6 @@ export class CheckpointsService {
     @Inject(BUILD_SETTINGS) private readonly settings: BuildSettings,
     @Inject(EditionsService) private readonly editions: EditionsService,
     @Inject(ReleasesService) private readonly releases: ReleasesService,
-    @Inject(EditionContentService) private readonly editionContent: EditionContentService,
   ) {}
 
   /** The release's checkpoints, newest first, their builds brought up to date. */
@@ -221,13 +220,12 @@ export class CheckpointsService {
       return { checkpoint: checkpointView(checkpoint), preview: previewView(current) };
     await this.onePreviewAtATime(owner);
     // Only the book, and in boost mode only enough of its first chapters to fill two pages.
-    const chosen = await this.releases.content(release, (book) => book === input.book);
+    const chosen = await this.releases.content(release, input.book);
     if (input.boost)
       for (const b of chosen.books)
         b.chapters.splice(boostChapters(b.chapters, boostCharacters(settings.format)));
-    const checked = await this.editionContent.checked(chosen);
     const job: PreviewJob = jobOf(key);
-    const book = describe(checked, settings, "scripture");
+    const book = describe(chosen, settings, "scripture");
     await this.settings.store.put(
       `${previewPrefix(job)}book.json`,
       JSON.stringify(book),
@@ -305,15 +303,9 @@ export class CheckpointsService {
     if (row.status === "done" && (await this.hasFiles(row.id)))
       throw new ConflictException({ code: "file-exists" });
     await this.mayBuild(owner);
-    const settings = layoutSettings(row.settings as LayoutSettings);
-    const content = await this.editionContent.checked(await this.releases.content(release));
-    const prefix = checkpointPrefix(row.id);
-    await this.settings.store.put(
-      `${prefix}book.json`,
-      JSON.stringify(describe(content, settings, "whole")),
-      BUILD_FILES["book.json"],
-    );
-    // The job goes in before the checkpoint is marked as waiting for it: one marked so without
+    // Answered at once: the book's description is written apart from the API, one Bible book at
+    // a time (apps/api/src/prepare), and the job then waits for a remote worker. The job goes in
+    // before the checkpoint is marked as waiting for it: one marked so without
     // a job is taken as lost.
     const queue = this.settings.queues.full;
     await queue.remove(fullJobId({ checkpointId: row.id }));

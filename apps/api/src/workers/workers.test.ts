@@ -97,7 +97,7 @@ afterAll(async () => {
   await drop?.();
 });
 
-/** A queued full build: its checkpoint, its `book.json`, and its job. */
+/** A queued full build, prepared: its checkpoint, its `book.json`, and its job, waiting. */
 async function queued(): Promise<string> {
   const [cp] = await db
     .insert(releaseCheckpoint)
@@ -106,6 +106,8 @@ async function queued(): Promise<string> {
   if (!cp) throw new Error("no checkpoint");
   await store.put(`${checkpointPrefix(cp.id)}book.json`, BOOK, "application/json");
   await builds.queues.full.add(cp.id, { checkpointId: cp.id });
+  // As the server's api-jobs process leaves it (apps/api/src/prepare).
+  await db.update(pdfJob).set({ state: "waiting" }).where(eq(pdfJob.id, cp.id));
   return cp.id;
 }
 

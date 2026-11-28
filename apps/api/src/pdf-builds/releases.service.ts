@@ -134,21 +134,23 @@ export class ReleasesService {
   }
 
   /**
-   * The content a release keeps, in reading order, only the chosen chapters if some are. The
-   * release is the caller's to have checked (`own`).
+   * The content a release keeps, in reading order; only `book`'s if it's given, read from the
+   * database alone (a whole Bible's chapters take some 130 MB of memory once read). The release
+   * is the caller's to have checked (`own`).
    */
-  async content(
-    release: ReleaseRow,
-    has?: (book: string, chapter: number) => boolean,
-  ): Promise<EditionContent> {
+  async content(release: ReleaseRow, only?: string): Promise<EditionContent> {
     const rows = await this.db
       .select()
       .from(editionReleaseChapter)
-      .where(eq(editionReleaseChapter.releaseId, release.id))
+      .where(
+        and(
+          eq(editionReleaseChapter.releaseId, release.id),
+          only === undefined ? undefined : eq(editionReleaseChapter.book, only),
+        ),
+      )
       .orderBy(asc(editionReleaseChapter.position));
     const books: ContentBook[] = [];
     for (const r of rows) {
-      if (has && !has(r.book, r.chapter)) continue;
       let book = books.at(-1);
       if (book?.osis !== r.book) {
         book = { osis: r.book, chapters: [] };

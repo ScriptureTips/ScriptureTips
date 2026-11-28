@@ -5,7 +5,7 @@ The two deployments of vision.md §7.2, for the extension release (vision.md §1
 | File | Site | Runs |
 |---|---|---|
 | `compose.data.yaml` | `scripture.tips` | PostgreSQL and the API with `API_ROLE=data`: only `/api/widget/*` (port 8101), and the site's pages and the plugin's script (`apps/site`, port 8103), all on the loopback address. |
-| `compose.app.yaml` | `scripturetips.com` (or a satellite) | PostgreSQL, Valkey, Garage, the API and the web app, with accounts open by default (sign-in by emailed code through SMTP; `ACCOUNTS=closed` in `app.env` goes back to the reader only). Port 8102 on the loopback address. |
+| `compose.app.yaml` | `scripturetips.com` (or a satellite) | PostgreSQL, Valkey, Garage, the API, `api-jobs` (prepares full PDF builds for the remote workers, from the API image) and the web app, with accounts open by default (sign-in by emailed code through SMTP; `ACCOUNTS=closed` in `app.env` goes back to the reader only). Port 8102 on the loopback address. |
 
 Each copies its `*.env.example` to a `*.env` file that is never committed (secrets come from Ansible Vault).
 
@@ -89,6 +89,7 @@ Full Bible builds aren't done on the server. Remote workers take them from the a
 
 **How it works** (`apps/api/src/workers`, `apps/pdf-worker/src/remote.ts`):
 
+0. *Build PDF* answers at once, with the build queued as *preparing*. The `api-jobs` service (`compose.app.yaml`, the API image, `node dist/prepare/main.js`) writes its book description (`book.json`) one Bible book at a time, apart from the API, in a few seconds and about 60 MB of heap for a whole Bible (`API_JOBS_MEMORY`, default 256m; `API_JOBS_CPUS`, default 1), then makes it *waiting*. A build it can't prepare fails with the reason, and isn't tried again; one whose preparation stops for 5 minutes fails `prepare-lost`.
 1. The worker asks for work every minute: `POST /api/worker/v1/jobs/claim`, with its token. The app locks the next waiting build to that worker and answers with the job, the URLs of its assets (`book.json`, with each file's size and SHA-256), and where to report. It answers 204 when there's nothing to do. A worker whose book format differs from the app's (another release) gets no work.
 2. The worker downloads the assets, checks them, says it has started, and sends a heartbeat every 30 s while it builds. A build whose heartbeat stops for 3 minutes (the PC slept, or went offline) goes back to the queue for any worker. The worker that lost it is refused if it comes back, and drops it. A build lost 3 times fails.
 3. When it's done, the worker declares its files (name, size, SHA-256) and is told where to upload each, and the chunk size (`WORKER_UPLOAD_CHUNK_MB`, default 32 MiB). It sends each file in chunks of that size, in order (`PUT …/files/{name}/chunks/{i}`), so no request is larger than a CDN in front of the app takes; a chunk whose request fails on the network is sent again. After a file's last chunk, the app joins its chunks and checks the file's size and hash. When all are sent, the worker says they're uploaded, and the app acks the build or names the files to send again.
@@ -124,7 +125,7 @@ It needs no ports, volumes, database, queue or file store: it talks only to the 
 
 **Without Docker.** The worker is `apps/pdf-worker` from this repository, at the app's release: Node 24, Typst 0.15.1 and `pdfinfo` (poppler-utils) on the path, and the fonts the image installs (Gentium 7.000 and Ezra SIL 2.51, `infra/docker/pdf-worker/Dockerfile`) in a folder named by `FONT_PATH`. Install with `pnpm install --prod --filter "@scripturetips/pdf-worker..."`, then run `node apps/pdf-worker/src/main.ts` with `PDF_WORKER_APP_URL` and `PDF_WORKER_TOKEN` (or `PDF_WORKER_TOKEN_FILE`) set. Its health is the time of `/tmp/pdf-worker-alive`, touched whenever the app answers.
 
-**Order of a release.** Deploy the app (its migrations first: 0028 makes the workers' tables), then the workers, at the same release. Until a worker of the app's release asks, full builds wait as *Queued*. `PDF_DAILY_BUILDS` still limits how many each person may start.
+**Order of a release.** Deploy the app (its migrations first: 0028 makes the workers' tables) with its `api-jobs` service, then the workers, at the same release. Without `api-jobs`, full builds stay *Queued*. Until a worker of the app's release asks, full builds wait as *Queued*. `PDF_DAILY_BUILDS` still limits how many each person may start.
 
 ## Checking it
 

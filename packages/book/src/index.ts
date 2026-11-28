@@ -24,6 +24,7 @@ export {
   credits,
   DEFAULT_FORMAT,
   describeCompilation,
+  describeCompilationJson,
   type Inline,
   type SourceBook,
   type SourceVerse,

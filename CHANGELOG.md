@@ -9,6 +9,10 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 ### Added
 - Full PDF builds are done by remote workers, on any machine, which ask the site for work over HTTPS: several can share the work, and none needs to be online all the time. A build waits as *Queued* until a worker takes it. The site registers each worker and gives it a token, which can be revoked (`infra/deploy/README.md`, Remote PDF workers). Workers upload in chunks (`WORKER_UPLOAD_CHUNK_MB`, 32 MiB by default) so each request stays under a CDN's size limit.
 
+### Fixed
+- *Build PDF* and previews of a whole Bible no longer bring the site down. The API assembled the whole Bible in its own process before queuing a build, and ran out of memory. *Build PDF* now answers at once: a separate service (`api-jobs`) writes the book's description one Bible book at a time, using about a quarter of the memory, and hands it to the remote workers. A preview now reads only the book it shows. Licenses are no longer checked again when a release is printed: they're checked when the release is made.
+- A remote PDF worker no longer writes a proxy's whole error page into its log (Cloudflare's shows the worker's own IP address): only its title.
+
 ## [1.4.1] - 2026-11-28
 
 ### Added

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { checkpointPrefix, type FullResult } from "@scripturetips/book";
 import { describe, expect, it } from "vitest";
-import { type Claimed, type RemoteDeps, RemoteWorker, remoteSettings } from "./remote.ts";
+import { brief, type Claimed, type RemoteDeps, RemoteWorker, remoteSettings } from "./remote.ts";
 
 /** The worker's remote mode (book-designer.md §9), against a fake app. */
 
@@ -271,5 +271,17 @@ describe("remote settings", () => {
         read,
       ),
     ).toBeTruthy();
+  });
+
+  it("logs a proxy's error page as its title, never the page (it shows the worker's address)", async () => {
+    const page =
+      "<!DOCTYPE html>\n<html><head><title>scripturetips.com | 502: Bad gateway</title></head>" +
+      '<body><span id="cf-footer-ip">203.0.113.7</span></body></html>';
+    expect(await brief(new Response(page, { status: 502 }))).toBe(
+      "scripturetips.com | 502: Bad gateway",
+    );
+    expect(await brief(new Response('{"code":"job-not-yours"}', { status: 409 }))).toBe(
+      '{"code":"job-not-yours"}',
+    );
   });
 });
