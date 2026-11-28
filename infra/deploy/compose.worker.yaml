@@ -1,7 +1,7 @@
 # A remote PDF worker (README.md, "Remote PDF workers"): takes full Bible builds from an app
-# instance over HTTPS with its token, on any machine with Docker (a home PC, a droplet, an EC2
-# instance). It needs nothing else from the instance: no database, queue or file store. Several
-# can run, on different machines; none need be online all the time.
+# instance over HTTPS with its token, on any host with Docker (an on-demand cloud instance, for
+# example). It needs nothing else from the instance: no database, queue or file store. Several
+# can run, on different hosts, started when there's work.
 # Run from this folder with its environment file (worker.env.example):
 #   docker compose -f compose.worker.yaml --env-file worker.env up -d
 # Its image must be the same release as the app's: the app gives no work to a worker whose book
