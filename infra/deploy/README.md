@@ -43,7 +43,7 @@ The web image reads `API_URL` when it's built (`http://api:3001/api` by default)
 ## Reverse proxy
 
 - `scripture.tips`: `/api/*` to `127.0.0.1:8101`, everything else to the site's container (`site` in `compose.data.yaml`, `127.0.0.1:8103`): home, help, downloads, credits, privacy, terms, contact and the plugin's script. The proxy must not add cookies, and must pass the site's `Cache-Control`, `ETag` and `Content-Encoding` through (the cache policy is in `apps/site/site.caddy`; the site container sets it).
-- `scripturetips.com`: everything to `127.0.0.1:8102`.
+- `scripturetips.com`: `/api/worker/*` to the API, `127.0.0.1:8104` (`API_PORT`), everything else to `127.0.0.1:8102`. The worker route carries remote PDF workers' downloads and uploads (tens of MB each, minutes on a home uplink), too large and slow for the web app's proxy (it gives up after 30 s). Set no body-size limit or short timeout on that route. Workers upload each file in chunks of at most `WORKER_UPLOAD_CHUNK_MB` (default 32), so each request stays under a CDN's body limit and answers quickly (Cloudflare: 100 MB, about 100 s); keep the setting below the CDN's limit. Behind Cloudflare, let `/api/worker/*` through without a bot or JavaScript challenge: workers aren't browsers. Don't log its `Authorization` header. Never point a worker at a hostname that redirects (such as an apex redirected to `www`): the redirect drops its request body or token.
 
 Keep the access logs only as long as they are needed for running and securing the service (the privacy policy promises this without naming a period). Rotate and delete them; don't keep them indefinitely.
 
@@ -82,6 +82,49 @@ docker compose -f compose.app.yaml --env-file app.env run --rm --no-deps api nod
 ```
 
 It stops, changing nothing, while the PDF worker is running one of their jobs; run it again when the job is done. The log of code requests and the email blocklist are kept.
+
+## Remote PDF workers
+
+Full Bible builds aren't done on the server. Remote workers take them from the app over HTTPS: on any machine with Docker (or with Node and Typst), such as a home PC, a droplet or an EC2 instance. A worker needs about 5.3 GB of memory for a whole Bible, and takes a few minutes with 4 CPUs. Several workers can share the work, and none needs to be online all the time: a build waits until a worker asks for it. The server's own `pdf-worker` builds only the previews.
+
+**How it works** (`apps/api/src/workers`, `apps/pdf-worker/src/remote.ts`):
+
+1. The worker asks for work every minute: `POST /api/worker/v1/jobs/claim`, with its token. The app locks the next waiting build to that worker and answers with the job, the URLs of its assets (`book.json`, with each file's size and SHA-256), and where to report. It answers 204 when there's nothing to do. A worker whose book format differs from the app's (another release) gets no work.
+2. The worker downloads the assets, checks them, says it has started, and sends a heartbeat every 30 s while it builds. A build whose heartbeat stops for 3 minutes (the PC slept, or went offline) goes back to the queue for any worker. The worker that lost it is refused if it comes back, and drops it. A build lost 3 times fails.
+3. When it's done, the worker declares its files (name, size, SHA-256) and is told where to upload each, and the chunk size (`WORKER_UPLOAD_CHUNK_MB`, default 32 MiB). It sends each file in chunks of that size, in order (`PUT …/files/{name}/chunks/{i}`), so no request is larger than a CDN in front of the app takes; a chunk whose request fails on the network is sent again. After a file's last chunk, the app joins its chunks and checks the file's size and hash. When all are sent, the worker says they're uploaded, and the app acks the build or names the files to send again.
+
+**Tokens.** A worker's token is a JWT the app signs with `WORKER_TOKEN_SECRET`. It doesn't expire: it's valid until the worker is revoked. The app keeps the list of workers. Set `WORKER_TOKEN_SECRET` in `app.env` first (64 hex characters, `openssl rand -hex 32`). Without it, the worker routes answer 503 and full builds wait. Then, on the server, from the stack's folder:
+
+```bash
+# Register a worker: prints its token, alone, on stdout (messages go to stderr).
+docker compose -f compose.app.yaml --env-file app.env run --rm --no-deps -T api node dist/workers/cli.js register --name home-pc
+# A new token for a worker of that name, revoking the old one.
+docker compose -f compose.app.yaml --env-file app.env run --rm --no-deps -T api node dist/workers/cli.js register --name home-pc --rotate
+# The workers: name, state, when each last asked for work, and its release and book format.
+docker compose -f compose.app.yaml --env-file app.env run --rm --no-deps -T api node dist/workers/cli.js list
+docker compose -f compose.app.yaml --env-file app.env run --rm --no-deps -T api node dist/workers/cli.js list --json
+# Revoke one, by name or ID: its token stops working at once.
+docker compose -f compose.app.yaml --env-file app.env run --rm --no-deps -T api node dist/workers/cli.js revoke home-pc
+# Check a token (on stdin): exit 0 if it's valid, 3 if not, anything else for an error.
+docker compose -f compose.app.yaml --env-file app.env run --rm --no-deps -T api node dist/workers/cli.js verify < token
+```
+
+Where the stack's folder holds it as `compose.yaml` with a `.env` (as a deployment tool may write them), leave out `-f` and `--env-file`: `docker compose run --rm --no-deps -T api node dist/workers/cli.js list`.
+
+`register` refuses a name an active worker has, unless `--rotate` is given. A revoked worker's name can be used again. An automated deployment can keep a valid token and register again only when it isn't: `infra/deploy/worker-token.sh` does that (the development stack uses it, in `compose.yaml`).
+
+**Running a worker.** On the worker's machine, copy `compose.worker.yaml` and `worker.env.example` (as `worker.env`, `chmod 600`). In `worker.env`, set the image (the same release as the app's), the app's URL and the token, then:
+
+```bash
+docker compose -f compose.worker.yaml --env-file worker.env up -d
+docker compose -f compose.worker.yaml --env-file worker.env logs -f
+```
+
+It needs no ports, volumes, database, queue or file store: it talks only to the app, over HTTPS (http only to a loopback address, or with `PDF_WORKER_ALLOW_HTTP=true` on a private network). It sends its token only to the app's own origin. Its limits default to 4 CPUs and 6 GB of memory (`PDF_WORKER_CPUS`, `PDF_WORKER_MEMORY`). Stopping it while it builds is safe: the build goes to the next worker.
+
+**Without Docker.** The worker is `apps/pdf-worker` from this repository, at the app's release: Node 24, Typst 0.15.1 and `pdfinfo` (poppler-utils) on the path, and the fonts the image installs (Gentium 7.000 and Ezra SIL 2.51, `infra/docker/pdf-worker/Dockerfile`) in a folder named by `FONT_PATH`. Install with `pnpm install --prod --filter "@scripturetips/pdf-worker..."`, then run `node apps/pdf-worker/src/main.ts` with `PDF_WORKER_APP_URL` and `PDF_WORKER_TOKEN` (or `PDF_WORKER_TOKEN_FILE`) set. Its health is the time of `/tmp/pdf-worker-alive`, touched whenever the app answers.
+
+**Order of a release.** Deploy the app (its migrations first: 0028 makes the workers' tables), then the workers, at the same release. Until a worker of the app's release asks, full builds wait as *Queued*. `PDF_DAILY_BUILDS` still limits how many each person may start.
 
 ## Checking it
 

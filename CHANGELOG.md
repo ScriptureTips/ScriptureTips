@@ -6,6 +6,9 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+### Added
+- Full PDF builds are done by remote workers, on any machine, which ask the site for work over HTTPS: several can share the work, and none needs to be online all the time. A build waits as *Queued* until a worker takes it. The site registers each worker and gives it a token, which can be revoked (`infra/deploy/README.md`, Remote PDF workers). Workers upload in chunks (`WORKER_UPLOAD_CHUNK_MB`, 32 MiB by default) so each request stays under a CDN's size limit.
+
 ## [1.4.1] - 2026-11-28
 
 ### Added

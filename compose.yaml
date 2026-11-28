@@ -74,6 +74,8 @@ services:
       # Accounts (apps/api/src/auth). A development-only secret: production sets its own.
       AUTH_SECRET: development-only-secret-not-for-production-use
       EMAIL_HASH_SECRET: development-only-email-hash-secret-not-for-production
+      # Signs remote PDF workers' tokens (apps/api/src/workers). Development only.
+      WORKER_TOKEN_SECRET: development-only-worker-token-secret-not-for-production
       AUTH_URL: https://dev.scripturetips.com
       TRUSTED_ORIGINS: https://dev.scripturetips.com
       VALKEY_URL: redis://valkey:6379
@@ -148,6 +150,53 @@ services:
       valkey:
         condition: service_healthy
       garage-init:
+        condition: service_completed_successfully
+    profiles: [dev]
+
+  # A remote PDF worker's token (infra/deploy/README.md, "Remote PDF workers"), as a deployment
+  # gets one: kept while it's valid, registered again (--rotate) when not. Waits for the
+  # migrations (`./dev migrate`) that make its table.
+  pdf-worker-token:
+    image: scripturetips-toolbox:dev
+    # Root, to write in the new volume (Docker makes it root's); the file is given to the user.
+    user: "0:0"
+    working_dir: /workspace
+    command: [sh, infra/deploy/worker-token.sh, node apps/api/src/workers/cli.ts]
+    volumes:
+      - .:/workspace
+      - worker-token:/tokens
+    environment:
+      DATABASE_URL: postgres://scripturetips:scripturetips@postgres:5432/scripturetips
+      WORKER_TOKEN_SECRET: development-only-worker-token-secret-not-for-production
+      AUTH_URL: https://dev.scripturetips.com
+      WORKER_NAME: dev-stack
+      TOKEN_FILE: /tokens/worker
+      TOKEN_OWNER: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    profiles: [dev]
+
+  # Full builds, taken from the app over HTTP as a remote worker on any machine takes them over
+  # HTTPS (apps/pdf-worker/src/remote.ts). Polls every 5 s here; 60 by default.
+  pdf-worker-remote:
+    image: scripturetips-pdf-worker:dev
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    working_dir: /workspace
+    command: [node, --watch, apps/pdf-worker/src/main.ts]
+    volumes:
+      - .:/workspace
+      - worker-token:/tokens:ro
+    environment:
+      PDF_WORKER_APP_URL: http://api:3001
+      PDF_WORKER_ALLOW_HTTP: "true"
+      PDF_WORKER_TOKEN_FILE: /tokens/worker
+      PDF_WORKER_POLL_SECONDS: "5"
+      PDF_WORKER_VERSION: dev
+    depends_on:
+      api:
+        condition: service_healthy
+      pdf-worker-token:
         condition: service_completed_successfully
     profiles: [dev]
 
@@ -301,6 +350,7 @@ services:
 
 volumes:
   caddy-data:
+  worker-token:
   pnpm-store:
   pgdata:
   garage:

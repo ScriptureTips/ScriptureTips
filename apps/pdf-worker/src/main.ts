@@ -1,78 +1,48 @@
 /**
- * The PDF worker (book-designer.md §9): takes jobs from the three queues on Valkey (full builds,
- * previews and boost previews), one at a time from each, so a long full build doesn't hold up a
- * preview, and renders them with Typst. Runs in its own container, with Typst and the fonts
- * (infra/docker/pdf-worker).
+ * The PDF worker (book-designer.md §9), in one of two modes, rendering with Typst in its own
+ * container (infra/docker/pdf-worker) or on any machine with Typst and the fonts:
  *
- * Environment: `VALKEY_URL`, `FONT_PATH` (default /fonts), `TYPST_JOBS` and
- * `TYPST_TIMEOUT_SECONDS` (./settings.ts), and the file store's `STORAGE_*` (packages/storage).
- * While Valkey answers, it touches `HEARTBEAT_FILE` for the container's health check.
+ * - **Remote** (`PDF_WORKER_APP_URL` set): takes full builds from the app over HTTPS with its
+ *   token (./remote.ts). Needs nothing else: no Valkey, no file store. Runs anywhere: the server,
+ *   a droplet, a home PC (infra/deploy/README.md, "Remote PDF workers").
+ * - **Queues** (otherwise): takes previews and boost previews from Valkey, one at a time from
+ *   each, reading and writing the file store. Runs beside the app. Environment: `VALKEY_URL` and
+ *   the file store's `STORAGE_*` (packages/storage).
+ *
+ * Both: `FONT_PATH` (default /fonts), `TYPST_JOBS` and `TYPST_TIMEOUT_SECONDS` (./settings.ts).
+ * While the app or Valkey answers, it touches `HEARTBEAT_FILE` for the container's health check.
  */
 
+import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import {
-  type FullJob,
-  type FullResult,
-  PDF_QUEUES,
-  type PreviewJob,
-  type PreviewResult,
-} from "@scripturetips/book";
-import { s3Store, settingsFromEnv } from "@scripturetips/storage";
-import { Worker } from "bullmq";
-import { Redis } from "ioredis";
-import { buildFull, buildPreview } from "./build.ts";
-import { HEARTBEAT_EVERY, HEARTBEAT_FILE, renderSettings } from "./settings.ts";
+import { bookFormat } from "@scripturetips/book/format";
+import { buildFull } from "./build.ts";
+import { RemoteWorker, remoteSettings } from "./remote.ts";
+import { HEARTBEAT_FILE, renderSettings } from "./settings.ts";
 
-const valkeyUrl = process.env["VALKEY_URL"];
-if (!valkeyUrl) throw new Error("VALKEY_URL is not set");
-const store = s3Store(settingsFromEnv());
 const settings = renderSettings(process.env);
-const connection = () => new Redis(valkeyUrl, { maxRetriesPerRequest: null });
+const touch = () =>
+  writeFile(HEARTBEAT_FILE, new Date().toISOString()).catch((error) =>
+    console.error("heartbeat:", error),
+  );
+const remote = remoteSettings(process.env, bookFormat(), (path) => readFileSync(path, "utf8"));
 
-// The health check: touched while Valkey answers, so a worker cut off from its queues goes stale.
-const heartbeat = connection();
-const beat = () =>
-  heartbeat
-    .ping()
-    .then(() => writeFile(HEARTBEAT_FILE, new Date().toISOString()))
-    .catch((error) => console.error("heartbeat:", error));
-void beat();
-const beating = setInterval(beat, HEARTBEAT_EVERY);
-const seconds = (started: number) => ((performance.now() - started) / 1000).toFixed(1);
-
-const workers = [
-  // A whole Bible takes a few minutes and most of a CPU: one at a time.
-  new Worker<FullJob, FullResult>(
-    PDF_QUEUES.full,
-    async (job) => {
-      const started = performance.now();
-      const result = await buildFull(job.data, store, settings);
-      console.log(`full ${job.data.checkpointId}: ${result.pages} pages in ${seconds(started)} s`);
-      return result;
-    },
-    { connection: connection(), concurrency: 1, lockDuration: 60_000 },
-  ),
-  ...(["preview", "boost"] as const).map(
-    (kind) =>
-      new Worker<PreviewJob, PreviewResult>(
-        PDF_QUEUES[kind],
-        async (job) => {
-          const started = performance.now();
-          const result = await buildPreview(job.data, store, settings);
-          console.log(`${kind} ${job.id}: ${result.images} pages in ${seconds(started)} s`);
-          return result;
-        },
-        { connection: connection(), concurrency: 1, lockDuration: 60_000 },
-      ),
-  ),
-];
-for (const worker of workers)
-  worker.on("failed", (job, error) => console.error(`job ${job?.id} failed:`, error));
-console.log(`pdf-worker: waiting for jobs on ${Object.values(PDF_QUEUES).join(", ")}`);
-
-for (const signal of ["SIGINT", "SIGTERM"] as const)
-  process.on(signal, async () => {
-    clearInterval(beating);
-    await Promise.all(workers.map((w) => w.close()));
-    process.exit(0);
+if (remote) {
+  const stop = new AbortController();
+  const worker = new RemoteWorker(remote, settings, {
+    fetch,
+    build: buildFull,
+    log: (line) => console.log(line),
+    alive: () => void touch(),
   });
+  for (const signal of ["SIGINT", "SIGTERM"] as const)
+    process.on(signal, () => {
+      // A build in hand is dropped: the app gives it to the next worker once its heartbeat stops.
+      stop.abort();
+      process.exit(0);
+    });
+  await worker.run(stop.signal);
+} else {
+  const { runQueues } = await import("./queues.ts");
+  await runQueues(settings, touch);
+}

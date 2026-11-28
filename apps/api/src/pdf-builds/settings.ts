@@ -121,15 +121,16 @@ export function memoryQueues() {
 
 /**
  * From the environment: `VALKEY_URL`, the file store's `STORAGE_*` (packages/storage), and
- * `PDF_DAILY_BUILDS` (optional, default 10).
+ * `PDF_DAILY_BUILDS` (optional, default 10). Previews are queued in Valkey; full builds in the
+ * queue given, the database's (`pgJobQueue`, apps/api/src/workers), for remote workers.
  */
-export function buildSettingsFromEnv(): BuildSettings {
+export function buildSettingsFromEnv(full: JobQueue<FullJob, FullResult>): BuildSettings {
   const url = process.env["VALKEY_URL"];
   if (!url) throw new Error("VALKEY_URL isn't set (compose.yaml sets it for development)");
   return {
     store: s3Store(settingsFromEnv()),
     queues: {
-      full: bullmqQueue(PDF_QUEUES.full, url),
+      full,
       preview: bullmqQueue(PDF_QUEUES.preview, url),
       boost: bullmqQueue(PDF_QUEUES.boost, url),
     },

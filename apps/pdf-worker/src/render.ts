@@ -38,6 +38,8 @@ export interface RenderSettings {
    * its job fails; also when it's killed for lack of memory. None by default.
    */
   readonly timeout?: number;
+  /** Stops a run at once (a remote worker that lost its job): its job fails. */
+  readonly signal?: AbortSignal;
 }
 
 /** The arguments that set `typst compile`'s fonts and threads. */
@@ -95,6 +97,7 @@ async function inDirectory<T>(
         maxBuffer: 1 << 24,
         timeout: settings.timeout ?? 0,
         killSignal: "SIGKILL",
+        ...(settings.signal ? { signal: settings.signal } : {}),
       });
     return await work(dir, typst, sources);
   } finally {

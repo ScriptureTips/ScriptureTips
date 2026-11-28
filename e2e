@@ -25,7 +25,7 @@ SEED=scripturetips_seed
 DB=scripturetips
 # Through `postgres-e2e`, a name only the e2e network has (compose.e2e.yaml).
 SERVER=postgres://scripturetips:scripturetips@postgres-e2e:5432
-SERVICES=(caddy web api api-data pdf-worker mailpit)
+SERVICES=(caddy web api api-data pdf-worker pdf-worker-remote mailpit)
 
 compose() { docker compose -p "$PROJECT" -f compose.yaml -f compose.e2e.yaml --profile dev --profile tools "$@"; }
 step() { printf '\n== %s\n' "$*"; }

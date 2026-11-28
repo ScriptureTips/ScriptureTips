@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import { type FileStore, memoryStore } from "./index.ts";
 import { testStore } from "./test-support/store.ts";
@@ -57,5 +58,45 @@ describe.each(stores)("file store contract: %s", (_name, make) => {
     const back = await store.get(`${prefix}big.pdf`);
     expect(back?.size).toBe(big.byteLength);
     expect(back?.body[big.byteLength - 1]).toBe(big[big.byteLength - 1]);
+  });
+
+  it("streams a large file in and out without holding it whole, as a worker's upload is", async () => {
+    const { store, prefix } = make();
+    const chunk = new Uint8Array(1024 * 1024).map((_, i) => i % 251);
+    const chunks = Array.from({ length: 9 }, () => chunk);
+    await store.putStream(
+      `${prefix}streamed.pdf`,
+      Readable.from(chunks),
+      9 * chunk.byteLength,
+      "application/pdf",
+    );
+    const back = await store.getStream(`${prefix}streamed.pdf`);
+    expect(back).toMatchObject({ contentType: "application/pdf", size: 9 * chunk.byteLength });
+    let read = 0;
+    for await (const c of back?.body ?? []) read += (c as Uint8Array).byteLength;
+    expect(read).toBe(9 * chunk.byteLength);
+    expect(await store.getStream(`${prefix}nothing.pdf`)).toBeNull();
+  });
+
+  it("refuses a stream shorter than the size declared, keeping nothing", async () => {
+    const { store, prefix } = make();
+    await expect(
+      store.putStream(
+        `${prefix}short.pdf`,
+        Readable.from([new Uint8Array(10)]),
+        20,
+        "application/pdf",
+      ),
+    ).rejects.toThrow();
+    expect(await store.get(`${prefix}short.pdf`)).toBeNull();
+  });
+
+  it("refuses a stream longer than the size declared, keeping nothing", async () => {
+    const { store, prefix } = make();
+    const long = Readable.from([new Uint8Array(10), new Uint8Array(10)]);
+    await expect(
+      store.putStream(`${prefix}long.pdf`, long, 15, "application/pdf"),
+    ).rejects.toThrow();
+    expect(await store.get(`${prefix}long.pdf`)).toBeNull();
   });
 });

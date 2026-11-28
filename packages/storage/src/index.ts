@@ -5,6 +5,7 @@
  * test (`store.test.ts`) runs each operation against the real server.
  */
 
+import { Readable, Transform } from "node:stream";
 import {
   DeleteObjectsCommand,
   GetObjectCommand,
@@ -28,6 +29,17 @@ export interface FileStore {
   list(prefix: string): Promise<string[]>;
   /** Deletes every file under `prefix`. */
   removeAll(prefix: string): Promise<void>;
+  /**
+   * Stores `size` bytes read from `body` without holding them all in memory (a large upload passed
+   * straight through). Fails if the stream gives another number of bytes.
+   */
+  putStream(key: string, body: Readable, size: number, contentType: string): Promise<void>;
+  /** The file as a stream, with its size and type; null if there is none at `key`. */
+  getStream(key: string): Promise<{
+    readonly contentType: string;
+    readonly size: number;
+    readonly body: Readable;
+  } | null>;
 }
 
 export interface S3Settings {
@@ -58,6 +70,24 @@ export function settingsFromEnv(env: NodeJS.ProcessEnv = process.env): S3Setting
     bucket: required("STORAGE_BUCKET"),
     pathStyle: env["STORAGE_PATH_STYLE"] !== "false",
   };
+}
+
+/**
+ * Passes at most `size` bytes of `source` through, counting all it gives; ends early, without an
+ * error, if the source fails, so the upload finishes and the count tells.
+ */
+function counting(source: Readable, size: number) {
+  let seen = 0;
+  const through = new Transform({
+    transform(chunk: Buffer, _encoding, done) {
+      const room = Math.max(0, size - seen);
+      seen += chunk.byteLength;
+      done(null, chunk.byteLength <= room ? chunk : chunk.subarray(0, room));
+    },
+  });
+  source.on("error", () => through.end());
+  source.pipe(through);
+  return { through, seen: () => seen };
 }
 
 export function s3Store(settings: S3Settings): FileStore {
@@ -103,6 +133,42 @@ export function s3Store(settings: S3Settings): FileStore {
         throw error;
       }
     },
+    async putStream(key, body, size, contentType) {
+      // Counted here: not every server refuses a body shorter than its declared length. A wrong
+      // count, or the source failing part way, deletes what was kept.
+      const { through, seen } = counting(body, size);
+      let sent: unknown = null;
+      try {
+        await client.send(
+          new PutObjectCommand({
+            Bucket,
+            Key: key,
+            Body: through,
+            ContentLength: size,
+            ContentType: contentType,
+          }),
+        );
+      } catch (error) {
+        sent = error;
+      }
+      if (sent === null && seen() === size) return;
+      await client.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects: [{ Key: key }] } }));
+      throw sent ?? new Error(`${key}: ${seen()} bytes, not the ${size} declared`);
+    },
+    async getStream(key) {
+      try {
+        const object = await client.send(new GetObjectCommand({ Bucket, Key: key }));
+        if (!(object.Body instanceof Readable)) throw new Error(`no stream for ${key}`);
+        return {
+          contentType: object.ContentType ?? "application/octet-stream",
+          size: object.ContentLength ?? 0,
+          body: object.Body,
+        };
+      } catch (error) {
+        if (error instanceof NoSuchKey) return null;
+        throw error;
+      }
+    },
     list,
     async removeAll(prefix) {
       const keys = await list(prefix);
@@ -130,6 +196,20 @@ export function memoryStore(): FileStore {
     },
     async get(key) {
       return files.get(key) ?? null;
+    },
+    async putStream(key, body, size, contentType) {
+      const chunks: Buffer[] = [];
+      for await (const chunk of body) chunks.push(Buffer.from(chunk as Uint8Array));
+      const bytes = new Uint8Array(Buffer.concat(chunks));
+      if (bytes.byteLength !== size)
+        throw new Error(`${key}: ${bytes.byteLength} bytes, not the ${size} declared`);
+      files.set(key, { contentType, size, body: bytes });
+    },
+    async getStream(key) {
+      const file = files.get(key);
+      return file
+        ? { contentType: file.contentType, size: file.size, body: Readable.from([file.body]) }
+        : null;
     },
     list,
     async removeAll(prefix) {

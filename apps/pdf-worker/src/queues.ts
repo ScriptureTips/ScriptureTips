@@ -1,0 +1,57 @@
+/**
+ * The worker in queues mode (./main.ts): previews and boost previews from Valkey, one at a time
+ * from each, read from and written to the file store. Full builds are queued in the app's database
+ * for remote workers instead (./remote.ts).
+ */
+
+import { PDF_QUEUES, type PreviewJob, type PreviewResult } from "@scripturetips/book";
+import { s3Store, settingsFromEnv } from "@scripturetips/storage";
+import { Worker } from "bullmq";
+import { Redis } from "ioredis";
+import { buildPreview } from "./build.ts";
+import type { RenderSettings } from "./render.ts";
+import { HEARTBEAT_EVERY } from "./settings.ts";
+
+export async function runQueues(settings: RenderSettings, touch: () => Promise<void>) {
+  const valkeyUrl = process.env["VALKEY_URL"];
+  if (!valkeyUrl)
+    throw new Error("VALKEY_URL is not set (or set PDF_WORKER_APP_URL for remote mode)");
+  const store = s3Store(settingsFromEnv());
+  const connection = () => new Redis(valkeyUrl, { maxRetriesPerRequest: null });
+
+  // The health check: touched while Valkey answers, so a worker cut off from its queues goes stale.
+  const heartbeat = connection();
+  const beat = () =>
+    heartbeat
+      .ping()
+      .then(touch)
+      .catch((error) => console.error("heartbeat:", error));
+  void beat();
+  const beating = setInterval(beat, HEARTBEAT_EVERY);
+  const seconds = (started: number) => ((performance.now() - started) / 1000).toFixed(1);
+
+  const kinds = ["preview", "boost"] as const;
+  const workers = kinds.map(
+    (kind) =>
+      new Worker<PreviewJob, PreviewResult>(
+        PDF_QUEUES[kind],
+        async (job) => {
+          const started = performance.now();
+          const result = await buildPreview(job.data, store, settings);
+          console.log(`${kind} ${job.id}: ${result.images} pages in ${seconds(started)} s`);
+          return result;
+        },
+        { connection: connection(), concurrency: 1, lockDuration: 60_000 },
+      ),
+  );
+  for (const worker of workers)
+    worker.on("failed", (job, error) => console.error(`job ${job?.id} failed:`, error));
+  console.log(`pdf-worker: waiting for jobs on ${kinds.map((k) => PDF_QUEUES[k]).join(", ")}`);
+
+  for (const signal of ["SIGINT", "SIGTERM"] as const)
+    process.on(signal, async () => {
+      clearInterval(beating);
+      await Promise.all(workers.map((w) => w.close()));
+      process.exit(0);
+    });
+}

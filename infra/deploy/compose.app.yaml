@@ -2,12 +2,13 @@
 # default: sign-in by one-time email code (SMTP), Valkey for rate limits and the job queue, and
 # Garage for the PDF builds' files. `ACCOUNTS=closed` in the environment file serves only the
 # reader, landing, about, contact, privacy, terms and credits pages again (the API still needs
-# the settings below to start unless it is closed). The PDF worker builds the PDFs from Valkey's
-# queues. Run from this folder with its environment file
-# (app.env.example):
+# the settings below to start unless it is closed). The PDF worker here builds previews from
+# Valkey's queues; full builds are taken over HTTPS by remote workers (compose.worker.yaml, on
+# any machine). Run from this folder with its environment file (app.env.example):
 #   docker compose -f compose.app.yaml --env-file app.env up -d
-# The reverse proxy sends the site's traffic to the web app's port, bound to the loopback
-# address only; the web app proxies /api/* to the API inside this network.
+# The reverse proxy sends the site's traffic to the web app's port, and /api/worker/* to the
+# API's port (README.md, "Remote PDF workers"), both bound to the loopback address only; the web
+# app proxies the rest of /api/* to the API inside this network.
 name: scripturetips-app
 
 services:
@@ -53,6 +54,16 @@ services:
       STORAGE_BUCKET: scripturetips
       # Full PDF builds one person may start in 24 hours.
       PDF_DAILY_BUILDS: ${PDF_DAILY_BUILDS:-10}
+      # Signs remote PDF workers' tokens (README.md, "Remote PDF workers"); never the same as
+      # AUTH_SECRET. Unset, the worker routes answer 503 and full builds wait.
+      WORKER_TOKEN_SECRET: ${WORKER_TOKEN_SECRET:-}
+      # The largest chunk workers upload a file in, in MiB: under a CDN's body limit
+      # (Cloudflare: 100 MB).
+      WORKER_UPLOAD_CHUNK_MB: ${WORKER_UPLOAD_CHUNK_MB:-32}
+    # Only for the proxy's /api/worker/* route: uploads and downloads too large or slow for the
+    # web app's proxy.
+    ports:
+      - 127.0.0.1:${API_PORT:-8104}:3001
     healthcheck:
       test:
         [
@@ -95,8 +106,9 @@ services:
         condition: service_healthy
     mem_limit: ${WEB_MEMORY:-512m}
 
-  # Builds the PDFs and previews (apps/pdf-worker): takes jobs from Valkey, one at a time from
-  # each of its three queues, and keeps the files in Garage. Nothing depends on it, so a broken
+  # Builds the previews and boost previews (apps/pdf-worker, queues mode): takes jobs from
+  # Valkey, one at a time from each queue, and keeps the files in Garage. Full builds are done by
+  # remote workers (compose.worker.yaml). Nothing depends on it, so a broken
   # worker never stops reading or sign-in; queued builds wait for it. Typst's threads are capped
   # at its CPU limit (TYPST_JOBS), and a run that takes too long, or is killed for memory, fails
   # its job, which isn't retried.

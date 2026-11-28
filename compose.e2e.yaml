@@ -55,6 +55,9 @@ services:
   pdf-worker:
     command: [node, apps/pdf-worker/src/main.ts]
 
+  pdf-worker-remote:
+    command: [node, apps/pdf-worker/src/main.ts]
+
   # Empty at every start; garage-init sets it up again.
   garage:
     volumes: !override

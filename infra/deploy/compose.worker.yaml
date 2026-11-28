@@ -1,0 +1,34 @@
+# A remote PDF worker (README.md, "Remote PDF workers"): takes full Bible builds from an app
+# instance over HTTPS with its token, on any machine with Docker (a home PC, a droplet, an EC2
+# instance). It needs nothing else from the instance: no database, queue or file store. Several
+# can run, on different machines; none need be online all the time.
+# Run from this folder with its environment file (worker.env.example):
+#   docker compose -f compose.worker.yaml --env-file worker.env up -d
+# Its image must be the same release as the app's: the app gives no work to a worker whose book
+# format differs.
+name: scripturetips-worker
+
+services:
+  pdf-worker:
+    image: ${PDF_WORKER_IMAGE:?set PDF_WORKER_IMAGE to a tagged image, never latest}
+    restart: unless-stopped
+    environment:
+      PDF_WORKER_APP_URL: ${PDF_WORKER_APP_URL:?set PDF_WORKER_APP_URL, e.g. https://www.scripturetips.com}
+      # The token from `cli.js register` on the instance; or PDF_WORKER_TOKEN_FILE, a file
+      # mounted into the container that the node user (uid 1000) can read.
+      PDF_WORKER_TOKEN: ${PDF_WORKER_TOKEN:-}
+      PDF_WORKER_TOKEN_FILE: ${PDF_WORKER_TOKEN_FILE:-}
+      PDF_WORKER_POLL_SECONDS: ${PDF_WORKER_POLL_SECONDS:-60}
+      PDF_WORKER_VERSION: ${PDF_WORKER_VERSION:-${PDF_WORKER_IMAGE}}
+      TYPST_JOBS: ${TYPST_JOBS:-${PDF_WORKER_CPUS:-4}}
+      TYPST_TIMEOUT_SECONDS: ${TYPST_TIMEOUT_SECONDS:-1800}
+    # Touched whenever the app answers: every poll, and every 30 s while it builds
+    # (apps/pdf-worker/src/remote.ts). Allow longer if PDF_WORKER_POLL_SECONDS is over 60.
+    healthcheck:
+      test: [CMD-SHELL, "find /tmp/pdf-worker-alive -mmin -4 | grep -q ."]
+      interval: 30s
+      start_period: 30s
+      retries: 3
+    cpus: ${PDF_WORKER_CPUS:-4}
+    # A whole Bible peaks at about 5.3 GB.
+    mem_limit: ${PDF_WORKER_MEMORY:-6g}

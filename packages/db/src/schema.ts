@@ -968,6 +968,63 @@ export const pdfBuildRun = pgTable(
   (t) => [index("pdf_build_run_user_idx").on(t.userId, t.requestedAt)],
 );
 
+/**
+ * A machine allowed to take PDF jobs over HTTPS (book-designer.md §9, apps/api/src/workers): its
+ * token is a JWT naming it (`sub`) and this row's `token_id` (`jti`), valid while the row isn't
+ * revoked. Registered with the API's `workers/cli.js`.
+ */
+export const pdfWorker = pgTable(
+  "pdf_worker",
+  {
+    id: id(),
+    /** Unique among the workers not revoked. */
+    name: text("name").notNull(),
+    tokenId: uuid("token_id").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** When it last asked for work, and the book format and version it said it had. */
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    format: text("format"),
+    version: text("version"),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [uniqueIndex("pdf_worker_active_name_uq").on(t.name).where(sql`revoked_at IS NULL`)],
+);
+
+/**
+ * The queue of full PDF builds, taken by workers over HTTPS (apps/api/src/workers): one job per
+ * checkpoint. A worker claims the next waiting job, which records it and the attempt; it then
+ * keeps it with heartbeats, and one that stops beating loses it to the next worker. `files` are
+ * what it declared when done, `uploaded` what arrived, by name with size and SHA-256. Deleted with
+ * its checkpoint.
+ */
+export const pdfJob = pgTable(
+  "pdf_job",
+  {
+    id: text("id").primaryKey(),
+    kind: text("kind", { enum: ["full"] }).notNull(),
+    checkpointId: uuid("checkpoint_id")
+      .notNull()
+      .references(() => releaseCheckpoint.id, { onDelete: "cascade" }),
+    payload: jsonb("payload").notNull(),
+    state: text("state", { enum: ["waiting", "active", "completed", "failed"] })
+      .notNull()
+      .default("waiting"),
+    workerId: uuid("worker_id").references(() => pdfWorker.id, { onDelete: "set null" }),
+    /** Claims so far: each claim's calls must name the latest. */
+    attempt: integer("attempt").notNull().default(0),
+    claimedAt: timestamp("claimed_at", { withTimezone: true }),
+    startedAt: timestamp("started_at", { withTimezone: true }),
+    heartbeatAt: timestamp("heartbeat_at", { withTimezone: true }),
+    result: jsonb("result"),
+    error: text("error"),
+    files: jsonb("files"),
+    uploaded: jsonb("uploaded"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+  },
+  (t) => [index("pdf_job_waiting_idx").on(t.state, t.createdAt)],
+);
+
 /*
  * Original-language data (domain-model §2.4): the Hebrew and Greek texts word by word, the
  * lexicons, proper names, and how translations rendered each word. Loaded by

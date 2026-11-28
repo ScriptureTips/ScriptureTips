@@ -4,8 +4,11 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { AppModule } from "./app.module.ts";
 import { type AccountSettings, accountSettingsFromEnv } from "./auth/config.ts";
 import { DataModule } from "./data.module.ts";
-import { type BuildSettings, buildSettingsFromEnv } from "./pdf-builds/settings.ts";
+import type { BuildSettings } from "./pdf-builds/settings.ts";
 import { ReaderModule } from "./reader.module.ts";
+import type { TokenSettings } from "./workers/registry.ts";
+import { workerTokensFromEnv } from "./workers/settings.ts";
+import { WORKER_BASE } from "./workers/worker.controller.ts";
 
 /**
  * What the API serves (vision §7.2): `app`, an app instance; `data`, the data server, with only
@@ -42,6 +45,10 @@ export interface AppOptions {
   accounts?: AccountSettings;
   /** From the environment when not given; tests pass a memory store and queue. */
   builds?: BuildSettings;
+  /** Remote workers' token settings, from the environment when not given; null disables them. */
+  workers?: TokenSettings | null;
+  /** The chunk size remote workers upload in, from the environment when not given. */
+  uploadChunkBytes?: number;
 }
 
 /** The module for a role: the data server and a closed instance never read account settings. */
@@ -52,8 +59,10 @@ function moduleFor(options: AppOptions) {
   }
   return AppModule.create(
     options.accounts ?? accountSettingsFromEnv(),
-    options.builds ?? buildSettingsFromEnv(),
+    options.builds,
+    options.workers === undefined ? workerTokensFromEnv() : options.workers,
     options.databaseUrl,
+    options.uploadChunkBytes,
   );
 }
 
@@ -62,7 +71,7 @@ function moduleFor(options: AppOptions) {
  * is one person's): a shared cache such as Cloudflare's must never keep them.
  */
 const PRIVATE_ROUTES =
-  /^\/api\/(?:auth|account|email-optout|links|annotations|collections|compilations|editions|releases|layout-options)(?:[/?]|$)/;
+  /^\/api\/(?:auth|account|email-optout|links|annotations|collections|compilations|editions|releases|layout-options|worker)(?:[/?]|$)/;
 
 /** The API on Fastify, under `/api`. */
 export async function createApp(options: AppOptions = {}): Promise<NestFastifyApplication> {
@@ -72,6 +81,15 @@ export async function createApp(options: AppOptions = {}): Promise<NestFastifyAp
     { logger: ["error", "warn"] },
   );
   app.setGlobalPrefix("api");
+  const fastify = app.getHttpAdapter().getInstance();
+  // A worker's file upload (worker.controller.ts) is passed to its route unread, so the token is
+  // checked before a byte of it is, and it's streamed to the file store rather than held. Only
+  // that route takes this type.
+  fastify.addContentTypeParser("application/octet-stream", (request, payload, done) => {
+    if (request.method === "PUT" && request.url.startsWith(`${WORKER_BASE}/jobs/`))
+      done(null, payload);
+    else done(Object.assign(new Error("Unsupported media type"), { statusCode: 415 }), undefined);
+  });
   // Only where a route set no policy of its own.
   app
     .getHttpAdapter()
