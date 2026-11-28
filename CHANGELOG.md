@@ -6,6 +6,8 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-11-28
+
 ### Added
 - Test accounts for trying the site: the API image seeds an account for each email address given, with compilations and about a year of study (hundreds of annotations and links in collections, dated through the past year), and tears them down again with everything added to them since. It touches only accounts it made (`infra/deploy/README.md`, Test accounts).
 
@@ -213,7 +215,8 @@ The first tagged version: the extension release.
 ### Security
 - Next.js, nodemailer and NestJS upgraded for security advisories.
 
-[Unreleased]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.4.0...HEAD
+[Unreleased]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.4.1...HEAD
+[1.4.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.4.0...v1.4.1
 [1.4.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.3.3...v1.4.0
 [1.3.3]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.3.2...v1.3.3
 [1.3.2]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.3.1...v1.3.2
