@@ -20,7 +20,7 @@ ScriptureTips is a large system that will be built largely with LLM coding agent
 | `pnpm verify:nightly` | `verify:full` plus mutation testing on the core packages, large fixture corpora and performance budgets | Longer |
 | `./dev up` / `./dev down` | Starts or stops the full stack locally (Docker Compose) with seeded data. Run on the host: Docker isn't available inside the toolbox | About 1 minute |
 | `./e2e run` | The Playwright end-to-end suite, in parallel, on a stack of its own started fresh (§11). Run on the host | About 9 minutes |
-| `pnpm dev:seed [scenario]` | Loads a named data scenario (e.g. `empty`, `solo-user`, `group-with-publications`, `moderation-queue`) | Seconds |
+| `./dev seed EMAIL…` / `./dev unseed EMAIL… [--confirm]` | **Built:** test accounts, one per address given, each as a persona with compilations and about a year of hard study: 400–650 annotations and 150–450 links, in themes and reading plans, dated through the past year (`apps/api/src/seed`), and their teardown (a dry run unless `--confirm`), which removes those accounts and everything added to them since, but only accounts the seeder made. They sign in with emailed codes as everyone does. Production runs the same commands in the API image (`infra/deploy/README.md`). Other named scenarios (`group-with-publications`, `moderation-queue`) are planned | Seconds |
 
 - **Run through the toolbox:** every command runs inside the development toolbox container (`./toolbox pnpm verify`). The host needs only Docker (AGENTS.md, "Development environment").
 - **The pipeline is plain scripts in the repo.** No checks or steps live in a vendor's config or UI. Anything that triggers a run (a git hook, a script, a CI server later) only calls these commands.

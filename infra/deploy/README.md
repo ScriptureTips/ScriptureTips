@@ -66,6 +66,23 @@ The data server needs only the translations (`translation`, `translation_book`, 
 
 Never copy the development database itself: it holds test accounts and compilations.
 
+## Test accounts
+
+On an app instance, the API image seeds test accounts, one per address given, each as a persona with compilations and a year of study: hundreds of annotations and links, in collections by theme and by book read, dated through the past year (`apps/api/src/seed`, from v1.4.1 or the first release with migration 0027). An address that already has an account is refused. They sign in with a code emailed to the address, as everyone does. Run from the stack's folder, with the stack up:
+
+```bash
+docker compose -f compose.app.yaml --env-file app.env run --rm --no-deps api node dist/seed/cli.js seed you+ruth@example.com you+silas@example.com
+```
+
+The teardown removes those accounts and everything added to them since (editions, releases, previews and their files in Garage, queued jobs, publications), but only accounts the seeder made: a real account at an address given is reported and left alone. Without `--confirm` it's a dry run that lists what would go:
+
+```bash
+docker compose -f compose.app.yaml --env-file app.env run --rm --no-deps api node dist/seed/cli.js teardown you+ruth@example.com you+silas@example.com
+docker compose -f compose.app.yaml --env-file app.env run --rm --no-deps api node dist/seed/cli.js teardown you+ruth@example.com you+silas@example.com --confirm
+```
+
+It stops, changing nothing, while the PDF worker is running one of their jobs; run it again when the job is done. The log of code requests and the email blocklist are kept.
+
 ## Checking it
 
 - `curl 'http://127.0.0.1:8101/api/widget/passage?translation=leb&ref=Ps.23.1'` answers with the verse, `access-control-allow-origin: *` and no cookie; `/api/translations` is a 404.
