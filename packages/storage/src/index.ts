@@ -1,7 +1,7 @@
 /**
  * The file store (vision §7): S3-compatible storage, Garage in development. Everything that keeps
  * files goes through `FileStore`, which uses only the S3 operations every provider supports
- * (put, get, list, delete), so moving to a cloud provider is a configuration change. The contract
+ * (put, get, head, list, delete), so moving to a cloud provider is a configuration change. The contract
  * test (`store.test.ts`) runs each operation against the real server.
  */
 
@@ -9,6 +9,7 @@ import { Readable, Transform } from "node:stream";
 import {
   DeleteObjectsCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   ListObjectsV2Command,
   NoSuchKey,
   PutObjectCommand,
@@ -25,6 +26,8 @@ export interface FileStore {
   put(key: string, body: Uint8Array | string, contentType: string): Promise<void>;
   /** The file, or null if there is none at `key`. */
   get(key: string): Promise<StoredFile | null>;
+  /** The file's size in bytes, without reading it; null if there is none at `key`. */
+  size(key: string): Promise<number | null>;
   /** The keys under `prefix`, in key order. */
   list(prefix: string): Promise<string[]>;
   /** Deletes every file under `prefix`. */
@@ -133,6 +136,18 @@ export function s3Store(settings: S3Settings): FileStore {
         throw error;
       }
     },
+    async size(key) {
+      try {
+        const head = await client.send(new HeadObjectCommand({ Bucket, Key: key }));
+        return head.ContentLength ?? 0;
+      } catch (error) {
+        // A HEAD answer has no body, so a missing file is a plain 404 (not `NoSuchKey`).
+        const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata
+          ?.httpStatusCode;
+        if (error instanceof NoSuchKey || status === 404) return null;
+        throw error;
+      }
+    },
     async putStream(key, body, size, contentType) {
       // Counted here: not every server refuses a body shorter than its declared length. A wrong
       // count, or the source failing part way, deletes what was kept.
@@ -196,6 +211,9 @@ export function memoryStore(): FileStore {
     },
     async get(key) {
       return files.get(key) ?? null;
+    },
+    async size(key) {
+      return files.get(key)?.size ?? null;
     },
     async putStream(key, body, size, contentType) {
       const chunks: Buffer[] = [];

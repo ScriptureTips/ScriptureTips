@@ -1,6 +1,13 @@
-// cspell:ignore licence spinbutton
-import { expect, type Page, test } from "@playwright/test";
-import { arriveFromOwnAddress, openNewCompilation, shot, signUp } from "./support.ts";
+// cspell:ignore licence spinbutton millimetres
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import {
+  arriveFromOwnAddress,
+  expectCardWidths,
+  expectEditionLayout,
+  openNewCompilation,
+  shot,
+  signUp,
+} from "./support.ts";
 
 arriveFromOwnAddress();
 
@@ -29,6 +36,8 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   // Previews and a full build by the worker, of a whole Bible (about 5 minutes). One worker
   // builds one book at a time, so only the desktop project goes on to build one.
   const builds = test.info().project.name === "desktop";
+  // The phone is under 72rem: its tools are a menu, each opening in a modal.
+  const narrow = test.info().project.name === "phone";
   test.setTimeout(builds ? 720_000 : 300_000);
   await signUp(page);
   const base = await edition(page);
@@ -41,6 +50,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
     page.getByText("An edition can be printed with different print sizes"),
   ).toBeVisible();
   await expect(page.getByText("Select + to create the first release.")).toBeVisible();
+  await expectEditionLayout(page);
   await expect(page.locator(".release-card")).toHaveCount(0);
   // *New release* asks for its name and paper size.
   await page.waitForLoadState("networkidle");
@@ -70,21 +80,43 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
     "Releases",
     "Build editor",
   ]);
+  await expectEditionLayout(page);
   // The release's name, small under the edition's.
   await expect(page.locator(".edition-subtitle")).toHaveText("First try");
   const tools = page.getByRole("toolbar", { name: "Tools", exact: true });
-  await expect(tools.getByRole("button")).toHaveCount(3);
-  // *Design* is open first, with its own tools: page size, margins and font.
-  const design = page.getByRole("toolbar", { name: "Design tools" });
-  await expect(tools.getByRole("button", { name: "Design" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
-  await expect(design.getByRole("button")).toHaveCount(3);
-  await expect(page.getByRole("heading", { name: "Page Size", level: 2 })).toBeVisible();
+  if (narrow) {
+    // Under 72rem the tools are a burger menu in the preview's header, two levels deep.
+    await expect(tools).toBeHidden();
+    await page.getByRole("button", { name: "Tools", exact: true }).click();
+    const menu = page.locator(".tools-menu-panel");
+    await expect(menu.getByRole("group")).toHaveCount(2);
+    await expect(menu.getByRole("button")).toHaveText([
+      "Page Size",
+      "Margins",
+      "Font",
+      "Paper and binding",
+      "History",
+      "Export PDF",
+    ]);
+    await page.screenshot(shot("build-editor-tools-menu"));
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+  } else {
+    await expect(tools.getByRole("button")).toHaveCount(4);
+    // *Design* is open first, with its own tools: page size, margins and font.
+    await expect(tools.getByRole("button", { name: "Design" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(
+      page.getByRole("toolbar", { name: "Design tools" }).getByRole("button"),
+    ).toHaveCount(3);
+    await expect(page.getByRole("heading", { name: "Page Size", level: 2 })).toBeVisible();
+  }
   // A common size fills in the width and height; they're typed in only for a custom size.
-  const sizes = page.getByRole("combobox", { name: "Common sizes" });
-  const width = page.getByRole("spinbutton", { name: "Width (mm)" });
+  let area = await openTool(page, "Design", "Page Size");
+  const sizes = area.getByRole("combobox", { name: "Common sizes" });
+  const width = area.getByRole("spinbutton", { name: "Width (mm)" });
   await expect(sizes).toHaveValue("152x229");
   await expect(width).not.toBeEditable();
   await sizes.selectOption("custom");
@@ -92,11 +124,27 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await sizes.selectOption("152x229");
   await expect(width).not.toBeEditable();
   await expect(width).toHaveValue("152");
+  if (narrow) await page.screenshot(shot("build-editor-tool-modal"));
+  await closeTool(area);
 
   // The first book's preview comes on its own, its first page on the right of a blank one.
   await expect(pageImage(page, 1)).toBeVisible({ timeout: 120_000 });
   await expect(page.getByRole("button", { name: "Genesis" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Previous page" })).toBeDisabled();
+  // The preview's header: under 40rem (the phone) two rows, the tools menu, the page turns and the
+  // page view, then the book with its page count and quick mode; wider, one row.
+  const middle = async (l: ReturnType<typeof page.locator>) => {
+    const b = await l.boundingBox();
+    if (!b) throw new Error("not shown");
+    return b.y + b.height / 2;
+  };
+  const turnsAt = await middle(page.getByRole("button", { name: "Previous page" }));
+  const bookAt = await middle(page.getByRole("button", { name: "Genesis" }));
+  if (narrow) {
+    const toolsAt = await middle(page.getByRole("button", { name: "Tools", exact: true }));
+    expect(Math.abs(toolsAt - turnsAt)).toBeLessThan(4);
+    expect(bookAt).toBeGreaterThan(turnsAt + 10);
+  } else expect(Math.abs(bookAt - turnsAt)).toBeLessThan(6);
 
   // Another book, from the book menu.
   await page.getByRole("button", { name: "Genesis" }).click();
@@ -130,68 +178,227 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
   await page.screenshot(shot("build-editor-boost"));
 
+  // The footer's zoom: both pages across the pane at first; one page, or as printed, scroll sideways.
+  const zoom = page.getByRole("group", { name: "Zoom" });
+  const scroller = page.locator(".preview-scroll");
+  const overflows = () => scroller.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+  await expect(zoom.getByRole("button", { name: "Two pages" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(await overflows()).toBe(false);
+  await zoom.getByRole("button", { name: "One page" }).click();
+  await expect.poll(overflows).toBe(true);
+  await page.screenshot(shot("build-editor-zoom-page"));
+  // As printed: a 152 mm page (plus bleed) in CSS millimeters, 96 pixels to the inch.
+  await zoom.getByRole("button", { name: "Actual size" }).click();
+  const pageWidth = await pageImage(page, 1).evaluate((el) => el.getBoundingClientRect().width);
+  expect(pageWidth).toBeGreaterThan((152 / 25.4) * 96 - 1);
+  await zoom.getByRole("button", { name: "Two pages" }).click();
+  await expect.poll(overflows).toBe(false);
+  // *Guides* turns on and off: two rulers above the pages, two below, and one down each side.
+  // Hovered (or long-pressed), it shows its units; choosing one turns the guides on.
+  const rulers = page.locator(".preview-sheet .ruler");
+  const guides = page.getByRole("button", { name: "Guides", exact: true });
+  await expect(rulers).toHaveCount(0);
+  await guides.click();
+  await expect(guides).toHaveAttribute("aria-pressed", "true");
+  await expect(rulers).toHaveCount(6);
+  await guides.click();
+  await expect(rulers).toHaveCount(0);
+  const units = page.getByRole("menu", { name: "Guides units" });
+  for (const unit of ["inches", "points", "millimetres"]) {
+    // A mouse hovers; the phone's keyboard opens it with the up arrow.
+    if (narrow) await guides.press("ArrowUp");
+    else await guides.hover();
+    await units.getByRole("menuitemradio", { name: unit }).click();
+    await expect(rulers).toHaveCount(6);
+    await expect(guides).toHaveAttribute("title", `Guides: ${unit}`);
+    await page.screenshot(shot(`build-editor-guides-${unit}`));
+    if (!narrow) await page.mouse.move(0, 0);
+  }
+
+  // The view is remembered on this device: zoom, guides and their unit come back after a reload.
+  const zoomTo = (name: string) =>
+    page.getByRole("group", { name: "Zoom" }).getByRole("button", { name });
+  await zoomTo("One page").click();
+  await page.reload();
+  await expect(pageImage(page, 1)).toBeVisible({ timeout: 60_000 });
+  await expect(zoomTo("One page")).toHaveAttribute("aria-pressed", "true");
+  await expect(rulers).toHaveCount(6);
+  await expect(guides).toHaveAttribute("title", "Guides: millimetres");
+  await zoomTo("Two pages").click();
+  await guides.click();
+  await expect(rulers).toHaveCount(0);
+
+  // The movable ruler: its button turns it on and off; it's dragged over the pages.
+  const movable = page.locator(".movable-ruler");
+  const grip = page.getByRole("button", { name: "Movable ruler", exact: true });
+  const rulerBox = async () => {
+    const b = await movable.boundingBox();
+    if (!b) throw new Error("no movable ruler");
+    return b;
+  };
+  const rulerToggle = page.getByRole("button", { name: "Ruler", exact: true });
+  await rulerToggle.click();
+  await expect(rulerToggle).toHaveAttribute("aria-pressed", "true");
+  await grip.scrollIntoViewIfNeeded();
+  const before = await rulerBox();
+  expect(before.width).toBeGreaterThan(before.height);
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2 + 30, before.y + before.height / 2 + 20, {
+    steps: 4,
+  });
+  await page.mouse.up();
+  const after = await rulerBox();
+  // A drag leaves it without the outline; a click focuses it.
+  await expect(grip).not.toBeFocused();
+  expect(Math.abs(after.x - before.x - 30)).toBeLessThan(2);
+  expect(Math.abs(after.y - before.y - 20)).toBeLessThan(2);
+  // A click focuses it; then R turns it a quarter, Shift+R back, Ctrl+L makes it longer.
+  await grip.click();
+  await expect(grip).toBeFocused();
+  await page.keyboard.press("r");
+  expect((await rulerBox()).height).toBeGreaterThan((await rulerBox()).width);
+  await page.keyboard.press("Shift+R");
+  expect((await rulerBox()).width).toBeGreaterThan((await rulerBox()).height);
+  const shorter = (await rulerBox()).width;
+  await page.keyboard.press("Control+l");
+  await expect.poll(async () => (await rulerBox()).width).toBeGreaterThan(shorter);
+  // A right-click opens its menu: its turn and length typed in, and Close.
+  await grip.click({ button: "right" });
+  const menu = page.getByRole("dialog", { name: "Movable ruler" });
+  await menu.getByRole("spinbutton", { name: "Rotate" }).fill("90");
+  expect((await rulerBox()).height).toBeGreaterThan((await rulerBox()).width);
+  await menu.getByRole("spinbutton", { name: "Length" }).fill("100");
+  // The slider snaps to whole inches, here 25 mm: 100 mm sits on it.
+  await expect(menu.getByRole("slider", { name: "Length" })).toHaveValue("100");
+  await expect(menu.getByRole("slider", { name: "Length" })).toHaveAttribute("step", "25");
+  await expect(menu.getByRole("slider", { name: "Rotate" })).toHaveAttribute("step", "5");
+  // The buttons beside the labels: to the next 45° each way, and an inch (25 mm) each way.
+  await menu.getByRole("button", { name: "Rotate clockwise" }).click();
+  await expect(menu.getByRole("spinbutton", { name: "Rotate" })).toHaveValue("135");
+  await menu.getByRole("button", { name: "Rotate anticlockwise" }).click();
+  await menu.getByRole("button", { name: "Rotate anticlockwise" }).click();
+  await expect(menu.getByRole("spinbutton", { name: "Rotate" })).toHaveValue("45");
+  await menu.getByRole("button", { name: "Longer" }).click();
+  await expect(menu.getByRole("spinbutton", { name: "Length" })).toHaveValue("125");
+  await menu.getByRole("button", { name: "Shorter" }).click();
+  await expect(menu.getByRole("spinbutton", { name: "Length" })).toHaveValue("100");
+  await page.screenshot(shot("build-editor-movable-ruler"));
+  // Calibrating: a 100 mm ruler, drawn larger as the scale goes up; remembered for Actual size.
+  await menu.getByText("Calibrate for this screen").click();
+  const calibrateRuler = menu.locator(".calibrate-ruler");
+  const at100 = (await calibrateRuler.boundingBox())?.width ?? 0;
+  expect(Math.abs(at100 - (100 / 25.4) * 96)).toBeLessThan(2);
+  await menu.getByRole("spinbutton", { name: "Scale" }).fill("110");
+  await expect
+    .poll(async () => (await calibrateRuler.boundingBox())?.width ?? 0)
+    .toBeGreaterThan(at100 * 1.09);
+  await page.screenshot(shot("build-editor-calibrate"));
+  // *Close* closes the menu; the ruler stays until its button turns it off.
+  await menu.getByRole("button", { name: "Close" }).click();
+  await expect(menu).toBeHidden();
+  await expect(movable).toHaveCount(1);
+  // Opened by a right-click, it leaves the ruler without the outline.
+  await expect(grip).not.toBeFocused();
+  // The calibration scales *Actual size*: the page drawn a tenth larger.
+  await zoomTo("Actual size").click();
+  await expect
+    .poll(() => pageImage(page, 1).evaluate((el) => el.getBoundingClientRect().width))
+    .toBeGreaterThan(pageWidth * 1.09);
+  await page.screenshot(shot("build-editor-calibrated"));
+  // The ruler (its turn and length) and the calibration are remembered on this device.
+  await page.reload();
+  await expect(pageImage(page, 1)).toBeVisible({ timeout: 60_000 });
+  await expect(zoomTo("Actual size")).toHaveAttribute("aria-pressed", "true");
+  await zoomTo("Two pages").click();
+  await expect(movable).toHaveCount(1);
+  await grip.scrollIntoViewIfNeeded();
+  await grip.click({ button: "right" });
+  await expect(menu.getByRole("spinbutton", { name: "Rotate" })).toHaveValue("45");
+  await expect(menu.getByRole("spinbutton", { name: "Length" })).toHaveValue("100");
+  await menu.getByText("Calibrate for this screen").click();
+  await expect(menu.getByRole("spinbutton", { name: "Scale" })).toHaveValue("110");
+  await menu.getByRole("spinbutton", { name: "Scale" }).fill("100");
+  await menu.getByRole("button", { name: "Close" }).click();
+  await rulerToggle.click();
+  await expect(movable).toHaveCount(0);
+  await expect(rulerToggle).toHaveAttribute("aria-pressed", "false");
+
   // The text size and line spacing go up and down by a tenth of a point.
-  await design.getByRole("button", { name: "Font" }).click();
+  area = await openTool(page, "Design", "Font");
   for (const name of ["Text size (points)", "Line spacing (points)"]) {
-    const field = page.getByRole("spinbutton", { name });
+    const field = area.getByRole("spinbutton", { name });
     const before = Number(await field.inputValue());
     await field.press("ArrowUp");
     await expect(field).toHaveValue(String(Math.round((before + 0.1) * 10) / 10));
     await field.press("ArrowDown");
     await expect(field).toHaveValue(String(before));
   }
+  await closeTool(area);
 
   // A change isn't applied by itself: *Regenerate preview* saves it as a checkpoint.
-  await design.getByRole("button", { name: "Margins" }).click();
-  await page.getByRole("spinbutton", { name: "Top (mm)" }).fill("20");
+  area = await openTool(page, "Design", "Margins");
+  await area.getByRole("spinbutton", { name: "Top (mm)" }).fill("20");
+  await closeTool(area);
   const regenerate = page.getByRole("button", { name: "Regenerate preview" });
   await expect(regenerate).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Quick mode" })).toBeDisabled();
   await page.screenshot(shot("build-editor-stale"));
-  // *Publishing* has *Paper and binding* and *Downloads*, where *Build PDF* waits meanwhile.
-  await tools.getByRole("button", { name: "Publishing" }).click();
-  const publishing = page.getByRole("toolbar", { name: "Publishing tools" });
-  await expect(publishing.getByRole("button")).toHaveCount(2);
-  await publishing.getByRole("button", { name: "Downloads" }).click();
-  await expect(page.getByRole("button", { name: "Build PDF" })).toBeDisabled();
+  // *Publishing* has *Paper and binding*; *Export PDF*, a tool of its own after *History*, has
+  // *Build PDF*, which waits meanwhile.
+  if (!narrow) {
+    await tools.getByRole("button", { name: "Publishing" }).click();
+    await expect(
+      page.getByRole("toolbar", { name: "Publishing tools" }).getByRole("button"),
+    ).toHaveCount(1);
+  }
+  area = await openTool(page, null, "Export PDF");
+  await expect(area.getByRole("button", { name: "Build PDF" })).toBeDisabled();
   await expect(
-    page.getByText("Building the PDF of the whole book takes a few minutes."),
+    area.getByText("Building the PDF of the whole book takes a few minutes."),
   ).toBeVisible();
+  await closeTool(area);
   await regenerate.click();
   await expect(regenerate).toBeHidden();
   await expect(pageImage(page, 1)).toBeVisible({ timeout: 60_000 });
 
   // *History*: both checkpoints, the one in the preview marked; the other can be deleted.
-  await tools.getByRole("button", { name: "History" }).click();
-  const points = page.locator(".checkpoints button");
+  area = await openTool(page, null, "History");
+  const points = area.locator(".checkpoints button");
   await expect(points).toHaveCount(2);
   await expect(points.first()).toHaveAttribute("aria-current", "true");
   await points.first().click();
-  let details = page.getByRole("dialog");
+  // The checkpoint's details: over the History modal on a phone.
+  let details = page.getByRole("dialog").filter({ hasText: "Restore" });
   await expect(details.getByRole("button", { name: "Delete" })).toBeDisabled();
   await expect(details).toContainText("20 mm");
   await page.screenshot(shot("build-editor-checkpoint"));
   await details.getByRole("button", { name: "Close" }).click();
   await points.last().click();
-  details = page.getByRole("dialog");
+  details = page.getByRole("dialog").filter({ hasText: "Restore" });
   await details.getByRole("button", { name: "Delete" }).click();
   const sure = page.getByRole("alertdialog", { name: "Delete this checkpoint?" });
   await sure.getByRole("button", { name: "Delete" }).click();
   await expect(points).toHaveCount(1);
+  await closeTool(area);
   if (!builds) return;
 
   // *Build PDF* asks first, then the editor waits for the whole book.
-  await tools.getByRole("button", { name: "Publishing" }).click();
+  await openTool(page, null, "Export PDF");
   await page.getByRole("button", { name: "Build PDF" }).click();
   const ask = page.getByRole("dialog", { name: "Build PDF" });
   await expect(ask).toContainText("several minutes");
   await page.screenshot(shot("build-editor-build"));
   await ask.getByRole("button", { name: "Build PDF" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Building your PDF" })).toBeVisible();
+  // No modal is left over the waiting spinner.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   // It carries on when the page is left.
   await page.goto(editor);
-  await tools.getByRole("button", { name: "Publishing" }).click();
-  await publishing.getByRole("button", { name: "Downloads" }).click();
+  await openTool(page, null, "Export PDF");
   const results = page.locator(".build-results dd").first();
   await expect(page.locator(".build-results")).toBeVisible({ timeout: 600_000 });
   await expect(results).toHaveText(/^\d+$/);
@@ -199,14 +406,20 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
   await page.screenshot(shot("build-editor-built"));
 
+  // The three PDFs are listed with their sizes, each with a download icon, *Publish* under them.
   // Downloading the print PDF lets it be published (the cover alone doesn't).
-  await page.getByRole("button", { name: "Download PDF" }).click();
-  const files = page.getByRole("dialog", { name: "Download PDF" });
-  await expect(files.getByRole("link")).toHaveText(["Cover", "Print", "Read"]);
+  const files = page.getByRole("list", { name: "Download PDF" });
+  await expect(files.getByRole("listitem")).toHaveCount(3);
+  await expect(files.getByRole("listitem")).toHaveText([
+    // Each row's link is named for screen readers too, after its size.
+    /^Cover \(\d+(\.\d)? [KM]B\)/,
+    /^Print \(\d+(\.\d)? [KM]B\)/,
+    /^Read \(\d+(\.\d)? [KM]B\)/,
+  ]);
+  await expect(page.getByRole("button", { name: "Download PDF" })).toHaveCount(0);
   const download = page.waitForEvent("download");
-  await files.getByRole("link", { name: "Print" }).click();
+  await files.getByRole("link", { name: "Download the Print PDF" }).click();
   expect((await download).suggestedFilename()).toMatch(/-draft-print\.pdf$/);
-  await files.getByRole("button", { name: "Close" }).click();
   const publish = page.getByRole("button", { name: "Publish", exact: true });
   await expect(publish).toBeEnabled({ timeout: 15_000 });
 
@@ -226,6 +439,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   const card = page.locator(".release-card");
   await expect(card).toHaveCount(1);
   await expect(card).toContainText("#1 · Christmas 2026");
+  await expectCardWidths(page, card);
   await expect(card).toContainText(/\d+ pages/);
   await page.screenshot(shot("publications"));
   await card.getByRole("button", { name: "Download PDF" }).click();
@@ -260,6 +474,7 @@ test("book-designer.md §8: a draft release is listed, and deleted after asking"
   const card = page.locator(".release-card");
   await expect(card).toHaveCount(1);
   await expect(card).toContainText("Created");
+  await expectCardWidths(page, card);
   await expect(card.getByRole("heading", { level: 3 })).toHaveText("First try");
   // No other release of the edition may have the name.
   expect((await page.request.post(releases, { data })).status()).toBe(409);
@@ -275,3 +490,41 @@ test("book-designer.md §8: a draft release is listed, and deleted after asking"
   await sure.getByRole("button", { name: "Delete" }).click();
   await expect(card).toHaveCount(0);
 });
+
+/**
+ * Opens a build editor tool and gives where its fields are: on a wide screen its tab (and its
+ * group's) in the toolbox; under 72rem (the phone) its item in the *Tools* menu, in a modal.
+ */
+async function openTool(page: Page, group: string | null, name: string): Promise<Locator> {
+  if (test.info().project.name === "phone") {
+    await page.getByRole("button", { name: "Tools", exact: true }).click();
+    await page.locator(".tools-menu-panel").getByRole("button", { name, exact: true }).click();
+    const modal = page.getByRole("dialog", { name, exact: true });
+    await expect(modal).toBeVisible();
+    return modal;
+  }
+  const tools = page.getByRole("toolbar", { name: "Tools", exact: true });
+  await tools.getByRole("button", { name: group ?? name, exact: true }).click();
+  if (group)
+    await page
+      .getByRole("toolbar", { name: `${group} tools` })
+      .getByRole("button", { name, exact: true })
+      .click();
+  return page.locator(".toolbox");
+}
+
+/**
+ * Closes a tool opened in a modal with *Done*, or × for *Export PDF*, which has its own buttons
+ * instead; a toolbox tab stays as it is.
+ */
+async function closeTool(area: Locator): Promise<void> {
+  if (test.info().project.name !== "phone") return;
+  const downloads =
+    (await area.getAttribute("aria-label")) === "Export PDF" ||
+    (await area.getByRole("heading", { name: "Export PDF" }).count()) > 0;
+  if (downloads) {
+    await expect(area.getByRole("button", { name: "Done" })).toHaveCount(0);
+    await area.getByRole("button", { name: "Close" }).click();
+  } else await area.getByRole("button", { name: "Done" }).click();
+  await expect(area).toBeHidden();
+}

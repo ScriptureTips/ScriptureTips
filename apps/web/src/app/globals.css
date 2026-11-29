@@ -2,7 +2,7 @@
 :root {
   /* Sizes of the style guide (apps/web/AGENTS.md, UI conventions): a card, a normal modal and a
      wide one, which holds two cards side by side; its form fields are a normal modal's width. */
-  --card-width: 28rem; /* 448px */
+  --card-width: 27rem; /* 432px */
   --modal-width: 40rem; /* 640px */
   --modal-wide-width: 62rem; /* 992px */
   --sky: #44c8f5;
@@ -5269,14 +5269,32 @@ button.edition-card:disabled {
   border-color: var(--deep);
 }
 
+/*
+ * The left-column pages (the edition editor and the build editor): the breadcrumbs first in the
+ * page, at the top of the content area beside the left column; above the title on a phone.
+ */
 .edition-editor {
   display: grid;
   grid-template-columns: 17rem minmax(0, 1fr);
-  gap: 2rem;
+  grid-template-rows: auto 1fr;
+  column-gap: 2rem;
   align-items: start;
 }
 
+.edition-editor > .breadcrumbs {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.edition-main {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+}
+
 .edition-aside {
+  grid-column: 1;
+  grid-row: 1 / span 2;
   display: flex;
   flex-direction: column;
   gap: 1rem;
@@ -5527,6 +5545,38 @@ button.edition-card:disabled {
   gap: 0.5rem;
 }
 
+/* Export PDF's files: a row each, its name and size, its download icon at the right. */
+.pdf-files {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.pdf-files li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.pdf-size {
+  color: var(--muted);
+}
+
+.pdf-files a[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.build-actions .publish-button {
+  align-self: center;
+}
+
 .build-results {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -5579,8 +5629,10 @@ button.edition-card:disabled {
   gap: 1.25rem;
 }
 
+/* The pages on a grey desk, so the paper's edges show. */
 .preview-pane > .preview {
   padding: 1rem;
+  background: #d9dee4;
 }
 
 /*
@@ -5613,6 +5665,46 @@ button.edition-card:disabled {
   display: flex;
   align-items: baseline;
   gap: 1rem;
+}
+
+.preview-title {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/*
+ * Under 40rem the header is two rows: the tools menu, the page turns and the page view; then the
+ * book with its page count, and quick mode.
+ */
+@media (max-width: 40rem) {
+  .preview-bar :is(.preview-book, .preview-modes) {
+    display: contents;
+  }
+
+  .preview-bar .tools-menu {
+    grid-area: 1 / 1;
+    justify-self: start;
+  }
+
+  .preview-bar .preview-turn {
+    grid-area: 1 / 2;
+  }
+
+  .preview-bar .page-view {
+    grid-area: 1 / 3;
+    justify-self: end;
+  }
+
+  .preview-bar .preview-title {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+
+  .preview-bar .boost-field {
+    grid-area: 2 / 3;
+    justify-self: end;
+  }
 }
 
 .preview-book h2 {
@@ -5696,15 +5788,469 @@ button.edition-card:disabled {
   cursor: default;
 }
 
+/* The preview's frame: the overlays cover it; the pages scroll inside it when zoomed. */
+.preview {
+  position: relative;
+}
+
+.preview-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  /* Room for the spread's shadow. */
+  padding: 0.25rem 0.25rem 0.75rem;
+}
+
+/* The spread and, when on, its rulers: above it, and down its outer edges. */
+.preview-sheet {
+  position: relative;
+  /* The movable ruler hangs past it no further. */
+  overflow: clip;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.preview-sheet.ruled {
+  --ruler-room: 1.1rem;
+  grid-template-columns: var(--ruler-room) minmax(0, 1fr) var(--ruler-room);
+  grid-template-rows: var(--ruler-room) auto var(--ruler-room);
+}
+
+.preview-sheet.ruled > .ruler-top {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+}
+
+.preview-sheet.ruled > .preview-spread {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.preview-sheet.ruled > .ruler-y {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.preview-sheet.ruled > .ruler-y.ruler-end {
+  grid-column: 3;
+}
+
+.preview-sheet.ruled > .ruler-bottom {
+  grid-row: 3;
+}
+
+.preview-scroll.zoom-page .preview-sheet {
+  /* One page across the pane: the spread twice its width. */
+  width: 200%;
+}
+
+.preview-scroll.zoom-actual .preview-sheet {
+  /* As printed: CSS millimeters, true to size on a screen whose scale is set correctly. */
+  width: calc(2 * var(--page-width, 50%) + 2px + 2 * var(--ruler-room, 0px));
+}
+
+.preview-scroll:not(.zoom-spread) {
+  cursor: grab;
+}
+
+.preview-scroll.dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.preview-scroll:not(.zoom-spread) .preview-sheet {
+  margin-inline: auto;
+}
+
+.preview-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  background: #eef1f4;
+  border-top: 1px solid var(--rule);
+  border-radius: 0 0 8px 8px;
+}
+
+/* The footer's ruler buttons, at its left. */
+.ruler-tools {
+  display: flex;
+  gap: 0.25rem;
+}
+
+/* A toggle and its menu of units, opened above it. */
+.unit-toggle {
+  position: relative;
+}
+
+.unit-menu {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  min-width: 9rem;
+  /* Bridges the gap to the button, so the pointer can reach the menu without it closing. */
+  margin-bottom: 0;
+  padding: 0.3rem 0 0.6rem;
+  background: transparent;
+}
+
+.unit-menu::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0.3rem;
+  z-index: -1;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  box-shadow: 0 0.4rem 1rem rgb(0 30 60 / 0.15);
+}
+
+.unit-menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.9rem;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.unit-menu button::before {
+  content: "";
+  width: 0.8rem;
+  text-align: center;
+}
+
+.unit-menu button[aria-checked="true"]::before {
+  content: "\2713" / "";
+  color: var(--deep);
+  font-weight: 700;
+}
+
+.unit-menu button:hover,
+.unit-menu button:focus-visible {
+  background: var(--pale);
+  outline: none;
+}
+
+/* The movable ruler, over the pages and the rulers around them (the sheet clips what hangs past),
+   turned about its middle. */
+.movable-ruler {
+  position: absolute;
+  z-index: 2;
+  height: 1.8rem;
+  background: rgb(255 244 200 / 88%);
+  border: 1px solid #8a6d1a;
+  border-radius: 3px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+}
+
+.movable-ruler > .ruler {
+  position: absolute;
+  inset: 0;
+  color: var(--ink);
+}
+
+.movable-ruler-unit {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  font-size: 0.6rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* The whole strip is its grip; a finger on it moves it rather than the page. */
+.movable-ruler-grip {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 3px;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+/* Outlined when focused, by a click too: its shortcuts work then. */
+.movable-ruler-grip:focus {
+  outline: 2px solid var(--deep);
+  outline-offset: 2px;
+}
+
+/* The movable ruler's menu: its turn and length, and Close. */
+.ruler-menu {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(18rem, calc(100vw - 1rem));
+  max-height: calc(100vh - 1rem);
+  overflow-y: auto;
+  padding: 0.75rem 0.9rem;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: 0 0.4rem 1rem rgb(0 30 60 / 0.18);
+  text-align: left;
+}
+
+.ruler-menu > .action-button {
+  align-self: center;
+}
+
+/* Calibrating: a ruler of real length, what's past the menu's right edge hidden. */
+.calibrate {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.calibrate summary {
+  font-size: 0.9rem;
+  color: var(--deep);
+  cursor: pointer;
+}
+
+.calibrate p {
+  margin: 0.4rem 0 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.calibrate-strip {
+  /* Out to the menu's right edge, past its padding. */
+  margin: 0.6rem -0.9rem 0.6rem 0;
+  overflow: hidden;
+}
+
+.calibrate-ruler {
+  position: relative;
+  height: 1.8rem;
+  background: rgb(255 244 200 / 88%);
+  border: 1px solid #8a6d1a;
+  border-right: 0;
+}
+
+.calibrate-ruler > .ruler {
+  position: absolute;
+  inset: 0;
+  color: var(--ink);
+}
+
+.slider-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+/* The label, the typed value and the step buttons, spaced apart across the row. */
+.slider-field-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.slider-field-head > label {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.slider-value {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.slider-steps {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.slider-steps:empty {
+  display: none;
+}
+
+/* A step each way beside the label: round, small. */
+.slider-step {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  font: inherit;
+  font-size: 1.05rem;
+  line-height: 1;
+  color: var(--deep);
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.slider-step:hover,
+.slider-step:focus-visible {
+  background: var(--pale);
+  border-color: var(--deep);
+}
+
+.slider-field input[type="range"] {
+  width: 100%;
+  margin: 0;
+}
+
+.slider-field input[type="number"] {
+  width: 4.5rem;
+  padding: 0.25rem 0.4rem;
+  font: inherit;
+  font-size: 0.9rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+
+/* The ruler button: it goes through mm, in, pt and off; the unit shown beside its icon. */
+.preview-foot .ruler-button {
+  gap: 0.3rem;
+  min-width: 2.5rem;
+  height: 2.25rem;
+  padding: 0 0.5rem;
+  border-color: var(--rule);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.preview-foot .ruler-button[aria-pressed="true"] {
+  border-color: var(--deep);
+  background: var(--deep);
+  color: #fff;
+}
+
+/* A ruler outside the paper: its ticks on the side next to it. */
+.ruler {
+  position: relative;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.6rem;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.ruler-tick {
+  position: absolute;
+  background: var(--muted);
+}
+
+.ruler-x .ruler-tick {
+  bottom: 0;
+  width: 1px;
+  height: 0.25rem;
+}
+
+.ruler-x.ruler-end .ruler-tick {
+  top: 0;
+  bottom: auto;
+}
+
+.ruler-x .ruler-tick.mid {
+  height: 0.45rem;
+}
+
+.ruler-x .ruler-tick.major {
+  height: 100%;
+}
+
+.ruler-y .ruler-tick {
+  right: 0;
+  width: 0.25rem;
+  height: 1px;
+}
+
+.ruler-y.ruler-end .ruler-tick {
+  right: auto;
+  left: 0;
+}
+
+.ruler-y .ruler-tick.mid {
+  width: 0.45rem;
+}
+
+.ruler-y .ruler-tick.major {
+  width: 100%;
+}
+
+.ruler-label {
+  position: absolute;
+  white-space: nowrap;
+}
+
+.ruler-x .ruler-label {
+  top: 0;
+  left: 0.15rem;
+}
+
+.ruler-x.ruler-end .ruler-label {
+  top: auto;
+  bottom: 0;
+}
+
+.ruler-y .ruler-label {
+  top: 0.15rem;
+  left: 0;
+  writing-mode: vertical-rl;
+}
+
+.ruler-y.ruler-end .ruler-label {
+  left: auto;
+  right: 0;
+}
+
+/* The zoom modes: small icon buttons, the chosen one filled, as the page view's are. */
+.zoom-modes {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.zoom-modes .tool-button {
+  width: 2.5rem;
+  height: 2.25rem;
+  border-color: var(--rule);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.zoom-modes .tool-button[aria-pressed="true"] {
+  border-color: var(--deep);
+  background: var(--deep);
+  color: #fff;
+}
+
 .preview-spread {
   position: relative;
-  flex: 1 1 auto;
+  overflow: clip;
   display: grid;
   grid-template-columns: 1fr 1fr;
   align-items: start;
   gap: 2px;
   background: var(--rule);
-  box-shadow: 0 2px 12px rgb(0 0 0 / 10%);
+  /* A fine edge round the paper, and its shadow on the desk. */
+  outline: 1px solid rgb(0 0 0 / 22%);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 18%);
 }
 
 .preview-page {
@@ -5712,6 +6258,25 @@ button.edition-card:disabled {
   width: 100%;
   height: auto;
   background: #fff;
+}
+
+/* The trim line over each page with bleed, one column a page as the spread has. */
+.preview-trims {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  pointer-events: none;
+}
+
+.preview-trims > div {
+  position: relative;
+}
+
+.preview-trim {
+  position: absolute;
+  border: 1px dashed rgb(190 30 45 / 70%);
 }
 
 /* A blank page beside a page image is as tall as it; with no image yet, the spread keeps a height. */
@@ -5791,15 +6356,181 @@ button.edition-card:disabled {
   margin: 0;
 }
 
-@media (max-width: 48rem) {
+/* The build editor's *Tools* menu (under 72rem, in place of the toolbox): two levels, each tool
+   opening in a modal. */
+.tools-menu {
+  position: relative;
+  display: none;
+  align-self: center;
+}
+
+/* The burger that opens it. */
+.tools-menu-button {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  color: var(--deep);
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+
+.tools-menu-button:hover:not(:disabled),
+.tools-menu-button[aria-expanded="true"] {
+  background: var(--pale);
+  border-color: var(--deep);
+}
+
+.tools-menu-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tools-menu-panel {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  left: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  min-width: 14rem;
+  padding: 0.35rem 0;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: 0 0.4rem 1rem rgb(0 30 60 / 0.15);
+}
+
+.tools-menu-group + .tools-menu-group,
+.tools-menu-group + .tools-menu-item {
+  border-top: 1px solid var(--rule);
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+}
+
+.tools-menu-heading,
+.tools-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.95rem;
+}
+
+.tools-menu-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tools-menu-heading {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.tools-menu-item {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+/* The second level: a group's tools, set in under its name. */
+.tools-menu-group .tools-menu-item {
+  padding-left: 2rem;
+}
+
+.tools-menu-item:hover,
+.tools-menu-item:focus-visible {
+  background: var(--pale);
+  outline: none;
+}
+
+.tools-menu-heading svg,
+.tools-menu-item svg {
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: none;
+}
+
+.toolbox-modal .tool-done {
+  align-self: center;
+}
+
+/*
+ * Under 72rem (1152px) the left-column pages are one column: the breadcrumbs, the edition's
+ * name and composition, its menu across the page, then the page itself. The only layout at
+ * this breakpoint (apps/web AGENTS.md, UI conventions).
+ */
+@media (max-width: 72rem) {
   .edition-editor {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    row-gap: 1.5rem;
   }
 
-  .edition-aside {
+  .edition-editor > .breadcrumbs {
+    grid-column: 1;
+    grid-row: 1;
+    margin-bottom: 0;
+  }
+
+  .edition-editor > .edition-aside {
+    grid-column: 1;
+    grid-row: 2;
     position: static;
   }
 
+  .edition-editor > .edition-main {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  /* The menu across the page: its items side by side, wrapping, without the arrows. */
+  .edition-menu {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .edition-menu a {
+    flex: 1 1 auto;
+    align-items: center;
+    padding: 0.6rem 1rem;
+    text-align: center;
+  }
+
+  .edition-menu a + a {
+    border-top: 0;
+    border-left: 1px solid var(--rule);
+  }
+
+  .edition-menu a::after {
+    content: none;
+  }
+
+  /* The build editor's tools: a menu in the preview's header, not a toolbox in the column. */
+  .build-editor .toolbox-frame {
+    display: none;
+  }
+
+  .tools-menu {
+    display: block;
+  }
+
+  /* The Annotations, Translator's Notes and Releases cards, one to a row, the page's width. */
+  .edition-main :is(.include-card, .release-card) {
+    width: 100%;
+  }
+}
+
+@media (max-width: 48rem) {
   .checkpoint-details {
     grid-template-columns: 1fr;
   }

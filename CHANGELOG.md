@@ -6,11 +6,17 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-11-29
+
 ### Added
+
+- The build editor's *Export PDF* tool, now beside *History* rather than under *Publishing* (where it was *Downloads*), lists the cover, print and reading PDFs with their sizes, each with its own download button, above *Publish*.
+- The build editor's preview has a zoom in its footer: *Two pages* across the pane, *One page* across it, or *Actual size* as printed; zoomed in, the pages can be dragged sideways. *Guides* beside it shows rulers outside the pages, on all four sides; hovering or long-pressing it (or the *Ruler* button) picks millimeters, inches or points. The zoom, page view, guides and ruler are remembered on the device, as quick mode is. A movable ruler can be dragged over the pages to measure; a tap or right-click opens its menu to rotate it or set its length, and once clicked it takes keyboard shortcuts (R to rotate, Ctrl+L to lengthen). Its menu can calibrate the screen against a real ruler, so *Actual size* measures true on that device.
+- Bible printing on screens narrower than 1152px: the edition pages are one column, with the breadcrumbs at the top and the edition's menu across the page; the annotation, translator's note and release cards fill the width; and the build editor's tools open from a menu in the preview's header, each in its own window. Under 640px the preview's header is two rows.
 - The app emails the webmaster a critical alert when no PDF worker at all has asked for work in 15 minutes (`ALERT_EMAIL`, `WORKER_SILENCE_MINUTES`), and again when one is back. One worker offline while others still take jobs isn't alerted on.
-- Full PDF builds are processed offsite by remote workers, which ask the site for work over HTTPS: several can share the work, and they can be started on demand. A build waits as *Queued* until a worker takes it. The site registers each worker and gives it a token, which can be revoked (`infra/deploy/README.md`, Remote PDF workers). Workers upload in chunks (`WORKER_UPLOAD_CHUNK_MB`, 32 MiB by default) so each request stays under a CDN's size limit.
 
 ### Changed
+- The build editor's pages lie on a grey desk with a fine edge, so the paper's edges show, and with bleed a dashed line marks where each page is trimmed.
 - *Bible printing* explains what your editions are, and how to open one or make another, above their cards.
 - Form buttons are centered, on pages as in dialogs, and the account page's *Save* is no longer stretched across the page.
 - An edition's *Releases* page explains what a release is.
@@ -28,11 +34,21 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 - *New release* is a **+** card after the draft releases, like the new edition card, and asks for the release's name, which no other release of the edition may have, and its paper size. The name heads the release's card, to tell your releases apart.
 
 ### Fixed
-- *Build PDF* and previews of a whole Bible no longer bring the site down. The API assembled the whole Bible in its own process before queuing a build, and ran out of memory. *Build PDF* now answers at once: a separate service (`api-jobs`) writes the book's description one Bible book at a time, using about a quarter of the memory, and hands it to the remote workers. A preview now reads only the book it shows. Licenses are no longer checked again when a release is printed: they're checked when the release is made.
+- On a narrow screen, starting *Build PDF* closes the tool's window, which hid the build's progress.
 - An edition's *Annotations* and *Translator's Notes* cards, and their counts in its menu, show how many chapters the notes are in.
 - An edition's *Annotations* and *Translator's Notes* cards are chosen with a round check at their top right, and a chosen card is highlighted.
 - Help tips (the **?** beside a setting) near the right edge of the window no longer run off it, and on a phone opening one no longer zooms the page.
+
+## [1.5.1] - 2026-11-29
+
+### Fixed
+- *Build PDF* and previews of a whole Bible no longer bring the site down. The API assembled the whole Bible in its own process before queuing a build, and ran out of memory. *Build PDF* now answers at once: a separate service (`api-jobs`) writes the book's description one Bible book at a time, using about a quarter of the memory, and hands it to the remote workers. A preview now reads only the book it shows. Licenses are no longer checked again when a release is printed: they're checked when the release is made.
 - A remote PDF worker no longer writes a proxy's whole error page into its log (Cloudflare's shows the worker's own IP address): only its title.
+
+## [1.5.0] - 2026-11-28
+
+### Added
+- Full PDF builds are processed offsite by remote workers, which ask the site for work over HTTPS: several can share the work, and they can be started on demand. A build waits as *Queued* until a worker takes it. The site registers each worker and gives it a token, which can be revoked (`infra/deploy/README.md`, Remote PDF workers). Workers upload in chunks (`WORKER_UPLOAD_CHUNK_MB`, 32 MiB by default) so each request stays under a CDN's size limit.
 
 ## [1.4.1] - 2026-11-28
 

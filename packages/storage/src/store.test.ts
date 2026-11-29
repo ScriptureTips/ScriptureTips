@@ -31,6 +31,13 @@ describe.each(stores)("file store contract: %s", (_name, make) => {
   it("gives null for a file that isn't there", async () => {
     const { store, prefix } = make();
     expect(await store.get(`${prefix}missing.pdf`)).toBeNull();
+    expect(await store.size(`${prefix}missing.pdf`)).toBeNull();
+  });
+
+  it("tells a file's size without reading it", async () => {
+    const { store, prefix } = make();
+    await store.put(`${prefix}sized.pdf`, new Uint8Array(1234), "application/pdf");
+    expect(await store.size(`${prefix}sized.pdf`)).toBe(1234);
   });
 
   it("replaces a file put again at the same key", async () => {

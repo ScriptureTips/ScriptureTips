@@ -268,3 +268,46 @@ export const tooltipLooks = (page: Page) =>
       link: pick(root?.querySelector("a")),
     };
   });
+
+/**
+ * The edition pages' layout (apps/web AGENTS.md, Breakpoints): under 72rem (the phone) one column,
+ * the breadcrumbs, the edition's name, its menu across the page, then the page; wider, the menu is
+ * a column at the left with the page beside it.
+ */
+export async function expectEditionLayout(page: Page): Promise<void> {
+  const boxOf = async (selector: string) => {
+    const b = await page.locator(selector).first().boundingBox();
+    if (!b) throw new Error(`${selector} isn't shown`);
+    return b;
+  };
+  const crumbs = await boxOf(".edition-editor > .breadcrumbs");
+  const name = await boxOf(".edition-name");
+  const menu = await boxOf(".edition-aside");
+  const main = await boxOf(".edition-main");
+  const across = await page
+    .locator(".edition-menu, .toolbox-frame")
+    .first()
+    .evaluate((el) => getComputedStyle(el).flexDirection === "row");
+  if (test.info().project.name === "phone") {
+    expect(crumbs.y + crumbs.height).toBeLessThanOrEqual(name.y + 1);
+    expect(menu.y + menu.height).toBeLessThanOrEqual(main.y + 1);
+    if (await page.locator(".edition-menu").count()) expect(across).toBe(true);
+  } else {
+    expect(menu.x + menu.width).toBeLessThan(main.x);
+    expect(crumbs.x).toBeGreaterThanOrEqual(main.x - 1);
+    expect(crumbs.y + crumbs.height).toBeLessThanOrEqual(main.y + 1);
+  }
+}
+
+/**
+ * The edition pages' cards: the page's width under 72rem (the phone), one to a row; the card
+ * width (27rem) wider.
+ */
+export async function expectCardWidths(page: Page, cards: Locator): Promise<void> {
+  const main = await page.locator(".edition-main").first().boundingBox();
+  const card = await cards.first().boundingBox();
+  if (!main || !card) throw new Error("no card or page");
+  if (test.info().project.name === "phone")
+    expect(Math.abs(card.width - main.width)).toBeLessThan(2);
+  else expect(Math.abs(card.width - 27 * 16)).toBeLessThan(2);
+}

@@ -17,6 +17,7 @@ import {
   fullJobId,
   type LayoutSettings,
   layoutSettings,
+  PDF_FILES,
   type PdfFile,
   type PreviewJob,
   previewImage,
@@ -346,6 +347,24 @@ export class CheckpointsService {
         .set({ downloadedAt: new Date() })
         .where(eq(releaseCheckpoint.id, row.id));
     return { ...file, name: `${e.slug}-draft-${name}` };
+  }
+
+  /** The sizes of a draft checkpoint's PDFs in bytes, for *Export PDF* (null: not there). */
+  async fileSizes(
+    owner: User,
+    releaseId: string,
+    id: string,
+  ): Promise<Record<PdfFile, number | null>> {
+    const { release } = await this.draft(owner, releaseId);
+    const [row] = await this.refresh([await this.row(release.id, id)]);
+    if (row?.status !== "done") throw new NotFoundException({ code: "file-not-ready" });
+    const sizes = await Promise.all(
+      PDF_FILES.map(
+        async (name) =>
+          [name, await this.settings.store.size(`${checkpointPrefix(row.id)}${name}`)] as const,
+      ),
+    );
+    return Object.fromEntries(sizes) as Record<PdfFile, number | null>;
   }
 
   /** One of a published release's PDFs. */

@@ -68,6 +68,7 @@ export async function EditionFrame({
   if (layout) return layout({ head, crumbs });
   return (
     <div className="edition-editor">
+      {crumbs}
       <aside className="edition-aside">
         {head}
         <nav className="edition-menu" aria-label={t("editorMenu")}>
@@ -83,10 +84,7 @@ export async function EditionFrame({
           ))}
         </nav>
       </aside>
-      <div className="edition-main">
-        {crumbs}
-        {children}
-      </div>
+      <div className="edition-main">{children}</div>
     </div>
   );
 }

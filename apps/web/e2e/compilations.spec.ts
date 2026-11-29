@@ -645,7 +645,9 @@ test("vision §3.1: the compilations page lists cards, and a modal starts a new 
     );
   expect(sizes[0]).toEqual(sizes[1]);
   // A **+** card, the list's last, starts another (vision §8).
-  await expect(page.locator(".compilation-cards > li").last()).toHaveText("+");
+  await expect(
+    page.locator(".compilation-cards > li").last().getByRole("button", { name: "New compilation" }),
+  ).toHaveText("+");
   await expect(page.getByRole("button", { name: "New compilation" })).toHaveAttribute(
     "title",
     "New compilation",

@@ -46,7 +46,7 @@ this skill covers the modal around it.
 - The native `<dialog>` opened with `showModal()`: focus stays inside, Escape closes it, the page
   dims behind it (`.modal::backdrop`). `.modal` is 640px wide
   (`--modal-width`, 40rem), within the window; `<Modal wide>` is 992px (`--modal-wide-width`,
-  62rem), for cards: two side by side, where a normal modal centers them. A card is 448px
+  62rem), for cards: two side by side, where a normal modal centers them. A card is 432px
   (`--card-width`). These are the style guide's sizes (`apps/web/AGENTS.md`, UI conventions):
   don't set a modal's or a card's width of your own. Its text is left-aligned whatever it's opened
   from (labels above their fields, at the left); a paragraph introducing it is centered

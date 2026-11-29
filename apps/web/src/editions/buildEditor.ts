@@ -223,3 +223,106 @@ export const keepSpread = (spread: number, first: FirstPage, images: number): nu
 
 /** Quick mode, remembered on this device for each user (book-designer.md §8). */
 export const boostKey = (handle: string) => `scripturetips.boost.${handle}`;
+
+/** The preview's zoom modes (its footer): both pages across the pane, one page, as printed. */
+export const ZOOMS = ["spread", "page", "actual"] as const;
+export type Zoom = (typeof ZOOMS)[number];
+
+/** The guides' and the movable ruler's units. */
+export const UNITS = ["mm", "in", "pt"] as const;
+export type Unit = (typeof UNITS)[number];
+
+/**
+ * The movable ruler: shown or not, its unit, its middle as fractions of the sheet (the pages and
+ * the guides around them), its turn clockwise in degrees, and its length in millimeters (`null`:
+ * the page's width).
+ */
+export interface MovableState {
+  on: boolean;
+  unit: Unit;
+  x: number;
+  y: number;
+  angle: number;
+  length: number | null;
+}
+
+/**
+ * How the preview is viewed, remembered on this device for each user (book-designer.md §8): the
+ * zoom, the first page's side, the guides, and the movable ruler. Quick mode has its own key.
+ */
+export interface PreviewView {
+  zoom: Zoom;
+  first: FirstPage;
+  guides: { on: boolean; unit: Unit };
+  ruler: MovableState;
+}
+
+export const DEFAULT_VIEW: PreviewView = {
+  zoom: "spread",
+  first: "right",
+  guides: { on: false, unit: "mm" },
+  ruler: { on: false, unit: "mm", x: 0.5, y: 0.3, angle: 0, length: null },
+};
+
+export const viewKey = (handle: string) => `scripturetips.preview.${handle}`;
+
+/** A stored view, each part checked: what's missing or wrong takes the default. */
+export function readView(raw: string | null): PreviewView {
+  let v: Record<string, unknown> = {};
+  try {
+    const parsed: unknown = raw ? JSON.parse(raw) : {};
+    if (parsed && typeof parsed === "object") v = parsed as Record<string, unknown>;
+  } catch {}
+  const obj = (x: unknown): Record<string, unknown> =>
+    x && typeof x === "object" ? (x as Record<string, unknown>) : {};
+  const one = <T extends string>(x: unknown, all: readonly T[], or: T): T =>
+    all.includes(x as T) ? (x as T) : or;
+  const num = (x: unknown, or: number, min: number, max: number) =>
+    typeof x === "number" && Number.isFinite(x) ? Math.min(Math.max(x, min), max) : or;
+  const g = obj(v["guides"]);
+  const r = obj(v["ruler"]);
+  const d = DEFAULT_VIEW.ruler;
+  return {
+    zoom: one(v["zoom"], ZOOMS, DEFAULT_VIEW.zoom),
+    first: one(v["first"], ["left", "right"] as const, DEFAULT_VIEW.first),
+    guides: {
+      on: g["on"] === true,
+      unit: one(g["unit"], UNITS, DEFAULT_VIEW.guides.unit),
+    },
+    ruler: {
+      on: r["on"] === true,
+      unit: one(r["unit"], UNITS, d.unit),
+      x: num(r["x"], d.x, 0, 1),
+      y: num(r["y"], d.y, 0, 1),
+      angle: Math.round(num(r["angle"], d.angle, 0, 359)),
+      length: r["length"] === null ? null : num(r["length"], 0, 1, 10_000) || null,
+    },
+  };
+}
+
+/**
+ * The screen's calibration, remembered on this device for each user (book-designer.md §8): how
+ * much larger a CSS millimeter must be drawn to measure a real one. It scales *Actual size*, so the
+ * pages, the guides and the movable ruler are true to size there.
+ */
+export const calibrationKey = (handle: string) => `scripturetips.calibration.${handle}`;
+export const CALIBRATION_RANGE = { min: 0.5, max: 1.5 } as const;
+
+/** A stored calibration, or 1 when there's none or it can't be read. */
+export function readCalibration(raw: string | null): number {
+  const v = Number(raw);
+  return raw !== null &&
+    raw.trim() !== "" &&
+    Number.isFinite(v) &&
+    v >= CALIBRATION_RANGE.min &&
+    v <= CALIBRATION_RANGE.max
+    ? v
+    : 1;
+}
+
+/** A file's size for people: "840 KB", "12.3 MB" (1,000-byte units, as file managers show). */
+export function sizeText(bytes: number): string {
+  if (bytes < 1_000_000) return `${Math.max(1, Math.round(bytes / 1000))} KB`;
+  const mb = bytes / 1_000_000;
+  return `${mb < 100 ? mb.toFixed(1) : Math.round(mb)} MB`;
+}

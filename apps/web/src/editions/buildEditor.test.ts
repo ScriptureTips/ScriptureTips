@@ -4,6 +4,7 @@ import {
   BLEED_MM,
   checkpointFor,
   controlsOf,
+  DEFAULT_VIEW,
   formIs,
   formOf,
   keepSpread,
@@ -11,7 +12,10 @@ import {
   lastSpread,
   phaseOf,
   presetOf,
+  readCalibration,
+  readView,
   settingsOf,
+  sizeText,
   spreadOf,
 } from "./buildEditor.ts";
 
@@ -150,5 +154,58 @@ describe("book-designer.md §8, build editor: its states", () => {
     expect(controls()).toMatchObject({ prevOff: true, nextOff: false });
     expect(controls({ spread: 3 })).toMatchObject({ prevOff: false, nextOff: true });
     expect(controls({ boost: true, spread: 1 })).toMatchObject({ prevOff: true, nextOff: true });
+  });
+});
+
+describe("book-designer.md §8, build editor: the preview's view, remembered on this device", () => {
+  it("takes the defaults with nothing stored, or what can't be read", () => {
+    expect(readView(null)).toEqual(DEFAULT_VIEW);
+    expect(readView("{not json")).toEqual(DEFAULT_VIEW);
+    expect(readView("[1,2]")).toEqual(DEFAULT_VIEW);
+  });
+
+  it("keeps what's stored, and replaces only the wrong parts", () => {
+    const stored = {
+      zoom: "actual",
+      first: "left",
+      guides: { on: true, unit: "pt" },
+      ruler: { on: true, unit: "in", x: 0.2, y: 0.9, angle: 45, length: 120 },
+    };
+    expect(readView(JSON.stringify(stored))).toEqual(stored);
+    const wrong = readView(
+      JSON.stringify({
+        zoom: "huge",
+        first: "middle",
+        guides: { on: "yes", unit: "cm" },
+        ruler: { on: true, x: 7, y: -1, angle: 400, length: "long" },
+      }),
+    );
+    expect(wrong).toEqual({
+      zoom: "spread",
+      first: "right",
+      guides: { on: false, unit: "mm" },
+      ruler: { on: true, unit: "mm", x: 1, y: 0, angle: 359, length: null },
+    });
+  });
+});
+
+describe("book-designer.md §8, build editor: the screen's calibration, remembered on this device", () => {
+  it("is 1 with nothing stored, or what can't be used", () => {
+    for (const raw of [null, "", "  ", "big", "0", "2", "-1"]) expect(readCalibration(raw)).toBe(1);
+  });
+
+  it("keeps a stored scale within its range", () => {
+    expect(readCalibration("1.04")).toBe(1.04);
+    expect(readCalibration("0.5")).toBe(0.5);
+    expect(readCalibration("1.5")).toBe(1.5);
+  });
+});
+
+describe("book-designer.md §8, build editor: Export PDF's file sizes", () => {
+  it("are in kilobytes under a megabyte, and megabytes above", () => {
+    expect(sizeText(12)).toBe("1 KB");
+    expect(sizeText(840_400)).toBe("840 KB");
+    expect(sizeText(12_340_000)).toBe("12.3 MB");
+    expect(sizeText(245_600_000)).toBe("246 MB");
   });
 });

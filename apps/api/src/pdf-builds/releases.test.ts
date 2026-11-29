@@ -523,6 +523,8 @@ describe("full PDF builds (book-designer.md §8, Build PDF)", () => {
     const again = await build();
     expect([again.statusCode, again.json().code]).toEqual([409, "build-in-progress"]);
     expect((await file("print.pdf")).statusCode).toBe(404);
+    const sizes = await call("GET", `/api/releases/${release}/checkpoints/${checkpoint}/files`);
+    expect([sizes.statusCode, sizes.json().code]).toEqual([404, "file-not-ready"]);
   });
 
   it("reports what it made", async () => {
@@ -545,6 +547,18 @@ describe("full PDF builds (book-designer.md §8, Build PDF)", () => {
       margins: DEFAULT_LAYOUT.format.margins,
       pages: 120,
     });
+  });
+
+  it("tells the sizes of its PDFs, for Export PDF", async () => {
+    const res = await call("GET", `/api/releases/${release}/checkpoints/${checkpoint}/files`);
+    expect(res.statusCode).toBe(200);
+    // The test worker stores each file's name as its content.
+    expect(res.json().files).toEqual({
+      "cover.pdf": "cover.pdf".length,
+      "print.pdf": "print.pdf".length,
+      "read.pdf": "read.pdf".length,
+    });
+    expect((await current()).downloaded).toBe(false);
   });
 
   it("counts as downloaded once the print or reading PDF is, not the cover", async () => {

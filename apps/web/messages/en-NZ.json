@@ -641,6 +641,7 @@
     "draftNotDeleted": "The release wasn't deleted",
     "newRelease": "New release",
     "download": "Download PDF",
+    "downloadFile": "Download the {file} PDF",
     "files": {
       "cover": "Cover",
       "print": "Print",
@@ -656,7 +657,7 @@
     "tool": {
       "design": "Design",
       "publishing": "Publishing",
-      "downloads": "Downloads",
+      "downloads": "Export PDF",
       "page": "Page Size",
       "margins": "Margins",
       "font": "Font",
@@ -711,6 +712,7 @@
     "restoreMessage": "Your current settings aren't saved in History, so you will lose them.",
     "trashTitle": "Delete this checkpoint?",
     "trashMessage": "Its settings and PDFs will be deleted. This can't be undone.",
+    "done": "Done",
     "buildPdf": "Build PDF",
     "buildIntro": "Building the PDF of the whole book takes a few minutes. You won't be able to change this release until it has finished.",
     "buildWarning": "A full build typically takes several minutes to process. The editor will be unavailable during that time, so be sure that you are happy with all your changes.",
@@ -728,6 +730,34 @@
     "declaration": "To the best of my ability, I have ensured that this publication is lawful and true, and that it does not infringe any copyright or other rights.",
     "booksBySection": "Books by section",
     "pageView": "Page view",
+    "zoom": "Zoom",
+    "guides": "Guides",
+    "rulerButton": "Ruler",
+    "unitNow": "{name}: {unit}",
+    "unitsOf": "{name} units",
+    "movableRuler": "Movable ruler",
+    "rotate": "Rotate",
+    "rotateBack": "Rotate anticlockwise",
+    "rotateOn": "Rotate clockwise",
+    "shorter": "Shorter",
+    "longer": "Longer",
+    "rulerLength": "Length",
+    "closeRuler": "Close",
+    "calibrate": "Calibrate for this screen",
+    "calibrateHelp": "Hold a real ruler against the screen, its 0 on the 0 below, and change the scale until the marks match. Actual size then measures true on this device.",
+    "scale": "Scale",
+    "smaller": "Smaller",
+    "larger": "Larger",
+    "rulerUnits": {
+      "mm": "millimetres",
+      "in": "inches",
+      "pt": "points"
+    },
+    "zooms": {
+      "spread": "Two pages",
+      "page": "One page",
+      "actual": "Actual size"
+    },
     "first": {
       "left": "First page on the left",
       "right": "First page on the right"

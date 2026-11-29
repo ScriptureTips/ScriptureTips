@@ -143,6 +143,17 @@ export class ReleasesController {
     return { checkpoint: await this.checkpoints.build(await this.user(headers), id, checkpoint) };
   }
 
+  /** The sizes of a draft checkpoint's PDFs, in bytes. */
+  @Get(":id/checkpoints/:checkpoint/files")
+  async checkpointFiles(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+  ): Promise<{ files: Record<PdfFile, number | null> }> {
+    const user = await this.user(headers);
+    return { files: await this.checkpoints.fileSizes(user, id, checkpoint) };
+  }
+
   /** A draft checkpoint's PDF; the print or reading PDF lets the release be published. */
   @Get(":id/checkpoints/:checkpoint/files/:file")
   async checkpointFile(

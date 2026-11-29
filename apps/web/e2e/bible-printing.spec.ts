@@ -1,6 +1,13 @@
 // cspell:ignore licence maxlength spinbutton
 import { expect, type Page, test } from "@playwright/test";
-import { arriveFromOwnAddress, openNewCompilation, shot, signUp } from "./support.ts";
+import {
+  arriveFromOwnAddress,
+  expectCardWidths,
+  expectEditionLayout,
+  openNewCompilation,
+  shot,
+  signUp,
+} from "./support.ts";
 
 arriveFromOwnAddress();
 
@@ -117,6 +124,7 @@ test("book-designer.md §8: the edition editor chooses what it prints, reads it,
   await expect(page.getByText("No annotations are available.")).toBeVisible();
   await page.screenshot(shot("edition-annotations-none"));
   await expect(trail(page)).toHaveText(["Home", "Bible printing", "Family Bible", "Annotations"]);
+  await expectEditionLayout(page);
   const nav = page.getByRole("navigation", { name: "Edition menu" });
   await expect(nav.getByRole("link")).toHaveText([
     "Releases",
@@ -139,6 +147,7 @@ test("book-designer.md §8: the edition editor chooses what it prints, reads it,
   await page.reload();
   const card = page.locator(".include-card", { hasText: "Gospel notes" });
   await expect(card).toContainText("0 links, 1 annotation, 1 chapter, 4 words");
+  await expectCardWidths(page, card);
   const include = card.getByRole("checkbox", { name: "Include Gospel notes in this edition" });
   await expect(include).not.toBeChecked();
   await page.waitForLoadState("networkidle");
@@ -157,6 +166,7 @@ test("book-designer.md §8: the edition editor chooses what it prints, reads it,
   await expect(kjv).toBeChecked();
   const net = page.getByRole("checkbox", { name: "Include NET in this edition" });
   await expect(net).toBeDisabled();
+  await expectCardWidths(page, page.locator(".include-card"));
   await expect(page.locator(".include-card.excluded", { hasText: "NET" })).toContainText(
     "Its licence doesn't let its notes be printed.",
   );
