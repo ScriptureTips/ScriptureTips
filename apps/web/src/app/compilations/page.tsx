@@ -44,40 +44,43 @@ export default async function Compilations() {
       <div className="compilations">
         <h1>{t("title")}</h1>
         <p>{t("intro")}</p>
-        {mine.length === 0 ? (
-          <p>{t("none")}</p>
-        ) : (
-          <ul className="compilation-cards">
-            {mine.map((c) => (
-              <li key={c.id} className="compilation-card">
-                <div className="compilation-card-icon">
-                  <Image src="/brand/logo-128.png" width={128} height={128} alt="" />
-                </div>
-                <div className="compilation-card-body">
-                  {/* The link covers the whole card (globals.css). */}
-                  <ForgetStudyBoxLink
-                    href={`/compilations/${c.slug}`}
-                    className="compilation-card-title"
-                  >
-                    {c.title}
-                  </ForgetStudyBoxLink>
-                  <CompositionChart slug={c.slug} base={c.base.id} choices="" />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-        {/* Design convention: the button that adds to a list sits at its bottom right. */}
-        <div className="list-add">
-          <ModalButton label={t("newButton")} title={t("new")} closeLabel={t("close")}>
-            <NewCompilationForm
-              bases={translationOptions(
-                all.filter((tr) => canBeBase(tr.license)),
-                account,
-              )}
-            />
-          </ModalButton>
-        </div>
+        {mine.length === 0 ? <p>{t("none")}</p> : null}
+        <ul className="compilation-cards">
+          {mine.map((c) => (
+            <li key={c.id} className="compilation-card">
+              <div className="compilation-card-icon">
+                <Image src="/brand/logo-128.png" width={128} height={128} alt="" />
+              </div>
+              <div className="compilation-card-body">
+                {/* The link covers the whole card (globals.css). */}
+                <ForgetStudyBoxLink
+                  href={`/compilations/${c.slug}`}
+                  className="compilation-card-title"
+                >
+                  {c.title}
+                </ForgetStudyBoxLink>
+                <CompositionChart slug={c.slug} base={c.base.id} choices="" />
+              </div>
+            </li>
+          ))}
+          {/* Design convention: a **+** card, last, adds to a list of cards. */}
+          <li className="compilation-card-new">
+            <ModalButton
+              label="+"
+              ariaLabel={t("new")}
+              className="compilation-card-add"
+              title={t("new")}
+              closeLabel={t("close")}
+            >
+              <NewCompilationForm
+                bases={translationOptions(
+                  all.filter((tr) => canBeBase(tr.license)),
+                  account,
+                )}
+              />
+            </ModalButton>
+          </li>
+        </ul>
       </div>
     </>
   );

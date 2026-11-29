@@ -17,7 +17,10 @@ repeating them.
 
 Put `className="account-form"` on the `<form>`. The name is historical (it began with the sign-in
 and account forms); it's the app's form class. It gives a column of fields 1rem apart, at most
-26rem wide on a page; in a modal it fills the modal. The styles are in `apps/web/src/app/globals.css`
+26rem wide on a page; in a normal modal it fills the modal (its fields full width), and in a wide
+modal it's 640px from its left (`.modal-wide .account-form`), unless told otherwise. Labels are
+above their fields and left-aligned. These are the style guide's (`apps/web/AGENTS.md`, UI
+conventions). The styles are in `apps/web/src/app/globals.css`
 (search for `.account-form`).
 
 When a modal's content can't be one `<form>` (nothing in it is typed and sent), put the class on its
@@ -37,8 +40,9 @@ container so its fields still look the same.
   Its text is muted and a little smaller, above the field; the field is full width, 1rem, with a
   grey edge and rounded corners; the hint (`<small>`) sits under it. A hint outside the label is
   joined by `aria-describedby`.
-- `<select>` and `<textarea>` take the same box. The textarea is in the serif face (`--serif`) and
-  grows downward only, since most of the app's long text is scripture wording.
+- `<select>` and `<textarea>` take the same box. The textarea is in the same sans face as a text
+  field, and grows downward only. (A verse's wording changed in place, `.verse-in-place`, isn't a
+  form field: it keeps the serif face of the text it stands for.)
 - **A label with a help icon** can't wrap the field (the icon is a button, and a label holds one
   control). Use a `<div className="field">` with `<span className="field-label">` holding a
   `<label htmlFor>` and `<HelpTip label="About the …">` (`src/ui/HelpTip.tsx`: a "?" whose tip
@@ -47,6 +51,9 @@ container so its fields still look the same.
   set up with `configureSearch`), not a plain input: its input is in a shadow root and named
   there, so wrap it in `<div className="field">` with an `aria-hidden` `<span>` caption, as
   `EditModal`'s new target does. Read its text with `getSearch(instance).getQuery()`.
+- **A read-only number** (a common paper size's width and height) takes `readOnly` and
+  `tabIndex={-1}`, not `disabled`. The app completes what the web standard leaves open (the
+  owner's decision): the usual background, italic faded text, no arrows or caret, no focus.
 - Native limits (`required`, `maxLength`, `pattern`) go on the field, as `NewCompilationForm` does;
   the API checks again and answers with an error code.
 - **Radios and checkboxes** go in `<label className="choice">` (inside a
@@ -82,8 +89,9 @@ container so its fields still look the same.
   secondary` for Cancel or Back, `action-button danger` for deleting); beside the submit they take
   its size. Older forms use `primary-button`, `danger-button` and `secondary`; keep those where they
   are.
-- Where they go (vision §8): on a page, the submit at the form's bottom right with its other buttons
-  before it; in a modal, centered, two or more in an `.actions` row.
+- Where they go (vision §8), on a page or in a modal alike: centered. One button alone; two or more
+  in an `.actions` row, centered with space around them and a 0.5rem gap. A list's add button is
+  not a form's: it sits at the list's bottom right (`.list-add`), its label starting with "+".
 - Forms can't nest. If a field has a button of its own (*Show* beside a reference), make it
   `type="button"` and handle Enter in that field yourself (`preventDefault`), as `AddModal` does.
 

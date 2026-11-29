@@ -199,7 +199,7 @@ export function controlsOf({
   images: number;
 }) {
   const locked = phase === "generating" || phase === "building";
-  // Settings that haven't been previewed can't be built, published or switched to boost.
+  // Settings that haven't been previewed can't be built, published or switched to quick mode.
   const unseen = phase === "stale" || phase === "previewFailed";
   const hasPdf = checkpoint?.status === "done";
   return {
@@ -221,5 +221,5 @@ export function controlsOf({
 export const keepSpread = (spread: number, first: FirstPage, images: number): number =>
   Math.max(0, Math.min(spread, lastSpread(first, images)));
 
-/** Boost mode, remembered on this device for each user (book-designer.md §8). */
+/** Quick mode, remembered on this device for each user (book-designer.md §8). */
 export const boostKey = (handle: string) => `scripturetips.boost.${handle}`;

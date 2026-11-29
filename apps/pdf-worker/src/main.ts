@@ -5,7 +5,7 @@
  * - **Remote** (`PDF_WORKER_APP_URL` set): takes full builds from the app over HTTPS with its
  *   token (./remote.ts). Needs nothing else: no Valkey, no file store. Runs on any host, such as an
  *   on-demand cloud instance (infra/deploy/README.md, "Remote PDF workers").
- * - **Queues** (otherwise): takes previews and boost previews from Valkey, one at a time from
+ * - **Queues** (otherwise): takes previews and quick previews from Valkey, one at a time from
  *   each, reading and writing the file store. Runs beside the app. Environment: `VALKEY_URL` and
  *   the file store's `STORAGE_*` (packages/storage).
  *

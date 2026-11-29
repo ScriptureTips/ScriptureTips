@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * A draft release's build editor (book-designer.md §8). A published release isn't opened:
- * viewing its settings is deferred, so it goes back to *Publications*.
+ * viewing its settings is deferred, so it goes back to *Releases*.
  */
 export default async function BuildEditorPage({ params }: Props) {
   const account = await printingAccount();
@@ -49,6 +49,7 @@ export default async function BuildEditorPage({ params }: Props) {
     <EditionFrame
       edition={e}
       trail={[{ label: t("pages.releases"), href: back }, { label: t("buildEditor") }]}
+      subtitle={state.release.label}
       layout={({ head, crumbs }) => (
         <BuildEditor
           head={head}

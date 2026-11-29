@@ -13,12 +13,15 @@ export function Modal({
   title,
   closeLabel,
   onClose,
+  wide = false,
   children,
 }: {
   title: string;
   closeLabel: string;
   /** It closed: the caller unmounts it. */
   onClose: () => void;
+  /** Wider than a form's modal, for content laid out in columns (`.modal-wide`). */
+  wide?: boolean;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -70,7 +73,7 @@ export function Modal({
     // biome-ignore lint/a11y/useKeyWithClickEvents: the backdrop click adds to Escape and the close button.
     <dialog
       ref={dialog}
-      className="modal annotation-modal"
+      className={`modal annotation-modal${wide ? " modal-wide" : ""}`}
       aria-labelledby={heading}
       onClose={onClose}
       onPointerDown={(e) => {

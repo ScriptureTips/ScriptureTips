@@ -311,7 +311,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
 });
 
 describe("a preview of one book (book-designer.md §8)", () => {
-  // Six chapters: a few pages, so a spread and the boost mode's two pages have something to show.
+  // Six chapters: a few pages, so a spread and the quick mode's two pages have something to show.
   const chapters = Array.from({ length: 6 }, (_, i) => ({
     chapter: i + 1,
     verses: Array.from({ length: 22 }, (_, v) => ({
@@ -342,7 +342,7 @@ describe("a preview of one book (book-designer.md §8)", () => {
     expect(size.height / size.width).toBeCloseTo(229 / 152, 1);
   }, 60_000);
 
-  it("keeps only the first two pages in boost mode, and can't count the book's", async () => {
+  it("keeps only the first two pages in quick mode, and can't count the book's", async () => {
     const { result } = await previewed(ruthOnly, { boost: true, first: "right" });
     expect(result).toEqual({ pages: null, images: 2 });
   }, 60_000);

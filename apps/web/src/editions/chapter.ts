@@ -26,7 +26,7 @@ export const editionChapter = cache(
   async (id: string, ref: string): Promise<EditionChapter | null> => {
     const [text, all] = await Promise.all([editionText(id, ref), editionCollections(id)]);
     if (!text.ok || !all) return null;
-    const chosen = all.filter((c) => c.included).map((c) => c.id);
+    const chosen = all.collections.filter((c) => c.included).map((c) => c.id);
     const verses = text.passages.flatMap((p) => p.verses);
     const asked =
       chosen.length > 0
@@ -44,7 +44,7 @@ export const editionChapter = cache(
     ];
     const links = notes.filter((n) => n.kind === "link").length;
     return {
-      groups: all
+      groups: all.collections
         .filter((c) => chosen.includes(c.id))
         .map((c) => ({
           id: c.id,

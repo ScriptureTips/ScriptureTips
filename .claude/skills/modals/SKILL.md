@@ -44,7 +44,13 @@ this skill covers the modal around it.
 ```
 
 - The native `<dialog>` opened with `showModal()`: focus stays inside, Escape closes it, the page
-  dims behind it (`.modal::backdrop`). `.modal` is at most 40rem wide and fits the window.
+  dims behind it (`.modal::backdrop`). `.modal` is 640px wide
+  (`--modal-width`, 40rem), within the window; `<Modal wide>` is 992px (`--modal-wide-width`,
+  62rem), for cards: two side by side, where a normal modal centers them. A card is 448px
+  (`--card-width`). These are the style guide's sizes (`apps/web/AGENTS.md`, UI conventions):
+  don't set a modal's or a card's width of your own. Its text is left-aligned whatever it's opened
+  from (labels above their fields, at the left); a paragraph introducing it is centered
+  (`<p className="modal-intro">`).
 - Everything outside an open modal is inert, so a popup for something in it must be inside the
   dialog: the plugin's passage tooltip moves its host into the link's `dialog[open]`. Escape closes
   what's open in the modal first (a help tip, a list of suggestions, a passage's tooltip), not the
@@ -75,14 +81,13 @@ submit button; its other buttons use `primary-button`, `danger-button` and `seco
 
 From vision §8. "A phone" is up to `48rem` wide (`@media (max-width: 48rem)`).
 
-- **In a modal:** one button is centered; two or more go in an `.actions` row, centered with space
-  around them (`justify-content: space-around`) and the usual `0.5rem` gap. `.modal .actions` and
-  `.modal .account-form button[type="submit"]` in `globals.css` do this, so use those classes rather
-  than a new rule.
-- **On a page, a list's add button** sits at the list's bottom left, centered on a phone
-  (`.list-add`).
-- **On a page, a form's submit button** sits at the form's bottom right, with its other buttons
-  (such as Remove) before it; the profile form's Save is centered on a phone (`.account-profile`).
+- **In a modal, and in a form on a page alike:** one button is centered; two or more go in an
+  `.actions` row, centered with space around them (`justify-content: space-around`) and the usual
+  `0.5rem` gap. `.account-form .actions`, `.modal .actions` and `.account-form
+  button[type="submit"]` in `globals.css` do this, so use those classes rather than a new rule.
+- **On a page, a list's add button** sits at the list's bottom right on every screen
+  (`.list-add`), and its label starts with "+" ("+ New collection"). A list of cards is added to by
+  a **+** card instead, its last (compilations, editions, releases).
 - The shared prompts (`@scripturetips/dialogs`) put their buttons at the right, Cancel first, as
   system dialogs do; that's their own and isn't changed per caller.
 

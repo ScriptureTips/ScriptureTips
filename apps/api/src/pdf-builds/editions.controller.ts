@@ -22,13 +22,13 @@ import { ZodPipe } from "../zod-pipe.ts";
 import { CheckpointsService } from "./checkpoints.service.ts";
 import { type CompilationChoice, CompilationSizesService } from "./compilation-sizes.service.ts";
 import {
-  type CollectionChoice,
+  type CollectionChoices,
   type EditionNote,
   EditionNotesService,
 } from "./edition-notes.service.ts";
 import {
   EditionTranslatorNotesService,
-  type NoteSource,
+  type NoteSources,
 } from "./edition-translator-notes.service.ts";
 import { EditionsService, type EditionView } from "./editions.service.ts";
 import { ReleasesService, type ReleaseView } from "./releases.service.ts";
@@ -37,14 +37,24 @@ const Id = z.uuid();
 const Slug = z.string().regex(/^[a-z0-9]{2,12}$/i);
 const Title = z.string().trim().min(1).max(80);
 const NewEdition = z.object({ compilation: Slug, title: Title }).strict();
-const Rename = z.object({ title: Title }).strict();
+/** The user's note on an edition: line breaks count once, and empty is none. */
+const Description = z
+  .string()
+  .transform((s) => s.replace(/\r\n?/g, "\n").trim())
+  .pipe(z.string().max(500))
+  .transform((s) => s || null);
+/** Without a description, the one it has is kept. */
+const Change = z.object({ title: Title, description: Description.optional() }).strict();
+const NewRelease = z
+  .object({ name: Title, page: z.object({ width: z.number(), height: z.number() }).strict() })
+  .strict();
 const Included = z.object({ included: z.boolean() }).strict();
 /** A reference as typed, in the compilation's numbering. */
 const Reference = z.string().trim().min(1).max(200);
 
 /**
- * The signed-in user's editions (book-designer.md §8): making one from a compilation, renaming
- * and deleting it, the annotations and translator's notes it prints, reading it, and its
+ * The signed-in user's editions (book-designer.md §8): making one from a compilation, renaming,
+ * describing and deleting it, the annotations and translator's notes it prints, reading it, and its
  * releases. Every route needs a handle. Errors come back as codes.
  */
 @Controller("editions")
@@ -92,12 +102,12 @@ export class EditionsController {
   }
 
   @Patch(":id")
-  async rename(
+  async change(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Body(new ZodPipe(Rename)) body: z.infer<typeof Rename>,
+    @Body(new ZodPipe(Change)) body: z.infer<typeof Change>,
   ): Promise<{ edition: EditionView }> {
-    return { edition: await this.editions.rename(await this.user(headers), id, body.title) };
+    return { edition: await this.editions.change(await this.user(headers), id, body) };
   }
 
   /** Deletes it with all its releases, published ones included, and their PDFs. */
@@ -115,8 +125,8 @@ export class EditionsController {
   async collections(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-  ): Promise<{ collections: CollectionChoice[] }> {
-    return { collections: await this.notesOf.choices(await this.user(headers), id) };
+  ): Promise<CollectionChoices> {
+    return this.notesOf.choices(await this.user(headers), id);
   }
 
   @Put(":id/collections/:collection")
@@ -125,9 +135,9 @@ export class EditionsController {
     @Param("id", new ZodPipe(Id)) id: string,
     @Param("collection", new ZodPipe(Id)) collection: string,
     @Body(new ZodPipe(Included)) body: z.infer<typeof Included>,
-  ): Promise<{ collections: CollectionChoice[] }> {
+  ): Promise<CollectionChoices> {
     const user = await this.user(headers);
-    return { collections: await this.notesOf.include(user, id, collection, body.included) };
+    return this.notesOf.include(user, id, collection, body.included);
   }
 
   /** The translations with notes, and whether the edition prints theirs; counted on `?ref=`. */
@@ -136,8 +146,8 @@ export class EditionsController {
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
     @Query("ref", new ZodPipe(Osis.optional())) ref: string | undefined,
-  ): Promise<{ translations: NoteSource[] }> {
-    return { translations: await this.translatorNotes.list(await this.user(headers), id, ref) };
+  ): Promise<NoteSources> {
+    return this.translatorNotes.list(await this.user(headers), id, ref);
   }
 
   @Put(":id/translator-notes/:translation")
@@ -146,11 +156,9 @@ export class EditionsController {
     @Param("id", new ZodPipe(Id)) id: string,
     @Param("translation", new ZodPipe(TranslationId)) translation: string,
     @Body(new ZodPipe(Included)) body: z.infer<typeof Included>,
-  ): Promise<{ translations: NoteSource[] }> {
+  ): Promise<NoteSources> {
     const user = await this.user(headers);
-    return {
-      translations: await this.translatorNotes.set(user, id, translation, body.included),
-    };
+    return this.translatorNotes.set(user, id, translation, body.included);
   }
 
   /** The links and annotations the edition prints on a passage: `?ref=Gen.1.1-Gen.1.31`. */
@@ -182,13 +190,17 @@ export class EditionsController {
     return { releases: await this.releases.list(await this.user(headers), id) };
   }
 
-  /** A new draft release: a copy of the edition's content now, checked against its licenses. */
+  /**
+   * A new draft release, named and with its paper size: a copy of the edition's content now,
+   * checked against its licenses.
+   */
   @Post(":id/releases")
   async release(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(NewRelease)) body: z.infer<typeof NewRelease>,
   ): Promise<{ release: ReleaseView }> {
-    return { release: await this.releases.create(await this.user(headers), id) };
+    return { release: await this.releases.create(await this.user(headers), id, body) };
   }
 
   private user(headers: Record<string, string>): Promise<User> {

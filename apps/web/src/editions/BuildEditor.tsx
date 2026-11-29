@@ -44,14 +44,21 @@ interface Preview {
   error: string | null;
 }
 
-type Tool = "page" | "margins" | "font" | "paper" | "history";
-const TOOLS: readonly Tool[] = ["page", "margins", "font", "paper", "history"];
+type Tool = "design" | "publishing" | "history";
+const TOOLS: readonly Tool[] = ["design", "publishing", "history"];
+/** The tools that group others, each with its own, in a second row at the top of its panel. */
+type Group = Exclude<Tool, "history">;
+type SubTool = "page" | "margins" | "font" | "paper" | "downloads";
+const SUB_TOOLS: Record<Group, readonly SubTool[]> = {
+  design: ["page", "margins", "font"],
+  publishing: ["paper", "downloads"],
+};
 
 const waiting = (status: string) => status === "queued" || status === "building";
 
 /**
  * A draft release's build editor (book-designer.md §8): the print settings in tools on the left,
- * with boost mode, *Build PDF* and, once it's built, its results, *Download PDF* and *Publish*;
+ * with quick mode, *Build PDF* and, once it's built, its results, *Download PDF* and *Publish*;
  * on the right a book's preview, two facing pages at a time. Settings aren't applied by
  * themselves: *Regenerate preview* builds them, saving a checkpoint (*History*). The rules are
  * in `buildEditor.ts`.
@@ -71,7 +78,7 @@ export function BuildEditor({
   options: LayoutOptions;
   sections: BookChoice[];
   handle: string;
-  /** *Publications*. */
+  /** *Releases*. */
   back: string;
 }) {
   const t = useTranslations("printing");
@@ -82,9 +89,21 @@ export function BuildEditor({
   const books = sections.flatMap((s) => s.books);
   const [checkpoints, setCheckpoints] = useState<Checkpoint[]>(state.checkpoints);
   const [form, setForm] = useState<SettingsForm>(() =>
-    formOf(state.checkpoints[0]?.settings ?? options.defaults),
+    formOf(
+      state.checkpoints[0]?.settings ?? {
+        ...options.defaults,
+        format: { ...options.defaults.format, ...state.release.page },
+      },
+    ),
   );
-  const [tool, setTool] = useState<Tool>("page");
+  const [tool, setTool] = useState<Tool>("design");
+  // Each group's chosen tool, kept while another tool is open.
+  const [subTool, setSubTool] = useState<Record<Group, SubTool>>({
+    design: "page",
+    publishing: "paper",
+  });
+  // The panel shown: the group's chosen tool, or *History*.
+  const panel: SubTool | "history" = tool === "history" ? "history" : subTool[tool];
   // *Custom* chosen in Common sizes, even while the size still matches a common one.
   const [customSize, setCustomSize] = useState(false);
   const [book, setBook] = useState(books[0]?.osis ?? "");
@@ -168,7 +187,7 @@ export function BuildEditor({
     [api, book, boost, first, reload],
   );
 
-  // The preview at first: the latest checkpoint's settings (made at once if stored), boost mode
+  // The preview at first: the latest checkpoint's settings (made at once if stored), quick mode
   // as this device remembers it.
   const started = useRef(false);
   useEffect(() => {
@@ -226,6 +245,7 @@ export function BuildEditor({
           value={String(form[name])}
           disabled={controls.locked}
           readOnly={readOnly}
+          tabIndex={readOnly ? -1 : undefined}
           onChange={(e) => {
             const v = e.currentTarget.value;
             setField({ [name]: v });
@@ -306,363 +326,399 @@ export function BuildEditor({
     <div className="edition-editor build-editor">
       <aside className="edition-aside">
         {head}
-        <div role="toolbar" aria-label={t("tools")} className="build-tools">
-          {TOOLS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              className="tool-button"
-              aria-pressed={tool === k}
-              aria-label={t(`tool.${k}`)}
-              title={t(`tool.${k}`)}
-              disabled={controls.covered || !hydrated}
-              onClick={() => setTool(k)}
-            >
-              <ToolIcon tool={k} />
-            </button>
-          ))}
-        </div>
-        {/* The help icon is a button, so it sits beside the label rather than in it. */}
-        <div className="boost-field">
-          <label className="choice">
-            <input
-              type="checkbox"
-              checked={boost}
-              disabled={controls.boostOff || !hydrated}
-              onChange={toggleBoost}
-            />
-            <span>{t("boost")}</span>
-          </label>
-          <HelpTip label={t("boostHelpLabel")}>{t("boostHelp")}</HelpTip>
-        </div>
-        <section className="toolbox account-form" aria-labelledby="toolbox-heading">
-          <h2 id="toolbox-heading">{t(`tool.${tool}`)}</h2>
-          {tool === "page" ? (
-            <>
-              <label>
-                <span>{t("commonSizes")}</span>
-                <select
-                  value={size}
-                  disabled={controls.locked}
-                  onChange={(e) => {
-                    const p = presets.find((x) => x.id === e.currentTarget.value);
-                    setCustomSize(!p);
-                    if (p) setField({ width: String(p.width), height: String(p.height) });
-                  }}
-                >
-                  {presets.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {t(`presets.${p.id}`)}
-                    </option>
-                  ))}
-                  <option value="custom">{t("custom")}</option>
-                </select>
-              </label>
-              {/* Typed in only for a custom size; a common size fills them in. */}
-              {number("width", t("width"), "width", { readOnly: size !== "custom" })}
-              {number("height", t("height"), "height", { readOnly: size !== "custom" })}
-            </>
-          ) : null}
-          {tool === "margins" ? (
-            <>
-              {number("top", t("top"), "margin")}
-              {number("bottom", t("bottom"), "margin")}
-              {number("inner", t("inside"), "margin")}
-              {number("outer", t("outside"), "margin")}
-              {number("gutter", t("gutter"), "gutter")}
-              <small>{t("insideHelp")}</small>
-            </>
-          ) : null}
-          {tool === "font" ? (
-            <>
-              <label>
-                <span>{t("font")}</span>
-                <select
-                  value={form.font}
-                  disabled={controls.locked}
-                  onChange={(e) => setField({ font: e.currentTarget.value })}
-                >
-                  {options.fonts.body.map((f) => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {number("fontSize", t("fontSize"), "fontSize", { step: "0.1" })}
-              {number("leading", t("leading"), "leading", { step: "0.1" })}
-            </>
-          ) : null}
-          {tool === "paper" ? (
-            <>
-              <label>
-                <span>{t("binding")}</span>
-                <select
-                  value={form.binding}
-                  disabled={controls.locked}
-                  onChange={(e) =>
-                    setField({ binding: e.currentTarget.value as SettingsForm["binding"] })
-                  }
-                >
-                  {options.bindings.map((b) => (
-                    <option key={b} value={b}>
-                      {t(`bindings.${b}`)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {number("caliper", t("caliper"), "caliper")}
-              <small>{t("caliperHelp")}</small>
-              <label className="choice">
-                <input
-                  type="checkbox"
-                  checked={form.color}
-                  disabled={controls.locked}
-                  onChange={(e) => setField({ color: e.currentTarget.checked })}
-                />
-                <span>{t("color")}</span>
-              </label>
-              <label className="choice">
-                <input
-                  type="checkbox"
-                  checked={form.bleed}
-                  disabled={controls.locked}
-                  onChange={(e) => setField({ bleed: e.currentTarget.checked })}
-                />
-                <span>{t("bleed")}</span>
-              </label>
-              <small>{t("bleedHelp")}</small>
-            </>
-          ) : null}
-          {tool === "history" ? (
-            <ul className="checkpoints">
-              {checkpoints.map((c) => (
-                <li key={c.id}>
+        {/* The toolbox: the tools as tabs on top of the chosen tool's panel; *Design*'s and
+         *Publishing*'s own tools are a second row in their panels. */}
+        <div className="toolbox-frame">
+          <div role="toolbar" aria-label={t("tools")} className="build-tools">
+            {TOOLS.map((k) => (
+              <button
+                key={k}
+                type="button"
+                className="tool-button"
+                aria-pressed={tool === k}
+                aria-label={t(`tool.${k}`)}
+                title={t(`tool.${k}`)}
+                disabled={controls.covered || !hydrated}
+                onClick={() => setTool(k)}
+              >
+                <ToolIcon tool={k} />
+              </button>
+            ))}
+          </div>
+          <section className="toolbox account-form" aria-labelledby="toolbox-heading">
+            {tool !== "history" ? (
+              <div role="toolbar" aria-label={t(`subTools.${tool}`)} className="design-tools">
+                {SUB_TOOLS[tool].map((k) => (
                   <button
+                    key={k}
                     type="button"
-                    aria-haspopup="dialog"
-                    aria-current={checkpoint?.id === c.id ? "true" : undefined}
-                    disabled={controls.locked}
-                    onClick={() => setViewing(c)}
+                    className="tool-button"
+                    aria-pressed={panel === k}
+                    aria-label={t(`tool.${k}`)}
+                    title={t(`tool.${k}`)}
+                    disabled={controls.covered || !hydrated}
+                    onClick={() => setSubTool((s) => ({ ...s, [tool]: k }))}
                   >
-                    <LocalDateTime at={c.createdAt} />
-                    <span>
-                      {t("size", {
-                        width: c.settings.format.width,
-                        height: c.settings.format.height,
-                      })}
-                    </span>
+                    <ToolIcon tool={k} />
                   </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </section>
-        <div className="build-actions">
-          {controls.buildFailed ? (
-            <p role="alert" className="error">
-              {t("buildFailed")}
-            </p>
-          ) : null}
-          {error ? (
-            <p role="alert" className="error">
-              {text(error)}
-            </p>
-          ) : null}
-          {controls.hasPdf && checkpoint ? (
-            <>
-              <dl className="build-results" aria-label={t("results")}>
-                <dt>{t("resultPages")}</dt>
-                <dd>{checkpoint.pages}</dd>
-                <dt>{t("resultSpine")}</dt>
-                <dd>{t("mm", { value: checkpoint.spine ?? 0 })}</dd>
-                <dt>{t("resultInside")}</dt>
-                <dd>{t("mm", { value: checkpoint.innerMargin ?? 0 })}</dd>
-                <dt>{t("resultRenderer")}</dt>
-                <dd>{checkpoint.renderer}</dd>
-              </dl>
-              <div className="actions">
-                <button
-                  type="button"
-                  className="action-button secondary"
-                  aria-haspopup="dialog"
-                  disabled={controls.buildOff}
-                  onClick={() => setAsking("download")}
-                >
-                  {t("download")}
-                </button>
-                <button
-                  type="button"
-                  className="action-button"
-                  aria-haspopup="dialog"
-                  disabled={controls.publishOff}
-                  onClick={() => setAsking("publish")}
-                >
-                  {t("publish")}
-                </button>
+                ))}
               </div>
-            </>
-          ) : (
-            <button
-              type="button"
-              className="action-button"
-              aria-haspopup="dialog"
-              disabled={controls.buildOff || !checkpoint}
-              onClick={() => setAsking("build")}
-            >
-              {t("buildPdf")}
-            </button>
-          )}
+            ) : null}
+            <h2 id="toolbox-heading">{t(`tool.${panel}`)}</h2>
+            {panel === "page" ? (
+              <>
+                <label>
+                  <span>{t("commonSizes")}</span>
+                  <select
+                    value={size}
+                    disabled={controls.locked}
+                    onChange={(e) => {
+                      const p = presets.find((x) => x.id === e.currentTarget.value);
+                      setCustomSize(!p);
+                      if (p) setField({ width: String(p.width), height: String(p.height) });
+                    }}
+                  >
+                    {presets.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {t(`presets.${p.id}`)}
+                      </option>
+                    ))}
+                    <option value="custom">{t("custom")}</option>
+                  </select>
+                </label>
+                {/* Typed in only for a custom size; a common size fills them in. */}
+                <div className="field-pair">
+                  {number("width", t("width"), "width", { readOnly: size !== "custom" })}
+                  {number("height", t("height"), "height", { readOnly: size !== "custom" })}
+                </div>
+              </>
+            ) : null}
+            {panel === "margins" ? (
+              <>
+                {number("top", t("top"), "margin")}
+                {number("bottom", t("bottom"), "margin")}
+                {number("inner", t("inside"), "margin")}
+                {number("outer", t("outside"), "margin")}
+                {number("gutter", t("gutter"), "gutter")}
+                <small>{t("insideHelp")}</small>
+              </>
+            ) : null}
+            {panel === "font" ? (
+              <>
+                <label>
+                  <span>{t("font")}</span>
+                  <select
+                    value={form.font}
+                    disabled={controls.locked}
+                    onChange={(e) => setField({ font: e.currentTarget.value })}
+                  >
+                    {options.fonts.body.map((f) => (
+                      <option key={f} value={f}>
+                        {f}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {number("fontSize", t("fontSize"), "fontSize", { step: "0.1" })}
+                {number("leading", t("leading"), "leading", { step: "0.1" })}
+              </>
+            ) : null}
+            {panel === "paper" ? (
+              <>
+                <label>
+                  <span>{t("binding")}</span>
+                  <select
+                    value={form.binding}
+                    disabled={controls.locked}
+                    onChange={(e) =>
+                      setField({ binding: e.currentTarget.value as SettingsForm["binding"] })
+                    }
+                  >
+                    {options.bindings.map((b) => (
+                      <option key={b} value={b}>
+                        {t(`bindings.${b}`)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {number("caliper", t("caliper"), "caliper")}
+                <small>{t("caliperHelp")}</small>
+                <label className="choice">
+                  <input
+                    type="checkbox"
+                    checked={form.color}
+                    disabled={controls.locked}
+                    onChange={(e) => setField({ color: e.currentTarget.checked })}
+                  />
+                  <span>{t("color")}</span>
+                </label>
+                <label className="choice">
+                  <input
+                    type="checkbox"
+                    checked={form.bleed}
+                    disabled={controls.locked}
+                    onChange={(e) => setField({ bleed: e.currentTarget.checked })}
+                  />
+                  <span>{t("bleed")}</span>
+                </label>
+                <small>{t("bleedHelp")}</small>
+              </>
+            ) : null}
+            {panel === "downloads" ? (
+              <div className="build-actions">
+                {controls.buildFailed ? (
+                  <p role="alert" className="error">
+                    {t("buildFailed")}
+                  </p>
+                ) : null}
+                {controls.hasPdf && checkpoint ? (
+                  <>
+                    <dl className="build-results" aria-label={t("results")}>
+                      <dt>{t("resultPages")}</dt>
+                      <dd>{checkpoint.pages}</dd>
+                      <dt>{t("resultSpine")}</dt>
+                      <dd>{t("mm", { value: checkpoint.spine ?? 0 })}</dd>
+                      <dt>{t("resultInside")}</dt>
+                      <dd>{t("mm", { value: checkpoint.innerMargin ?? 0 })}</dd>
+                      <dt>{t("resultRenderer")}</dt>
+                      <dd>{checkpoint.renderer}</dd>
+                    </dl>
+                    <div className="actions">
+                      <button
+                        type="button"
+                        className="action-button secondary"
+                        aria-haspopup="dialog"
+                        disabled={controls.buildOff}
+                        onClick={() => setAsking("download")}
+                      >
+                        {t("download")}
+                      </button>
+                      <button
+                        type="button"
+                        className="action-button"
+                        aria-haspopup="dialog"
+                        disabled={controls.publishOff}
+                        onClick={() => setAsking("publish")}
+                      >
+                        {t("publish")}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p>{t("buildIntro")}</p>
+                    <button
+                      type="button"
+                      className="action-button"
+                      aria-haspopup="dialog"
+                      disabled={controls.buildOff || !checkpoint}
+                      onClick={() => setAsking("build")}
+                    >
+                      {t("buildPdf")}
+                    </button>
+                  </>
+                )}
+              </div>
+            ) : null}
+            {panel === "history" ? (
+              <ul className="checkpoints">
+                {checkpoints.map((c) => (
+                  <li key={c.id}>
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      aria-current={checkpoint?.id === c.id ? "true" : undefined}
+                      disabled={controls.locked}
+                      onClick={() => setViewing(c)}
+                    >
+                      <LocalDateTime at={c.createdAt} />
+                      <span>
+                        {t("size", {
+                          width: c.settings.format.width,
+                          height: c.settings.format.height,
+                        })}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </section>
         </div>
+        {error ? (
+          <p role="alert" className="error">
+            {text(error)}
+          </p>
+        ) : null}
       </aside>
       <div className="edition-main">
         {crumbs}
-        <div className="preview-bar">
-          <div className="preview-book">
-            <h2>
-              <button
-                type="button"
-                aria-expanded={menuOpen}
-                disabled={controls.locked}
-                onClick={() => setMenuOpen((o) => !o)}
-              >
-                {bookName}
-              </button>
-            </h2>
-            {boost ? (
-              <span className="page-count muted" title={t("boostCount")}>
-                {t("pageCount", { pages: 2 })}
-              </span>
-            ) : preview?.pages ? (
-              <span className="page-count">{t("pageCount", { pages: preview.pages })}</span>
-            ) : null}
-            {menuOpen ? (
-              <div className="book-picker">
-                <div role="tablist" aria-label={t("booksBySection")}>
-                  {sections.map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={section === s.id}
-                      onClick={() => setSection(s.id)}
-                    >
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-                <div role="tabpanel">
-                  {sections
-                    .find((s) => s.id === section)
-                    ?.books.map((b) => (
+        {/* The preview pane: a header toolbar with the book, the page turns and the preview modes. */}
+        <section className="preview-pane" aria-label={t("preview")}>
+          <div className="preview-bar">
+            <div className="preview-book">
+              <h2>
+                <button
+                  type="button"
+                  aria-expanded={menuOpen}
+                  disabled={controls.locked}
+                  onClick={() => setMenuOpen((o) => !o)}
+                >
+                  {bookName}
+                </button>
+              </h2>
+              {boost ? (
+                <span className="page-count muted" title={t("boostCount")}>
+                  {t("pageCount", { pages: 2 })}
+                </span>
+              ) : preview?.pages ? (
+                <span className="page-count">{t("pageCount", { pages: preview.pages })}</span>
+              ) : null}
+              {menuOpen ? (
+                <div className="book-picker">
+                  <div role="tablist" aria-label={t("booksBySection")}>
+                    {sections.map((s) => (
                       <button
-                        key={b.osis}
+                        key={s.id}
                         type="button"
-                        onClick={() => {
-                          setMenuOpen(false);
-                          setSpread(0);
-                          run(settingsOf(form), { book: b.osis });
-                        }}
+                        role="tab"
+                        aria-selected={section === s.id}
+                        onClick={() => setSection(s.id)}
                       >
-                        {b.name}
+                        {s.label}
                       </button>
                     ))}
+                  </div>
+                  <div role="tabpanel">
+                    {sections
+                      .find((s) => s.id === section)
+                      ?.books.map((b) => (
+                        <button
+                          key={b.osis}
+                          type="button"
+                          onClick={() => {
+                            setMenuOpen(false);
+                            setSpread(0);
+                            run(settingsOf(form), { book: b.osis });
+                          }}
+                        >
+                          {b.name}
+                        </button>
+                      ))}
+                  </div>
                 </div>
-              </div>
-            ) : null}
-          </div>
-          <fieldset aria-label={t("pageView")} className="page-view">
-            {(["left", "right"] as const).map((side) => (
+              ) : null}
+            </div>
+            <div className="preview-turn">
               <button
-                key={side}
                 type="button"
-                className="tool-button"
-                aria-pressed={first === side}
-                aria-label={t(`first.${side}`)}
-                title={t(`first.${side}`)}
-                disabled={controls.locked}
-                onClick={() => run(settingsOf(form), { first: side })}
+                className="turn"
+                aria-label={t("previousPage")}
+                disabled={controls.prevOff}
+                onClick={() => setSpread((s) => s - 1)}
               >
-                <svg
-                  aria-hidden="true"
-                  width="26"
-                  height="20"
-                  viewBox="0 0 26 20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                >
-                  <rect
-                    x="1"
-                    y="1"
-                    width="11"
-                    height="18"
-                    fill={side === "left" ? "currentColor" : "none"}
-                  />
-                  <rect
-                    x="14"
-                    y="1"
-                    width="11"
-                    height="18"
-                    fill={side === "right" ? "currentColor" : "none"}
-                  />
-                </svg>
+                ‹
               </button>
-            ))}
-          </fieldset>
-        </div>
-        <fieldset aria-label={t("preview")} className="preview">
-          <button
-            type="button"
-            className="turn"
-            aria-label={t("previousPage")}
-            disabled={controls.prevOff}
-            onClick={() => setSpread((s) => s - 1)}
-          >
-            ‹
-          </button>
-          <div className="preview-spread">
-            {image(pages.left)}
-            {image(pages.right)}
-            {phase === "stale" ? (
-              <div className="preview-over">
-                <button
-                  type="button"
-                  className="action-button"
-                  onClick={() => run(settingsOf(form))}
-                >
-                  {t("regenerate")}
-                </button>
+              <button
+                type="button"
+                className="turn"
+                aria-label={t("nextPage")}
+                disabled={controls.nextOff}
+                onClick={() => setSpread((s) => s + 1)}
+              >
+                ›
+              </button>
+            </div>
+            <div className="preview-modes">
+              {/* The help icon is a button, so it sits beside the label rather than in it. */}
+              <div className="boost-field">
+                <label className="choice">
+                  <input
+                    type="checkbox"
+                    checked={boost}
+                    disabled={controls.boostOff || !hydrated}
+                    onChange={toggleBoost}
+                  />
+                  <span>{t("boost")}</span>
+                </label>
+                <HelpTip label={t("boostHelpLabel")}>{t("boostHelp")}</HelpTip>
               </div>
-            ) : null}
-            {phase === "previewFailed" ? (
-              <div role="alert" className="preview-over">
-                <p>{failed && failed !== "unavailable" ? text(failed) : t("previewFailed")}</p>
-                <button
-                  type="button"
-                  className="action-button"
-                  onClick={() => run(settingsOf(form))}
-                >
-                  {t("tryAgain")}
-                </button>
-              </div>
-            ) : null}
-            {phase === "generating" ? (
-              <div className="preview-over" role="status" aria-label={t("generating")}>
-                <span className="spinner" aria-hidden="true" />
-              </div>
-            ) : null}
+              <fieldset aria-label={t("pageView")} className="page-view">
+                {(["left", "right"] as const).map((side) => (
+                  <button
+                    key={side}
+                    type="button"
+                    className="tool-button"
+                    aria-pressed={first === side}
+                    aria-label={t(`first.${side}`)}
+                    title={t(`first.${side}`)}
+                    disabled={controls.locked}
+                    onClick={() => run(settingsOf(form), { first: side })}
+                  >
+                    <svg
+                      aria-hidden="true"
+                      width="26"
+                      height="20"
+                      viewBox="0 0 26 20"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                    >
+                      <rect
+                        x="1"
+                        y="1"
+                        width="11"
+                        height="18"
+                        fill={side === "left" ? "currentColor" : "none"}
+                      />
+                      <rect
+                        x="14"
+                        y="1"
+                        width="11"
+                        height="18"
+                        fill={side === "right" ? "currentColor" : "none"}
+                      />
+                    </svg>
+                  </button>
+                ))}
+              </fieldset>
+            </div>
           </div>
-          <button
-            type="button"
-            className="turn"
-            aria-label={t("nextPage")}
-            disabled={controls.nextOff}
-            onClick={() => setSpread((s) => s + 1)}
-          >
-            ›
-          </button>
-        </fieldset>
+          <fieldset aria-label={t("previewPages")} className="preview">
+            <div className="preview-spread">
+              {image(pages.left)}
+              {image(pages.right)}
+              {phase === "stale" ? (
+                <div className="preview-over">
+                  <button
+                    type="button"
+                    className="action-button"
+                    onClick={() => run(settingsOf(form))}
+                  >
+                    {t("regenerate")}
+                  </button>
+                </div>
+              ) : null}
+              {phase === "previewFailed" ? (
+                <div role="alert" className="preview-over">
+                  <p>{failed && failed !== "unavailable" ? text(failed) : t("previewFailed")}</p>
+                  <button
+                    type="button"
+                    className="action-button"
+                    onClick={() => run(settingsOf(form))}
+                  >
+                    {t("tryAgain")}
+                  </button>
+                </div>
+              ) : null}
+              {phase === "generating" ? (
+                <div className="preview-over" role="status" aria-label={t("generating")}>
+                  <span className="spinner" aria-hidden="true" />
+                </div>
+              ) : null}
+            </div>
+          </fieldset>
+        </section>
       </div>
       {building ? (
         <div role="status" className="build-wait cover">
@@ -881,7 +937,7 @@ function CheckpointDetails({
 }
 
 /** The tools' icons, as the wireframes draw them. */
-function ToolIcon({ tool }: { tool: Tool }) {
+function ToolIcon({ tool }: { tool: Tool | SubTool }) {
   return (
     <svg
       aria-hidden="true"
@@ -892,6 +948,13 @@ function ToolIcon({ tool }: { tool: Tool }) {
       stroke="currentColor"
       strokeWidth="2"
     >
+      {tool === "design" ? (
+        <>
+          <path d="M3 21l3.5-1 11-11-2.5-2.5-11 11z" />
+          <path d="M14 6.5l2.5 2.5" />
+          <path d="M13 21h8" />
+        </>
+      ) : null}
       {tool === "page" ? <rect x="5" y="3" width="14" height="18" /> : null}
       {tool === "margins" ? (
         <>
@@ -903,6 +966,20 @@ function ToolIcon({ tool }: { tool: Tool }) {
         <>
           <path d="M5 20L12 4l7 16" />
           <path d="M8 14h8" />
+        </>
+      ) : null}
+      {tool === "publishing" ? (
+        <>
+          <path d="M6 9V3h12v6" />
+          <rect x="3" y="9" width="18" height="8" rx="1" />
+          <path d="M7 14h10v7H7z" />
+        </>
+      ) : null}
+      {tool === "downloads" ? (
+        <>
+          <path d="M12 3v12" />
+          <path d="M7 10l5 5 5-5" />
+          <path d="M4 19h16" />
         </>
       ) : null}
       {tool === "paper" ? (

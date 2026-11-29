@@ -33,9 +33,21 @@ export interface CollectionChoice {
   readonly annotations: number;
   /** The words of its annotations and links' notes. */
   readonly words: number;
+  /** How many chapters its items are in: an annotation's, and both ends of a link. */
+  readonly chapters: number;
   /** The edition prints it. */
   readonly included: boolean;
 }
+
+/** The user's collections for an edition, and how many chapters the chosen ones are in together. */
+export interface CollectionChoices {
+  readonly collections: CollectionChoice[];
+  readonly chapters: number;
+}
+
+/** A passage's chapter, from its first verse's OSIS ID (`Matt.1.1` → `Matt.1`). */
+const CHAPTER = (osis: SQL) =>
+  sql`split_part(${osis}, '.', 1) || '.' || split_part(${osis}, '.', 2)`;
 
 /** How many words a text has: its runs of non-space characters. */
 export const WORDS = (text: SQL) =>
@@ -57,7 +69,7 @@ export class EditionNotesService {
    * The user's collections as the *Annotations* page shows them, by title: what each holds, and
    * whether the edition prints it.
    */
-  async choices(owner: User, id: string): Promise<CollectionChoice[]> {
+  async choices(owner: User, id: string): Promise<CollectionChoices> {
     const e = await this.editions.own(owner, id);
     const chosen = new Set(await this.of(e.id));
     const rows = await this.db.execute<{
@@ -78,7 +90,30 @@ export class EditionNotesService {
         where c.owner_id = ${owner.id}
         group by c.id, c.title
         order by lower(c.title), c.id`);
-    return [...rows].map((r) => ({ ...r, included: chosen.has(r.id) }));
+    // Each collection's chapters: where its annotations are, and where both ends of its links are.
+    const placed = await this.db.execute<{ id: string; chapter: string }>(sql`
+      select distinct i.collection_id as id, x.chapter
+        from ${annotationCollectionItem} i
+        join ${annotationCollection} c on c.id = i.collection_id
+        left join ${annotation} a on a.id = i.annotation_id
+        left join ${scriptureLink} l on l.id = i.link_id
+        cross join lateral (values
+          (${CHAPTER(sql`coalesce(a.source_start, l.source_start)`)}),
+          (case when l.id is null then null else ${CHAPTER(sql`l.target_start`)} end)
+        ) as x(chapter)
+        where c.owner_id = ${owner.id} and x.chapter is not null`);
+    const chaptersOf = new Map<string, Set<string>>();
+    for (const p of placed)
+      chaptersOf.set(p.id, (chaptersOf.get(p.id) ?? new Set()).add(p.chapter));
+    const together = new Set([...chosen].flatMap((c) => [...(chaptersOf.get(c) ?? [])]));
+    return {
+      collections: [...rows].map((r) => ({
+        ...r,
+        chapters: chaptersOf.get(r.id)?.size ?? 0,
+        included: chosen.has(r.id),
+      })),
+      chapters: together.size,
+    };
   }
 
   /** Puts one of the user's collections into the edition, or takes it out. */
@@ -87,7 +122,7 @@ export class EditionNotesService {
     id: string,
     collectionId: string,
     included: boolean,
-  ): Promise<CollectionChoice[]> {
+  ): Promise<CollectionChoices> {
     const e = await this.editions.own(owner, id);
     const [own] = await ownCollections(this.db, owner, [collectionId]);
     if (!own) throw new NotFoundException({ code: "unknown-collection" });

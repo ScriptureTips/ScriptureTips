@@ -9,8 +9,28 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 ### Added
 - Full PDF builds are processed offsite by remote workers, which ask the site for work over HTTPS: several can share the work, and they can be started on demand. A build waits as *Queued* until a worker takes it. The site registers each worker and gives it a token, which can be revoked (`infra/deploy/README.md`, Remote PDF workers). Workers upload in chunks (`WORKER_UPLOAD_CHUNK_MB`, 32 MiB by default) so each request stays under a CDN's size limit.
 
+### Changed
+- *Bible printing* explains what your editions are, and how to open one or make another, above their cards.
+- Form buttons are centered, on pages as in dialogs, and the account page's *Save* is no longer stretched across the page.
+- An edition's *Releases* page explains what a release is.
+- *Compilations* starts a new one from a **+** card at the end of the list, as editions and releases do.
+- A list's add button (*+ New collection*) sits at the list's bottom right.
+- Text boxes of several lines in forms use the same typeface as one-line fields.
+- An edition's *Annotations*, *Translator's Notes* and *Releases* cards are wider, the same width as *Choose compilation*'s.
+- *Choose compilation* shows each compilation's books, chapters and words by section in a table.
+- *Choose compilation* opens in a modal over *Bible printing*, from *Get started* or the **+** card, instead of on a page of its own.
+- *Bible printing*, before your first edition, centers its welcome, with *Get started* as a card.
+- The build editor's *Boost mode* is now called *Quick mode*.
+- An edition's *Publications* page is now called *Releases*, in the editor's menu and its breadcrumbs, and it's at the top of the menu.
+- The edition editor's menu looks like a menu: a panel with a row for each page and the current one highlighted. Renaming and deleting an edition moved from the cog to a *Settings* page in that menu.
+- An edition can have a description of up to 500 characters, on its *Settings* page, to remind you what it's for. It isn't printed or shown to anyone else.
+- *New release* is a **+** card after the draft releases, like the new edition card, and asks for the release's name, which no other release of the edition may have, and its paper size. The name heads the release's card, to tell your releases apart.
+
 ### Fixed
 - *Build PDF* and previews of a whole Bible no longer bring the site down. The API assembled the whole Bible in its own process before queuing a build, and ran out of memory. *Build PDF* now answers at once: a separate service (`api-jobs`) writes the book's description one Bible book at a time, using about a quarter of the memory, and hands it to the remote workers. A preview now reads only the book it shows. Licenses are no longer checked again when a release is printed: they're checked when the release is made.
+- An edition's *Annotations* and *Translator's Notes* cards, and their counts in its menu, show how many chapters the notes are in.
+- An edition's *Annotations* and *Translator's Notes* cards are chosen with a round check at their top right, and a chosen card is highlighted.
+- Help tips (the **?** beside a setting) near the right edge of the window no longer run off it, and on a phone opening one no longer zooms the page.
 - A remote PDF worker no longer writes a proxy's whole error page into its log (Cloudflare's shows the worker's own IP address): only its title.
 
 ## [1.4.1] - 2026-11-28

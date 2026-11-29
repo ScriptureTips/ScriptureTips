@@ -12,11 +12,18 @@ export function ModalButton({
   label,
   title,
   closeLabel,
+  className = "action-button",
+  ariaLabel,
   children,
 }: {
-  label: string;
+  /** What the button shows (a **+** for a card that adds to a list). */
+  label: ReactNode;
   title: string;
   closeLabel: string;
+  /** The button's classes: an action button unless given (a **+** card). */
+  className?: string;
+  /** Its name when `label` doesn't give one (the **+**), shown on hover too. */
+  ariaLabel?: string;
   children: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -26,8 +33,10 @@ export function ModalButton({
     <>
       <button
         type="button"
-        className="action-button"
+        className={className}
         aria-haspopup="dialog"
+        aria-label={ariaLabel}
+        title={ariaLabel}
         disabled={!hydrated}
         onClick={() => dialog.current?.showModal()}
       >

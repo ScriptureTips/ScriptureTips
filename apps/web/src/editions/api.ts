@@ -23,6 +23,8 @@ async function get<T>(path: string): Promise<T | null> {
 export interface Edition {
   id: string;
   title: string;
+  /** The user's own note of what it's for. */
+  description: string | null;
   compilation: { slug: string; title: string };
   /** How many releases it has. */
   releases: number;
@@ -50,6 +52,8 @@ export interface CollectionChoice {
   links: number;
   annotations: number;
   words: number;
+  /** How many chapters its items are in. */
+  chapters: number;
   included: boolean;
 }
 
@@ -68,6 +72,8 @@ export interface NoteSource {
   count: number | null;
   notes: number;
   words: number;
+  /** How many chapters its notes are in. */
+  chapters: number;
 }
 
 /** A link or an annotation an edition prints on a passage (apps/api `EditionNote`). */
@@ -117,7 +123,12 @@ export interface Release {
   edition: { id: string; title: string; slug: string };
   /** Null while it's a draft. */
   version: number | null;
+  /** The publication name, given when it was published. */
   name: string | null;
+  /** The user's name for it, unlike any other of the edition's; null for older releases. */
+  label: string | null;
+  /** The paper size chosen when it was made; null for older releases. */
+  page: { width: number; height: number } | null;
   createdAt: string;
   publishedAt: string | null;
   books: { osis: string; chapters: number }[];
@@ -165,22 +176,16 @@ export const compilationChoices = async (): Promise<CompilationChoice[] | null> 
   (await get<{ compilations: CompilationChoice[] }>("/editions/compilations"))?.compilations ??
   null;
 
+/** The user's collections, and how many chapters the chosen ones are in together. */
 export const editionCollections = cache(
-  async (id: string): Promise<CollectionChoice[] | null> =>
-    (
-      await get<{ collections: CollectionChoice[] }>(
-        `/editions/${encodeURIComponent(id)}/collections`,
-      )
-    )?.collections ?? null,
+  (id: string): Promise<{ collections: CollectionChoice[]; chapters: number } | null> =>
+    get(`/editions/${encodeURIComponent(id)}/collections`),
 );
 
+/** The translations with notes, and how many chapters the chosen ones are in together. */
 export const editionNoteSources = cache(
-  async (id: string): Promise<NoteSource[] | null> =>
-    (
-      await get<{ translations: NoteSource[] }>(
-        `/editions/${encodeURIComponent(id)}/translator-notes`,
-      )
-    )?.translations ?? null,
+  (id: string): Promise<{ translations: NoteSource[]; chapters: number } | null> =>
+    get(`/editions/${encodeURIComponent(id)}/translator-notes`),
 );
 
 /** What the edition's collections hold on a canonical passage. */

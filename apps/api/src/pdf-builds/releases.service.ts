@@ -1,5 +1,16 @@
-import { BadRequestException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { type LayoutSettings, layoutSettings } from "@scripturetips/book";
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import {
+  checkLayout,
+  DEFAULT_LAYOUT,
+  type LayoutSettings,
+  layoutSettings,
+} from "@scripturetips/book";
 import {
   and,
   asc,
@@ -12,7 +23,7 @@ import {
   sql,
 } from "@scripturetips/db";
 import type { User } from "../auth/session.ts";
-import { DATABASE, type Database } from "../database.ts";
+import { DATABASE, type Database, isUniqueViolation } from "../database.ts";
 import {
   type ContentBook,
   type ContentCollection,
@@ -29,6 +40,12 @@ export type ReleaseContent = Omit<EditionContent, "books"> & {
   /** The books it holds, in order, with their chapter counts. */
   readonly contents: readonly { readonly osis: string; readonly chapters: number }[];
 };
+
+/** A paper size, in mm. */
+export interface PageSize {
+  readonly width: number;
+  readonly height: number;
+}
 
 /** Rows written at a time. */
 const CHAPTERS_AT_ONCE = 100;
@@ -47,8 +64,12 @@ export interface ReleaseView {
   readonly edition: { readonly id: string; readonly title: string; readonly slug: string };
   /** Its release version; null while it's a draft. */
   readonly version: number | null;
-  /** The name given when it was published; null while it's a draft. */
+  /** The publication name, given when it was published; null while it's a draft. */
   readonly name: string | null;
+  /** The user's name for it; null for releases made before they were named. */
+  readonly label: string | null;
+  /** The paper size chosen when it was made; null for releases made before it was asked. */
+  readonly page: PageSize | null;
   readonly createdAt: string;
   readonly publishedAt: string | null;
   /** The books it holds, in order, with their chapter counts. */
@@ -83,11 +104,33 @@ export class ReleasesService {
   }
 
   /**
-   * A new draft release: a copy of the edition's content now. Refused when a license doesn't let
-   * the text be used or changed at all, or there's no text.
+   * A new draft release, named and with its paper size: a copy of the edition's content now.
+   * Refused when the edition has a release of that name, the size can't hold a book, a license
+   * doesn't let the text be used or changed at all, or there's no text.
    */
-  async create(owner: User, editionId: string): Promise<ReleaseView> {
+  async create(
+    owner: User,
+    editionId: string,
+    { name, page }: { name: string; page: PageSize },
+  ): Promise<ReleaseView> {
     const e = await this.editions.own(owner, editionId);
+    const problem = checkLayout({
+      ...DEFAULT_LAYOUT,
+      format: { ...DEFAULT_LAYOUT.format, ...page },
+    });
+    if (problem) throw new BadRequestException({ code: problem });
+    const taken = () => new ConflictException({ code: "release-name-taken" });
+    // Asked before the content is gathered, which takes a while; the index settles a race.
+    const [same] = await this.db
+      .select({ id: editionRelease.id })
+      .from(editionRelease)
+      .where(
+        and(
+          eq(editionRelease.editionId, e.id),
+          sql`lower(${editionRelease.label}) = lower(${name})`,
+        ),
+      );
+    if (same) throw taken();
     const { books, ...rest } = await this.editionContent.gather(owner, e);
     const chapters = books.flatMap((b) =>
       b.chapters.map((ch) => ({ book: b.osis, chapter: ch.chapter, verses: ch.verses })),
@@ -98,10 +141,10 @@ export class ReleasesService {
       collections: await this.editionContent.collections(e.id),
       contents: books.map((b) => ({ osis: b.osis, chapters: b.chapters.length })),
     };
-    const row = await this.db.transaction(async (tx) => {
+    const write = this.db.transaction(async (tx) => {
       const [made] = await tx
         .insert(editionRelease)
-        .values({ editionId: e.id, content })
+        .values({ editionId: e.id, content, label: name, page })
         .returning();
       if (!made) throw new Error("no release");
       for (let i = 0; i < chapters.length; i += CHAPTERS_AT_ONCE)
@@ -113,6 +156,9 @@ export class ReleasesService {
               .map((ch, j) => ({ ...ch, releaseId: made.id, position: i + j })),
           );
       return made;
+    });
+    const row = await write.catch((error: unknown) => {
+      throw isUniqueViolation(error) ? taken() : error;
     });
     return this.view(e, row);
   }
@@ -179,6 +225,8 @@ export class ReleasesService {
       edition: { id: e.id, title: e.title, slug: e.slug },
       version: r.version,
       name: r.name,
+      label: r.label,
+      page: r.page as PageSize | null,
       createdAt: r.createdAt.toISOString(),
       publishedAt: r.publishedAt?.toISOString() ?? null,
       books: (r.content as ReleaseContent).contents,

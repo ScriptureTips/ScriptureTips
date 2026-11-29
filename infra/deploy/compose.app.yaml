@@ -132,7 +132,7 @@ services:
         condition: service_healthy
     mem_limit: ${WEB_MEMORY:-512m}
 
-  # Builds the previews and boost previews (apps/pdf-worker, queues mode): takes jobs from
+  # Builds the previews and quick previews (apps/pdf-worker, queues mode): takes jobs from
   # Valkey, one at a time from each queue, and keeps the files in Garage. Full builds are done by
   # remote workers (compose.worker.yaml). Nothing depends on it, so a broken
   # worker never stops reading or sign-in; queued builds wait for it. Typst's threads are capped

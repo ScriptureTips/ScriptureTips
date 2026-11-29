@@ -66,7 +66,7 @@ function wordingLength(content: unknown): number {
 }
 
 /**
- * A boost preview's chapters of a book: its first ones, whole, until they hold `characters`
+ * A quick preview's chapters of a book: its first ones, whole, until they hold `characters`
  * (more than its two pages can), so both pages are full. At least one.
  */
 export function boostChapters(
@@ -113,7 +113,7 @@ export interface PreviewView {
   readonly boost: boolean;
   readonly first: FirstPage;
   readonly status: PreviewRow["status"];
-  /** The book's page count; null in boost mode. */
+  /** The book's page count; null in quick mode. */
   readonly pages: number | null;
   /** The page images there are, `1` to this. */
   readonly images: number;
@@ -219,7 +219,7 @@ export class CheckpointsService {
     )
       return { checkpoint: checkpointView(checkpoint), preview: previewView(current) };
     await this.onePreviewAtATime(owner);
-    // Only the book, and in boost mode only enough of its first chapters to fill two pages.
+    // Only the book, and in quick mode only enough of its first chapters to fill two pages.
     const chosen = await this.releases.content(release, input.book);
     if (input.boost)
       for (const b of chosen.books)

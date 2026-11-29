@@ -68,6 +68,12 @@ async function translationOf(catalogId: string, abbreviation: string, licenseKey
   }
 }
 
+/** What a new release asks for; its name is its own unless one is given. */
+const aRelease = (name: string = crypto.randomUUID()) => ({
+  name,
+  page: { width: 152, height: 229 },
+});
+
 beforeAll(async () => {
   let url: string;
   ({ db, url, drop } = await testDatabase());
@@ -133,6 +139,11 @@ describe("domain-model §2.6, §8: an edition's translator's notes", () => {
       ["engnet", false, false, false, 2],
     ]);
     expect(await notes("leb1")).toEqual(["LEB note 1", "LEB note 2"]);
+    // Each has its notes in one chapter; the chosen ones' chapters together.
+    expect(res.json().translations.map((t: { chapters: number }) => t.chapters)).toEqual([
+      1, 1, 1, 1,
+    ]);
+    expect(res.json().chapters).toBe(1);
   });
 
   it("can be left out, and another translation's added", async () => {
@@ -156,7 +167,8 @@ describe("domain-model §2.6, §8: an edition's translator's notes", () => {
   it("are what a release prints, crediting a translation that supplies only notes", async () => {
     expect((await include("bsb1", "bsb", false)).statusCode).toBe(200);
     expect((await include("bsb1", "leb", true)).statusCode).toBe(200);
-    const release = (await call("POST", `${edition["bsb1"]}/releases`)).json().release.id;
+    const release = (await call("POST", `${edition["bsb1"]}/releases`, aRelease())).json().release
+      .id;
     // A preview saves the settings as a checkpoint; its full build describes the whole book.
     const previewed = await call("POST", `/api/releases/${release}/previews`, {
       settings: DEFAULT_LAYOUT,

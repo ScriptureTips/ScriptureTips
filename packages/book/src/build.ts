@@ -3,10 +3,10 @@
  * stores its `book.json`, then queues the job; the PDF worker (apps/pdf-worker) renders it and
  * stores what it made beside it. A **full build** makes the three PDFs (print, cover and read) and
  * keeps the Typst sources with them; a **preview** makes the page images of one book, with its
- * first page on the left or the right, whole or (boost mode) only its first two pages.
+ * first page on the left or the right, whole or (quick mode) only its first two pages.
  *
  * Each kind waits in its own queue, so a long full build doesn't hold up a preview, nor a standard
- * preview a boost one (book-designer.md §9).
+ * preview a quick one (book-designer.md §9).
  */
 
 /** The BullMQ queues, by the kind of job they hold. */
@@ -47,7 +47,7 @@ export interface FullResult {
 
 /** What the worker reports for a finished preview. */
 export interface PreviewResult {
-  /** The book's page count; null in boost mode, which sets only the beginning. */
+  /** The book's page count; null in quick mode, which sets only the beginning. */
   readonly pages: number | null;
   /** The page images made, `page-1.png` on. */
   readonly images: number;

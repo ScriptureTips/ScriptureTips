@@ -43,6 +43,12 @@ const DAILY = 30;
 const builds = testBuilds(DAILY);
 
 /** Joel 1–5 in two translations, each verse with a translator's note; Amos 1 in one. */
+/** What a new release asks for; its name is its own unless one is given. */
+const aRelease = (name: string = crypto.randomUUID()) => ({
+  name,
+  page: { width: 152, height: 229 },
+});
+
 beforeAll(async () => {
   let url: string;
   ({ db, url, drop } = await testDatabase());
@@ -132,7 +138,7 @@ const settings = (format: Partial<LayoutSettings["format"]> = {}): LayoutSetting
 });
 
 const newRelease = async (e = edition) => {
-  const res = await call("POST", `/api/editions/${e}/releases`);
+  const res = await call("POST", `/api/editions/${e}/releases`, aRelease());
   expect(res.statusCode).toBe(201);
   return res.json().release.id as string;
 };
@@ -254,7 +260,7 @@ describe("a release keeps a copy of its edition (book-designer.md §8)", () => {
   it("isn't made when a license forbids the text, and nothing is saved", async () => {
     await license("alt", "not-recorded");
     const before = (await db.select().from(editionRelease)).length;
-    const res = await call("POST", `/api/editions/${edition}/releases`);
+    const res = await call("POST", `/api/editions/${edition}/releases`, aRelease());
     expect([res.statusCode, res.json().code]).toEqual([400, "build-not-allowed"]);
     expect(await db.select().from(editionRelease)).toHaveLength(before);
     await license("alt", "public-domain");
@@ -269,6 +275,25 @@ describe("a release keeps a copy of its edition (book-designer.md §8)", () => {
     await license("kjv", "public-domain");
   });
 
+  it("has a name no other release of the edition has, and its paper size", async () => {
+    const make = (body: object) => call("POST", `/api/editions/${edition}/releases`, body);
+    const first = await make({ name: "  Pew copy ", page: { width: 148, height: 210 } });
+    expect(first.json().release).toMatchObject({
+      label: "Pew copy",
+      page: { width: 148, height: 210 },
+    });
+    const again = await make(aRelease("PEW COPY"));
+    expect([again.statusCode, again.json().code]).toEqual([409, "release-name-taken"]);
+    expect((await make(aRelease("  "))).statusCode).toBe(400);
+    const tiny = await make({ name: "Tiny", page: { width: 10, height: 210 } });
+    expect([tiny.statusCode, tiny.json().code]).toEqual([400, "width-out-of-range"]);
+    await call("DELETE", `/api/releases/${first.json().release.id}`);
+    // Its name is free again.
+    const reused = await make(aRelease("Pew copy"));
+    expect(reused.statusCode).toBe(201);
+    await call("DELETE", `/api/releases/${reused.json().release.id}`);
+  });
+
   it("is its owner's alone", async () => {
     for (const [method, url] of [
       ["GET", `/api/releases/${frozen}`],
@@ -276,7 +301,9 @@ describe("a release keeps a copy of its edition (book-designer.md §8)", () => {
       ["GET", `/api/editions/${edition}/releases`],
       ["POST", `/api/editions/${edition}/releases`],
     ] as const)
-      expect((await call(method, url, undefined, other)).statusCode).toBe(404);
+      expect(
+        (await call(method, url, method === "POST" ? aRelease() : undefined, other)).statusCode,
+      ).toBe(404);
     expect((await preview(frozen, {}, other)).statusCode).toBe(404);
   });
 
@@ -308,7 +335,7 @@ describe("previews and checkpoints (book-designer.md §8, the build editor)", ()
       )
     ).json().preview;
 
-  it("saves the settings as a checkpoint and queues a boost preview of the book's start", async () => {
+  it("saves the settings as a checkpoint and queues a quick preview of the book's start", async () => {
     release = await newRelease();
     const res = await preview(release);
     expect(res.statusCode).toBe(201);
@@ -317,7 +344,7 @@ describe("previews and checkpoints (book-designer.md §8, the build editor)", ()
     expect(res.json().preview).toMatchObject({ status: "queued", images: 0, boost: true });
     expect(builds.queues.boost.added.at(-1)).toEqual({ id: previewJobId(job()), job: job() });
     const book = await bookJson(`${previewPrefix(job())}book.json`);
-    // Only the book's pages, and in boost mode only its first chapters (all of this short one).
+    // Only the book's pages, and in quick mode only its first chapters (all of this short one).
     expect(JSON.stringify(book)).not.toContain("Amos");
     expect(JSON.stringify(book)).toContain("Joel 1:1.");
     const [row] = await db
@@ -436,7 +463,7 @@ describe("previews and checkpoints (book-designer.md §8, the build editor)", ()
   });
 });
 
-describe("a boost preview's chapters (book-designer.md §8, boost mode)", () => {
+describe("a quick preview's chapters (book-designer.md §8, quick mode)", () => {
   // Each word printed twice: as plain text, and as a word element with a Strong's number.
   const chapter = (...words: string[]) => ({
     verses: words.map((w) => ({

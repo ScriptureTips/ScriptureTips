@@ -25,7 +25,7 @@ export interface JobQueue<J, R> {
   close(): Promise<void>;
 }
 
-/** The three queues (book-designer.md §9): full builds, previews, and boost previews. */
+/** The three queues (book-designer.md §9): full builds, previews, and quick previews. */
 export interface PdfQueues {
   readonly full: JobQueue<FullJob, FullResult>;
   readonly preview: JobQueue<PreviewJob, PreviewResult>;

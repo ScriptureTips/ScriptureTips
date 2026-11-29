@@ -25,6 +25,12 @@ let noHandle: string;
 const builds = testBuilds(20);
 
 /** Joel 1:1–2 and 2:1, Matthew 1:1 and Tobit 1:1, in one translation. */
+/** What a new release asks for; its name is its own unless one is given. */
+const aRelease = (name: string = crypto.randomUUID()) => ({
+  name,
+  page: { width: 152, height: 229 },
+});
+
 beforeAll(async () => {
   let url: string;
   ({ db, url, drop } = await testDatabase());
@@ -189,6 +195,7 @@ describe("editions (book-designer.md §8)", () => {
     expect(res.json().edition).toEqual({
       id,
       title: "Family Bible",
+      description: null,
       compilation: { slug: "mine", title: "My Bible" },
       releases: 0,
       createdAt: expect.any(String),
@@ -214,6 +221,22 @@ describe("editions (book-designer.md §8)", () => {
     expect((await call("GET", `/api/editions/${id}`)).json().edition.title).toBe("Pew Bible");
   });
 
+  it("keep their owner's description, of at most 500 characters", async () => {
+    const change = (description?: string) =>
+      call("PATCH", `/api/editions/${id}`, { title: "Pew Bible", description });
+    const described = async () =>
+      (await call("GET", `/api/editions/${id}`)).json().edition.description;
+    expect((await change("  For the pews.\r\nLarge type.  ")).statusCode).toBe(200);
+    expect(await described()).toBe("For the pews.\nLarge type.");
+    expect((await change("a".repeat(501))).statusCode).toBe(400);
+    // A rename alone keeps it; an empty one removes it.
+    await change();
+    expect(await described()).toBe("For the pews.\nLarge type.");
+    expect((await change("a".repeat(500))).statusCode).toBe(200);
+    await change("  ");
+    expect(await described()).toBeNull();
+  });
+
   it("are their owner's alone", async () => {
     for (const [method, payload] of [
       ["GET", undefined],
@@ -227,7 +250,7 @@ describe("editions (book-designer.md §8)", () => {
   });
 
   it("count their releases, which the editor opens at once there's one", async () => {
-    expect((await call("POST", `/api/editions/${id}/releases`)).statusCode).toBe(201);
+    expect((await call("POST", `/api/editions/${id}/releases`, aRelease())).statusCode).toBe(201);
     expect((await call("GET", `/api/editions/${id}`)).json().edition.releases).toBe(1);
   });
 });
@@ -235,7 +258,8 @@ describe("editions (book-designer.md §8)", () => {
 describe("deleting editions (book-designer.md §8)", () => {
   /** A release of the edition, previewed and built, with its files in the store. */
   const built = async (editionId: string) => {
-    const release = (await call("POST", `/api/editions/${editionId}/releases`)).json().release.id;
+    const release = (await call("POST", `/api/editions/${editionId}/releases`, aRelease())).json()
+      .release.id;
     const previewed = await call("POST", `/api/releases/${release}/previews`, {
       settings: DEFAULT_LAYOUT,
       book: "Joel",
@@ -267,7 +291,8 @@ describe("deleting editions (book-designer.md §8)", () => {
 
   it("waits while one of its builds is being made", async () => {
     const e = (await create("mine", "Busy")).json().edition.id;
-    const release = (await call("POST", `/api/editions/${e}/releases`)).json().release.id;
+    const release = (await call("POST", `/api/editions/${e}/releases`, aRelease())).json().release
+      .id;
     const { checkpoint } = (
       await call("POST", `/api/releases/${release}/previews`, {
         settings: DEFAULT_LAYOUT,

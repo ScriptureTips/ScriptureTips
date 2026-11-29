@@ -22,12 +22,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EditionAnnotations({ params }: Props) {
   await printingAccount();
   const { id } = await params;
-  const [e, collections, t] = await Promise.all([
+  const [e, chosen, t] = await Promise.all([
     myEdition(id),
     editionCollections(id),
     getTranslations("printing"),
   ]);
   if (!e) notFound();
+  const collections = chosen?.collections ?? null;
   return (
     <EditionFrame edition={e} page="annotations" trail={[{ label: t("pages.annotations") }]}>
       {!collections ? (
@@ -37,10 +38,15 @@ export default async function EditionAnnotations({ params }: Props) {
       ) : (
         <div className="include-cards">
           {collections.map((c) => (
-            <article key={c.id} className="include-card">
+            <article key={c.id} className="include-card select-card">
               <h2>{c.title}</h2>
               <div>
-                {t("linkWords", { links: c.links, annotations: c.annotations, words: c.words })}
+                {t("linkWords", {
+                  links: c.links,
+                  annotations: c.annotations,
+                  chapters: c.chapters,
+                  words: c.words,
+                })}
               </div>
               <IncludeBox
                 url={`/api/editions/${e.id}/collections/${c.id}`}

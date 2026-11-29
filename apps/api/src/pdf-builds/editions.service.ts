@@ -6,9 +6,11 @@ import { DATABASE, type Database } from "../database.ts";
 export interface EditionView {
   readonly id: string;
   readonly title: string;
+  /** The user's own note of what it's for. */
+  readonly description: string | null;
   /** The compilation it's drawn from. */
   readonly compilation: { readonly slug: string; readonly title: string };
-  /** How many releases it has: the editor opens at *Publications* once there's one. */
+  /** How many releases it has: the editor opens at *Releases* once there's one. */
   readonly releases: number;
   readonly createdAt: string;
 }
@@ -53,9 +55,21 @@ export class EditionsService {
     return this.get(owner, row.id);
   }
 
-  async rename(owner: User, id: string, title: string): Promise<EditionView> {
+  /** Renames it, and sets its description when one is given. */
+  async change(
+    owner: User,
+    id: string,
+    to: { title: string; description?: string | null | undefined },
+  ): Promise<EditionView> {
     const e = await this.own(owner, id);
-    await this.db.update(edition).set({ title, updatedAt: new Date() }).where(eq(edition.id, e.id));
+    await this.db
+      .update(edition)
+      .set({
+        title: to.title,
+        ...(to.description === undefined ? {} : { description: to.description }),
+        updatedAt: new Date(),
+      })
+      .where(eq(edition.id, e.id));
     return this.get(owner, e.id);
   }
 
@@ -87,6 +101,7 @@ export class EditionsService {
     return rows.map((r) => ({
       id: r.row.id,
       title: r.row.title,
+      description: r.row.description,
       compilation: { slug: r.slug, title: r.compilationTitle },
       releases: r.releases,
       createdAt: r.row.createdAt.toISOString(),

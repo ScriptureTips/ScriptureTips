@@ -133,7 +133,7 @@ describe("book-designer.md §8, build editor: its states", () => {
     expect(controls()).toMatchObject({ locked: false, covered: false });
   });
 
-  it("builds, and switches boost, only settings that have been previewed", () => {
+  it("builds, and switches quick mode, only settings that have been previewed", () => {
     expect(controls({ phase: "stale" })).toMatchObject({ buildOff: true, boostOff: true });
     expect(controls({ phase: "previewFailed" })).toMatchObject({ buildOff: true });
     expect(controls()).toMatchObject({ buildOff: false, boostOff: false, hasPdf: false });
@@ -146,7 +146,7 @@ describe("book-designer.md §8, build editor: its states", () => {
     expect(controls({ checkpoint: checkpoint({ status: "failed" }) }).buildFailed).toBe(true);
   });
 
-  it("turns pages only out of boost mode, within the book", () => {
+  it("turns pages only out of quick mode, within the book", () => {
     expect(controls()).toMatchObject({ prevOff: true, nextOff: false });
     expect(controls({ spread: 3 })).toMatchObject({ prevOff: false, nextOff: true });
     expect(controls({ boost: true, spread: 1 })).toMatchObject({ prevOff: true, nextOff: true });

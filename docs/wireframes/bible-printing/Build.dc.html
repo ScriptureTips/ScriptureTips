@@ -52,7 +52,7 @@ a{color:#222222}a:hover{color:#000000}
       </div>
       <label style="display: flex; align-items: center; gap: 8px; min-height: 44px; opacity: {{ boostOpacity }}">
         <input type="checkbox" checked="{{ boost }}" onChange="{{ toggleBoost }}" disabled="{{ boostOff }}" style="width: 24px; height: 24px; margin: 0">
-        Boost mode
+        Quick mode
       </label>
       <section aria-label="Toolbox" style="display: flex; flex-direction: column; border: 1px solid #8a8a8a">
         <h2 style="margin: 0; padding: 8px 12px; font-size: 16px; background: #e6e6e6">{{ toolName }}</h2>
@@ -187,7 +187,7 @@ a{color:#222222}a:hover{color:#000000}
             <div style="font-size: 14px; color: #555555">xxx pages</div>
           </sc-if>
           <sc-if value="{{ boost }}" hint-placeholder-val="{{ false }}">
-            <div title="The page count can't be calculated in boost mode." style="font-size: 14px; color: #a6a6a6; cursor: help">2 pages</div>
+            <div title="The page count can't be calculated in quick mode." style="font-size: 14px; color: #a6a6a6; cursor: help">2 pages</div>
           </sc-if>
           <sc-if value="{{ menuOpen }}" hint-placeholder-val="{{ false }}">
             <div style="position: absolute; top: 100%; left: 0; z-index: 2; width: 640px; display: flex; flex-direction: column; background: #ffffff; border: 1px solid #222222">
@@ -435,7 +435,7 @@ class Component extends DCLogic {
     clearTimeout(this.timer);
     // The preview stays on the same pages unless the values say otherwise.
     this.setState({ ...values, phase: 'generating', menuOpen: false });
-    // Boost mode renders only the book's first two pages, so its preview comes back almost at once.
+    // Quick mode renders only the book's first two pages, so its preview comes back almost at once.
     const boost = values.boost ?? this.state.boost ?? this.props.start === 'boost';
     this.timer = setTimeout(() => this.setState({ phase: 'current' }), boost ? 500 : 3000);
   }
@@ -456,7 +456,7 @@ class Component extends DCLogic {
     const view = state.view ?? 'right';
     const changed = ['stale', 'generating', 'previewFailed'].includes(first);
     const boost = state.boost ?? start === 'boost';
-    // Boost mode can't be switched while there are settings that haven't been generated.
+    // Quick mode can't be switched while there are settings that haven't been generated.
     // The settings haven't been previewed: changed since, or their preview failed.
     const unseen = phase === 'stale' || phase === 'previewFailed';
     const boostOff = locked || unseen;

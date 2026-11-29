@@ -73,7 +73,7 @@ export interface Rendered {
 export interface Preview {
   /** The page images, in order. */
   readonly images: Uint8Array[];
-  /** The book's page count; null in boost mode. */
+  /** The book's page count; null in quick mode. */
   readonly pages: number | null;
 }
 
@@ -160,7 +160,7 @@ export async function renderFull(bookJson: string, settings: RenderSettings): Pr
 /**
  * A preview of the one book `bookJson` describes, as page images. With the first page on the
  * left, a blank page is set before it, so the book's pages fall on the sides they would in print,
- * and isn't kept. Boost mode keeps only the first two pages. The inner margin is the settings'
+ * and isn't kept. Quick mode keeps only the first two pages. The inner margin is the settings'
  * own: a preview of one book can't know the whole book's page count.
  */
 export async function renderPreview(

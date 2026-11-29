@@ -1,4 +1,4 @@
-// cspell:ignore licence spinbutton
+// cspell:ignore licence maxlength spinbutton
 import { expect, type Page, test } from "@playwright/test";
 import { arriveFromOwnAddress, openNewCompilation, shot, signUp } from "./support.ts";
 
@@ -39,29 +39,40 @@ test("book-designer.md §8: Bible printing welcomes, chooses a compilation and n
   await expect(start).toHaveAttribute("href", "/compilations");
   await page.screenshot(shot("bible-printing-welcome"));
 
+  // With one, *Get started* opens *Choose compilation* in a modal.
   await makeCompilation(page);
   await page.goto("/bible-printing");
-  await start.click();
-  await expect(page).toHaveURL(/\/bible-printing\/new$/);
-  await expect(page.getByRole("heading", { name: "Choose compilation", level: 1 })).toBeVisible();
-  await expect(trail(page)).toHaveText(["Home", "Bible printing", "Choose compilation"]);
-  const card = page.locator(".choose-card");
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "Get started" }).click();
+  const choose = page.getByRole("dialog", { name: "Choose compilation" });
+  await expect(choose).toBeVisible();
+  await expect(page).toHaveURL(/\/bible-printing$/);
+  const card = choose.locator(".choose-card");
   await expect(card).toHaveCount(1);
-  await expect(card.getByRole("heading", { level: 2 })).toHaveText("Printed Words");
+  await expect(card.getByRole("heading", { level: 3 })).toHaveText("Printed Words");
   await expect(card).toContainText("Based on KJV");
-  await expect(card).toContainText(/Old Testament: 39 books, 929 chapters, [\d,]+ words/);
-  await expect(card).toContainText(/New Testament: 27 books, 260 chapters/);
+  const sizes = card.getByRole("table", { name: "The size of Printed Words, by section" });
+  await expect(sizes.getByRole("columnheader")).toHaveText([
+    "Section",
+    "Books",
+    "Chapters",
+    "Words",
+  ]);
+  await expect(sizes.getByRole("row", { name: /^Old Testament/ })).toContainText(
+    /39\s*929\s*[\d,]+/,
+  );
+  await expect(sizes.getByRole("row", { name: /^New Testament/ })).toContainText(/27\s*260/);
   await expect(card.locator(".composition-legend")).toContainText("100", { timeout: 30_000 });
   await page.screenshot(shot("bible-printing-choose"));
 
-  // *Select* asks for the new edition's name; Cancel makes nothing.
-  await page.waitForLoadState("networkidle");
+  // *Select* asks for the new edition's name, over it; Cancel makes nothing.
   await card.getByRole("button", { name: "Select" }).click();
   const dialog = page.getByRole("dialog", { name: "New edition" });
   await expect(dialog).toContainText("A new edition of Printed Words.");
   await page.screenshot(shot("bible-printing-new-edition"));
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
+  await expect(choose).toBeVisible();
   await card.getByRole("button", { name: "Select" }).click();
   await dialog.getByRole("textbox", { name: "Edition name" }).fill("Family Bible");
   await dialog.getByRole("button", { name: "Create" }).click();
@@ -70,15 +81,20 @@ test("book-designer.md §8: Bible printing welcomes, chooses a compilation and n
   await expect(page).toHaveURL(/\/bible-printing\/[0-9a-f-]{36}\/annotations$/);
   await expect(page.getByRole("heading", { name: "Family Bible", level: 1 })).toBeVisible();
 
-  // The list: the edition, then the + card, which goes to *Choose compilation* again.
+  // The list: the edition, then the + card, which opens *Choose compilation* again.
   await page.goto("/bible-printing");
   await expect(page.getByRole("heading", { name: "Bible printing", level: 1 })).toBeVisible();
+  await expect(page.getByText("These are your editions,")).toBeVisible();
   await expect(page.locator(".edition-card")).toHaveText(["Family Bible", "+"]);
-  await expect(page.getByRole("link", { name: "New edition" })).toHaveAttribute(
-    "href",
-    "/bible-printing/new",
-  );
   await page.screenshot(shot("bible-printing"));
+  await page.waitForLoadState("networkidle");
+  await page.getByRole("button", { name: "New edition" }).click();
+  await expect(page.getByRole("dialog", { name: "Choose compilation" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "Choose compilation" })).toBeHidden();
+  // The old page's address comes back here.
+  await page.goto("/bible-printing/new");
+  await expect(page).toHaveURL(/\/bible-printing$/);
   await page.getByRole("link", { name: "Family Bible" }).click();
   await expect(page).toHaveURL(/\/annotations$/);
 });
@@ -103,10 +119,11 @@ test("book-designer.md §8: the edition editor chooses what it prints, reads it,
   await expect(trail(page)).toHaveText(["Home", "Bible printing", "Family Bible", "Annotations"]);
   const nav = page.getByRole("navigation", { name: "Edition menu" });
   await expect(nav.getByRole("link")).toHaveText([
+    "Releases",
     "Reader",
     /^Annotations/,
     /^Translator's Notes/,
-    "Publications",
+    "Settings",
   ]);
   await expect(nav.getByRole("link", { name: /^Annotations/ })).toHaveAttribute(
     "aria-current",
@@ -121,13 +138,15 @@ test("book-designer.md §8: the edition editor chooses what it prints, reads it,
   expect(noted.ok()).toBe(true);
   await page.reload();
   const card = page.locator(".include-card", { hasText: "Gospel notes" });
-  await expect(card).toContainText("0 links, 1 annotation, 4 words");
+  await expect(card).toContainText("0 links, 1 annotation, 1 chapter, 4 words");
   const include = card.getByRole("checkbox", { name: "Include Gospel notes in this edition" });
   await expect(include).not.toBeChecked();
   await page.waitForLoadState("networkidle");
   await include.check();
   await expect(include).toBeChecked();
-  await expect(nav.getByRole("link", { name: /^Annotations/ })).toContainText("1 note, 4 words");
+  await expect(nav.getByRole("link", { name: /^Annotations/ })).toContainText(
+    "1 note, 1 chapter, 4 words",
+  );
   await page.screenshot(shot("edition-annotations"));
 
   // Translator's notes: the compilation's own are in at first; a license that excludes them
@@ -170,21 +189,30 @@ test("book-designer.md §8: the edition editor chooses what it prints, reads it,
   // It only reads: no modes or study.
   await expect(page.locator(".reading-tools, .reading-source")).toHaveCount(0);
 
-  // The cog: *Rename*, in a modal.
-  const cog = page.getByRole("button", { name: "Edition settings" });
-  await cog.click();
-  await page.getByRole("menuitem", { name: "Rename" }).click();
-  const rename = page.getByRole("dialog", { name: "Rename edition" });
-  await expect(rename.getByRole("textbox", { name: "Edition name" })).toHaveValue("Family Bible");
-  await page.screenshot(shot("edition-rename"));
-  await rename.getByRole("textbox", { name: "Edition name" }).fill("Pew Bible");
-  await rename.getByRole("button", { name: "Save" }).click();
+  // *Settings*, a page of its own: the edition's name, and *Delete edition*.
+  await nav.getByRole("link", { name: "Settings" }).click();
+  await expect(page).toHaveURL(new RegExp(`${base}/settings$`));
+  await expect(trail(page)).toHaveText(["Home", "Bible printing", "Family Bible", "Settings"]);
+  const name = page.getByRole("textbox", { name: "Edition name" });
+  await expect(name).toHaveValue("Family Bible");
+  await page.screenshot(shot("edition-settings"));
+  await page.waitForLoadState("networkidle");
+  await name.fill("Pew Bible");
+  const about = page.getByRole("textbox", { name: "Description" });
+  await expect(about).toHaveAttribute("maxlength", "500");
+  await about.fill("For the pews.");
+  await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("heading", { name: "Pew Bible", level: 1 })).toBeVisible();
+  await expect(about).toHaveValue("For the pews.");
 
-  // *Delete* asks first, then goes back to the welcome, there being no edition left.
+  // *Delete edition* asks first, then goes back to the welcome, there being no edition left.
+  // It's under *Advanced settings*, closed at first.
+  const remove = page.getByRole("button", { name: "Delete edition" });
+  await expect(remove).toBeHidden();
   const askToDelete = async () => {
-    await cog.click();
-    await page.getByRole("menuitem", { name: "Delete" }).click();
+    if (await remove.isHidden()) await page.getByText("Advanced settings").click();
+    await expect(page.getByText("can't be recovered")).toBeVisible();
+    await remove.click();
     return page.getByRole("alertdialog", { name: "Delete this edition?" });
   };
   let question = await askToDelete();

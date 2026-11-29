@@ -595,7 +595,6 @@ test("vision §3.1: give a whole book a new base from its menu, after a warning"
 
 test("vision §3.1: the compilations page lists cards, and a modal starts a new one", async ({
   page,
-  isMobile,
 }) => {
   test.setTimeout(120_000);
   const handle = await signUp(page);
@@ -645,13 +644,12 @@ test("vision §3.1: the compilations page lists cards, and a modal starts a new 
       imgs.map((i) => [i.getBoundingClientRect().width, i.getBoundingClientRect().height]),
     );
   expect(sizes[0]).toEqual(sizes[1]);
-  // The add button is at the bottom left of the list on a computer, centered on a phone.
-  const add = await page.getByRole("button", { name: "+ New compilation" }).boundingBox();
-  const list = await page.locator(".compilation-cards").boundingBox();
-  if (!add || !list) throw new Error("The list isn't on screen.");
-  if (isMobile) expect(Math.abs(add.x + add.width / 2 - (list.x + list.width / 2))).toBeLessThan(4);
-  else expect(add.x).toBeLessThan(list.x + 4);
-  expect(add.y).toBeGreaterThan(list.y + list.height);
+  // A **+** card, the list's last, starts another (vision §8).
+  await expect(page.locator(".compilation-cards > li").last()).toHaveText("+");
+  await expect(page.getByRole("button", { name: "New compilation" })).toHaveAttribute(
+    "title",
+    "New compilation",
+  );
   await page.screenshot(shot("compilations-cards"));
   // A card opens its compilation.
   await cards.filter({ hasText: "Card One" }).click();

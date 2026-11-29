@@ -48,9 +48,9 @@ Layout settings (Phase 3) are a release's print settings, so this comes first.
 - A **release** freezes everything printed. The books and chapters are chosen on the edition, not when building.
 - `EditionVersion`: a new number when a release is made from an edition that has changed since the previous version.
 - A draft release can be deleted from the releases page, after asking.
-- The build editor: previews of one book (full or boost), print settings saved as checkpoints, and one full build (print, cover and reading PDFs) for a checkpoint.
+- The build editor: previews of one book (full or quick), print settings saved as checkpoints, and one full build (print, cover and reading PDFs) for a checkpoint.
 - A published release's three PDFs are downloaded from a modal on its card.
-- Full builds in a queue and worker apart from the previews', ideally with boost previews apart from standard ones too, ready for outside services (book-designer.md §9).
+- Full builds in a queue and worker apart from the previews', ideally with quick previews apart from standard ones too, ready for outside services (book-designer.md §9).
 - Publishing a release from one checkpoint's PDFs locks it, gives it a release version, and deletes its preview PDFs and the other checkpoints' PDFs, keeping their settings.
 - Later: copying a published release, with the same content and all its checkpoints, as a draft.
 - The format moves from `edition` to the releases' checkpoints; the intended use and delivery countries wait for the license checks, which are deferred (Phase 4). Existing editions, releases and builds are kept (production data).

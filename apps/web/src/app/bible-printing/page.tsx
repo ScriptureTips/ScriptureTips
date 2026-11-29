@@ -4,7 +4,9 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { currentAccount } from "../../account/api.ts";
 import { myCompilations } from "../../compilations/api.ts";
-import { myEditions } from "../../editions/api.ts";
+import { compilationChoices, myEditions } from "../../editions/api.ts";
+import { ChooseCompilation } from "../../editions/ChooseCompilation.tsx";
+import { ChooseModal } from "../../editions/ChooseModal.tsx";
 import { editionHref } from "../../editions/EditionFrame.tsx";
 import { Breadcrumbs } from "../../ui/Breadcrumbs.tsx";
 
@@ -13,10 +15,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * *Bible printing* (book-designer.md §8): a handle first; then a welcome with *Get started*
- * while the user has no editions, else their editions as cards, each opening its editor (at
- * *Publications* once it has a release), and a **+** card last that goes to *Choose
- * compilation*.
+ * *Bible printing* (book-designer.md §8): a handle first; then a welcome, centered, with a
+ * *Get started* card while the user has no editions, else a paragraph about editions and their editions as cards,
+ * each opening its editor (at *Releases* once it has a release), and a **+** card last. *Get
+ * started* and the **+** open *Choose compilation* in a modal (`ChooseModal`); with no
+ * compilations, *Get started* goes to the compilations page instead.
  */
 export default async function BiblePrinting() {
   const account = await currentAccount();
@@ -42,6 +45,8 @@ export default async function BiblePrinting() {
         <p className="error">{t("unavailable")}</p>
       </>
     );
+  const choices = await compilationChoices();
+  const choose = <ChooseCompilation choices={choices} />;
   if (editions.length === 0) {
     const hasCompilations = (await myCompilations()).length > 0;
     return (
@@ -50,12 +55,21 @@ export default async function BiblePrinting() {
         <div className="printing-welcome">
           <h1>{t("welcome")}</h1>
           <p>{t("welcomeText")}</p>
-          <a
-            className="action-button"
-            href={hasCompilations ? "/bible-printing/new" : "/compilations"}
-          >
-            {t("getStarted")}
-          </a>
+          {hasCompilations ? (
+            <ChooseModal className="edition-card edition-card-start" choices={choose}>
+              <span className="edition-card-plus" aria-hidden="true">
+                +
+              </span>
+              <span className="edition-card-title">{t("getStarted")}</span>
+            </ChooseModal>
+          ) : (
+            <a className="edition-card edition-card-start" href="/compilations">
+              <span className="edition-card-plus" aria-hidden="true">
+                +
+              </span>
+              <span className="edition-card-title">{t("getStarted")}</span>
+            </a>
+          )}
         </div>
       </>
     );
@@ -64,6 +78,7 @@ export default async function BiblePrinting() {
     <>
       {crumbs}
       <h1>{t("title")}</h1>
+      <p>{t("editionsText")}</p>
       <div className="edition-cards">
         {editions.map((e) => (
           <a
@@ -75,14 +90,13 @@ export default async function BiblePrinting() {
             <h2>{e.title}</h2>
           </a>
         ))}
-        <a
+        <ChooseModal
           className="edition-card edition-card-new"
-          href="/bible-printing/new"
-          aria-label={t("newEdition")}
-          title={t("newEdition")}
+          label={t("newEdition")}
+          choices={choose}
         >
           +
-        </a>
+        </ChooseModal>
       </div>
     </>
   );

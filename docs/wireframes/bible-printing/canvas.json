@@ -21,7 +21,7 @@
     "BuildGenerating.dc.html": { "x": 2720, "y": 3020, "w": 1280, "h": 900, "title": "Build editor: regenerating", "expand": "fill", "is_interactive": true },
     "BuildHistory.dc.html": { "x": 4080, "y": 3020, "w": 1280, "h": 900, "title": "Build editor: history", "expand": "fill", "is_interactive": true },
     "BuildRestore.dc.html": { "x": 5440, "y": 3020, "w": 1280, "h": 900, "title": "Build editor: restore prompt", "expand": "fill", "is_interactive": true },
-    "BuildBoost.dc.html": { "x": 6800, "y": 3020, "w": 1280, "h": 900, "title": "Build editor: boost mode", "expand": "fill", "is_interactive": true },
+    "BuildBoost.dc.html": { "x": 6800, "y": 3020, "w": 1280, "h": 900, "title": "Build editor: quick mode", "expand": "fill", "is_interactive": true },
     "BuildCheckpoint.dc.html": { "x": 8160, "y": 3020, "w": 1280, "h": 900, "title": "Build editor: checkpoint", "expand": "fill", "is_interactive": true },
     "BuildTrash.dc.html": { "x": 9520, "y": 3020, "w": 1280, "h": 900, "title": "Build editor: delete prompt", "expand": "fill", "is_interactive": true },
     "BuildNext.dc.html": { "x": 10880, "y": 3020, "w": 1280, "h": 900, "title": "Build editor: next page turned", "expand": "fill", "is_interactive": true },

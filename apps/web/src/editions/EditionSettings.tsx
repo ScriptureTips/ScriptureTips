@@ -2,20 +2,30 @@
 
 import { alertDialog, confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
-import { useRef, useState } from "react";
-import { Modal } from "../annotations/Modal.tsx";
+import { useState } from "react";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
-import { DropMenu } from "../ui/DropMenu.tsx";
+import { useHydrated } from "../hydrated.ts";
+
+/** The API's limit. */
+const MAX_DESCRIPTION = 500;
 
 /**
- * The edition editor's cog, at the bottom of its column (book-designer.md §8): *Rename*, in a
- * modal, and *Delete*, which asks first and then goes back to *Bible printing*.
+ * The edition's *Settings* page (book-designer.md §8): a form with its name and the user's own
+ * description of it, and under *Advanced settings* (closed at first) *Delete*, which asks first and
+ * then goes back to *Bible printing*.
  */
-export function EditionSettings({ id, title }: { id: string; title: string }) {
+export function EditionSettings({
+  id,
+  title,
+  description,
+}: {
+  id: string;
+  title: string;
+  description: string | null;
+}) {
   const t = useTranslations("printing");
   const text = useErrorText();
-  const toggle = useRef<HTMLButtonElement>(null);
-  const [renaming, setRenaming] = useState(false);
+  const hydrated = useHydrated();
 
   const remove = async () => {
     const sure = await confirmDialog({
@@ -25,75 +35,54 @@ export function EditionSettings({ id, title }: { id: string; title: string }) {
       cancelLabel: t("cancel"),
       danger: true,
     });
-    if (sure) {
-      const res = await fetch(`/api/editions/${id}`, { method: "DELETE" }).catch(() => null);
-      if (res?.ok) return window.location.assign("/bible-printing");
-      await alertDialog({
-        title: t("notDeleted"),
-        message: text(res ? await errorCode(res) : "unavailable"),
-        okLabel: t("close"),
-      });
-    }
-    toggle.current?.focus();
+    if (!sure) return;
+    const res = await fetch(`/api/editions/${id}`, { method: "DELETE" }).catch(() => null);
+    if (res?.ok) return window.location.assign("/bible-printing");
+    await alertDialog({
+      title: t("notDeleted"),
+      message: text(res ? await errorCode(res) : "unavailable"),
+      okLabel: t("close"),
+    });
   };
 
   return (
     <div className="edition-settings">
-      <DropMenu
-        label={t("settings")}
-        toggle={toggle}
-        toggleClassName="edition-cog"
-        className="edition-cog-menu"
-        icon={
-          <svg
-            aria-hidden="true"
-            width="26"
-            height="26"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14.1 3h-4.2l-.4 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2l.4 2.6h4.2l.4-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z" />
-          </svg>
+      <NameForm
+        initial={title}
+        description={description ?? ""}
+        submitLabel={t("save")}
+        send={(name, about) =>
+          fetch(`/api/editions/${id}`, {
+            method: "PATCH",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ title: name, description: about }),
+          })
         }
-        items={[
-          { label: t("rename"), onChoose: () => setRenaming(true) },
-          { label: t("delete"), danger: true, onChoose: remove },
-        ]}
+        done={() => window.location.reload()}
       />
-      {renaming ? (
-        <Modal
-          title={t("renameTitle")}
-          closeLabel={t("close")}
-          onClose={() => {
-            setRenaming(false);
-            toggle.current?.focus();
-          }}
+      <details>
+        <summary>{t("advancedSettings")}</summary>
+        <p className="warning">{t("deleteWarning")}</p>
+        <button
+          type="button"
+          className="action-button danger"
+          disabled={!hydrated}
+          onClick={remove}
         >
-          <NameForm
-            initial={title}
-            submitLabel={t("save")}
-            send={(name) =>
-              fetch(`/api/editions/${id}`, {
-                method: "PATCH",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ title: name }),
-              })
-            }
-            done={() => window.location.reload()}
-            cancel={() => setRenaming(false)}
-          />
-        </Modal>
-      ) : null}
+          {t("deleteEdition")}
+        </button>
+      </details>
     </div>
   );
 }
 
-/** An edition's name, sent with `send`: the new edition's, or a new one for it. */
+/**
+ * An edition's name, sent with `send`: the new edition's, or a new one for it. Given a
+ * `description`, it's edited and sent too.
+ */
 export function NameForm({
   initial,
+  description,
   submitLabel,
   send,
   done,
@@ -101,48 +90,72 @@ export function NameForm({
   intro,
 }: {
   initial: string;
+  description?: string;
   submitLabel: string;
-  send: (name: string) => Promise<Response>;
+  send: (name: string, description: string) => Promise<Response>;
   done: (res: Response) => void | Promise<void>;
-  cancel: () => void;
+  /** In a modal, which has *Cancel* beside the submit; on a page there's none. */
+  cancel?: () => void;
   intro?: string;
 }) {
   const t = useTranslations("printing");
   const text = useErrorText();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const hydrated = useHydrated();
+  const submit = (
+    <button type="submit" className="action-button" disabled={busy || !hydrated}>
+      {submitLabel}
+    </button>
+  );
   return (
     <form
       className="account-form"
       onSubmit={async (e) => {
         e.preventDefault();
-        const name = String(new FormData(e.currentTarget).get("title") ?? "").trim();
+        const typed = new FormData(e.currentTarget);
+        const name = String(typed.get("title") ?? "").trim();
+        const about = String(typed.get("description") ?? "");
         setBusy(true);
         setError(null);
-        const res = await send(name).catch(() => null);
+        const res = await send(name, about).catch(() => null);
         if (res?.ok) return done(res);
         setError(text(res ? await errorCode(res) : "unavailable"));
         setBusy(false);
       }}
     >
-      {intro ? <p>{intro}</p> : null}
+      {intro ? <p className="modal-intro">{intro}</p> : null}
       <label>
         <span>{t("editionName")}</span>
-        <input name="title" required maxLength={80} defaultValue={initial} />
+        <input name="title" required maxLength={80} defaultValue={initial} readOnly={!hydrated} />
       </label>
+      {description === undefined ? null : (
+        <label>
+          <span>{t("editionDescription")}</span>
+          <textarea
+            name="description"
+            rows={5}
+            maxLength={MAX_DESCRIPTION}
+            defaultValue={description}
+            readOnly={!hydrated}
+          />
+        </label>
+      )}
       {error ? (
         <p role="alert" className="error">
           {error}
         </p>
       ) : null}
-      <div className="actions">
-        <button type="button" className="action-button secondary" onClick={cancel}>
-          {t("cancel")}
-        </button>
-        <button type="submit" className="action-button" disabled={busy}>
-          {submitLabel}
-        </button>
-      </div>
+      {cancel ? (
+        <div className="actions">
+          <button type="button" className="action-button secondary" onClick={cancel}>
+            {t("cancel")}
+          </button>
+          {submit}
+        </div>
+      ) : (
+        submit
+      )}
     </form>
   );
 }

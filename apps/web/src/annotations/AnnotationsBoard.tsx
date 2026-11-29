@@ -515,7 +515,7 @@ export function AnnotationsBoard({
           />
         ))}
       </div>
-      <div className="annotation-boxes-foot">
+      <div className="list-add annotation-boxes-foot">
         <button
           type="button"
           className="action-button"

@@ -23,12 +23,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EditionTranslatorNotes({ params }: Props) {
   await printingAccount();
   const { id } = await params;
-  const [e, sources, t] = await Promise.all([
+  const [e, listed, t] = await Promise.all([
     myEdition(id),
     editionNoteSources(id),
     getTranslations("printing"),
   ]);
   if (!e) notFound();
+  const sources = listed?.translations ?? null;
   return (
     <EditionFrame edition={e} page="notes" trail={[{ label: t("pages.notes") }]}>
       {!sources ? (
@@ -40,13 +41,15 @@ export default async function EditionTranslatorNotes({ params }: Props) {
           {sources.map((s) => (
             <article
               key={s.id}
-              className={s.allowed ? "include-card" : "include-card excluded"}
+              className={
+                s.allowed ? "include-card select-card" : "include-card select-card excluded"
+              }
               aria-disabled={s.allowed ? undefined : true}
             >
               <h2>
                 {s.abbreviation} <small>{s.name}</small>
               </h2>
-              <div>{t("noteWords", { notes: s.notes, words: s.words })}</div>
+              <div>{t("noteWords", { notes: s.notes, chapters: s.chapters, words: s.words })}</div>
               {s.allowed ? null : <p className="include-why">{t("notesNotAllowed")}</p>}
               <IncludeBox
                 url={`/api/editions/${e.id}/translator-notes/${s.id}`}

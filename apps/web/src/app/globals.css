@@ -1,5 +1,10 @@
 /* Palette and placement: docs/branding.md. The reading surface stays plain. */
 :root {
+  /* Sizes of the style guide (apps/web/AGENTS.md, UI conventions): a card, a normal modal and a
+     wide one, which holds two cards side by side; its form fields are a normal modal's width. */
+  --card-width: 28rem; /* 448px */
+  --modal-width: 40rem; /* 640px */
+  --modal-wide-width: 62rem; /* 992px */
   --sky: #44c8f5;
   --sky-mid: #209bd6;
   --deep: #0054a5;
@@ -451,8 +456,11 @@ a.action-button {
  * A modal dialog: the page dims behind it. The dialog itself has no padding, so a click on it
  * (not its body) is a click on the backdrop.
  */
+/* Its text starts at the left wherever it's opened from (a centered welcome, say), so its labels
+   are left-aligned; a paragraph that introduces it (`.modal-intro`) is centered. */
 .modal {
-  width: min(40rem, calc(100vw - 2rem));
+  text-align: left;
+  width: min(var(--modal-width), calc(100vw - 2rem));
   max-height: calc(100vh - 4rem);
   padding: 0;
   border: 1px solid var(--rule);
@@ -460,6 +468,15 @@ a.action-button {
   color: var(--ink);
   background: var(--paper);
   box-shadow: 0 0.75rem 2rem rgb(0 30 60 / 0.25);
+}
+
+/* A modal for content in columns: two cards side by side (*Choose compilation*). */
+.modal.modal-wide {
+  width: min(var(--modal-wide-width), calc(100vw - 2rem));
+}
+
+.modal-intro {
+  text-align: center;
 }
 
 .modal::backdrop {
@@ -1156,6 +1173,41 @@ main:has(> .printing) {
   background: #fff;
 }
 
+/*
+ * A read-only number (a common paper size's width and height), which the web standard leaves
+ * looking and acting like one to type in: here it keeps the field's background, with its text
+ * italic and faded, no arrows or caret, and it takes neither the pointer nor, out of the tab
+ * order (`tabIndex={-1}`), the focus.
+ */
+.account-form input[type="number"][readonly] {
+  appearance: textfield;
+  border-color: var(--rule);
+  color: color-mix(in srgb, var(--ink) 70%, transparent);
+  font-style: italic;
+  caret-color: transparent;
+  outline: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.account-form input[type="number"][readonly]::-webkit-inner-spin-button,
+.account-form input[type="number"][readonly]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+/* Two short fields side by side, half the width each (a paper's width and height). */
+.account-form .field-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 1rem;
+}
+
+.account-form .field-pair input {
+  width: 100%;
+}
+
 .account-form output {
   border-color: transparent;
   padding-left: 0;
@@ -1168,14 +1220,7 @@ main:has(> .printing) {
   color: #fff;
   font-weight: 600;
   cursor: pointer;
-  align-self: flex-end;
-}
-
-/* The profile form's Save is centered on a phone (vision §8), at the bottom right elsewhere. */
-@media (max-width: 48rem) {
-  .account-profile button[type="submit"] {
-    align-self: center;
-  }
+  align-self: center;
 }
 
 /* A form's main action when it isn't the submit button (the pre-publishing check). */
@@ -1189,7 +1234,7 @@ main:has(> .printing) {
   border: 1px solid var(--deep);
   border-radius: 0.4rem;
   cursor: pointer;
-  align-self: flex-end;
+  align-self: center;
 }
 
 .account-form .choices {
@@ -1559,6 +1604,11 @@ main:has(> .printing) {
   .account-form.account-profile .error,
   .account-form.account-profile button[type="submit"] {
     grid-column: 1 / -1;
+  }
+
+  /* Across the grid, but its own width and centered (like every form's), not stretched. */
+  .account-form.account-profile button[type="submit"] {
+    justify-self: center;
   }
 }
 
@@ -2172,8 +2222,10 @@ main:has(> .printing) {
 }
 
 .help-tip-body {
-  position: absolute;
-  top: calc(100% + 6px);
+  /* Placed by `ui/HoverTip.tsx` when it opens, below its icon: fixed, so on a phone a tip that
+     reached past the window's edge, even for a moment, never widens the page and zooms it. */
+  position: fixed;
+  top: 0;
   left: 0;
   z-index: 10;
   width: max-content;
@@ -2375,15 +2427,10 @@ main:has(> .printing) {
 
 /* Compilations */
 /* Design convention (vision §8): a list's add button is at its bottom left (centered on a phone), a form's submit button at its bottom right, and a modal form's buttons are centered. */
+/* A list's add button, at its bottom right on every screen; its label starts with "+" (vision §8). */
 .list-add {
   display: flex;
-  justify-content: flex-start;
-}
-
-@media (max-width: 48rem) {
-  .list-add {
-    justify-content: center;
-  }
+  justify-content: flex-end;
 }
 
 /* One card per compilation: the logo as a square the card's height, then the title over its chart. */
@@ -2410,6 +2457,32 @@ main:has(> .printing) {
 .compilation-card:focus-within {
   border-color: var(--sky-mid);
   box-shadow: 0 0.15rem 0.6rem rgb(0 30 60 / 0.12);
+}
+
+/* The **+** card, last in the list: a card's look, the whole of it the button. */
+.compilation-card-add {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 6rem;
+  font: inherit;
+  font-size: 3rem;
+  line-height: 1;
+  color: var(--deep);
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.compilation-card-add:hover,
+.compilation-card-add:focus-visible {
+  border-color: var(--sky-mid);
+  box-shadow: 0 0.15rem 0.6rem rgb(0 30 60 / 0.12);
+}
+
+.compilation-card-add:disabled {
+  cursor: default;
 }
 
 /* A fixed width and logo size, so every card's logo is the same, whatever the height of its legend. */
@@ -2516,9 +2589,9 @@ main:has(> .printing) {
   background: #fff;
 }
 
+/* The same sans face as a text field (the project owner, 2026-11-29). */
 .account-form textarea {
   font: inherit;
-  font-family: var(--serif);
   font-size: 1rem;
   padding: 0.5rem 0.6rem;
   border: 1px solid #9aa5b1;
@@ -2653,27 +2726,21 @@ button.secondary {
   padding-left: 1.25rem;
 }
 
-.note-edit .actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
 /*
- * In a modal the form fills it, and its button, or its buttons (a submit and a cancel) sit in the
- * middle (vision §8): one centered, two or more in an `.actions` row with space around them.
+ * A form's footer, on a page or in a modal (vision §8): one button centered (the submit and
+ * `.primary-button` above), two or more in an `.actions` row, centered with space around them.
+ * In a modal the form fills it.
  */
 .modal .account-form {
   max-width: none;
 }
 
-.modal .account-form button[type="submit"],
-.modal .account-form button.primary-button {
-  align-self: center;
+/* In a wide modal a form's fields are a normal modal's width, from its left. */
+.modal-wide .account-form {
+  max-width: var(--modal-width);
 }
 
-.modal .account-form .actions,
+.account-form .actions,
 .modal .actions {
   display: flex;
   flex-wrap: wrap;
@@ -4471,8 +4538,6 @@ st-search-input.study-tip-field {
 
 /* *+ New collection*, centered under the last collection. */
 .annotation-boxes-foot {
-  display: flex;
-  justify-content: center;
   margin: 0.5rem 0 0.75rem;
 }
 
@@ -4893,12 +4958,25 @@ body.annotation-dragging {
 /* Bible printing (book-designer.md §8): the list of editions, *Choose compilation*, and the
    edition editor's two columns, the build editor's among them. Wide screens first; phone and
    tablet layouts come later, so narrow screens only stack the columns. */
+/* No editions yet: the welcome and its *Get started* card, centered. */
 .printing-welcome {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: 0.75rem;
-  margin-top: 2rem;
+  max-width: 40rem;
+  margin: 3rem auto 0;
+  text-align: center;
+}
+
+.printing-welcome .edition-card-start {
+  margin-top: 1rem;
+}
+
+.edition-card-plus {
+  font-size: 3rem;
+  line-height: 1;
+  color: var(--deep);
 }
 
 .edition-cards,
@@ -4943,10 +5021,42 @@ body.annotation-dragging {
   color: var(--deep);
 }
 
+.edition-card-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+/* A card that's a button (the new edition and new release cards): the card's look, not a button's. */
+button.edition-card {
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+
+button.edition-card:disabled {
+  cursor: default;
+}
+
+/* Cards in a modal: centered in a normal one; two side by side in a wide one, one on a phone. */
+.modal :is(.edition-cards, .choose-cards, .include-cards, .release-cards) {
+  justify-content: center;
+}
+
+.modal-wide :is(.choose-cards, .include-cards, .release-cards) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, var(--card-width)));
+}
+
+@media (max-width: 48rem) {
+  .modal-wide :is(.choose-cards, .include-cards, .release-cards) {
+    grid-template-columns: minmax(0, var(--card-width));
+  }
+}
+
 .choose-card,
 .include-card,
 .release-card {
-  width: 28rem;
+  width: var(--card-width);
   max-width: 100%;
   box-sizing: border-box;
   display: flex;
@@ -4958,12 +5068,13 @@ body.annotation-dragging {
   background: #fff;
 }
 
-.include-card,
-.release-card {
-  width: 20rem;
+.release-label {
+  margin: 0;
+  font-size: 1.2rem;
+  overflow-wrap: anywhere;
 }
 
-.choose-card h2,
+.choose-card h3,
 .include-card h2 {
   margin: 0;
   font-size: 1.2rem;
@@ -4980,7 +5091,42 @@ body.annotation-dragging {
   flex: 1 1 auto;
 }
 
-.choose-card-body ul,
+/* A compilation's size by section: books, chapters and words, the numbers to the right. */
+.choose-sizes {
+  width: 100%;
+  margin: 0.5rem 0 0;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+
+.choose-sizes th,
+.choose-sizes td {
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px solid var(--rule);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.choose-sizes th[scope="row"] {
+  text-align: left;
+  font-weight: 400;
+}
+
+.choose-sizes thead th {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.choose-sizes tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.choose-sizes td.choose-sizes-none {
+  color: var(--muted);
+  text-align: center;
+}
+
 .release-facts {
   margin: 0.5rem 0 0;
   padding: 0;
@@ -4996,6 +5142,84 @@ body.annotation-dragging {
 
 .include-card.excluded {
   opacity: 0.55;
+}
+
+/*
+ * A **selectable card**: a card chosen or not by a round check at its top right (`.select-check`,
+ * a checkbox under its icon, pressed anywhere on the card). Not chosen: the check is grey, and
+ * the card lifts on hover as the compilations list's cards do. Chosen: the check is blue, and the
+ * card is blue-edged, tinted and raised.
+ */
+.select-card {
+  position: relative;
+  padding-right: 3.25rem;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s,
+    background-color 0.15s;
+}
+
+.select-card:not(.excluded):hover {
+  border-color: var(--sky-mid);
+  box-shadow: 0 0.15rem 0.6rem rgb(0 30 60 / 0.12);
+}
+
+.select-card:has(.select-check input:checked) {
+  border-color: var(--deep);
+  background: color-mix(in srgb, var(--pale) 35%, #fff);
+  box-shadow: 0 0.25rem 0.9rem rgb(0 84 165 / 0.22);
+}
+
+/* The checkbox covers the whole card, unseen; its icon shows its state. */
+.select-check input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.select-check input:disabled {
+  cursor: default;
+}
+
+.select-check-icon {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.85rem;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 2px solid var(--rule);
+  border-radius: 50%;
+  background: #fff;
+  color: #c3cad1;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.select-check input:checked + .select-check-icon {
+  border-color: var(--deep);
+  background: var(--deep);
+  color: #fff;
+}
+
+.select-check input:focus-visible + .select-check-icon {
+  outline: 2px solid var(--deep);
+  outline-offset: 2px;
+}
+
+/* Its error stays above the checkbox, to be read and selected. */
+.select-check .error {
+  position: relative;
+  z-index: 2;
+  margin: 0;
 }
 
 .include-why {
@@ -5070,19 +5294,48 @@ body.annotation-dragging {
   font-size: 1.4rem;
 }
 
+/* The release's name, small under the edition's in the build editor. */
+.edition-subtitle {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+/* A menu: one bordered panel, a ruled row for each page, the current one filled. */
 .edition-menu {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgb(0 30 60 / 0.12);
 }
 
 .edition-menu a {
+  position: relative;
   display: flex;
   flex-direction: column;
-  padding: 0.6rem 0.75rem;
-  border-radius: 6px;
+  padding: 0.7rem 2.25rem 0.7rem 1rem;
   color: var(--ink);
+  font-weight: 600;
   text-decoration: none;
+}
+
+.edition-menu a + a {
+  border-top: 1px solid var(--rule);
+}
+
+.edition-menu a::after {
+  content: "›" / "";
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  transform: translateY(-50%);
+  font-size: 1.3rem;
+  line-height: 1;
+  color: var(--deep);
 }
 
 .edition-menu a:hover,
@@ -5090,45 +5343,80 @@ body.annotation-dragging {
   background: var(--pale);
 }
 
+.edition-menu a:focus-visible {
+  outline: 2px solid var(--deep);
+  outline-offset: -4px;
+}
+
 .edition-menu a[aria-current="page"] {
   background: var(--deep);
   color: #fff;
 }
 
+.edition-menu a[aria-current="page"]::after {
+  color: #fff;
+}
+
+.edition-menu a[aria-current="page"]:focus-visible {
+  outline-color: #fff;
+}
+
 .edition-menu-count {
   font-size: 0.85rem;
+  font-weight: 400;
   opacity: 0.8;
 }
 
-.edition-settings .page-menu .book-menu-popup {
-  bottom: 100%;
-  top: auto;
-  left: 0;
-  right: auto;
+/* The edition's *Settings* page: its form, then under a rule *Advanced settings*, with *Delete*. */
+.edition-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  max-width: 26rem;
 }
 
-.edition-cog {
-  display: inline-flex;
-  padding: 0.25rem;
-  border: 0;
-  background: none;
-  color: var(--muted);
+.edition-settings summary {
   cursor: pointer;
+  font-weight: 600;
+  color: var(--deep);
 }
 
-.edition-cog:hover,
-.edition-cog:focus-visible {
-  color: var(--deep);
+.edition-settings details .danger {
+  display: block;
+  margin: 1rem 0 0 auto;
+}
+
+.edition-settings .account-form {
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--rule);
 }
 
 .edition-reader .edition-counts {
   margin: 0.75rem 0;
 }
 
-.build-tools,
 .page-view {
   display: flex;
   gap: 0.5rem;
+}
+
+/*
+ * The build editor's toolbox: the tools as tabs along the top of one panel, the chosen tool's
+ * tab joined to the panel below it, which holds that tool's heading and fields.
+ */
+.toolbox-frame {
+  display: flex;
+  flex-direction: column;
+}
+
+.build-tools {
+  display: flex;
+  gap: 0.25rem;
+  padding-left: 0.5rem;
+  /* The chosen tab covers the panel's top edge, joining them. */
+  margin-bottom: -1px;
+  position: relative;
+  z-index: 1;
 }
 
 .page-view,
@@ -5143,20 +5431,31 @@ body.annotation-dragging {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 3rem;
-  height: 3rem;
+  width: 2.75rem;
+  height: 2.75rem;
   padding: 0;
-  border: 1px solid var(--ink);
-  border-radius: 4px;
-  background: #fff;
-  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-bottom-color: transparent;
+  border-radius: 6px 6px 0 0;
+  background: #eef1f4;
+  color: var(--muted);
   cursor: pointer;
 }
 
+.tool-button:hover:not(:disabled) {
+  color: var(--deep);
+}
+
+.tool-button:focus-visible {
+  outline: 2px solid var(--deep);
+  outline-offset: -4px;
+}
+
 .tool-button[aria-pressed="true"] {
-  background: var(--deep);
-  border-color: var(--deep);
-  color: #fff;
+  background: #fff;
+  border-color: var(--rule);
+  border-bottom-color: #fff;
+  color: var(--deep);
 }
 
 .tool-button:disabled {
@@ -5164,8 +5463,18 @@ body.annotation-dragging {
   cursor: default;
 }
 
+.toolbox {
+  padding: 1rem;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgb(0 30 60 / 0.12);
+}
+
 .toolbox h2 {
   margin: 0;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--rule);
   font-size: 1.1rem;
 }
 
@@ -5204,12 +5513,7 @@ body.annotation-dragging {
 }
 
 /* A size field filled in by a common size: shown, but not typed in, as the account's are. */
-.toolbox input:read-only {
-  background: rgb(0 0 0 / 0.04);
-  color: var(--muted);
-}
-
-/* Boost mode's checkbox, with its help icon just after it. */
+/* Quick mode's checkbox, with its help icon just after it. */
 .boost-field {
   display: flex;
   align-items: center;
@@ -5219,6 +5523,7 @@ body.annotation-dragging {
 .build-actions .actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-around;
   gap: 0.5rem;
 }
 
@@ -5237,12 +5542,70 @@ body.annotation-dragging {
   margin: 0;
 }
 
-.preview-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
+/*
+ * The preview pane: one panel, its header a toolbar with the book (and its page count) on the
+ * left, *Previous* and *Next* centered, and the preview modes (quick mode, first page left or right)
+ * on the right, then the pages.
+ */
+.preview-pane {
   margin: 1rem 0;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgb(0 30 60 / 0.12);
+}
+
+.preview-bar {
+  /* The book at the left, the page turns centered, the preview modes at the right. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0.75rem;
+  background: #eef1f4;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 8px 8px 0 0;
+}
+
+.preview-turn {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.preview-modes {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1.25rem;
+}
+
+.preview-pane > .preview {
+  padding: 1rem;
+}
+
+/*
+ * The first page's side, as two buttons in the header, and *Design*'s own tools in its panel:
+ * small buttons, not tabs as the tools are.
+ */
+.design-tools {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.design-tools .tool-button,
+.page-view .tool-button {
+  width: 2.5rem;
+  height: 2.25rem;
+  border-color: var(--rule);
+  border-radius: 4px;
+  background: #fff;
+}
+
+.design-tools .tool-button[aria-pressed="true"],
+.page-view .tool-button[aria-pressed="true"] {
+  border-color: var(--deep);
+  background: var(--deep);
+  color: #fff;
 }
 
 .preview-book {
@@ -5254,6 +5617,7 @@ body.annotation-dragging {
 
 .preview-book h2 {
   margin: 0;
+  font-size: 1.2rem;
 }
 
 .preview-book h2 button {
@@ -5314,17 +5678,20 @@ body.annotation-dragging {
   gap: 1rem;
 }
 
-.preview .turn {
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 1px solid var(--ink);
+.preview-turn .turn {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--rule);
   border-radius: 50%;
   background: #fff;
-  font-size: 1.5rem;
+  color: var(--deep);
+  font-size: 1.4rem;
+  line-height: 1;
   cursor: pointer;
 }
 
-.preview .turn:disabled {
+.preview-turn .turn:disabled {
   opacity: 0.35;
   cursor: default;
 }

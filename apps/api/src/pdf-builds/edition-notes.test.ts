@@ -120,10 +120,30 @@ describe("an edition's collections (domain-model §8, book-designer.md §8, Anno
     expect((await link("Joel.2.1", "Joel.1.2", "Comes here", [second])).statusCode).toBe(201);
     expect((await link("Joel.1.1", "Joel.2.1", "Goes on", [first])).statusCode).toBe(201);
 
-    expect((await call("GET", `${base}/collections`)).json().collections).toEqual([
-      { id: first, title: "Alpha", links: 1, annotations: 2, words: 6, included: false },
-      { id: second, title: "Beta", links: 1, annotations: 1, words: 4, included: false },
-    ]);
+    // Each is in Joel 1 and Joel 2: a link counts where it goes as well as where it's from.
+    expect((await call("GET", `${base}/collections`)).json()).toEqual({
+      collections: [
+        {
+          id: first,
+          title: "Alpha",
+          links: 1,
+          annotations: 2,
+          words: 6,
+          chapters: 2,
+          included: false,
+        },
+        {
+          id: second,
+          title: "Beta",
+          links: 1,
+          annotations: 1,
+          words: 4,
+          chapters: 2,
+          included: false,
+        },
+      ],
+      chapters: 0,
+    });
     expect(await notes("Joel.1.1-Joel.1.2")).toEqual([]);
   });
 
@@ -140,6 +160,8 @@ describe("an edition's collections (domain-model §8, book-designer.md §8, Anno
 
     expect((await include(second, true)).statusCode).toBe(200);
     expect(await included()).toEqual(["Alpha", "Beta"]);
+    // The chosen ones' chapters, each counted once.
+    expect((await call("GET", `${base}/collections`)).json().chapters).toBe(2);
     const all = await notes("Joel.1.1-Joel.1.2");
     // One in two collections is listed once; a link is found by where it goes too.
     expect(all.map((n: { text: string }) => n.text)).toEqual([

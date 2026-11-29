@@ -64,7 +64,7 @@ describe("book-designer.md §4: a release's base options", () => {
   });
 });
 
-describe("book-designer.md §8: a boost preview fills its two pages", () => {
+describe("book-designer.md §8: a quick preview fills its two pages", () => {
   it("asks for more text than two pages hold: two A4 pages of Genesis are about 16,800 characters", () => {
     const a4 = format({
       width: 210,

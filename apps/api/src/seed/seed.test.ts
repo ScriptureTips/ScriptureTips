@@ -137,6 +137,12 @@ async function snapshot() {
 const call = (cookie: string, method: "GET" | "POST" | "PUT", url: string, payload?: object) =>
   app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
 
+/** What a new release asks for; its name is its own unless one is given. */
+const aRelease = (name: string = crypto.randomUUID()) => ({
+  name,
+  page: { width: 152, height: 229 },
+});
+
 beforeAll(async () => {
   let url: string;
   ({ db, url, drop } = await testDatabase());
@@ -253,8 +259,9 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
     const edition = (
       await call(ruth, "POST", "/api/editions", { compilation: "rsb", title: "Family" })
     ).json().edition.id;
-    const release = (await call(ruth, "POST", `/api/editions/${edition}/releases`)).json().release
-      .id;
+    const release = (
+      await call(ruth, "POST", `/api/editions/${edition}/releases`, aRelease())
+    ).json().release.id;
     const asked = await call(ruth, "POST", `/api/releases/${release}/previews`, {
       settings: DEFAULT_LAYOUT,
       book: "Gen",
@@ -301,8 +308,9 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
     const edition = (
       await call(busy, "POST", "/api/editions", { compilation: "rsb", title: "Busy" })
     ).json().edition.id;
-    const release = (await call(busy, "POST", `/api/editions/${edition}/releases`)).json().release
-      .id;
+    const release = (
+      await call(busy, "POST", `/api/editions/${edition}/releases`, aRelease())
+    ).json().release.id;
     const checkpoint = (
       await call(busy, "POST", `/api/releases/${release}/previews`, {
         settings: DEFAULT_LAYOUT,

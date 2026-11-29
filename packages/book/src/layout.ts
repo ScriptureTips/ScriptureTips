@@ -73,9 +73,9 @@ const includes = (list: readonly string[], v: string): boolean => list.includes(
 const NARROW_CHARACTER = 0.4;
 
 /**
- * More characters than a boost preview's two pages can hold with these settings: their text
+ * More characters than a quick preview's two pages can hold with these settings: their text
  * area, both columns, filled with narrow characters line after line, and half as many again. A
- * boost preview sets at least this much of its book, so its pages are full.
+ * quick preview sets at least this much of its book, so its pages are full.
  */
 export function boostCharacters(f: Format): number {
   const width = f.width - f.margins.inner - f.margins.outer - f.gutter;

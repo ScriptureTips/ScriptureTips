@@ -6,11 +6,10 @@ import { CompositionChart } from "../compilations/Composition.tsx";
 import { compositionChoices } from "../compilations/reading.ts";
 import { Breadcrumbs } from "../ui/Breadcrumbs.tsx";
 import { type Edition, editionCollections, editionNoteSources } from "./api.ts";
-import { EditionSettings } from "./EditionSettings.tsx";
 
-export type EditionPage = "reader" | "annotations" | "notes" | "releases";
+export type EditionPage = "reader" | "annotations" | "notes" | "releases" | "settings";
 
-const PAGES: readonly EditionPage[] = ["reader", "annotations", "notes", "releases"];
+const PAGES: readonly EditionPage[] = ["releases", "reader", "annotations", "notes", "settings"];
 
 /** Where each of the edition editor's pages is. */
 export const editionHref = (id: string, page: EditionPage | "") =>
@@ -19,13 +18,14 @@ export const editionHref = (id: string, page: EditionPage | "") =>
 /**
  * The edition editor (book-designer.md §8): on the left the edition's name and the composition
  * figure, then the editor's menu (with what the edition prints of annotations and translator's
- * notes) and the cog; on the right the breadcrumbs and the page. The build editor lays both
+ * notes); on the right the breadcrumbs and the page. The build editor lays both
  * columns out itself (`layout`), with its tools in place of the menu.
  */
 export async function EditionFrame({
   edition,
   page,
   trail,
+  subtitle,
   layout,
   children,
 }: {
@@ -34,6 +34,8 @@ export async function EditionFrame({
   page?: EditionPage;
   /** The breadcrumbs after the edition's name. */
   trail: { label: string; href?: string }[];
+  /** Small, under the edition's name: the release's name in the build editor. */
+  subtitle?: string | null | undefined;
   /** Lays out the columns, given the name and figure (`head`) and the breadcrumbs. */
   layout?: (parts: { head: ReactNode; crumbs: ReactNode }) => ReactNode;
   children?: ReactNode;
@@ -48,6 +50,7 @@ export async function EditionFrame({
         <Image src="/brand/logo-128.png" width={128} height={128} alt="" className="heading-logo" />
         {edition.title}
       </h1>
+      {subtitle ? <p className="edition-subtitle">{subtitle}</p> : null}
       {c ? (
         <CompositionChart slug={c.slug} base={c.base.id} choices={compositionChoices(c)} />
       ) : null}
@@ -79,7 +82,6 @@ export async function EditionFrame({
             </a>
           ))}
         </nav>
-        <EditionSettings id={edition.id} title={edition.title} />
       </aside>
       <div className="edition-main">
         {crumbs}
@@ -92,18 +94,33 @@ export async function EditionFrame({
 /** What the edition prints of annotations or translator's notes, when it prints any. */
 async function MenuCount({ id, page }: { id: string; page: EditionPage }) {
   const t = await getTranslations("printing");
-  const total =
+  // The chapters are the API's: a chapter in more than one is counted once.
+  const listed =
     page === "annotations"
-      ? (await editionCollections(id))
-          ?.filter((c) => c.included)
-          .map((c) => ({ notes: c.links + c.annotations, words: c.words }))
+      ? await editionCollections(id).then(
+          (r) =>
+            r && {
+              chapters: r.chapters,
+              each: r.collections
+                .filter((c) => c.included)
+                .map((c) => ({ notes: c.links + c.annotations, words: c.words })),
+            },
+        )
       : page === "notes"
-        ? (await editionNoteSources(id))
-            ?.filter((s) => s.included)
-            .map((s) => ({ notes: s.notes, words: s.words }))
+        ? await editionNoteSources(id).then(
+            (r) =>
+              r && {
+                chapters: r.chapters,
+                each: r.translations.filter((s) => s.included),
+              },
+          )
         : undefined;
-  if (!total || total.length === 0) return null;
-  const notes = total.reduce((n, s) => n + s.notes, 0);
-  const words = total.reduce((n, s) => n + s.words, 0);
-  return <span className="edition-menu-count">{t("noteWords", { notes, words })}</span>;
+  if (!listed || listed.each.length === 0) return null;
+  const notes = listed.each.reduce((n, s) => n + s.notes, 0);
+  const words = listed.each.reduce((n, s) => n + s.words, 0);
+  return (
+    <span className="edition-menu-count">
+      {t("noteWords", { notes, chapters: listed.chapters, words })}
+    </span>
+  );
 }

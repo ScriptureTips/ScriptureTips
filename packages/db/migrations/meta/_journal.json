@@ -204,6 +204,20 @@
       "when": 1795832261317,
       "tag": "0028_pdf_workers",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795901872785,
+      "tag": "0029_edition_description",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795902347757,
+      "tag": "0030_release_label",
+      "breakpoints": true
     }
   ]
 }

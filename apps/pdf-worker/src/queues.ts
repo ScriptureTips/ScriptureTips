@@ -1,5 +1,5 @@
 /**
- * The worker in queues mode (./main.ts): previews and boost previews from Valkey, one at a time
+ * The worker in queues mode (./main.ts): previews and quick previews from Valkey, one at a time
  * from each, read from and written to the file store. Full builds are queued in the app's database
  * for remote workers instead (./remote.ts).
  */

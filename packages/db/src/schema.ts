@@ -810,6 +810,11 @@ export const edition = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** Its name, as the user gave it; not unique. */
     title: text("title").notNull(),
+    /**
+     * The user's own note of what the edition is for (at most 500 characters, null when there's
+     * none). Never printed or shown to anyone else.
+     */
+    description: text("description"),
     /** The highest release version given: versions aren't used again. */
     publishedCount: integer("published_count").notNull().default(0),
     ...timestamps,
@@ -838,7 +843,14 @@ export const editionRelease = pgTable(
     content: jsonb("content").notNull(),
     /** Its release version, unique within the edition; null while it's a draft. */
     version: integer("version"),
-    /** Given in the publishing declaration; null while it's a draft. Not unique. */
+    /**
+     * The user's name for it, to tell their releases apart, unlike any other of the edition's
+     * whatever its capitals; null for releases made before they were named.
+     */
+    label: text("label"),
+    /** The paper size chosen when it was made, `{width, height}` in mm; null before it was asked. */
+    page: jsonb("page"),
+    /** The publication name, given in the publishing declaration; null for a draft. Not unique. */
     name: text("name"),
     /** The version of the declaration's wording accepted when it was published, and when. */
     declaration: integer("declaration"),
@@ -854,6 +866,7 @@ export const editionRelease = pgTable(
   (t) => [
     index("edition_release_edition_idx").on(t.editionId, t.createdAt),
     uniqueIndex("edition_release_version_uq").on(t.editionId, t.version),
+    uniqueIndex("edition_release_label_uq").on(t.editionId, sql`lower(${t.label})`),
   ],
 );
 
@@ -919,7 +932,7 @@ export const releaseCheckpoint = pgTable(
 
 /**
  * A preview of one book with a checkpoint's settings (book-designer.md §8): the whole book or, in
- * boost mode, its first two pages, with its first page on the left or the right. Its page images
+ * quick mode, its first two pages, with its first page on the left or the right. Its page images
  * are in the file store (packages/book `previewPrefix`). Deleted with its checkpoint, and when the
  * release is published.
  */
@@ -934,7 +947,7 @@ export const checkpointPreview = pgTable(
     boost: boolean("boost").notNull(),
     first: text("first", { enum: ["left", "right"] }).notNull(),
     status: text("status", { enum: ["queued", "building", "done", "failed"] }).notNull(),
-    /** The book's page count; null in boost mode, which can't count it. */
+    /** The book's page count; null in quick mode, which can't count it. */
     pages: integer("pages"),
     /** The page images made. */
     images: integer("images"),

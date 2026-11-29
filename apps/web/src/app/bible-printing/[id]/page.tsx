@@ -3,7 +3,7 @@ import { printingAccount } from "../../../editions/access.ts";
 import { myEdition } from "../../../editions/api.ts";
 import { editionHref } from "../../../editions/EditionFrame.tsx";
 
-/** An edition opens at *Annotations*, or at *Publications* once it has a release (book-designer.md §8). */
+/** An edition opens at *Annotations*, or at *Releases* once it has a release (book-designer.md §8). */
 export default async function EditionPage({ params }: { params: Promise<{ id: string }> }) {
   await printingAccount();
   const e = await myEdition((await params).id);
