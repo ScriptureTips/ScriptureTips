@@ -7,6 +7,7 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 ## [Unreleased]
 
 ### Added
+- The app emails the webmaster a critical alert when no PDF worker at all has asked for work in 15 minutes (`ALERT_EMAIL`, `WORKER_SILENCE_MINUTES`), and again when one is back. One worker offline while others still take jobs isn't alerted on.
 - Full PDF builds are processed offsite by remote workers, which ask the site for work over HTTPS: several can share the work, and they can be started on demand. A build waits as *Queued* until a worker takes it. The site registers each worker and gives it a token, which can be revoked (`infra/deploy/README.md`, Remote PDF workers). Workers upload in chunks (`WORKER_UPLOAD_CHUNK_MB`, 32 MiB by default) so each request stays under a CDN's size limit.
 
 ### Changed

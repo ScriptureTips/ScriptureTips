@@ -125,6 +125,8 @@ It needs no ports, volumes, database, queue or file store: it talks only to the 
 
 **Without Docker.** The worker is `apps/pdf-worker` from this repository, at the app's release: Node 24, Typst 0.15.1 and `pdfinfo` (poppler-utils) on the path, and the fonts the image installs (Gentium 7.000 and Ezra SIL 2.51, `infra/docker/pdf-worker/Dockerfile`) in a folder named by `FONT_PATH`. Install with `pnpm install --prod --filter "@scripturetips/pdf-worker..."`, then run `node apps/pdf-worker/src/main.ts` with `PDF_WORKER_APP_URL` and `PDF_WORKER_TOKEN` (or `PDF_WORKER_TOKEN_FILE`) set. Its health is the time of `/tmp/pdf-worker-alive`, touched whenever the app answers.
 
+**Alert when no worker is taking jobs.** Once a minute `api-jobs` looks at the registered workers that aren't revoked. When **none** of them has asked for work in `WORKER_SILENCE_MINUTES` (default 15), it emails a critical alert to `ALERT_EMAIL` (in `app.env`, through the app's `SMTP_URL` and `MAIL_FROM`), once for each silence, and a note when one asks again. A worker that has stopped while another still takes jobs isn't alerted on, and with no workers registered nothing is expected. Without `ALERT_EMAIL` the alert is only in `api-jobs`' log. A worker that's stopped on purpose (an on-demand instance switched off) for longer than that is a silence too: revoke it (`workers/cli.js revoke`), or raise `WORKER_SILENCE_MINUTES`.
+
 **Order of a release.** Deploy the app (its migrations first: 0028 makes the workers' tables) with its `api-jobs` service, then the workers, at the same release. Without `api-jobs`, full builds stay *Queued*. Until a worker of the app's release asks, full builds wait as *Queued*. `PDF_DAILY_BUILDS` still limits how many each person may start.
 
 ## Checking it

@@ -96,6 +96,12 @@ services:
       STORAGE_ACCESS_KEY: ${STORAGE_ACCESS_KEY:?set STORAGE_ACCESS_KEY}
       STORAGE_SECRET_KEY: ${STORAGE_SECRET_KEY:?set STORAGE_SECRET_KEY}
       STORAGE_BUCKET: scripturetips
+      # The PDF workers' watch: a critical alert to ALERT_EMAIL when no worker has asked for work
+      # in WORKER_SILENCE_MINUTES (only logged without ALERT_EMAIL).
+      SMTP_URL: ${SMTP_URL:?set SMTP_URL}
+      MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
+      ALERT_EMAIL: ${ALERT_EMAIL:-}
+      WORKER_SILENCE_MINUTES: ${WORKER_SILENCE_MINUTES:-15}
     healthcheck:
       test: [CMD-SHELL, "find /tmp/api-jobs-alive -mmin -2 | grep -q ."]
       interval: 30s

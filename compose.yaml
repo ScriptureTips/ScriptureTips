@@ -118,6 +118,10 @@ services:
       - .:/workspace
     environment:
       DATABASE_URL: postgres://scripturetips:scripturetips@postgres:5432/scripturetips
+      # The PDF workers' watch (apps/api/src/prepare/watch.ts): its alerts go to Mailpit.
+      SMTP_URL: smtp://mailpit:1025
+      MAIL_FROM: ScriptureTips <no-reply@scripturetips.localhost>
+      ALERT_EMAIL: webmaster@scripturetips.localhost
       <<: *storage
     depends_on:
       postgres:
