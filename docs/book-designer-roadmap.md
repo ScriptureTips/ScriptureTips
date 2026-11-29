@@ -85,9 +85,9 @@ Items come from the annotation collections that exist. Includes the density limi
 
 **Done when** a study edition prints the user's links, annotations and translator's notes in separate streams.
 
-## Phase 6: assets and anchored inserts (book-designer.md §3.2, §10)
+## Phase 6: documents and anchored inserts (book-designer.md §3.2, §10)
 
-- Assets in the file store, with a rights status and a credit line.
+- Documents (the assets) in document collections, in the file store, with a rights status and a credit line (domain-model §8.1).
 - `image` and `map` inserts, with placements in this order: `next_page` and `page_top`, then `facing_page`, `spread` and `full_bleed`. The list of maps. The resolution and bleed checks (Phase 4).
 - Rich-text pages (preface, essays) need a rich-text editor, a new dependency: ask before adding it (recommended: TipTap's MIT core).
 - **Done when** a map anchored to Exodus 13:17 stays with its verse when edits to the compilation move the verse to another page.

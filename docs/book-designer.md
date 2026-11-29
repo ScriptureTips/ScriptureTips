@@ -156,7 +156,7 @@ Several streams can be used at once, for example:
 - **Page count** within the printer's limits for the binding (e.g. maximum pages for perfect binding).
 - **Fonts:** all embedded and licensed for embedding.
 - **Licenses** (deferred, §4): the license composition (domain model §7) passes, and the attribution page is complete.
-- **Copyright of images and quotes:** every asset has a rights status.
+- **Copyright of images and quotes:** every document printed (§10) has a rights status.
 
 ### 6.3 Page-count rules
 - Chapters, testaments or inserts can be set to start on a right-hand page, adding blank pages automatically.
@@ -271,10 +271,10 @@ Whichever engine wins, the designer produces a **neutral book description** (JSO
 
 **Decided (project owner, 2026-10-29): Typst.** Its three follow-ups (pdf-engine-trial.md §3) are done or dropped.
 
-## 10. Assets and the map library
+## 10. Documents (assets) and the map library
 
-- **Assets:** uploaded images and maps, with metadata: pixel size, effective dpi at each placement, color profile, rights status (`own_work` · `public_domain` · `licensed` (+ license) · `permission_confirmed`), credit line.
-- Assets are private until published, like all user content (vision §4.2). Publishing an edition or template that contains assets goes through review.
+- **Documents** (designed 2026-11-30, not built) are the book's assets, under this name: the user uploads images, maps and PDFs into **document collections** from the account menu (vision §3.9.1, domain-model §8.1), each with an optional title and caption, and metadata: type, size, date, pages, pixel size, color profile, rights status (`own_work` · `public_domain` · `licensed` (+ license) · `permission_confirmed`), credit line. The effective dpi is worked out at each placement. How an edition places them isn't designed yet.
+- Documents are private until published, like all user content (vision §4.2). Publishing an edition or template that contains documents goes through review.
 - **ScriptureTips default map library (later):** starter maps built from open data, such as the Ancient World Mapping Center (CC BY) and OpenBible.info's geocoding of biblical places (CC BY). Licenses to be confirmed.
 
 ## 11. Open questions
