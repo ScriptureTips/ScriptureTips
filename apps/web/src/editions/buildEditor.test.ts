@@ -7,14 +7,17 @@ import {
   DEFAULT_VIEW,
   formIs,
   formOf,
+  inUnit,
   keepSpread,
   keyOf,
   lastSpread,
+  paperFits,
   phaseOf,
   presetOf,
   readCalibration,
   readView,
   settingsOf,
+  sheetOf,
   sizeText,
   spreadOf,
 } from "./buildEditor.ts";
@@ -77,6 +80,43 @@ describe("book-designer.md §8, build editor: the settings form", () => {
     const presets = [{ id: "a5", width: 148, height: 210 }];
     expect(presetOf({ width: "148", height: "210" }, presets)).toBe("a5");
     expect(presetOf({ width: "149", height: "210" }, presets)).toBe("custom");
+  });
+});
+
+describe("book-designer.md §4, build editor: a saddle-stitched book's sheet paper", () => {
+  const papers = [
+    { id: "a4", width: 210, height: 297 },
+    { id: "a3", width: 297, height: 420 },
+  ];
+  const a5 = { ...formOf(SETTINGS), width: "148", height: "210", binding: "saddle" as const };
+
+  it("shows the smallest paper two pages fit on, with its size, until one is chosen", () => {
+    expect(sheetOf(a5, papers)).toEqual({ paper: "a4", sheetWidth: "210", sheetHeight: "297" });
+    // Untouched, the settings leave the booklet out, and the build takes the defaults.
+    expect(settingsOf(a5)?.format.booklet).toBeUndefined();
+  });
+
+  it("sends a custom paper's size as typed, and a named one's own", () => {
+    const custom = { ...a5, paper: "custom", sheetWidth: "320", sheetHeight: "240" };
+    expect(settingsOf(custom)?.format.booklet).toEqual({
+      sheets: 8,
+      paper: "custom",
+      width: 320,
+      height: 240,
+    });
+    // A size that isn't a number yet can't be sent.
+    expect(settingsOf({ ...custom, sheetWidth: "" })).toBeNull();
+  });
+
+  it("gives a size in the account's preferred unit, rounded for reading", () => {
+    expect([inUnit(210, "mm"), inUnit(297, "mm"), inUnit(215.9, "mm")]).toEqual([210, 297, 215.9]);
+    expect([inUnit(210, "in"), inUnit(297, "in"), inUnit(304, "in")]).toEqual([8.27, 11.69, 11.97]);
+  });
+
+  it("tells whether two pages fit, either way round", () => {
+    expect(paperFits({ width: 210, height: 297 }, 148, 210)).toBe(true);
+    expect(paperFits({ width: 297, height: 210 }, 148, 210)).toBe(true);
+    expect(paperFits({ width: 210, height: 297 }, 152, 229)).toBe(false);
   });
 });
 
@@ -168,10 +208,11 @@ describe("book-designer.md §8, build editor: the preview's view, remembered on 
     const stored = {
       zoom: "actual",
       first: "left",
-      guides: { on: true, unit: "pt" },
-      ruler: { on: true, unit: "in", x: 0.2, y: 0.9, angle: 45, length: 120 },
+      guides: { on: true, unit: "pt", chosen: true },
+      ruler: { on: true, unit: "in", chosen: true, x: 0.2, y: 0.9, angle: 45, length: 120 },
     };
     expect(readView(JSON.stringify(stored))).toEqual(stored);
+    expect(readView(JSON.stringify(stored), "in")).toEqual(stored);
     const wrong = readView(
       JSON.stringify({
         zoom: "huge",
@@ -183,8 +224,39 @@ describe("book-designer.md §8, build editor: the preview's view, remembered on 
     expect(wrong).toEqual({
       zoom: "spread",
       first: "right",
-      guides: { on: false, unit: "mm" },
-      ruler: { on: true, unit: "mm", x: 1, y: 0, angle: 359, length: null },
+      guides: { on: false, unit: "mm", chosen: false },
+      ruler: { on: true, unit: "mm", chosen: false, x: 1, y: 0, angle: 359, length: null },
+    });
+  });
+
+  it("takes the account's preferred unit for the guides and ruler until one is picked here", () => {
+    expect(readView(null, "in")).toMatchObject({
+      guides: { unit: "in", chosen: false },
+      ruler: { unit: "in", chosen: false },
+    });
+    // Stored but not picked: the preference still decides.
+    const notPicked = {
+      guides: { on: true, unit: "mm", chosen: false },
+      ruler: { on: true, unit: "mm", chosen: false },
+    };
+    expect(readView(JSON.stringify(notPicked), "in")).toMatchObject({
+      guides: { on: true, unit: "in", chosen: false },
+      ruler: { on: true, unit: "in", chosen: false },
+    });
+    // Picked here: kept, whatever the preference.
+    const picked = {
+      guides: { unit: "mm", chosen: true },
+      ruler: { unit: "pt", chosen: true },
+    };
+    expect(readView(JSON.stringify(picked), "in")).toMatchObject({
+      guides: { unit: "mm", chosen: true },
+      ruler: { unit: "pt", chosen: true },
+    });
+    // Stored before it was told: millimeters were the default, any other unit a choice.
+    const before = { guides: { unit: "mm" }, ruler: { unit: "in" } };
+    expect(readView(JSON.stringify(before), "in")).toMatchObject({
+      guides: { unit: "in", chosen: false },
+      ruler: { unit: "in", chosen: true },
     });
   });
 });

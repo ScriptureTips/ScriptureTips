@@ -1,4 +1,4 @@
-import type { Binding, Checkpoint, LayoutSettings } from "./api.ts";
+import type { Binding, Checkpoint, LayoutSettings, Paper } from "./api.ts";
 
 /**
  * The build editor's rules (book-designer.md §8), apart from the page so they can be tested: the
@@ -8,6 +8,27 @@ import type { Binding, Checkpoint, LayoutSettings } from "./api.ts";
 
 /** The bleed the form's box adds, in mm. */
 export const BLEED_MM = 3;
+
+/** A booklet's sheets unless chosen (packages/book `DEFAULT_BOOKLET_SHEETS`). */
+export const DEFAULT_SHEETS = 8;
+
+/**
+ * Whether two pages of this size fit side by side on paper this size, either way round (it's
+ * turned landscape; packages/book `paperFits`).
+ */
+export const paperFits = (
+  paper: { width: number; height: number },
+  width: number,
+  height: number,
+): boolean =>
+  Math.max(paper.width, paper.height) >= 2 * width && Math.min(paper.width, paper.height) >= height;
+
+/** The smallest paper two pages fit on side by side (packages/book `smallestPaper`); or null. */
+export function smallestPaper(papers: readonly Paper[], width: number, height: number) {
+  const fits = papers.filter((p) => paperFits(p, width, height));
+  fits.sort((a, b) => a.width * a.height - b.width * b.height);
+  return fits[0] ?? null;
+}
 
 /** The settings as the form holds them: numbers as typed. */
 export interface SettingsForm {
@@ -22,6 +43,14 @@ export interface SettingsForm {
   fontSize: string;
   leading: string;
   binding: Binding;
+  /**
+   * A saddle-stitched book's sheets in each booklet, and their paper ("": the default; `custom`:
+   * its size typed in) and its size in mm.
+   */
+  sheets: string;
+  paper: string;
+  sheetWidth: string;
+  sheetHeight: string;
   caliper: string;
   color: boolean;
   bleed: boolean;
@@ -41,6 +70,10 @@ export const formOf = (s: LayoutSettings): SettingsForm => ({
   fontSize: String(s.format.fontSize),
   leading: String(s.format.leading),
   binding: s.format.binding,
+  sheets: String(s.format.booklet?.sheets ?? DEFAULT_SHEETS),
+  paper: s.format.booklet?.paper ?? "",
+  sheetWidth: s.format.booklet ? String(s.format.booklet.width) : "",
+  sheetHeight: s.format.booklet ? String(s.format.booklet.height) : "",
   caliper: String(s.format.caliper),
   color: s.format.color,
   bleed: s.format.bleed > 0,
@@ -67,6 +100,13 @@ export function settingsOf(f: SettingsForm): LayoutSettings | null {
     number
   >;
   if (NUMBERS.some((k) => f[k].trim() === "" || !Number.isFinite(n[k]))) return null;
+  const saddle = f.binding === "saddle";
+  const [sheets, sheetWidth, sheetHeight] = [f.sheets, f.sheetWidth, f.sheetHeight].map((v) =>
+    v.trim() === "" ? Number.NaN : Number(v),
+  ) as [number, number, number];
+  if (saddle && !Number.isFinite(sheets)) return null;
+  if (saddle && f.paper && !(Number.isFinite(sheetWidth) && Number.isFinite(sheetHeight)))
+    return null;
   return {
     format: {
       width: n.width,
@@ -78,10 +118,29 @@ export function settingsOf(f: SettingsForm): LayoutSettings | null {
       leading: n.leading,
       caliper: n.caliper,
       binding: f.binding,
+      // Left out until a paper is chosen: the build takes the defaults (`bookletOf`).
+      ...(saddle && f.paper
+        ? { booklet: { sheets, paper: f.paper, width: sheetWidth, height: sheetHeight } }
+        : {}),
       color: f.color,
     },
     fonts: { body: f.font, hebrew: f.hebrew },
   };
+}
+
+/**
+ * The form's booklet fields as shown: its own once one is chosen, else the smallest paper two
+ * pages fit on, with its size.
+ */
+export function sheetOf(
+  f: SettingsForm,
+  papers: readonly Paper[],
+): Pick<SettingsForm, "paper" | "sheetWidth" | "sheetHeight"> {
+  if (f.paper) return { paper: f.paper, sheetWidth: f.sheetWidth, sheetHeight: f.sheetHeight };
+  const p = smallestPaper(papers, Number(f.width), Number(f.height));
+  return p
+    ? { paper: p.id, sheetWidth: String(p.width), sheetHeight: String(p.height) }
+    : { paper: "custom", sheetWidth: "", sheetHeight: "" };
 }
 
 /** Settings as canonical JSON (keys sorted), to tell them apart as checkpoints are. */
@@ -228,6 +287,14 @@ export const boostKey = (handle: string) => `scripturetips.boost.${handle}`;
 export const ZOOMS = ["spread", "page", "actual"] as const;
 export type Zoom = (typeof ZOOMS)[number];
 
+/**
+ * A length in mm in a unit of measurement, rounded for reading: millimeters to 0.1, inches to
+ * 0.01 (A4 is 8.27 × 11.69 in).
+ */
+export function inUnit(mm: number, unit: "mm" | "in"): number {
+  return unit === "in" ? Math.round((mm / 25.4) * 100) / 100 : Math.round(mm * 10) / 10;
+}
+
 /** The guides' and the movable ruler's units. */
 export const UNITS = ["mm", "in", "pt"] as const;
 export type Unit = (typeof UNITS)[number];
@@ -240,6 +307,8 @@ export type Unit = (typeof UNITS)[number];
 export interface MovableState {
   on: boolean;
   unit: Unit;
+  /** The unit was picked on this device; until then it's the account's preferred unit. */
+  chosen: boolean;
   x: number;
   y: number;
   angle: number;
@@ -253,21 +322,27 @@ export interface MovableState {
 export interface PreviewView {
   zoom: Zoom;
   first: FirstPage;
-  guides: { on: boolean; unit: Unit };
+  /** `chosen`: the unit was picked on this device; until then it's the account's preferred one. */
+  guides: { on: boolean; unit: Unit; chosen: boolean };
   ruler: MovableState;
 }
 
 export const DEFAULT_VIEW: PreviewView = {
   zoom: "spread",
   first: "right",
-  guides: { on: false, unit: "mm" },
-  ruler: { on: false, unit: "mm", x: 0.5, y: 0.3, angle: 0, length: null },
+  guides: { on: false, unit: "mm", chosen: false },
+  ruler: { on: false, unit: "mm", chosen: false, x: 0.5, y: 0.3, angle: 0, length: null },
 };
 
 export const viewKey = (handle: string) => `scripturetips.preview.${handle}`;
 
-/** A stored view, each part checked: what's missing or wrong takes the default. */
-export function readView(raw: string | null): PreviewView {
+/**
+ * A stored view, each part checked: what's missing or wrong takes the default. The guides' and the
+ * ruler's units are the account's preferred one (`preferred`) unless one was picked here. A view
+ * stored before that was told (no `chosen`) counts as picked when its unit isn't millimeters, the
+ * old default, since only a choice gave another.
+ */
+export function readView(raw: string | null, preferred: Unit = "mm"): PreviewView {
   let v: Record<string, unknown> = {};
   try {
     const parsed: unknown = raw ? JSON.parse(raw) : {};
@@ -282,16 +357,23 @@ export function readView(raw: string | null): PreviewView {
   const g = obj(v["guides"]);
   const r = obj(v["ruler"]);
   const d = DEFAULT_VIEW.ruler;
+  const unitOf = (part: Record<string, unknown>): { unit: Unit; chosen: boolean } => {
+    const unit = one(part["unit"], UNITS, "mm");
+    const chosen =
+      UNITS.includes(part["unit"] as Unit) &&
+      (part["chosen"] === undefined ? unit !== "mm" : part["chosen"] === true);
+    return chosen ? { unit, chosen } : { unit: preferred, chosen };
+  };
   return {
     zoom: one(v["zoom"], ZOOMS, DEFAULT_VIEW.zoom),
     first: one(v["first"], ["left", "right"] as const, DEFAULT_VIEW.first),
     guides: {
       on: g["on"] === true,
-      unit: one(g["unit"], UNITS, DEFAULT_VIEW.guides.unit),
+      ...unitOf(g),
     },
     ruler: {
       on: r["on"] === true,
-      unit: one(r["unit"], UNITS, d.unit),
+      ...unitOf(r),
       x: num(r["x"], d.x, 0, 1),
       y: num(r["y"], d.y, 0, 1),
       angle: Math.round(num(r["angle"], d.angle, 0, 359)),

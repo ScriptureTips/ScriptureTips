@@ -8,6 +8,8 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ### Added
 
+- *Preferences* in the account settings: choose millimeters or inches as your unit of measurement. The build editor's guides and ruler use it until you pick a unit for them.
+- Saddle-stitched Bibles: the interior is padded with blank pages to a multiple of 4, and a full build also makes a *Booklets* PDF: the pages two to a side, in printing order, a booklet at a time, centered on the sheet paper chosen with crop and fold marks, for printing on both sides, folding and stapling. *Sheets per booklet* and *Sheet paper* are chosen beside the binding. Remote PDF workers need updating to take full builds.
 - *Documents* in the account menu: upload PDF, PNG and JPEG files (pictures, maps and pages to add to a printed Bible) into document collections, made and named as annotation collections are. Each document shows a thumbnail and its type, size, page count, page size (such as A4, or each size when its pages differ) and upload date, and an image how large it prints at 300 dpi; open it to give it a title, a caption, its rights and a credit line, or to download it. Documents can be copied, linked or moved between collections by dragging their handle. Each file can be up to 50 MB, and each account has 1 GB of storage.
 
 ## [1.6.0] - 2026-11-29

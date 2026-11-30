@@ -4,7 +4,9 @@
 //
 // Inputs: `inner-extra` (mm the inner margin widens for the page count); `reading=true` for the
 // reading PDF (§6.1: no bleed, the same margin on both sides, the books bookmarked); `first=left`
-// for a preview whose first page is a left-hand one (a blank page comes before it).
+// for a preview whose first page is a left-hand one (a blank page comes before it);
+// `blank-pages` (a saddle-stitched book's) blank pages at the end, to make the page count a
+// multiple of 4.
 
 #let book = json("book.json")
 #let f = book.format
@@ -220,5 +222,15 @@
     pagebreak()
   } else if el.type == "scripture" {
     scripture(el)
+  }
+}
+
+// A saddle-stitched book's blank pages at the end: no running head or page number.
+#let blank-pages = int(sys.inputs.at("blank-pages", default: "0"))
+#if blank-pages > 0 {
+  set page(header: none, footer: none, columns: 1, foreground: none)
+  for i in range(blank-pages) {
+    pagebreak()
+    box()
   }
 }

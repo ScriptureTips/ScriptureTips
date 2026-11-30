@@ -1,0 +1,1 @@
+ALTER TABLE "user" ADD COLUMN "unit" text DEFAULT 'mm' NOT NULL;

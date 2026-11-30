@@ -57,6 +57,8 @@ export interface ReleaseCard {
   readonly margins: LayoutSettings["format"]["margins"];
   /** The full build's page count, once there's one. */
   readonly pages: number | null;
+  /** How it's bound: a saddle-stitched book's PDFs include its sheets (`booklets.pdf`). */
+  readonly binding: LayoutSettings["format"]["binding"];
 }
 
 export interface ReleaseView {
@@ -236,6 +238,7 @@ export class ReleasesService {
             height: format.height,
             margins: format.margins,
             pages: shown?.pages ?? null,
+            binding: format.binding,
           }
         : null,
     };

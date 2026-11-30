@@ -546,6 +546,7 @@ describe("full PDF builds (book-designer.md §8, Build PDF)", () => {
       height: 203,
       margins: DEFAULT_LAYOUT.format.margins,
       pages: 120,
+      binding: "perfect",
     });
   });
 
@@ -557,6 +558,8 @@ describe("full PDF builds (book-designer.md §8, Build PDF)", () => {
       "cover.pdf": "cover.pdf".length,
       "print.pdf": "print.pdf".length,
       "read.pdf": "read.pdf".length,
+      // Only a saddle-stitched book has its sheets.
+      "booklets.pdf": null,
     });
     expect((await current()).downloaded).toBe(false);
   });

@@ -22,8 +22,19 @@ import { checkpointPrefix, type FullJob, type FullResult } from "@scripturetips/
 import { type FileStore, memoryStore } from "@scripturetips/storage";
 import type { RenderSettings } from "./render.ts";
 
-/** The files a full build uploads (apps/api/src/workers/jobs.ts `UPLOADS`). */
-const UPLOADS = ["print.pdf", "cover.pdf", "read.pdf", "book.typ", "cover.typ"] as const;
+/**
+ * The files a full build uploads (apps/api/src/workers/jobs.ts `UPLOADS`), and those only some
+ * make (`OPTIONAL_UPLOADS`: a saddle-stitched book's sheets).
+ */
+const UPLOADS = [
+  "print.pdf",
+  "cover.pdf",
+  "read.pdf",
+  "book.typ",
+  "cover.typ",
+  "booklets.typ",
+] as const;
+const OPTIONAL_UPLOADS = ["booklets.pdf"] as const;
 
 export interface RemoteSettings {
   readonly appUrl: URL;
@@ -235,6 +246,10 @@ export class RemoteWorker {
       const file = await store.get(`${prefix}${name}`);
       if (!file) throw new Error(`the build made no ${name}`);
       files.set(name, file.body);
+    }
+    for (const name of OPTIONAL_UPLOADS) {
+      const file = await store.get(`${prefix}${name}`);
+      if (file) files.set(name, file.body);
     }
     const declared = [...files].map(([name, body]) => ({
       name,

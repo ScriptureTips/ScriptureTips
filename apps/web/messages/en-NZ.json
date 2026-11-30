@@ -177,6 +177,12 @@
     "onlyTop": "Show only favourites in menus",
     "onlyTopHelp": "Other translations are left out of the menus, though you can still ask to see them all. It takes effect once you have a favourite.",
     "canonHelp": "Which books you count as scripture. Books outside it are still there, labelled as additional writings. You can change this at any time.",
+    "preferences": "Preferences",
+    "unit": "Unit of measurement",
+    "units": {
+      "mm": "Millimetres (mm)",
+      "in": "Inches (in)"
+    },
     "save": "Save",
     "signOut": "Sign out",
     "yourName": "About you",
@@ -570,7 +576,11 @@
     "unsupported-type": "Only PDF, PNG and JPEG files can be uploaded.",
     "upload-incomplete": "The upload didn't finish. Please try again.",
     "length-required": "The upload didn't say how large the file is. Please try again.",
-    "unknown-document": "We couldn't find that document. It may have been deleted."
+    "unknown-document": "We couldn't find that document. It may have been deleted.",
+    "booklet-sheets-out-of-range": "Use 1 to 25 sheets in each booklet.",
+    "unknown-paper": "That sheet paper isn't one we know. Choose another, or Custom.",
+    "sheet-paper-out-of-range": "Use a sheet paper 100 to 1,500 mm on each side.",
+    "booklet-paper-too-small": "Two pages don't fit side by side on that sheet paper. Choose a larger one."
   },
   "printing": {
     "title": "Bible printing",
@@ -652,20 +662,19 @@
     "files": {
       "cover": "Cover",
       "print": "Print",
-      "read": "Read"
+      "read": "Read",
+      "booklets": "Booklets"
     },
     "buildEditor": "Build editor",
     "copying": "Copying the edition into this release…",
     "tools": "Tools",
     "subTools": {
-      "design": "Design tools",
-      "publishing": "Publishing tools"
+      "design": "Design tools"
     },
     "tool": {
       "design": "Design",
       "publishing": "Publishing",
       "downloads": "Export PDF",
-      "page": "Page Size",
       "margins": "Margins",
       "font": "Font",
       "paper": "Paper and binding",
@@ -675,17 +684,18 @@
     "boostHelpLabel": "About quick mode",
     "boostHelp": "Quick mode makes previews much faster by typesetting only the first two pages of the book you're looking at. Use it while you try out settings. The page count isn't shown in quick mode; turn it off to preview a whole book.",
     "boostCount": "The page count can't be calculated in quick mode.",
-    "width": "Width (mm)",
-    "height": "Height (mm)",
-    "commonSizes": "Common sizes",
+    "width": "Width ({unit})",
+    "height": "Height ({unit})",
+    "commonSizes": "Page size",
     "custom": "Custom",
     "presets": {
-      "152x229": "6 × 9 in (152 × 229 mm)",
-      "140x216": "5.5 × 8.5 in (140 × 216 mm)",
-      "127x203": "5 × 8 in (127 × 203 mm)",
-      "a5": "A5 (148 × 210 mm)",
-      "a4": "A4 (210 × 297 mm)"
+      "152x229": "6 × 9 in",
+      "140x216": "5.5 × 8.5 in",
+      "127x203": "5 × 8 in",
+      "a5": "A5",
+      "a4": "A4"
     },
+    "presetWithMm": "{name} ({width, number} × {height, number} mm)",
     "top": "Top (mm)",
     "bottom": "Bottom (mm)",
     "inside": "Inside (mm)",
@@ -704,6 +714,14 @@
     },
     "caliper": "Paper thickness (mm a page)",
     "caliperHelp": "The spine is the number of pages times this. Check your paper's specification.",
+    "bookletSheets": "Sheets per booklet",
+    "bookletPaper": "Sheet paper",
+    "paperOption": "{name} ({width, number} × {height, number} {unit})",
+    "sheetPaperTooSmall": "Two pages don't fit on this paper. It needs to be at least {width, number} × {height, number} {unit}, either way round.",
+    "bookletHelp": "{pages} pages to a booklet; the last can be shorter. Blank pages at the end make the book a multiple of 4 pages. The booklets PDF has two pages on each side of a sheet, centred, with crop marks: print it on both sides, flipping on the short edge, then fold each booklet and staple it at the fold.",
+    "bookletShort": "Booklets",
+    "bookletSummary": "{sheets, plural, one {# sheet} other {# sheets}} of {paper}",
+    "bookletDefault": "8 sheets of the smallest paper that fits",
     "color": "Colour pages",
     "bleed": "Print past the edge (3 mm bleed)",
     "bleedShort": "Bleed",

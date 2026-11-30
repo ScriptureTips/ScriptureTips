@@ -58,6 +58,7 @@ export default async function BuildEditorPage({ params }: Props) {
           options={options}
           sections={sections}
           handle={account.handle}
+          unit={account.unit}
           back={back}
         />
       )}

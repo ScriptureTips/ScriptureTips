@@ -1,7 +1,8 @@
 /**
  * Renders a book description with Typst (book-designer.md §8, §9). A full build sets the interior
  * to print, then the reading PDF and the cover, whose spine width comes from the interior's page
- * count; a preview sets one book's pages as images. Each render runs in a fresh temporary
+ * count; a saddle-stitched book's interior is padded to a multiple of 4 pages and also laid out
+ * on sheets, booklet by booklet (`booklets.pdf`); a preview sets one book's pages as images. Each render runs in a fresh temporary
  * directory holding only its `book.json` and the templates.
  */
 
@@ -12,8 +13,11 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import {
   type Book,
+  bookletOf,
   type FirstPage,
   innerExtra,
+  paddedPages,
+  sheetSides,
   TEMPLATES,
   templatePath,
 } from "@scripturetips/book";
@@ -59,6 +63,9 @@ export interface Rendered {
   readonly cover: Uint8Array;
   /** The reading PDF: no bleed, the same margin on both sides, bookmarked (§6.1). */
   readonly read: Uint8Array;
+  /** A saddle-stitched book's sheets, booklet by booklet (`booklets.typ`); null for others. */
+  readonly booklets: Uint8Array | null;
+  /** The interior's pages, a saddle-stitched book's blank ones at the end included. */
   readonly pages: number;
   /** In mm. */
   readonly spine: number;
@@ -131,6 +138,35 @@ export async function renderFull(bookJson: string, settings: RenderSettings): Pr
       if (next === used) break;
       extra = next;
     }
+    // A saddle-stitched book is folded from sheets of 4 pages: blank pages make up the last one.
+    const saddle = book.format.binding === "saddle";
+    const blank = saddle ? paddedPages(pages) - pages : 0;
+    if (blank > 0) {
+      await typst([
+        "--input",
+        `inner-extra=${used}`,
+        "--input",
+        `blank-pages=${blank}`,
+        "book.typ",
+        "print.pdf",
+      ]);
+      pages = await pageCount(dir, "print.pdf");
+    }
+    let booklets: Uint8Array | null = null;
+    if (saddle) {
+      const booklet = bookletOf(book.format);
+      if (!booklet) throw new Error("no paper two pages fit on side by side");
+      await writeFile(join(dir, "sides.json"), JSON.stringify(sheetSides(pages, booklet.sheets)));
+      await typst([
+        "--input",
+        `paper-width=${booklet.width}`,
+        "--input",
+        `paper-height=${booklet.height}`,
+        "booklets.typ",
+        "booklets.pdf",
+      ]);
+      booklets = await readFile(join(dir, "booklets.pdf"));
+    }
     await typst([
       "--input",
       `inner-extra=${used}`,
@@ -148,6 +184,7 @@ export async function renderFull(bookJson: string, settings: RenderSettings): Pr
       print: await readFile(join(dir, "print.pdf")),
       cover: await readFile(join(dir, "cover.pdf")),
       read: await readFile(join(dir, "read.pdf")),
+      booklets,
       pages,
       spine,
       sources,

@@ -24,6 +24,8 @@ export interface Account {
   otherTranslations: string[];
   /** Menus list only the favorites. */
   favoritesOnly: boolean;
+  /** The preferred unit of measurement. */
+  unit: "mm" | "in";
 }
 
 const API = process.env["API_URL"] ?? "http://api:3001/api";

@@ -1,4 +1,15 @@
-export type { Binding, Block, Book, Chapter, Element, Format, Run } from "./book.ts";
+export type { Binding, Block, Book, Booklet, Chapter, Element, Format, Run } from "./book.ts";
+export {
+  BOOKLET_SHEETS,
+  bookletOf,
+  DEFAULT_BOOKLET_SHEETS,
+  paddedPages,
+  paperFits,
+  SHEET_PAPER,
+  type SheetSide,
+  sheetSides,
+  smallestPaper,
+} from "./booklet.ts";
 export {
   BUILD_FILES,
   type BuildFile,
@@ -21,6 +32,7 @@ export {
   previewImage,
   previewJobId,
   previewPrefix,
+  REQUIRED_PDF_FILES,
 } from "./build.ts";
 export {
   type Attribution,

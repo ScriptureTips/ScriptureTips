@@ -38,6 +38,7 @@ export function AccountForm({
       favoriteTranslations: form.getAll("favorite").map(String),
       otherTranslations: form.getAll("other").map(String),
       favoritesOnly: form.has("favoritesOnly"),
+      ...(form.get("unit") ? { unit: String(form.get("unit")) } : {}),
       // The country (a code, or none), or what they wrote when theirs isn't on the list.
       ...(form.has("countryNotListed")
         ? { countryNotListed: String(form.get("countryNotListed") ?? "") }
@@ -183,6 +184,21 @@ export function AccountForm({
         </div>
       </fieldset>
 
+      <fieldset className="account-pair" id="preferences">
+        <legend>{t("preferences")}</legend>
+        <div className="account-row">
+          <fieldset className="choices">
+            <legend>{t("unit")}</legend>
+            {UNITS.map((u) => (
+              <label key={u} className="choice">
+                <input type="radio" name="unit" value={u} defaultChecked={account.unit === u} />
+                <span>{t(`units.${u}`)}</span>
+              </label>
+            ))}
+          </fieldset>
+        </div>
+      </fieldset>
+
       <FavoriteTranslations
         options={translations}
         favorites={account.favoriteTranslations}
@@ -204,6 +220,7 @@ export function AccountForm({
 /** The choices for the optional details (labels are in the messages). */
 const GENDERS = ["female", "male", "both"] as const;
 const AGE_BRACKETS = ["child", "teen", "adult", "senior"] as const;
+const UNITS = ["mm", "in"] as const;
 
 type Visibility = "private" | "members" | "public";
 const VISIBILITIES: readonly Visibility[] = ["private", "members", "public"];

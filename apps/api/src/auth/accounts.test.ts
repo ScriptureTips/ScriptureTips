@@ -99,6 +99,7 @@ describe("vision §11: sign-in with a one-time email code", () => {
       favoriteTranslations: ["leb", "engnet", "enggnv", "eng-kjv", "engylt"],
       otherTranslations: [],
       favoritesOnly: false,
+      unit: "mm",
     });
   });
 
@@ -267,6 +268,14 @@ describe("the country", () => {
       expect((await update(cookie, { ageBracket })).statusCode, ageBracket).toBe(400);
     }
     expect((await update(cookie, { ageBracket: null })).json()).toMatchObject({ ageBracket: null });
+
+    // The preferred unit: millimeters until inches are chosen; nothing else.
+    expect((await update(cookie, { unit: "in" })).json()).toMatchObject({ unit: "in" });
+    expect((await update(cookie, { name: "Someone" })).json()).toMatchObject({ unit: "in" });
+    for (const unit of ["cm", "pt", ""]) {
+      expect((await update(cookie, { unit })).statusCode, unit).toBe(400);
+    }
+    expect((await update(cookie, { unit: "mm" })).json()).toMatchObject({ unit: "mm" });
 
     // Favorite translations: in order, with the rest and the favorites-only choice.
     expect((await account(cookie)).json()).toMatchObject({

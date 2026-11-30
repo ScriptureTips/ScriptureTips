@@ -5,8 +5,10 @@
  */
 
 import type { Book, Format } from "./book.ts";
+import { BOOKLET_SHEETS, paperFits, SHEET_PAPER } from "./booklet.ts";
 import { DEFAULT_FONTS, DEFAULT_FORMAT } from "./describe.ts";
 import { innerExtra, LIMITS } from "./edition.ts";
+import { PAPER_SIZES } from "./paper.ts";
 
 export type LayoutSettings = Pick<Book, "format" | "fonts">;
 
@@ -39,7 +41,11 @@ export type LayoutProblem =
   | "unknown-font"
   | "leading-too-tight"
   | "text-too-narrow"
-  | "text-too-short";
+  | "text-too-short"
+  | "booklet-sheets-out-of-range"
+  | "unknown-paper"
+  | "sheet-paper-out-of-range"
+  | "booklet-paper-too-small";
 
 /** What's wrong with the settings, as an error code; null when a book can be set with them. */
 export function checkLayout({ format: f, fonts }: LayoutSettings): LayoutProblem | null {
@@ -64,6 +70,18 @@ export function checkLayout({ format: f, fonts }: LayoutSettings): LayoutProblem
   if (column < Math.max(MIN_COLUMN_WIDTH, MIN_COLUMN_EMS * f.fontSize * MM_PER_POINT))
     return "text-too-narrow";
   if (f.height - f.margins.top - f.margins.bottom < MIN_TEXT_HEIGHT) return "text-too-short";
+  if (f.binding === "saddle" && f.booklet) {
+    const { sheets, paper, width, height } = f.booklet;
+    if (!(Number.isInteger(sheets) && sheets >= BOOKLET_SHEETS.min && sheets <= BOOKLET_SHEETS.max))
+      return "booklet-sheets-out-of-range";
+    // A named paper is its own size; a custom one is within the limits.
+    const named = PAPER_SIZES.find((p) => p.id === paper);
+    if (!named && paper !== "custom") return "unknown-paper";
+    if (named && !(named.width === width && named.height === height)) return "unknown-paper";
+    if (![width, height].every((v) => v >= SHEET_PAPER.min && v <= SHEET_PAPER.max))
+      return "sheet-paper-out-of-range";
+    if (!paperFits(f, f.booklet)) return "booklet-paper-too-small";
+  }
   return null;
 }
 

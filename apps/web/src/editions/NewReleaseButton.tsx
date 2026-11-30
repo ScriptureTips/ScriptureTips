@@ -8,6 +8,7 @@ import { useHydrated } from "../hydrated.ts";
 import { HelpTip } from "../ui/HelpTip.tsx";
 import type { LayoutOptions } from "./api.ts";
 import { presetOf } from "./buildEditor.ts";
+import { MeasureInput, type MeasureUnit, usePresetLabel } from "./measure.tsx";
 
 /**
  * *New release* (book-designer.md §8): a **+** card, like *Bible printing*'s new edition card,
@@ -20,11 +21,14 @@ export function NewReleaseButton({
   edition,
   back,
   options,
+  unit,
 }: {
   edition: string;
   /** *Releases*, under which the build editor is. */
   back: string;
   options: LayoutOptions;
+  /** The account's preferred unit, for the paper size. */
+  unit: MeasureUnit;
 }) {
   const t = useTranslations("printing");
   const hydrated = useHydrated();
@@ -48,6 +52,7 @@ export function NewReleaseButton({
             edition={edition}
             back={back}
             options={options}
+            unit={unit}
             cancel={() => setOpen(false)}
           />
         </Modal>
@@ -60,13 +65,16 @@ function ReleaseForm({
   edition,
   back,
   options,
+  unit,
   cancel,
 }: {
   edition: string;
   back: string;
   options: LayoutOptions;
+  unit: MeasureUnit;
   cancel: () => void;
 }) {
+  const presetLabel = usePresetLabel(unit);
   const t = useTranslations("printing");
   const text = useErrorText();
   const nameId = useId();
@@ -82,23 +90,16 @@ function ReleaseForm({
   const preset = custom ? "custom" : presetOf(size, presets);
   // Typed in only for a custom size; a common size fills them in.
   const dimension = (name: "width" | "height") => (
-    <label>
-      <span>{t(name)}</span>
-      <input
-        type="number"
-        step="any"
-        required
-        min={limits[name]?.min}
-        max={limits[name]?.max}
-        value={size[name]}
-        readOnly={preset !== "custom"}
-        tabIndex={preset !== "custom" ? -1 : undefined}
-        onChange={(e) => {
-          const v = e.currentTarget.value;
-          setSize((s) => ({ ...s, [name]: v }));
-        }}
-      />
-    </label>
+    <MeasureInput
+      label={t(name, { unit })}
+      mm={size[name]}
+      unit={unit}
+      onMm={(mm) => setSize((s) => ({ ...s, [name]: mm }))}
+      min={limits[name]?.min}
+      max={limits[name]?.max}
+      readOnly={preset !== "custom"}
+      required
+    />
   );
   return (
     <form
@@ -147,7 +148,7 @@ function ReleaseForm({
         >
           {presets.map((p) => (
             <option key={p.id} value={p.id}>
-              {t(`presets.${p.id}`)}
+              {presetLabel(p)}
             </option>
           ))}
           <option value="custom">{t("custom")}</option>

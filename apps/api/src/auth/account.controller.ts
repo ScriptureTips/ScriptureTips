@@ -32,6 +32,9 @@ export const Handle = z
 
 const AGE_BRACKETS = ["child", "teen", "adult", "senior"] as const;
 
+/** The units measurements can be shown in: millimeters or inches. */
+const UNITS = ["mm", "in"] as const;
+
 const CatalogIds = z.array(z.string().regex(/^[A-Za-z0-9_-]{1,40}$/)).max(200);
 
 const AccountUpdate = z
@@ -61,6 +64,8 @@ const AccountUpdate = z
     /** The order of the rest (the ones not favored), as far as the person has set it. */
     otherTranslations: CatalogIds.optional(),
     favoritesOnly: z.boolean().optional(),
+    /** The preferred unit of measurement. */
+    unit: z.enum(UNITS).optional(),
   })
   .strict();
 
@@ -82,6 +87,8 @@ export interface AccountView {
   favoriteTranslations: string[];
   otherTranslations: string[];
   favoritesOnly: boolean;
+  /** The preferred unit of measurement: `mm` or `in`. */
+  unit: string;
 }
 
 const view = (u: User, claim: string | null): AccountView => ({
@@ -98,6 +105,7 @@ const view = (u: User, claim: string | null): AccountView => ({
   favoriteTranslations: u.favoriteTranslations,
   otherTranslations: u.otherTranslations,
   favoritesOnly: u.favoritesOnly,
+  unit: u.unit,
 });
 
 /** The signed-in user's account. Errors come back as codes; the UI words them. */
@@ -166,6 +174,7 @@ export class AccountController {
             ? { otherTranslations: body.otherTranslations }
             : {}),
           ...(body.favoritesOnly !== undefined ? { favoritesOnly: body.favoritesOnly } : {}),
+          ...(body.unit !== undefined ? { unit: body.unit } : {}),
           // Saying the country isn't listed clears the one set; choosing one drops the claim.
           ...(body.country !== undefined ? { country: body.country } : {}),
           ...(body.countryNotListed !== undefined ? { country: null } : {}),

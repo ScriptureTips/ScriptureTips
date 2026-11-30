@@ -89,12 +89,11 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
     await expect(tools).toBeHidden();
     await page.getByRole("button", { name: "Tools", exact: true }).click();
     const menu = page.locator(".tools-menu-panel");
-    await expect(menu.getByRole("group")).toHaveCount(2);
+    await expect(menu.getByRole("group")).toHaveCount(1);
     await expect(menu.getByRole("button")).toHaveText([
-      "Page Size",
       "Margins",
       "Font",
-      "Paper and binding",
+      "Publishing",
       "History",
       "Export PDF",
     ]);
@@ -103,19 +102,22 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
     await expect(menu).toBeHidden();
   } else {
     await expect(tools.getByRole("button")).toHaveCount(4);
-    // *Design* is open first, with its own tools: page size, margins and font.
+    // *Design* is open first, with its own tools: margins and font.
     await expect(tools.getByRole("button", { name: "Design" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     await expect(
       page.getByRole("toolbar", { name: "Design tools" }).getByRole("button"),
-    ).toHaveCount(3);
-    await expect(page.getByRole("heading", { name: "Page Size", level: 2 })).toBeVisible();
+    ).toHaveCount(2);
+    await expect(page.getByRole("heading", { name: "Margins", level: 2 })).toBeVisible();
   }
-  // A common size fills in the width and height; they're typed in only for a custom size.
-  let area = await openTool(page, "Design", "Page Size");
-  const sizes = area.getByRole("combobox", { name: "Common sizes" });
+  // The page size is at the top of *Paper and binding*: a common size fills in the width and
+  // height; they're typed in only for a custom size.
+  let area = await openTool(page, null, "Publishing", "Paper and binding");
+  if (!narrow)
+    await expect(page.getByRole("heading", { name: "Paper and binding", level: 2 })).toBeVisible();
+  const sizes = area.getByRole("combobox", { name: "Page size" });
   const width = area.getByRole("spinbutton", { name: "Width (mm)" });
   await expect(sizes).toHaveValue("152x229");
   await expect(width).not.toBeEditable();
@@ -347,13 +349,11 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(regenerate).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Quick mode" })).toBeDisabled();
   await page.screenshot(shot("build-editor-stale"));
-  // *Publishing* has *Paper and binding*; *Export PDF*, a tool of its own after *History*, has
-  // *Build PDF*, which waits meanwhile.
+  // *Publishing* opens *Paper and binding*, with no second row; *Export PDF*, a tool of its own
+  // after *History*, has *Build PDF*, which waits meanwhile.
   if (!narrow) {
     await tools.getByRole("button", { name: "Publishing" }).click();
-    await expect(
-      page.getByRole("toolbar", { name: "Publishing tools" }).getByRole("button"),
-    ).toHaveCount(1);
+    await expect(page.getByRole("toolbar", { name: "Publishing tools" })).toHaveCount(0);
   }
   area = await openTool(page, null, "Export PDF");
   await expect(area.getByRole("button", { name: "Build PDF" })).toBeDisabled();
@@ -495,11 +495,17 @@ test("book-designer.md §8: a draft release is listed, and deleted after asking"
  * Opens a build editor tool and gives where its fields are: on a wide screen its tab (and its
  * group's) in the toolbox; under 72rem (the phone) its item in the *Tools* menu, in a modal.
  */
-async function openTool(page: Page, group: string | null, name: string): Promise<Locator> {
+async function openTool(
+  page: Page,
+  group: string | null,
+  name: string,
+  /** The panel's title, when it isn't the tool's name (*Publishing*: *Paper and binding*). */
+  title = name,
+): Promise<Locator> {
   if (test.info().project.name === "phone") {
     await page.getByRole("button", { name: "Tools", exact: true }).click();
     await page.locator(".tools-menu-panel").getByRole("button", { name, exact: true }).click();
-    const modal = page.getByRole("dialog", { name, exact: true });
+    const modal = page.getByRole("dialog", { name: title, exact: true });
     await expect(modal).toBeVisible();
     return modal;
   }

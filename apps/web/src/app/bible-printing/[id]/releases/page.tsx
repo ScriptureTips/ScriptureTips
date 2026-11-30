@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * new release.
  */
 export default async function EditionReleases({ params }: Props) {
-  await printingAccount();
+  const account = await printingAccount();
   const { id } = await params;
   const [e, releases, options, t] = await Promise.all([
     myEdition(id),
@@ -73,7 +73,7 @@ export default async function EditionReleases({ params }: Props) {
                     </div>
                     {await facts(r)}
                   </div>
-                  <DownloadButton base={`/api/releases/${r.id}/files`} />
+                  <DownloadButton base={`/api/releases/${r.id}/files`} binding={r.card?.binding} />
                 </div>
                 <div className="release-date">
                   {t("publishedOn")} <LocalDate at={r.publishedAt ?? r.createdAt} />
@@ -111,6 +111,7 @@ export default async function EditionReleases({ params }: Props) {
               edition={e.id}
               back={editionHref(e.id, "releases")}
               options={options}
+              unit={account.unit}
             />
           ) : null}
         </div>

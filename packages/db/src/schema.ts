@@ -210,6 +210,8 @@ export const user = pgTable("user", {
   otherTranslations: text("other_translations").array().notNull().default(sql`'{}'`),
   /** Menus list only the favorites (when there are any). */
   favoritesOnly: boolean("favorites_only").notNull().default(false),
+  /** The unit measurements are shown in: `mm` (millimeters) or `in` (inches). */
+  unit: text("unit").notNull().default("mm"),
   ...timestamps,
 });
 

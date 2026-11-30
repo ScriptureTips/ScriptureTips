@@ -26,9 +26,11 @@ import {
   DEFAULT_VIEW,
   type FirstPage,
   formOf,
+  inUnit,
   keepSpread,
   type MovableState,
   type PreviewView,
+  paperFits,
   phaseOf,
   presetOf,
   readCalibration,
@@ -36,6 +38,7 @@ import {
   type SettingsForm,
   type Shown,
   settingsOf,
+  sheetOf,
   sizeText,
   spreadOf,
   UNITS,
@@ -44,7 +47,8 @@ import {
   ZOOMS,
   type Zoom,
 } from "./buildEditor.ts";
-import { PDF_FILES, type PdfName } from "./DownloadButton.tsx";
+import { PDF_FILES, type PdfName, pdfFilesFor } from "./DownloadButton.tsx";
+import { MeasureInput, usePresetLabel } from "./measure.tsx";
 
 /** A section of the release's books, for the book menu. */
 export interface BookChoice {
@@ -68,17 +72,21 @@ interface Preview {
 type Tool = "design" | "publishing" | "history" | "downloads";
 const TOOLS: readonly Tool[] = ["design", "publishing", "history", "downloads"];
 /** The tools that are a panel of their own, with no second row. */
-type Single = "history" | "downloads";
-const isSingle = (tool: Tool): tool is Single => tool === "history" || tool === "downloads";
+type Single = "publishing" | "history" | "downloads";
+const isSingle = (tool: Tool): tool is Single => tool !== "design";
 /** The tools that group others, each with its own, in a second row at the top of its panel. */
 type Group = Exclude<Tool, Single>;
-type SubTool = "page" | "margins" | "font" | "paper";
-/** What a tool's panel shows: one of the groups' tools, *History* or *Export PDF* (`downloads`). */
-type Panel = SubTool | Single;
+type SubTool = "margins" | "font";
+/**
+ * What a tool's panel shows: one of *Design*'s tools, *Paper and binding* (*Publishing*'s
+ * panel), *History* or *Export PDF* (`downloads`).
+ */
+type Panel = SubTool | "paper" | "history" | "downloads";
 const SUB_TOOLS: Record<Group, readonly SubTool[]> = {
-  design: ["page", "margins", "font"],
-  publishing: ["paper"],
+  design: ["margins", "font"],
 };
+/** A single tool's panel: *Publishing* opens *Paper and binding*. */
+const panelOf = (tool: Single): Panel => (tool === "publishing" ? "paper" : tool);
 
 const waiting = (status: string) => status === "queued" || status === "building";
 
@@ -96,6 +104,7 @@ export function BuildEditor({
   options,
   sections,
   handle,
+  unit,
   back,
 }: {
   head: ReactNode;
@@ -104,9 +113,12 @@ export function BuildEditor({
   options: LayoutOptions;
   sections: BookChoice[];
   handle: string;
+  /** The account's preferred unit: the guides' and ruler's until one is picked on this device. */
+  unit: "mm" | "in";
   /** *Releases*. */
   back: string;
 }) {
+  const paperNames = useTranslations("documents");
   const t = useTranslations("printing");
   const text = useErrorText();
   const hydrated = useHydrated();
@@ -124,12 +136,9 @@ export function BuildEditor({
   );
   const [tool, setTool] = useState<Tool>("design");
   // Each group's chosen tool, kept while another tool is open.
-  const [subTool, setSubTool] = useState<Record<Group, SubTool>>({
-    design: "page",
-    publishing: "paper",
-  });
-  // The panel shown: the group's chosen tool, *History* or *Export PDF*.
-  const panel: Panel = isSingle(tool) ? tool : subTool[tool];
+  const [subTool, setSubTool] = useState<Record<Group, SubTool>>({ design: "margins" });
+  // The panel shown: *Design*'s chosen tool, *Paper and binding*, *History* or *Export PDF*.
+  const panel: Panel = isSingle(tool) ? panelOf(tool) : subTool[tool];
   // Under 72rem: the *Tools* menu, and the tool it opened in a modal.
   const [toolsOpen, setToolsOpen] = useState(false);
   // The preview's zoom: both pages across the pane, one page across it, or as printed.
@@ -159,7 +168,7 @@ export function BuildEditor({
       document.removeEventListener("keydown", onEscape);
     };
   }, [toolsOpen]);
-  // *Custom* chosen in Common sizes, even while the size still matches a common one.
+  // *Custom* chosen in Page size, even while the size still matches a common one.
   const [customSize, setCustomSize] = useState(false);
   const [book, setBook] = useState(books[0]?.osis ?? "");
   const [first, setFirst] = useState<FirstPage>("right");
@@ -253,10 +262,10 @@ export function BuildEditor({
     if (!hydrated || started.current) return;
     started.current = true;
     let remembered = false;
-    let view = DEFAULT_VIEW;
+    let view = readView(null, unit);
     try {
       remembered = window.localStorage.getItem(boostKey(handle)) === "1";
-      view = readView(window.localStorage.getItem(viewKey(handle)));
+      view = readView(window.localStorage.getItem(viewKey(handle)), unit);
       setCalibration(readCalibration(window.localStorage.getItem(calibrationKey(handle))));
     } catch {}
     setZoom(view.zoom);
@@ -264,7 +273,7 @@ export function BuildEditor({
     setMovable(view.ruler);
     setViewRead(true);
     run(settingsOf(form), { boost: remembered, first: view.first });
-  }, [hydrated, handle, form, run]);
+  }, [hydrated, handle, unit, form, run]);
 
   // The view, remembered on this device for this user once it has been read.
   useEffect(() => {
@@ -327,6 +336,22 @@ export function BuildEditor({
   }, [building, reload]);
 
   const setField = (change: Partial<SettingsForm>) => setForm((f) => ({ ...f, ...change }));
+  // A saddle-stitched book's sheets are this paper until another is chosen.
+  // A width and height in mm, in the account's preferred unit, for the sheet paper's words.
+  const measured = (width: number, height: number) => ({
+    width: inUnit(width, unit),
+    height: inUnit(height, unit),
+    unit,
+  });
+  const presetLabel = usePresetLabel(unit);
+  const sheet = sheetOf(form, options.booklet.papers);
+  // Typing in a booklet field keeps the paper shown, so it's sent with the settings.
+  const setSheet = (change: Partial<SettingsForm>) => setField({ ...sheet, ...change });
+  const sheetFits = paperFits(
+    { width: Number(sheet.sheetWidth), height: Number(sheet.sheetHeight) },
+    Number(form.width),
+    Number(form.height),
+  );
   const number = (
     name: keyof SettingsForm,
     label: string,
@@ -442,34 +467,6 @@ export function BuildEditor({
   /** A tool's fields and actions: in the left column's toolbox, or in a modal under 72rem. */
   const panelContent = (p: Panel) => (
     <>
-      {p === "page" ? (
-        <>
-          <label>
-            <span>{t("commonSizes")}</span>
-            <select
-              value={size}
-              disabled={controls.locked}
-              onChange={(e) => {
-                const p = presets.find((x) => x.id === e.currentTarget.value);
-                setCustomSize(!p);
-                if (p) setField({ width: String(p.width), height: String(p.height) });
-              }}
-            >
-              {presets.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {t(`presets.${p.id}`)}
-                </option>
-              ))}
-              <option value="custom">{t("custom")}</option>
-            </select>
-          </label>
-          {/* Typed in only for a custom size; a common size fills them in. */}
-          <div className="field-pair">
-            {number("width", t("width"), "width", { readOnly: size !== "custom" })}
-            {number("height", t("height"), "height", { readOnly: size !== "custom" })}
-          </div>
-        </>
-      ) : null}
       {p === "margins" ? (
         <>
           {number("top", t("top"), "margin")}
@@ -503,12 +500,47 @@ export function BuildEditor({
       {p === "paper" ? (
         <>
           <label>
+            <span>{t("commonSizes")}</span>
+            <select
+              value={size}
+              disabled={controls.locked}
+              onChange={(e) => {
+                const p = presets.find((x) => x.id === e.currentTarget.value);
+                setCustomSize(!p);
+                if (p) setField({ width: String(p.width), height: String(p.height) });
+              }}
+            >
+              {presets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {presetLabel(p)}
+                </option>
+              ))}
+              <option value="custom">{t("custom")}</option>
+            </select>
+          </label>
+          {/* Typed in only for a custom size; a common size fills them in. */}
+          <div className="field-pair">
+            {(["width", "height"] as const).map((k) => (
+              <MeasureInput
+                key={k}
+                label={t(k, { unit })}
+                mm={form[k]}
+                unit={unit}
+                onMm={(mm) => setField({ [k]: mm })}
+                min={options.limits[k]?.min}
+                max={options.limits[k]?.max}
+                readOnly={size !== "custom"}
+                disabled={controls.locked}
+              />
+            ))}
+          </div>
+          <label>
             <span>{t("binding")}</span>
             <select
               value={form.binding}
               disabled={controls.locked}
               onChange={(e) =>
-                setField({ binding: e.currentTarget.value as SettingsForm["binding"] })
+                setSheet({ binding: e.currentTarget.value as SettingsForm["binding"] })
               }
             >
               {options.bindings.map((b) => (
@@ -518,6 +550,85 @@ export function BuildEditor({
               ))}
             </select>
           </label>
+          {form.binding === "saddle" ? (
+            <>
+              <label>
+                <span>{t("bookletSheets")}</span>
+                <input
+                  type="number"
+                  step="1"
+                  min={options.booklet.sheets.min}
+                  max={options.booklet.sheets.max}
+                  value={form.sheets}
+                  disabled={controls.locked}
+                  onChange={(e) => setSheet({ sheets: e.currentTarget.value })}
+                />
+              </label>
+              <label>
+                <span>{t("bookletPaper")}</span>
+                <select
+                  value={sheet.paper}
+                  disabled={controls.locked}
+                  onChange={(e) => {
+                    const p = options.booklet.papers.find((x) => x.id === e.currentTarget.value);
+                    setSheet(
+                      p
+                        ? {
+                            paper: p.id,
+                            sheetWidth: String(p.width),
+                            sheetHeight: String(p.height),
+                          }
+                        : { paper: "custom" },
+                    );
+                  }}
+                >
+                  {options.booklet.papers.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {t("paperOption", {
+                        name: paperNames(`paper.${p.id}`),
+                        ...measured(p.width, p.height),
+                      })}
+                    </option>
+                  ))}
+                  <option value="custom">{t("custom")}</option>
+                </select>
+              </label>
+              {/* Typed in only for a custom paper; a named one fills them in. */}
+              <div className="field-pair">
+                {(["sheetWidth", "sheetHeight"] as const).map((k) => {
+                  const custom = sheet.paper === "custom";
+                  return (
+                    <label key={k}>
+                      <span>{t(k === "sheetWidth" ? "width" : "height", { unit: "mm" })}</span>
+                      <input
+                        type="number"
+                        step="any"
+                        min={options.booklet.paper.min}
+                        max={options.booklet.paper.max}
+                        value={sheet[k]}
+                        disabled={controls.locked}
+                        readOnly={!custom}
+                        tabIndex={custom ? undefined : -1}
+                        aria-invalid={sheetFits ? undefined : true}
+                        aria-describedby={sheetFits ? undefined : "sheet-paper-error"}
+                        onChange={(e) => setSheet({ [k]: e.currentTarget.value })}
+                      />
+                    </label>
+                  );
+                })}
+              </div>
+              {sheetFits ? null : (
+                <p id="sheet-paper-error" role="alert" className="error">
+                  {t("sheetPaperTooSmall", measured(2 * Number(form.width), Number(form.height)))}
+                </p>
+              )}
+              <small>
+                {t("bookletHelp", {
+                  pages: (Number(form.sheets) || 0) * 4,
+                })}
+              </small>
+            </>
+          ) : null}
           {number("caliper", t("caliper"), "caliper")}
           <small>{t("caliperHelp")}</small>
           <label className="choice">
@@ -562,7 +673,7 @@ export function BuildEditor({
               </dl>
               {/* The three PDFs, each with its size and a download link; *Publish* under them. */}
               <ul className="pdf-files" aria-label={t("download")}>
-                {PDF_FILES.map((f) => {
+                {pdfFilesFor(checkpoint.settings.format.binding).map((f) => {
                   const bytes = sizes[f];
                   const name = t("downloadFile", { file: t(`files.${f}`) });
                   return (
@@ -664,8 +775,8 @@ export function BuildEditor({
       {crumbs}
       <aside className="edition-aside">
         {head}
-        {/* The toolbox: the tools as tabs on top of the chosen tool's panel; *Design*'s and
-         *Publishing*'s own tools are a second row in their panels. */}
+        {/* The toolbox: the tools as tabs on top of the chosen tool's panel; *Design*'s own
+         tools are a second row in its panel. */}
         <div className="toolbox-frame">
           <div role="toolbar" aria-label={t("tools")} className="build-tools">
             {TOOLS.map((k) => (
@@ -754,7 +865,7 @@ export function BuildEditor({
                           aria-haspopup="dialog"
                           onClick={() => {
                             setToolsOpen(false);
-                            setToolModal(k);
+                            setToolModal(panelOf(k));
                           }}
                         >
                           <ToolIcon tool={k} />
@@ -1056,7 +1167,7 @@ export function BuildEditor({
                 unit={guides.unit}
                 disabled={!hydrated}
                 onToggle={() => setGuides((g) => ({ ...g, on: !g.on }))}
-                onUnit={(unit) => setGuides({ on: true, unit })}
+                onUnit={(unit) => setGuides({ on: true, unit, chosen: true })}
               >
                 <RulerIcon />
               </UnitToggle>
@@ -1066,7 +1177,7 @@ export function BuildEditor({
                 unit={movable.unit}
                 disabled={!hydrated}
                 onToggle={() => setMovable((m) => ({ ...m, on: !m.on }))}
-                onUnit={(unit) => setMovable((m) => ({ ...m, on: true, unit }))}
+                onUnit={(unit) => setMovable((m) => ({ ...m, on: true, unit, chosen: true }))}
               >
                 <MovableRulerIcon />
               </UnitToggle>
@@ -1257,18 +1368,13 @@ function CheckpointDetails({
   presets: LayoutOptions["presets"];
 }) {
   const t = useTranslations("printing");
+  const paperNames = useTranslations("documents");
   const f = settings.format;
   const preset = presetOf(formOf(settings), presets);
+  // The details are in mm, as the settings are kept.
+  const presetLabel = usePresetLabel("mm");
   const mm = (value: number) => t("mm", { value });
   const groups: [string, [string, string][]][] = [
-    [
-      t("tool.page"),
-      [
-        [t("width"), mm(f.width)],
-        [t("height"), mm(f.height)],
-        [t("commonSizes"), preset === "custom" ? t("custom") : t(`presets.${preset}`)],
-      ],
-    ],
     [
       t("tool.margins"),
       [
@@ -1290,7 +1396,30 @@ function CheckpointDetails({
     [
       t("tool.paper"),
       [
+        [t("width", { unit: "mm" }), mm(f.width)],
+        [t("height", { unit: "mm" }), mm(f.height)],
+        [
+          t("commonSizes"),
+          preset === "custom"
+            ? t("custom")
+            : presetLabel(
+                presets.find((p) => p.id === preset) ?? { id: preset, width: 0, height: 0 },
+              ),
+        ],
         [t("binding"), t(`bindings.${f.binding}`)],
+        ...(f.binding === "saddle"
+          ? [
+              [
+                t("bookletShort"),
+                f.booklet
+                  ? t("bookletSummary", {
+                      sheets: f.booklet.sheets,
+                      paper: paperNames(`paper.${f.booklet.paper}`),
+                    })
+                  : t("bookletDefault"),
+              ] as [string, string],
+            ]
+          : []),
         [t("caliper"), t("perPage", { value: f.caliper })],
         [t("color"), f.color ? t("yes") : t("no")],
         [t("bleedShort"), f.bleed > 0 ? mm(f.bleed) : t("none")],
@@ -1335,7 +1464,6 @@ function ToolIcon({ tool }: { tool: Tool | SubTool }) {
           <path d="M13 21h8" />
         </>
       ) : null}
-      {tool === "page" ? <rect x="5" y="3" width="14" height="18" /> : null}
       {tool === "margins" ? (
         <>
           <rect x="5" y="3" width="14" height="18" />
@@ -1360,12 +1488,6 @@ function ToolIcon({ tool }: { tool: Tool | SubTool }) {
           <path d="M12 3v12" />
           <path d="M7 10l5 5 5-5" />
           <path d="M4 19h16" />
-        </>
-      ) : null}
-      {tool === "paper" ? (
-        <>
-          <path d="M4 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z" />
-          <path d="M20 5h-7a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h7z" />
         </>
       ) : null}
       {tool === "history" ? (

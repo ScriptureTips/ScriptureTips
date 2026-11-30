@@ -38,6 +38,17 @@ async function pageSize(bytes: Uint8Array): Promise<{ width: number; height: num
   }
 }
 
+/** What pdfinfo says of a PDF. */
+async function pdfInfo(bytes: Uint8Array): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "pdf-info-"));
+  try {
+    await writeFile(join(dir, "x.pdf"), bytes);
+    return (await run("pdfinfo", [join(dir, "x.pdf")])).stdout;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 /** A PDF's bookmarks (its outline), as pdftohtml lists them. */
 async function bookmarks(bytes: Uint8Array): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "pdf-outline-"));
@@ -151,8 +162,11 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
 
     expect(result.pages).toBeGreaterThanOrEqual(3);
     expect(result.spine).toBeCloseTo(result.pages * ruth.format.caliper, 1);
+    // Every file but a saddle-stitched book's sheets.
     expect((await store.list(prefix)).map((k) => k.slice(prefix.length))).toEqual(
-      Object.keys(BUILD_FILES).sort(),
+      Object.keys(BUILD_FILES)
+        .filter((n) => n !== "booklets.pdf")
+        .sort(),
     );
     for (const name of ["print.pdf", "cover.pdf", "read.pdf"]) {
       const pdf = await store.get(`${prefix}${name}`);
@@ -217,6 +231,42 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     // The perfect-bound cover is wider by the spine: the pages times the paper's thickness.
     expect((widths["perfect"] ?? 0) - (widths["coil"] ?? 0)).toBeCloseTo(spine, 1);
   }, 120_000);
+
+  it("pads a saddle-stitched book to a multiple of 4 pages, and lays its pages out on sheets, booklet by booklet (book-designer.md §4)", async () => {
+    const book = describeRuth(
+      formatOf({
+        binding: "saddle",
+        width: 148,
+        height: 210,
+        booklet: { sheets: 1, paper: "a4", width: 210, height: 297 },
+      }),
+    );
+    const { store, result, pdf } = await made("saddle", book);
+    const prefix = checkpointPrefix("saddle");
+    expect(result.pages % 4).toBe(0);
+    // Ruth's last page, then the blank ones: no running head or page number.
+    const texts = await Promise.all(
+      Array.from({ length: result.pages }, (_, i) => pageText(pdf, i + 1)),
+    );
+    const last = texts.findLastIndex((t) => t.trim() !== "");
+    expect(last).toBeGreaterThan(0);
+    expect(result.pages - 1 - last).toBeLessThan(4);
+    // One sheet to a booklet: each booklet's front has its last page on the left, its first on
+    // the right; two sides a sheet, on A4 turned landscape.
+    const sheets = (await store.get(`${prefix}booklets.pdf`))?.body ?? new Uint8Array();
+    const size = await pageSize(sheets);
+    expect(size.width).toBeCloseTo(297, 0);
+    expect(size.height).toBeCloseTo(210, 0);
+    const info = (await pdfInfo(sheets)).match(/^Pages:\s+(\d+)/m)?.[1];
+    expect(Number(info)).toBe(result.pages / 2);
+    // The first side holds page 4 (left) and the title page (right).
+    expect(await pageText(sheets, 1)).toContain("Ruth");
+  }, 120_000);
+
+  it("makes no sheets for a book that isn't saddle-stitched, and doesn't pad it", async () => {
+    const { store } = await made("no-sheets", ruth);
+    expect(await store.get(`${checkpointPrefix("no-sheets")}booklets.pdf`)).toBeNull();
+  }, 60_000);
 
   it("reports the renderer and its version", async () => {
     expect((await made("r", ruth)).result.renderer).toMatch(/^typst \d/);

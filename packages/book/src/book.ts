@@ -5,6 +5,8 @@
  * mm. Stored with each build as `book.json`.
  */
 
+import type { PaperId } from "./paper.ts";
+
 export interface Book {
   title: string;
   subtitle: string;
@@ -31,11 +33,30 @@ export interface Format {
   caliper: number;
   /** How it is bound: a coil or a saddle stitch has no spine to speak of. */
   binding: Binding;
+  /**
+   * A saddle-stitched book's booklets: sheets in each, and their paper. Left out, the defaults
+   * (`bookletOf`); ignored for other bindings.
+   */
+  booklet?: Booklet;
   /** A color interior, or black and white. */
   color: boolean;
 }
 
 export type Binding = "perfect" | "case" | "coil" | "saddle";
+
+/** How a saddle-stitched book's booklets are printed (booklet.ts). */
+export interface Booklet {
+  /** Sheets folded together into each booklet (4 pages each); the last booklet may have fewer. */
+  readonly sheets: number;
+  /** The paper each sheet is printed on: a named size, or one of the user's own. */
+  readonly paper: PaperId | "custom";
+  /**
+   * The paper's size in mm, either way round (it's printed landscape, the two pages centered on
+   * it): a named size's own, or what the user typed for a custom one.
+   */
+  readonly width: number;
+  readonly height: number;
+}
 
 export type Element =
   | { type: "title" }

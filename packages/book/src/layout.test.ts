@@ -16,6 +16,29 @@ const margins = (changes: Partial<LayoutSettings["format"]["margins"]>) =>
   format({ margins: { ...DEFAULT_LAYOUT.format.margins, ...changes } });
 
 describe("book-designer.md §4: a release's base options", () => {
+  it("checks a saddle-stitched book's booklets: their sheets and a paper two pages fit on", () => {
+    const a5 = { width: 148, height: 210, binding: "saddle" as const };
+    const a4 = { paper: "a4" as const, width: 210, height: 297 };
+    const check = (booklet: Partial<NonNullable<LayoutSettings["format"]["booklet"]>>) =>
+      checkLayout(format({ ...a5, booklet: { sheets: 8, ...a4, ...booklet } }));
+    expect(check({})).toBeNull();
+    // Left out, the defaults are used.
+    expect(checkLayout(format(a5))).toBeNull();
+    expect(check({ sheets: 0 })).toBe("booklet-sheets-out-of-range");
+    expect(check({ sheets: 2.5 })).toBe("booklet-sheets-out-of-range");
+    expect(check({ paper: "a9" as "a4" })).toBe("unknown-paper");
+    // A named paper is its own size.
+    expect(check({ width: 220 })).toBe("unknown-paper");
+    expect(check({ paper: "custom", width: 320, height: 240 })).toBeNull();
+    expect(check({ paper: "custom", width: 50, height: 240 })).toBe("sheet-paper-out-of-range");
+    expect(check({ paper: "a5", width: 148, height: 210 })).toBe("booklet-paper-too-small");
+    expect(check({ paper: "custom", width: 290, height: 240 })).toBe("booklet-paper-too-small");
+    // Another binding has no booklets to check.
+    expect(
+      checkLayout(format({ ...a5, binding: "perfect", booklet: { sheets: 0, ...a4 } })),
+    ).toBeNull();
+  });
+
   it("accepts the defaults, and A4 and A5 pages", () => {
     expect(checkLayout(DEFAULT_LAYOUT)).toBeNull();
     expect(checkLayout(format({ width: 210, height: 297 }))).toBeNull();

@@ -28,7 +28,7 @@ import {
   checkpointPrefix,
   type FullJob,
   type FullResult,
-  PDF_FILES,
+  REQUIRED_PDF_FILES,
 } from "@scripturetips/book";
 import { and, type Database, eq, pdfJob, pdfWorker, sql } from "@scripturetips/db";
 import type { FileStore } from "@scripturetips/storage";
@@ -42,7 +42,18 @@ export const HEARTBEAT_SECONDS = 30;
 export const LEASE_SECONDS = 180;
 export const MAX_ATTEMPTS = 3;
 /** The files a full build uploads: its PDFs, and the Typst sources it was compiled from. */
-export const UPLOADS = ["print.pdf", "cover.pdf", "read.pdf", "book.typ", "cover.typ"] as const;
+export const UPLOADS = [
+  "print.pdf",
+  "cover.pdf",
+  "read.pdf",
+  "book.typ",
+  "cover.typ",
+  "booklets.typ",
+] as const;
+/** The files only some builds make: a saddle-stitched book's sheets. */
+export const OPTIONAL_UPLOADS = ["booklets.pdf"] as const;
+/** Every file a full build may upload. */
+export const ALL_UPLOADS = [...UPLOADS, ...OPTIONAL_UPLOADS] as const;
 
 type JobRow = typeof pdfJob.$inferSelect;
 
@@ -214,7 +225,8 @@ export class RemoteJobs {
   }
 
   /**
-   * The result and the files to come: each of `UPLOADS`, once, within the size limit. Answers
+   * The result and the files to come: each of `UPLOADS`, once, and any of `OPTIONAL_UPLOADS`,
+   * within the size limit. Answers
    * with the chunk size they're to be uploaded in.
    */
   async complete(
@@ -228,13 +240,18 @@ export class RemoteJobs {
     const names = files.map((f) => f.name).sort();
     const bad = files.filter(
       (f) =>
-        !(UPLOADS as readonly string[]).includes(f.name) ||
+        !(ALL_UPLOADS as readonly string[]).includes(f.name) ||
         !Number.isInteger(f.size) ||
         f.size < 1 ||
         f.size > MAX_FILE_BYTES ||
         !sha256.test(f.sha256),
     );
-    if (bad.length > 0 || names.join() !== [...UPLOADS].sort().join())
+    const required = names.filter((n) => (UPLOADS as readonly string[]).includes(n));
+    if (
+      bad.length > 0 ||
+      new Set(names).size !== names.length ||
+      required.join() !== [...UPLOADS].sort().join()
+    )
       throw new JobRefused(422, "bad-files", { expected: UPLOADS });
     const chunkBytes = this.chunkBytes;
     const stored: StoredFile[] = files.map((f) => ({ ...f, chunkBytes }));
@@ -346,7 +363,7 @@ export class RemoteJobs {
     };
     const missing = files.filter((f) => !done(f)).map((f) => f.name);
     if (missing.length > 0) throw new JobRefused(422, "files-missing", { files: missing });
-    if (!PDF_FILES.every((f) => files.some((d) => d.name === f && done(d))))
+    if (!REQUIRED_PDF_FILES.every((f) => files.some((d) => d.name === f && done(d))))
       throw new JobRefused(422, "files-missing");
     await this.db
       .update(pdfJob)

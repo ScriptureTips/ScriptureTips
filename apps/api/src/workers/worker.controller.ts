@@ -18,11 +18,11 @@ import { z } from "zod";
 import { DATABASE, type Database } from "../database.ts";
 import { ZodPipe } from "../zod-pipe.ts";
 import {
+  ALL_UPLOADS,
   type DeclaredFile,
   HEARTBEAT_SECONDS,
   JobRefused,
   type RemoteJobs,
-  UPLOADS,
 } from "./jobs.ts";
 import { authenticate, type TokenSettings, type WorkerRow } from "./registry.ts";
 import { MAX_FILE_BYTES } from "./settings.ts";
@@ -70,10 +70,10 @@ const CompleteBody = z
           })
           .strict(),
       )
-      .max(UPLOADS.length),
+      .max(ALL_UPLOADS.length),
   })
   .strict();
-const FileName = z.enum(UPLOADS);
+const FileName = z.enum(ALL_UPLOADS);
 const ChunkIndex = z.coerce.number().int().min(0).max(100_000);
 
 /**

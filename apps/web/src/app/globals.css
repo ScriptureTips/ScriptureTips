@@ -1140,6 +1140,12 @@ main:has(> .printing) {
   color: #8a1c1c;
 }
 
+/* A field whose value can't be used: its edge in the error color (the message is beside it). */
+input[aria-invalid="true"] {
+  border-color: #8a1c1c;
+  outline-color: #8a1c1c;
+}
+
 /* Sign-in and account forms */
 .account-form {
   display: flex;

@@ -68,7 +68,10 @@ const writes =
   };
 
 const OUTPUT = Object.fromEntries(
-  ["print.pdf", "cover.pdf", "read.pdf", "book.typ", "cover.typ"].map((n) => [n, `bytes of ${n}`]),
+  ["print.pdf", "cover.pdf", "read.pdf", "book.typ", "cover.typ", "booklets.typ"].map((n) => [
+    n,
+    `bytes of ${n}`,
+  ]),
 );
 
 describe("remote worker (§9)", () => {

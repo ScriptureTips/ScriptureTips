@@ -1,10 +1,14 @@
 import { Controller, Get, Headers, Inject } from "@nestjs/common";
 import {
   BINDINGS,
+  BOOKLET_SHEETS,
+  DEFAULT_BOOKLET_SHEETS,
   DEFAULT_LAYOUT,
   FONTS,
   LAYOUT_LIMITS,
   type LayoutSettings,
+  PAPER_SIZES,
+  SHEET_PAPER,
   TRIM_PRESETS,
 } from "@scripturetips/book";
 import type { Auth } from "../auth/auth.ts";
@@ -19,6 +23,17 @@ export interface LayoutOptions {
   readonly fonts: typeof FONTS;
   readonly limits: typeof LAYOUT_LIMITS;
   readonly defaults: LayoutSettings;
+  /**
+   * A saddle-stitched book's booklets: the papers its sheets may be (two pages must fit side by
+   * side, landscape; the smallest that fits is the default), and how many sheets each may have.
+   */
+  readonly booklet: {
+    readonly papers: typeof PAPER_SIZES;
+    readonly sheets: typeof BOOKLET_SHEETS;
+    readonly defaultSheets: number;
+    /** What a custom paper's sides may be, in mm. */
+    readonly paper: typeof SHEET_PAPER;
+  };
 }
 
 @Controller("layout-options")
@@ -37,6 +52,12 @@ export class LayoutOptionsController {
       fonts: FONTS,
       limits: LAYOUT_LIMITS,
       defaults: DEFAULT_LAYOUT,
+      booklet: {
+        papers: PAPER_SIZES,
+        sheets: BOOKLET_SHEETS,
+        defaultSheets: DEFAULT_BOOKLET_SHEETS,
+        paper: SHEET_PAPER,
+      },
     };
   }
 }

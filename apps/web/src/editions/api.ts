@@ -102,9 +102,21 @@ export interface LayoutSettings {
     leading: number;
     caliper: number;
     binding: Binding;
+    /**
+     * A saddle-stitched book's booklets: sheets in each, and their paper (an id of `papers`, or
+     * `custom`) with its size in mm.
+     */
+    booklet?: { sheets: number; paper: string; width: number; height: number };
     color: boolean;
   };
   fonts: { body: string; hebrew: string };
+}
+
+/** A named paper size, in mm, portrait (apps/api `LayoutOptions.booklet.papers`). */
+export interface Paper {
+  id: string;
+  width: number;
+  height: number;
 }
 
 export type Binding = "perfect" | "case" | "coil" | "saddle";
@@ -116,6 +128,14 @@ export interface LayoutOptions {
   fonts: { body: readonly string[]; hebrew: readonly string[] };
   limits: Record<string, { min: number; max: number }>;
   defaults: LayoutSettings;
+  /** A saddle-stitched book's booklets: the papers, and how many sheets each may have. */
+  booklet: {
+    papers: readonly Paper[];
+    sheets: { min: number; max: number };
+    /** What a custom paper's sides may be, in mm. */
+    paper: { min: number; max: number };
+    defaultSheets: number;
+  };
 }
 
 export interface Release {
@@ -138,6 +158,7 @@ export interface Release {
     height: number;
     margins: LayoutSettings["format"]["margins"];
     pages: number | null;
+    binding: Binding;
   } | null;
 }
 

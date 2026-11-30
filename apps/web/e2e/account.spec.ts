@@ -37,9 +37,15 @@ test("vision §11: sign in with an emailed code, choose a handle and canon, sign
   await page.getByRole("textbox", { name: "Handle" }).fill(handle);
   await page.getByRole("textbox", { name: "Display name" }).fill("A Reader");
   await page.getByRole("radio", { name: /^Protestant/ }).check();
+  // Preferences: millimeters until inches are chosen.
+  const units = page.getByRole("group", { name: "Unit of measurement" });
+  // cspell:disable-next-line
+  await expect(units.getByRole("radio", { name: "Millimetres (mm)" })).toBeChecked();
+  await units.getByRole("radio", { name: "Inches (in)" }).check();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByRole("button", { name: `@${handle}` })).toBeVisible();
   await expect(page.getByRole("radio", { name: /^Protestant/ })).toBeChecked();
+  await expect(units.getByRole("radio", { name: "Inches (in)" })).toBeChecked();
   await page.screenshot(shot("account"));
 
   // A country that isn't on the list: what was typed carries over, and Save sends it for review.

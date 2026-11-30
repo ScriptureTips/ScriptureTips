@@ -62,15 +62,32 @@ export const BUILD_FILES = {
   "print.pdf": "application/pdf",
   "cover.pdf": "application/pdf",
   "read.pdf": "application/pdf",
+  "booklets.pdf": "application/pdf",
   "book.json": "application/json",
   "book.typ": "text/plain; charset=utf-8",
   "cover.typ": "text/plain; charset=utf-8",
+  "booklets.typ": "text/plain; charset=utf-8",
 } as const;
 
 export type BuildFile = keyof typeof BUILD_FILES;
 
-/** The PDFs a user downloads: the interior to print, the cover, and the reading PDF. */
-export const PDF_FILES = ["cover.pdf", "print.pdf", "read.pdf"] as const satisfies BuildFile[];
+/**
+ * The PDFs a user downloads: the interior to print, the cover, the reading PDF, and a
+ * saddle-stitched book's sheets.
+ */
+export const PDF_FILES = [
+  "cover.pdf",
+  "print.pdf",
+  "read.pdf",
+  "booklets.pdf",
+] as const satisfies BuildFile[];
+
+/** The PDFs every full build makes: a saddle-stitched book's sheets (`booklets.pdf`) are extra. */
+export const REQUIRED_PDF_FILES = [
+  "cover.pdf",
+  "print.pdf",
+  "read.pdf",
+] as const satisfies PdfFile[];
 
 export type PdfFile = (typeof PDF_FILES)[number];
 
