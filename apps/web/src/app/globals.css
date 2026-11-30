@@ -4863,6 +4863,104 @@ st-search-input.study-tip-field {
   margin: 0.4rem 0;
 }
 
+/* The documents page (documents/DocumentsBoard.tsx): its lines as the annotations page's, two
+   lines tall beside the thumbnail. */
+.documents-storage {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.document-row {
+  padding: 0.25rem 0;
+}
+
+.document-thumb {
+  flex: none;
+  width: 3rem;
+  height: 3rem;
+  object-fit: contain;
+  background: var(--pale);
+  border: 1px solid var(--rule);
+  border-radius: 0.25rem;
+}
+
+.document-thumb-large {
+  width: 10rem;
+  height: 10rem;
+}
+
+/* No thumbnail (yet): the file's type in its place. */
+.document-thumb-none {
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.document-thumb-none[data-status="unreadable"] {
+  color: #b42318;
+}
+
+.document-line {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.document-line > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.document-name {
+  font-weight: 600;
+}
+
+.document-facts-line {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.document-progress {
+  width: 100%;
+  max-width: 16rem;
+}
+
+/* The document's modal: its thumbnail beside its file's metadata (above it on a phone). */
+.document-summary {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+}
+
+.document-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 0.75rem;
+  margin: 0;
+}
+
+.document-facts dt {
+  color: var(--muted);
+}
+
+.document-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.document-download {
+  margin: 0 0 1rem;
+}
+
+@media (max-width: 48rem) {
+  .document-summary {
+    flex-direction: column;
+  }
+}
+
 /* The list's add button, at the right-hand edge under it. */
 .annotation-box-actions {
   display: flex;

@@ -43,7 +43,12 @@ beforeAll(async () => {
   ({ db, url, drop } = await testDatabase());
   builds = {
     store,
-    queues: { full: pgJobQueue(db), preview: memoryQueue(), boost: memoryQueue() },
+    queues: {
+      full: pgJobQueue(db),
+      preview: memoryQueue(),
+      boost: memoryQueue(),
+      document: memoryQueue(),
+    },
     dailyLimit: 10,
   };
   const [t] = await db

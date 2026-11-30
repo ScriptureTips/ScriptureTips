@@ -6,6 +6,10 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+### Added
+
+- *Documents* in the account menu: upload PDF, PNG and JPEG files (pictures, maps and pages to add to a printed Bible) into document collections, made and named as annotation collections are. Each document shows a thumbnail and its type, size, page count and upload date; open it to give it a title, a caption, its rights and a credit line, or to download it. Documents can be copied, linked or moved between collections by dragging their handle. Each file can be up to 50 MB, and each account has 1 GB of storage.
+
 ## [1.6.0] - 2026-11-29
 
 ### Added

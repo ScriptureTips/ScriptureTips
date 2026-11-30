@@ -273,7 +273,7 @@ Whichever engine wins, the designer produces a **neutral book description** (JSO
 
 ## 10. Documents (assets) and the map library
 
-- **Documents** (designed 2026-11-30, not built) are the book's assets, under this name: the user uploads images, maps and PDFs into **document collections** from the account menu (vision §3.9.1, domain-model §8.1), each with an optional title and caption, and metadata: type, size, date, pages, pixel size, color profile, rights status (`own_work` · `public_domain` · `licensed` (+ license) · `permission_confirmed`), credit line. The effective dpi is worked out at each placement. How an edition places them isn't designed yet.
+- **Documents** (built 2026-11-30, not yet placed in editions) are the book's assets, under this name: the user uploads images, maps and PDFs into **document collections** from the account menu (vision §3.9.1, domain-model §8.1), each with an optional title and caption, and metadata: type, size, date, pages, pixel size, color profile, rights status (`own_work` · `public_domain` · `licensed` (+ license) · `permission_confirmed`), credit line. The effective dpi is worked out at each placement. How an edition places them isn't designed yet.
 - Documents are private until published, like all user content (vision §4.2). Publishing an edition or template that contains documents goes through review.
 - **ScriptureTips default map library (later):** starter maps built from open data, such as the Ancient World Mapping Center (CC BY) and OpenBible.info's geocoding of biblical places (CC BY). Licenses to be confirmed.
 

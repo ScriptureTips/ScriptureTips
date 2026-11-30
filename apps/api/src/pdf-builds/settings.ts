@@ -1,4 +1,6 @@
 import {
+  type DocumentJob,
+  type DocumentResult,
   type FullJob,
   type FullResult,
   PDF_QUEUES,
@@ -25,11 +27,15 @@ export interface JobQueue<J, R> {
   close(): Promise<void>;
 }
 
-/** The three queues (book-designer.md §9): full builds, previews, and quick previews. */
+/**
+ * The four queues (book-designer.md §9): full builds, previews, quick previews, and the user's
+ * documents (read, and a thumbnail made: domain-model §8.1).
+ */
 export interface PdfQueues {
   readonly full: JobQueue<FullJob, FullResult>;
   readonly preview: JobQueue<PreviewJob, PreviewResult>;
   readonly boost: JobQueue<PreviewJob, PreviewResult>;
+  readonly document: JobQueue<DocumentJob, DocumentResult>;
 }
 
 /** What PDF builds need besides the database. Tests pass their own (memory store and queues). */
@@ -110,12 +116,13 @@ export function memoryQueue<J, R>() {
   return queue;
 }
 
-/** The three queues in memory, for tests. */
+/** The four queues in memory, for tests. */
 export function memoryQueues() {
   return {
     full: memoryQueue<FullJob, FullResult>(),
     preview: memoryQueue<PreviewJob, PreviewResult>(),
     boost: memoryQueue<PreviewJob, PreviewResult>(),
+    document: memoryQueue<DocumentJob, DocumentResult>(),
   };
 }
 
@@ -133,6 +140,7 @@ export function buildSettingsFromEnv(full: JobQueue<FullJob, FullResult>): Build
       full,
       preview: bullmqQueue(PDF_QUEUES.preview, url),
       boost: bullmqQueue(PDF_QUEUES.boost, url),
+      document: bullmqQueue(PDF_QUEUES.document, url),
     },
     dailyLimit: Number(process.env["PDF_DAILY_BUILDS"] ?? 10),
   };

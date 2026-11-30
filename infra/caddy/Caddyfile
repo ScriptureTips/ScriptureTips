@@ -15,10 +15,18 @@
 
 import /etc/caddy/site.caddy
 
-# The app instance: everything goes to the web app, which passes /api/* on to the API.
+# The app instance: everything goes to the web app, which passes /api/* on to the API; except
+# the users' documents, uploaded and downloaded straight from the API (up to 95 MB, longer than
+# the web app's proxy waits), as production's proxy does (infra/deploy/README.md).
 dev.scripturetips.com {
 	import /etc/caddy/tls.caddy
-	reverse_proxy web:3000
+	@documents path /api/documents /api/documents/*
+	handle @documents {
+		reverse_proxy api:3001
+	}
+	handle {
+		reverse_proxy web:3000
+	}
 }
 
 # The data server: the API's widget routes (the data role serves nothing else), and the

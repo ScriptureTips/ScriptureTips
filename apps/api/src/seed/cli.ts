@@ -125,8 +125,8 @@ async function main(): Promise<void> {
             plan,
           );
         } finally {
-          const { full, preview, boost } = builds.queues;
-          await Promise.all([full.close(), preview.close(), boost.close()]);
+          const { full, preview, boost, document } = builds.queues;
+          await Promise.all([full.close(), preview.close(), boost.close(), document.close()]);
         }
       }
       console.log(describePlan(plan, values.confirm));

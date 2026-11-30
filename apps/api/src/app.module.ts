@@ -10,6 +10,16 @@ import { AuthorshipService } from "./compilations/authorship.service.ts";
 import { CompilationsController } from "./compilations/compilations.controller.ts";
 import { CompilationsService } from "./compilations/compilations.service.ts";
 import { DATABASE, type Database, DatabaseModule } from "./database.ts";
+import {
+  DocumentCollectionsController,
+  DocumentsController,
+} from "./documents/documents.controller.ts";
+import { DocumentsService } from "./documents/documents.service.ts";
+import {
+  DOCUMENT_SETTINGS,
+  type DocumentSettings,
+  documentSettingsFromEnv,
+} from "./documents/settings.ts";
 import { LinksController } from "./links/links.controller.ts";
 import { LinksService } from "./links/links.service.ts";
 import { CheckpointsService } from "./pdf-builds/checkpoints.service.ts";
@@ -53,6 +63,8 @@ import { WorkerController } from "./workers/worker.controller.ts";
     LinksController,
     AnnotationsController,
     CollectionsController,
+    DocumentCollectionsController,
+    DocumentsController,
     WidgetController,
     WorkerController,
   ],
@@ -73,6 +85,7 @@ import { WorkerController } from "./workers/worker.controller.ts";
     LinksService,
     AnnotationsService,
     CollectionsService,
+    DocumentsService,
     WidgetService,
   ],
 })
@@ -83,7 +96,8 @@ export class AppModule implements OnApplicationShutdown {
    * The app on a database (`DATABASE_URL`, or the URL given), with its account and PDF build
    * settings (from the environment when not given: their full-build queue is in the database),
    * the settings for remote workers' tokens (null: their routes are disabled), and the chunk size
-   * their uploads are in (from the environment when not given).
+   * their uploads are in, and the limits on users' documents (both from the environment when not
+   * given).
    */
   static create(
     accounts: AccountSettings,
@@ -91,6 +105,7 @@ export class AppModule implements OnApplicationShutdown {
     workers: TokenSettings | null,
     databaseUrl?: string,
     uploadChunkBytes: number = uploadChunkBytesFromEnv(),
+    documents: DocumentSettings = documentSettingsFromEnv(),
   ): DynamicModule {
     return {
       module: AppModule,
@@ -104,6 +119,7 @@ export class AppModule implements OnApplicationShutdown {
               inject: [DATABASE],
             },
         { provide: WORKER_TOKENS, useValue: workers },
+        { provide: DOCUMENT_SETTINGS, useValue: documents },
         {
           provide: REMOTE_JOBS,
           useFactory: (db: Database, settings: BuildSettings) =>
@@ -115,7 +131,7 @@ export class AppModule implements OnApplicationShutdown {
   }
 
   async onApplicationShutdown(): Promise<void> {
-    const { full, preview, boost } = this.builds.queues;
-    await Promise.all([full.close(), preview.close(), boost.close()]);
+    const { full, preview, boost, document } = this.builds.queues;
+    await Promise.all([full.close(), preview.close(), boost.close(), document.close()]);
   }
 }

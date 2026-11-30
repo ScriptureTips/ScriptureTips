@@ -43,6 +43,13 @@ const config: NextConfig = {
     { source: "/api/annotations/:path*", destination: `${API}/annotations/:path*` },
     { source: "/api/collections", destination: `${API}/collections` },
     { source: "/api/collections/:path*", destination: `${API}/collections/:path*` },
+    { source: "/api/documents", destination: `${API}/documents` },
+    { source: "/api/documents/:path*", destination: `${API}/documents/:path*` },
+    { source: "/api/document-collections", destination: `${API}/document-collections` },
+    {
+      source: "/api/document-collections/:path*",
+      destination: `${API}/document-collections/:path*`,
+    },
     { source: "/api/compilations", destination: `${API}/compilations` },
     { source: "/api/compilations/:path*", destination: `${API}/compilations/:path*` },
     { source: "/api/editions", destination: `${API}/editions` },

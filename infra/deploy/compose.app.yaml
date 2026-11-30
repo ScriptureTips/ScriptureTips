@@ -60,6 +60,9 @@ services:
       # The largest chunk workers upload a file in, in MiB: under a CDN's body limit
       # (Cloudflare: 100 MB).
       WORKER_UPLOAD_CHUNK_MB: ${WORKER_UPLOAD_CHUNK_MB:-32}
+      # Users' documents: the largest file (MiB, at most 95) and each account's storage (MiB).
+      DOCUMENT_MAX_MB: ${DOCUMENT_MAX_MB:-50}
+      DOCUMENT_STORAGE_MB: ${DOCUMENT_STORAGE_MB:-1024}
     # Only for the proxy's /api/worker/* route: uploads and downloads too large or slow for the
     # web app's proxy.
     ports:

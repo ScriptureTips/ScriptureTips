@@ -217,9 +217,9 @@ One of the primary features: design, print and bind a customized Holy Bible. Ful
 - A license check runs on every build (see §6). Checking a printed book against its intended use and delivery countries is deferred (project owner, 2026-11-27).
 
 #### 3.9.1 Documents
-**Designed (project owner, 2026-11-30; not built):** the user's uploaded files, for use in their Bible printing: the book designer's assets (pictures, maps, pages to insert; book-designer.md §10). How editions use them comes later; data model in domain-model.md §8.1, open points in sources.md §8, item 40.
+**Built (2026-11-30), except their use in editions:** the user's uploaded files, for use in their Bible printing: the book designer's assets (pictures, maps, pages to insert; book-designer.md §10). How editions use them comes later; data model in domain-model.md §8.1, open points in sources.md §8, item 40.
 - **Documents** in the account menu (after *Annotations*) opens the **documents page** (`/documents`). It works as the annotations page does (§3.7.2): the user makes, renames and deletes **document collections**, and uploads files into them.
-- **A document** is an uploaded file with an optional **title** (a heading) and an optional **caption**, and its metadata: type, size, date uploaded and number of pages.
+- **A document** is an uploaded file (PDF, PNG or JPEG) with an optional **title** (a heading) and an optional **caption**, its rights and credit line, and its metadata: type, size, date uploaded and number of pages. Its line in the list shows a **thumbnail** of its first page, which the PDF worker makes after the upload.
 - **Copied, linked or moved** between collections, as annotations are: a linked document is one document in several collections, so editing its title or caption changes it everywhere; a copy is a document of its own with its own title and caption, sharing the stored file; moving takes it out of one collection and puts it in another.
 
 ### 3.10 AI assistance (bring your own key)

@@ -126,11 +126,16 @@ async function snapshot() {
     );
   // The log of code requests is kept on purpose: sign-ins add to it.
   delete rows["code_request"];
-  const { full, preview, boost } = builds.queues;
+  const { full, preview, boost, document } = builds.queues;
   return {
     rows,
     files: await builds.store.list(""),
-    jobs: [...full.jobs.keys(), ...preview.jobs.keys(), ...boost.jobs.keys()].sort(),
+    jobs: [
+      ...full.jobs.keys(),
+      ...preview.jobs.keys(),
+      ...boost.jobs.keys(),
+      ...document.jobs.keys(),
+    ].sort(),
   };
 }
 
@@ -254,7 +259,7 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
     expect(await snapshot()).toEqual(after);
   });
 
-  it("removes everything of theirs, with what they added by hand: previews, files, jobs, publications", async () => {
+  it("removes everything of theirs, with what they added by hand: previews, files, jobs, publications, documents", async () => {
     const ruth = await signIn(app, accounts.sent, "tester+ruth@example.com");
     const edition = (
       await call(ruth, "POST", "/api/editions", { compilation: "rsb", title: "Family" })
@@ -282,6 +287,14 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
       visibility: "unlisted",
     });
     expect(published.json().publication).toMatchObject({ status: "active" });
+    const maps = (await call(ruth, "POST", "/api/document-collections", { title: "Maps" })).json();
+    const uploaded = await app.inject({
+      method: "POST",
+      url: `/api/documents?in=${maps.id}&name=map.pdf`,
+      headers: { cookie: ruth, "content-type": "application/octet-stream" },
+      payload: Buffer.from("%PDF-1.7\nA map"),
+    });
+    expect(uploaded.statusCode).toBe(201);
     expect(await builds.store.list("")).not.toEqual([]);
 
     const plan = await planTeardown(db, seeded);
@@ -291,6 +304,8 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
       checkpoints: 1,
       previews: 1,
       publications: 1,
+      documents: 1,
+      "document collections": 1,
       sessions: 2,
     });
     await applyTeardown(teardown, plan);

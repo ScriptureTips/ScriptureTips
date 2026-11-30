@@ -4,6 +4,7 @@ import { FastifyAdapter, type NestFastifyApplication } from "@nestjs/platform-fa
 import { AppModule } from "./app.module.ts";
 import { type AccountSettings, accountSettingsFromEnv } from "./auth/config.ts";
 import { DataModule } from "./data.module.ts";
+import type { DocumentSettings } from "./documents/settings.ts";
 import type { BuildSettings } from "./pdf-builds/settings.ts";
 import { ReaderModule } from "./reader.module.ts";
 import type { TokenSettings } from "./workers/registry.ts";
@@ -45,6 +46,8 @@ export interface AppOptions {
   accounts?: AccountSettings;
   /** From the environment when not given; tests pass a memory store and queue. */
   builds?: BuildSettings;
+  /** The limits on users' documents, from the environment when not given. */
+  documents?: DocumentSettings;
   /** Remote workers' token settings, from the environment when not given; null disables them. */
   workers?: TokenSettings | null;
   /** The chunk size remote workers upload in, from the environment when not given. */
@@ -63,6 +66,7 @@ function moduleFor(options: AppOptions) {
     options.workers === undefined ? workerTokensFromEnv() : options.workers,
     options.databaseUrl,
     options.uploadChunkBytes,
+    options.documents,
   );
 }
 
@@ -71,7 +75,7 @@ function moduleFor(options: AppOptions) {
  * is one person's): a shared cache such as Cloudflare's must never keep them.
  */
 const PRIVATE_ROUTES =
-  /^\/api\/(?:auth|account|email-optout|links|annotations|collections|compilations|editions|releases|layout-options|worker)(?:[/?]|$)/;
+  /^\/api\/(?:auth|account|email-optout|links|annotations|collections|compilations|editions|releases|layout-options|worker|documents|document-collections)(?:[/?]|$)/;
 
 /** The API on Fastify, under `/api`. */
 export async function createApp(options: AppOptions = {}): Promise<NestFastifyApplication> {
@@ -82,11 +86,15 @@ export async function createApp(options: AppOptions = {}): Promise<NestFastifyAp
   );
   app.setGlobalPrefix("api");
   const fastify = app.getHttpAdapter().getInstance();
-  // A worker's file upload (worker.controller.ts) is passed to its route unread, so the token is
-  // checked before a byte of it is, and it's streamed to the file store rather than held. Only
-  // that route takes this type.
+  // A worker's file upload (worker.controller.ts) and a user's document (documents.controller.ts)
+  // are passed to their routes unread, so the token or the session is checked before a byte is
+  // read, and they're streamed to the file store rather than held. Only those routes take this
+  // type.
   fastify.addContentTypeParser("application/octet-stream", (request, payload, done) => {
-    if (request.method === "PUT" && request.url.startsWith(`${WORKER_BASE}/jobs/`))
+    if (
+      (request.method === "PUT" && request.url.startsWith(`${WORKER_BASE}/jobs/`)) ||
+      (request.method === "POST" && /^\/api\/documents(?:\?|$)/.test(request.url))
+    )
       done(null, payload);
     else done(Object.assign(new Error("Unsupported media type"), { statusCode: 415 }), undefined);
   });

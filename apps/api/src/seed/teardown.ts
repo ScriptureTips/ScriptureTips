@@ -1,8 +1,8 @@
 /**
  * Tears down what the seeder made (seed.ts), and everything added to those accounts since: their
  * compilations, editions, releases, checkpoints and previews, publications, links, annotations and
- * collections, sessions and sign-in codes, the PDF builds' files in the file store and their jobs
- * in the queues. Only accounts at exactly the addresses given (a `+tag` is another address) that
+ * collections, documents and document collections, sessions and sign-in codes, the PDF builds'
+ * and the documents' files in the file store and their jobs in the queues. Only accounts at exactly the addresses given (a `+tag` is another address) that
  * are also in `seeded_account`: a real account at an address given is reported and left alone.
  *
  * A plan first, which changes nothing; `apply` carries it out. The queue jobs go first, then the
@@ -14,13 +14,15 @@
  * is left at the same address without its `+tag`, which shares the hash.
  */
 
-import { checkpointPrefix, previewJobId } from "@scripturetips/book";
+import { checkpointPrefix, documentJobId, previewJobId } from "@scripturetips/book";
 import {
   annotation,
   annotationCollection,
   checkpointPreview,
   compilation,
   type Database,
+  document,
+  documentCollection,
   edition,
   editionRelease,
   emailRedeemed,
@@ -36,6 +38,7 @@ import {
   scriptureLink,
   seededAccount,
   session,
+  storedFile,
   user,
   verification,
 } from "@scripturetips/db";
@@ -121,6 +124,13 @@ export async function planTeardown(
       queue: p.boost ? ("boost" as const) : ("preview" as const),
       id: previewJobId(p),
     })),
+    ...(userIds.length
+      ? await db
+          .select({ id: storedFile.id })
+          .from(storedFile)
+          .where(inArray(storedFile.ownerId, userIds))
+      : []
+    ).map((f) => ({ queue: "document" as const, id: documentJobId(f.id) })),
   ];
   const publications = userIds.length
     ? await db
@@ -162,6 +172,15 @@ export async function planTeardown(
         annotations: await count(
           db.select({ id: annotation.id }).from(annotation).where(eq(annotation.ownerId, r.id)),
         ),
+        documents: await count(
+          db.select({ id: document.id }).from(document).where(eq(document.ownerId, r.id)),
+        ),
+        "document collections": await count(
+          db
+            .select({ id: documentCollection.id })
+            .from(documentCollection)
+            .where(eq(documentCollection.ownerId, r.id)),
+        ),
         links: await count(
           db
             .select({ id: scriptureLink.id })
@@ -197,6 +216,8 @@ export async function applyTeardown(s: TeardownSettings, plan: TeardownPlan): Pr
     );
   for (const j of plan.jobs) await s.queues[j.queue].remove(j.id);
   for (const id of plan.checkpointIds) await s.store.removeAll(checkpointPrefix(id));
+  // Their documents' files and thumbnails (documents.service.ts keeps them under the owner's ID).
+  for (const id of plan.userIds) await s.store.removeAll(`documents/${id}/`);
 
   const emails = plan.accounts.map((a) => a.email);
   await s.db.transaction(async (tx) => {

@@ -14,6 +14,8 @@ export const PDF_QUEUES = {
   full: "pdf-full",
   preview: "pdf-preview",
   boost: "pdf-boost",
+  /** The user's uploaded documents: read, and a thumbnail made (domain-model §8.1). */
+  document: "pdf-document",
 } as const;
 
 /** A full build of a checkpoint: its files are under `checkpointPrefix(checkpointId)`. */
@@ -87,3 +89,43 @@ export const previewImage = (n: number) => `page-${n}.png`;
 export const fullJobId = (job: FullJob) => job.checkpointId;
 export const previewJobId = (job: PreviewJob) =>
   `${job.checkpointId}.${job.book}.${job.boost ? "boost" : "full"}.${job.first}`;
+
+/** The kinds of file a document can be (domain-model §8.1): what Typst can place in a book. */
+export const DOCUMENT_TYPES = {
+  pdf: "application/pdf",
+  png: "image/png",
+  jpeg: "image/jpeg",
+} as const;
+
+export type DocumentType = keyof typeof DOCUMENT_TYPES;
+
+/**
+ * A document the user uploaded, to read and make a thumbnail of: the file at `key`, the thumbnail
+ * written to `thumbnailKey`.
+ */
+export interface DocumentJob {
+  readonly key: string;
+  readonly type: DocumentType;
+  readonly thumbnailKey: string;
+}
+
+/** What the worker found in a document: read, its thumbnail made; or why it couldn't be. */
+export type DocumentResult =
+  | {
+      readonly ok: true;
+      /** A PDF's page count; 1 for an image. */
+      readonly pages: number;
+      /** An image's size in pixels; null for a PDF. */
+      readonly width: number | null;
+      readonly height: number | null;
+      /** Whether an image has a color profile of its own (ICC); null for a PDF. */
+      readonly colorProfile: boolean | null;
+    }
+  | {
+      readonly ok: false;
+      /** `encrypted`, `damaged` (it couldn't be read or placed), or `too-many-pixels`. */
+      readonly reason: "encrypted" | "damaged" | "too-many-pixels";
+    };
+
+/** A document job's ID in its queue: one per stored file. */
+export const documentJobId = (fileId: string) => `document.${fileId}`;

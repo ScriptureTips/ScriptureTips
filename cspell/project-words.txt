@@ -244,3 +244,9 @@ shamayim
 unseed
 acked
 acks
+IHDR
+IDAT
+IEND
+sandboxed
+Mbit
+filechooser

@@ -69,6 +69,9 @@ const ACCOUNT_ROUTES = [
   ["GET", "/api/annotations?ref=Joel.2.27"],
   ["GET", "/api/collections"],
   ["GET", "/api/collections/items"],
+  ["GET", "/api/document-collections"],
+  ["GET", "/api/documents"],
+  ["POST", "/api/documents"],
 ] as const;
 
 describe("vision §7.2: the data server", () => {

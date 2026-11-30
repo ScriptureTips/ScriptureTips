@@ -1400,3 +1400,108 @@ export const editionTranslatorNotes = pgTable(
   },
   (t) => [primaryKey({ columns: [t.editionId, t.translationId] })],
 );
+
+/**
+ * The bytes of a file the user uploaded (domain-model §8.1, `StoredFile`), kept in the file store
+ * at `key` and never changed. Several documents (copies) can share one; it's deleted, with its
+ * file and thumbnail, when no document refers to it. The same bytes uploaded again by the same
+ * owner reuse it (`sha256`); files are never shared between owners. The PDF worker reads it after
+ * the upload: until then it's `pending`, and `pages`, the pixel size and the color profile are
+ * null; then `ready` (with its thumbnail beside it), or `unreadable` with the `reason`.
+ */
+export const storedFile = pgTable(
+  "stored_file",
+  {
+    id: id(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    key: text("key").notNull().unique(),
+    sha256: text("sha256").notNull(),
+    /** `pdf`, `png` or `jpeg` (packages/book `DOCUMENT_TYPES`), found from the file's bytes. */
+    type: text("type", { enum: ["pdf", "png", "jpeg"] }).notNull(),
+    size: integer("size").notNull(),
+    /** The name it was uploaded with, made safe to show and to download under. */
+    fileName: text("file_name").notNull(),
+    status: text("status", { enum: ["pending", "ready", "unreadable"] })
+      .notNull()
+      .default("pending"),
+    /** Why it's unreadable: `encrypted`, `damaged` or `too-many-pixels`. */
+    reason: text("reason"),
+    pages: integer("pages"),
+    width: integer("width"),
+    height: integer("height"),
+    /** Whether an image carries a color profile of its own; null for a PDF, or until read. */
+    colorProfile: boolean("color_profile"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique().on(t.ownerId, t.sha256)],
+);
+
+/**
+ * A document of the user's (domain-model §8.1, `Document`): a stored file with an optional title
+ * (its heading) and caption, and its rights status and credit line, which the print checks need
+ * (book-designer.md §6.2). A copy is a document of its own on the same stored file.
+ */
+export const document = pgTable(
+  "document",
+  {
+    id: id(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    fileId: uuid("file_id")
+      .notNull()
+      .references(() => storedFile.id, { onDelete: "cascade" }),
+    title: text("title"),
+    caption: text("caption"),
+    rights: text("rights", {
+      enum: ["own_work", "public_domain", "licensed", "permission_confirmed"],
+    }),
+    /** The license, when `rights` is `licensed`. */
+    license: text("license"),
+    credit: text("credit"),
+    ...timestamps,
+  },
+  (t) => [index("document_owner_idx").on(t.ownerId), index("document_file_idx").on(t.fileId)],
+);
+
+/**
+ * A named set of the user's documents (domain-model §8.1, `DocumentCollection`), as annotation
+ * collections are of links and annotations. Documents in no collection make up the **default
+ * collection**, which isn't stored.
+ */
+export const documentCollection = pgTable(
+  "document_collection",
+  {
+    id: id(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    ...timestamps,
+  },
+  (t) => [unique().on(t.ownerId, t.title)],
+);
+
+/**
+ * A document in a collection (`DocumentCollectionItem`): one document can be in several, and an
+ * edit to it shows in all of them. Deleting either deletes the row.
+ */
+export const documentCollectionItem = pgTable(
+  "document_collection_item",
+  {
+    id: id(),
+    collectionId: uuid("collection_id")
+      .notNull()
+      .references(() => documentCollection.id, { onDelete: "cascade" }),
+    documentId: uuid("document_id")
+      .notNull()
+      .references(() => document.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique().on(t.collectionId, t.documentId),
+    index("document_collection_item_document_idx").on(t.documentId),
+  ],
+);
