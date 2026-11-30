@@ -58,4 +58,15 @@ export {
   MIN_TEXT_HEIGHT,
   settingsKey,
 } from "./layout.ts";
+export {
+  gatherPageSizes,
+  largestPaperWithin,
+  mmFromPoints,
+  PAPER_SIZES,
+  PAPER_TOLERANCE,
+  type PageSize,
+  type PaperId,
+  PRINT_DPI,
+  paperOf,
+} from "./paper.ts";
 export { TEMPLATES, templatePath } from "./templates.ts";

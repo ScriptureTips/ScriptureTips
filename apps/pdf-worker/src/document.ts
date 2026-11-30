@@ -10,7 +10,13 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import type { DocumentJob, DocumentResult } from "@scripturetips/book";
+import {
+  type DocumentJob,
+  type DocumentResult,
+  gatherPageSizes,
+  mmFromPoints,
+  type PageSize,
+} from "@scripturetips/book";
 import type { FileStore } from "@scripturetips/storage";
 import { type RenderSettings, typstArgs } from "./render.ts";
 
@@ -103,6 +109,51 @@ async function pdfInfo(
   return { pages, encrypted, width: Number(w) || 1, height: Number(h) || 1 };
 }
 
+/**
+ * Every page's trim size in mm, turned as the page is shown (`rot` 90 or 270 swaps them), from
+ * `pdfinfo -box`'s output; gathered into the sizes the document has. A page with no TrimBox has
+ * its CropBox or MediaBox there (pdfinfo reports the box the PDF standard falls back to).
+ */
+export function pageSizesFrom(boxes: string): PageSize[] {
+  const pages = new Map<number, { width: number; height: number; rot: number }>();
+  const page = (n: number) => {
+    let found = pages.get(n);
+    if (!found) {
+      found = { width: 0, height: 0, rot: 0 };
+      pages.set(n, found);
+    }
+    return found;
+  };
+  for (const [, n, rot] of boxes.matchAll(/^Page\s+(\d+) rot:\s+(-?\d+)/gm))
+    page(Number(n)).rot = ((Number(rot) % 360) + 360) % 360;
+  for (const [, n, x0, y0, x1, y1] of boxes.matchAll(
+    /^Page\s+(\d+) TrimBox:\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)/gm,
+  )) {
+    const p = page(Number(n));
+    p.width = mmFromPoints(Math.abs(Number(x1) - Number(x0)));
+    p.height = mmFromPoints(Math.abs(Number(y1) - Number(y0)));
+  }
+  return gatherPageSizes(
+    [...pages.entries()]
+      .sort(([a], [b]) => a - b)
+      .filter(([, p]) => p.width > 0 && p.height > 0)
+      .map(([, p]) =>
+        p.rot === 90 || p.rot === 270
+          ? { width: p.height, height: p.width }
+          : { width: p.width, height: p.height },
+      ),
+  );
+}
+
+/** A PDF's page sizes, read page by page with `pdfinfo -box`. */
+async function pdfPageSizes(dir: string, file: string, pages: number): Promise<PageSize[]> {
+  const boxes = await run("pdfinfo", ["-box", "-f", "1", "-l", String(pages), file], {
+    cwd: dir,
+    maxBuffer: 1 << 26,
+  }).catch(() => null);
+  return boxes ? pageSizesFrom(boxes.stdout) : [];
+}
+
 /** The Typst source of a thumbnail: the first page, fitted in a `THUMBNAIL_POINTS` square. */
 export function thumbnailSource(file: string, width: number, height: number, pdf: boolean): string {
   const side = width >= height ? "width" : "height";
@@ -131,13 +182,20 @@ export async function readDocument(
       const info = await pdfInfo(dir, file);
       if (!info) return { ok: false, reason: "damaged" };
       if (info.encrypted) return { ok: false, reason: "encrypted" };
-      result = { ok: true, pages: info.pages, width: null, height: null, colorProfile: null };
+      result = {
+        ok: true,
+        pages: info.pages,
+        pageSizes: await pdfPageSizes(dir, file, info.pages),
+        width: null,
+        height: null,
+        colorProfile: null,
+      };
       size = info;
     } else {
       const info = job.type === "png" ? pngInfo(stored.body) : jpegInfo(stored.body);
       if (!info) return { ok: false, reason: "damaged" };
       if (info.width * info.height > MAX_PIXELS) return { ok: false, reason: "too-many-pixels" };
-      result = { ok: true, pages: 1, ...info };
+      result = { ok: true, pages: 1, pageSizes: null, ...info };
       size = info;
     }
     await writeFile(

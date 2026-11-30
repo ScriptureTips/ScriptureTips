@@ -99,6 +99,8 @@ test.describe("vision §3.9.1: the documents page", () => {
     // Read by the PDF worker: the page count and the thumbnail appear.
     await expect(pdfLine).toContainText("PDF · ", { timeout: 5_000 });
     await expect(pdfLine).toContainText("3 pages", { timeout: 45_000 });
+    // Its pages are 420 × 595 pt: A5.
+    await expect(pdfLine).toContainText("A5");
     await expect(pdfLine.locator("img.document-thumb")).toBeVisible({ timeout: 45_000 });
     await expect(pngLine.locator("img.document-thumb")).toBeVisible({ timeout: 45_000 });
     await expect(pngLine).toContainText("1 page");
@@ -128,6 +130,8 @@ test.describe("vision §3.9.1: the documents page", () => {
     await line.locator("button.annotation-open").click();
     const modal = page.getByRole("dialog", { name: "plan.png" });
     await expect(modal).toContainText("300 × 600");
+    // Too small for any named size at 300 dpi: its size in mm.
+    await expect(modal).toContainText("25.4 × 50.8 mm at 300 dpi");
     await page.screenshot(shot("documents-modal"));
     const download = page.waitForEvent("download");
     await modal.getByRole("link", { name: "Download the file" }).click();

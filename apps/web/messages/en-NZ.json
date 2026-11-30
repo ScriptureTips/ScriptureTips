@@ -1028,6 +1028,31 @@
     "license": "Licence",
     "licenseHint": "e.g. CC BY 4.0",
     "credit": "Credit line",
-    "uploadedOn": "Uploaded"
+    "uploadedOn": "Uploaded",
+    "pageSize": "Page size",
+    "pageSizes": "Page sizes",
+    "sizePages": "{size}: {count, plural, one {# page} other {# pages}}",
+    "mixedSizes": "Mixed sizes",
+    "landscape": "landscape",
+    "mmSize": "{width, number} × {height, number} mm",
+    "namedSize": "{name} ({width, number} × {height, number} mm)",
+    "printSize": "Print size",
+    "printsUpTo": "Up to {size} at {dpi, number} dpi",
+    "printsAt": "{width, number} × {height, number} mm at {dpi, number} dpi",
+    "paper": {
+      "a3": "A3",
+      "a4": "A4",
+      "a5": "A5",
+      "a6": "A6",
+      "b5": "B5",
+      "letter": "US Letter",
+      "legal": "US Legal",
+      "tabloid": "Tabloid",
+      "royal": "Royal",
+      "152x229": "6 × 9 in",
+      "140x216": "5.5 × 8.5 in",
+      "demy": "Demy",
+      "127x203": "5 × 8 in"
+    }
   }
 }

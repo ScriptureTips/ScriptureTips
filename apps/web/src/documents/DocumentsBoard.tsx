@@ -26,6 +26,7 @@ import {
   uploadFile,
 } from "./documents.ts";
 import { NewDocumentCollectionModal } from "./NewDocumentCollectionModal.tsx";
+import { useSizes } from "./sizes.ts";
 import { Thumbnail } from "./Thumbnail.tsx";
 
 interface Sets {
@@ -630,6 +631,7 @@ function DocumentBox({
     refocus.current = false;
     pencil.current?.focus();
   }, [renaming]);
+  const sizes = useSizes();
   const counted = t("count", { count });
   const classes = ["annotation-box", carrying ? "drop-target" : "", over ? "drop-over" : ""];
   /** What a line says about the file: its type, size, pages and when it was uploaded. */
@@ -642,6 +644,7 @@ function DocumentBox({
         : doc.file.pages === null
           ? null
           : t("pageCount", { count: doc.file.pages }),
+      doc.file.status === "ready" ? sizes.short(doc) : null,
     ]
       .filter(Boolean)
       .join(" · ");

@@ -1429,6 +1429,11 @@ export const storedFile = pgTable(
     /** Why it's unreadable: `encrypted`, `damaged` or `too-many-pixels`. */
     reason: text("reason"),
     pages: integer("pages"),
+    /**
+     * A PDF's page sizes: each trim size in mm, as its pages are shown, with how many pages have
+     * it (packages/book `PageSize`); null for an image, or until read.
+     */
+    pageSizes: jsonb("page_sizes").$type<{ width: number; height: number; pages: number }[]>(),
     width: integer("width"),
     height: integer("height"),
     /** Whether an image carries a color profile of its own; null for a PDF, or until read. */

@@ -6,7 +6,8 @@ import { ItemError, useItemAction } from "../annotations/itemModal.tsx";
 import { Modal } from "../annotations/Modal.tsx";
 import { send } from "../annotations/requests.ts";
 import { LocalDate } from "../dates.tsx";
-import { type Doc, docName, fileSize, RIGHTS, type Rights } from "./documents.ts";
+import { type Doc, docName, fileSize, type PageSize, RIGHTS, type Rights } from "./documents.ts";
+import { useSizes } from "./sizes.ts";
 import { Thumbnail } from "./Thumbnail.tsx";
 
 /**
@@ -32,6 +33,7 @@ export function DocumentModal({
   const [credit, setCredit] = useState(doc.credit ?? "");
   const { busy, error, run, answer } = useItemAction(onDone);
   const f = doc.file;
+  const sizes = useSizes();
 
   return (
     <Modal title={docName(doc)} closeLabel={t("close")} onClose={onClose}>
@@ -50,6 +52,30 @@ export function DocumentModal({
           </dd>
           <dt>{t("pages")}</dt>
           <dd>{f.pages ?? (f.status === "pending" ? t("reading") : "—")}</dd>
+          {f.pageSizes && f.pageSizes.length > 0 ? (
+            <>
+              <dt>{f.pageSizes.length > 1 ? t("pageSizes") : t("pageSize")}</dt>
+              <dd>
+                {f.pageSizes.length > 1 ? (
+                  <ul className="document-sizes">
+                    {f.pageSizes.map((s) => (
+                      <li key={`${s.width}x${s.height}`}>
+                        {t("sizePages", { size: sizes.full(s), count: s.pages })}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  sizes.full(f.pageSizes[0] as PageSize)
+                )}
+              </dd>
+            </>
+          ) : null}
+          {f.printSize ? (
+            <>
+              <dt>{t("printSize")}</dt>
+              <dd>{sizes.short(doc)}</dd>
+            </>
+          ) : null}
           {f.width && f.height ? (
             <>
               <dt>{t("pixels")}</dt>

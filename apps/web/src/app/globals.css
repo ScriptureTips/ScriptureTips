@@ -4951,6 +4951,12 @@ st-search-input.study-tip-field {
   overflow-wrap: anywhere;
 }
 
+.document-sizes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .document-download {
   margin: 0 0 1rem;
 }

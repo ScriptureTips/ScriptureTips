@@ -14,11 +14,30 @@ export interface Doc {
     readonly status: "pending" | "ready" | "unreadable";
     readonly reason: string | null;
     readonly pages: number | null;
+    /** A PDF's page sizes in mm, named where they have a name; null for an image, or until read. */
+    readonly pageSizes: readonly PageSize[] | null;
+    /** How large an image prints at `dpi`, and the largest named size that fits; null for a PDF. */
+    readonly printSize: {
+      readonly width: number;
+      readonly height: number;
+      readonly dpi: number;
+      readonly upTo: string | null;
+    } | null;
     readonly width: number | null;
     readonly height: number | null;
     readonly colorProfile: boolean | null;
     readonly uploadedAt: string;
   };
+}
+
+/** Pages of one size in a PDF (apps/api `NamedPageSize`). */
+export interface PageSize {
+  readonly width: number;
+  readonly height: number;
+  readonly pages: number;
+  /** Its name ("a4"), when it's a named size. */
+  readonly paper: string | null;
+  readonly landscape: boolean;
 }
 
 export const RIGHTS = ["own_work", "public_domain", "licensed", "permission_confirmed"] as const;

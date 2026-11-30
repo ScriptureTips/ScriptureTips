@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import {
   jpegInfo,
   MAX_PIXELS,
+  pageSizesFrom,
   pngInfo,
   readDocument,
   THUMBNAIL_POINTS,
@@ -83,6 +84,7 @@ describe("domain-model §8.1: reading a document", () => {
     expect(await readDocument(job, store, settings)).toEqual({
       ok: true,
       pages: 3,
+      pageSizes: [{ width: 100, height: 200, pages: 3 }],
       width: null,
       height: null,
       colorProfile: null,
@@ -96,12 +98,39 @@ describe("domain-model §8.1: reading a document", () => {
     expect(Math.abs(size.width - side / 2)).toBeLessThanOrEqual(1);
   });
 
+  it("lists a PDF's page sizes, each with how many pages have it, a turned page as shown", async () => {
+    const pdf = await typst(
+      [
+        '#set page(paper: "a4")',
+        "One",
+        "#pagebreak()",
+        "Two",
+        '#set page(paper: "a3", flipped: true)',
+        "Three",
+        '#set page(paper: "a4", flipped: false)',
+        "Four",
+      ].join("\n"),
+      "pdf",
+    );
+    const { store, job } = await stored("pdf", pdf);
+    const read = await readDocument(job, store, settings);
+    expect(read).toMatchObject({
+      ok: true,
+      pages: 4,
+      pageSizes: [
+        { width: 210, height: 297, pages: 3 },
+        { width: 420, height: 297, pages: 1 },
+      ],
+    });
+  });
+
   it("reads an image's size, and makes its thumbnail", async () => {
     const png = await typst("#set page(width: 200pt, height: 100pt, fill: blue)", "png");
     const { store, job } = await stored("png", png);
     expect(await readDocument(job, store, settings)).toEqual({
       ok: true,
       pages: 1,
+      pageSizes: null,
       width: 200,
       height: 100,
       colorProfile: false,
@@ -131,6 +160,23 @@ describe("domain-model §8.1: reading a document", () => {
       ok: false,
       reason: "too-many-pixels",
     });
+  });
+});
+
+describe("pdfinfo's page boxes", () => {
+  it("give each page's trim size, turned by its rotation", () => {
+    const boxes = [
+      "Page    1 rot:   0",
+      "Page    2 rot:   90",
+      "Page    1 MediaBox:      0.00     0.00   603.78   850.39",
+      "Page    1 TrimBox:       8.50     8.50   595.28   841.89",
+      "Page    2 MediaBox:      0.00     0.00   595.28   841.89",
+      "Page    2 TrimBox:       0.00     0.00   595.28   841.89",
+    ].join("\n");
+    const [first, second] = pageSizesFrom(boxes);
+    // The trim size, without the bleed: 586.78 × 833.39 pt.
+    expect(first).toEqual({ width: 207, height: 294, pages: 1 });
+    expect(second).toEqual({ width: 297, height: 210, pages: 1 });
   });
 });
 

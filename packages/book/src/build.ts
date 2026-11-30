@@ -9,6 +9,8 @@
  * preview a quick one (book-designer.md §9).
  */
 
+import type { PageSize } from "./paper.ts";
+
 /** The BullMQ queues, by the kind of job they hold. */
 export const PDF_QUEUES = {
   full: "pdf-full",
@@ -115,6 +117,8 @@ export type DocumentResult =
       readonly ok: true;
       /** A PDF's page count; 1 for an image. */
       readonly pages: number;
+      /** A PDF's page sizes (each trim size, with how many pages have it); null for an image. */
+      readonly pageSizes: readonly PageSize[] | null;
       /** An image's size in pixels; null for a PDF. */
       readonly width: number | null;
       readonly height: number | null;

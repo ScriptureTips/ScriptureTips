@@ -165,6 +165,11 @@ describe("domain-model §8.1: the PDF worker's result", () => {
     builds.queues.document.finish(documentJobId(fa.id), {
       ok: true,
       pages: 12,
+      pageSizes: [
+        { width: 210, height: 297, pages: 10 },
+        { width: 420, height: 297, pages: 1 },
+        { width: 160, height: 160, pages: 1 },
+      ],
       width: null,
       height: null,
       colorProfile: null,
@@ -173,7 +178,17 @@ describe("domain-model §8.1: the PDF worker's result", () => {
     const list = (await call("GET", other, `/api/documents?in=${mine}`)).json();
     // Newest first.
     expect(list.documents.map((d: { id: string }) => d.id)).toEqual([b.id, a.id]);
-    expect(list.documents[1].file).toMatchObject({ status: "ready", pages: 12 });
+    // Its page sizes, named where they have a name; a PDF has no print size of its own.
+    expect(list.documents[1].file).toMatchObject({
+      status: "ready",
+      pages: 12,
+      printSize: null,
+      pageSizes: [
+        { width: 210, height: 297, pages: 10, paper: "a4", landscape: false },
+        { width: 420, height: 297, pages: 1, paper: "a3", landscape: true },
+        { width: 160, height: 160, pages: 1, paper: null, landscape: false },
+      ],
+    });
     expect(list.documents[0].file).toMatchObject({
       status: "unreadable",
       reason: "too-many-pixels",
@@ -196,16 +211,20 @@ describe("domain-model §8.1: the PDF worker's result", () => {
     builds.queues.document.finish(documentJobId(file.id), {
       ok: true,
       pages: 1,
-      width: 800,
-      height: 600,
+      pageSizes: null,
+      width: 2480,
+      height: 3508,
       colorProfile: true,
     });
-    // The worker's result is taken when the documents are listed.
+    // The worker's result is taken when the documents are listed; an image's print size is at
+    // 300 dpi, with the largest named size that fits.
     expect((await call("GET", other, `/api/documents/${doc.id}`)).json().file).toMatchObject({
       status: "ready",
-      width: 800,
-      height: 600,
+      width: 2480,
+      height: 3508,
       colorProfile: true,
+      pageSizes: null,
+      printSize: { width: 210, height: 297, dpi: 300, upTo: "a4" },
     });
     const thumb = await call("GET", other, `/api/documents/${doc.id}/thumbnail`);
     expect([

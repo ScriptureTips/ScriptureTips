@@ -7,7 +7,16 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { DOCUMENT_TYPES, type DocumentType, documentJobId } from "@scripturetips/book";
+import {
+  DOCUMENT_TYPES,
+  type DocumentType,
+  documentJobId,
+  largestPaperWithin,
+  type PageSize,
+  type PaperId,
+  PRINT_DPI,
+  paperOf,
+} from "@scripturetips/book";
 import {
   and,
   asc,
@@ -55,6 +64,21 @@ export interface DocumentView {
     readonly status: "pending" | "ready" | "unreadable";
     readonly reason: string | null;
     readonly pages: number | null;
+    /**
+     * A PDF's page sizes in mm, each with how many pages have it and its name ("a4", with
+     * `landscape` when wider than tall) when it's a named size; null for an image, or until read.
+     */
+    readonly pageSizes: readonly NamedPageSize[] | null;
+    /**
+     * How large an image prints at `PRINT_DPI` (book-designer.md §6.2), in mm, and the largest named
+     * size that fits in it (null when none does); null for a PDF, or until read.
+     */
+    readonly printSize: {
+      readonly width: number;
+      readonly height: number;
+      readonly dpi: number;
+      readonly upTo: PaperId | null;
+    } | null;
     readonly width: number | null;
     readonly height: number | null;
     readonly colorProfile: boolean | null;
@@ -62,6 +86,27 @@ export interface DocumentView {
   };
   readonly createdAt: string;
   readonly updatedAt: string;
+}
+
+/** A page size with its name, if it has one. */
+export interface NamedPageSize extends PageSize {
+  readonly paper: PaperId | null;
+  readonly landscape: boolean;
+}
+
+/** Page sizes with their names. */
+const named = (sizes: readonly PageSize[]): NamedPageSize[] =>
+  sizes.map((s) => {
+    const paper = paperOf(s.width, s.height);
+    return { ...s, paper: paper?.id ?? null, landscape: s.width > s.height };
+  });
+
+/** How large an image of these pixels prints at `PRINT_DPI`, in mm (to 0.1). */
+function printSize(width: number, height: number) {
+  const mm = (px: number) => Math.round((px / PRINT_DPI) * 25.4 * 10) / 10;
+  const w = mm(width);
+  const h = mm(height);
+  return { width: w, height: h, dpi: PRINT_DPI, upTo: largestPaperWithin(w, h) };
 }
 
 /** Which documents the page lists: all of them, the default collection's, or one collection's. */
@@ -497,6 +542,7 @@ export class DocumentsService {
             ? {
                 status: "ready",
                 pages: state.result.pages,
+                pageSizes: state.result.pageSizes ? [...state.result.pageSizes] : null,
                 width: state.result.width,
                 height: state.result.height,
                 colorProfile: state.result.colorProfile,
@@ -540,6 +586,11 @@ export class DocumentsService {
           status: file.status,
           reason: file.reason,
           pages: file.pages,
+          pageSizes: file.pageSizes ? named(file.pageSizes) : null,
+          printSize:
+            file.type !== "pdf" && file.width && file.height
+              ? printSize(file.width, file.height)
+              : null,
           width: file.width,
           height: file.height,
           colorProfile: file.colorProfile,
