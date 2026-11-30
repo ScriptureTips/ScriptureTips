@@ -148,6 +148,7 @@ Several streams can be used at once, for example:
 - **Interior PDF:** print-ready, fonts embedded, PDF/X where the printer supports it, with the correct trim and bleed (usually 3 mm) for full-bleed pages.
 - **Cover PDF:** a single spread (back + spine + front) with bleed. **Spine width is calculated** from page count × paper caliper, and the cover template updates whenever the page count changes. A **cover editor** is a future feature, not yet discussed; until then a full build keeps making the cover automatically (2026-11-27).
 - **Reading PDF:** a screen version with hyperlinks, bookmarks and no bleed. A published release offers it beside the interior and the cover (2026-11-28, §8).
+- **Planned (2026-11-30, §6.6):** page numbers are stamped after a post-build arrangement (booklets, picture leaves on their own paper), which makes the interior's sheets, a PDF of the picture sheets for each paper, an assembly guide, and the reading PDF.
 - Later: EPUB and HTML exports.
 
 ### 6.2 Preflight checks (run on every build)
@@ -177,6 +178,31 @@ The ScriptureTips code license (AGPL-3.0) **doesn't apply to editions.** It cove
 - **Design templates:** templates shipped with ScriptureTips are AGPL-3.0 as part of the code; templates users make and share are user content under the license they chose. Either way, a template reaches the PDF only as appearance, so it adds no license terms to the edition.
 
 The generated attribution and license page (§3) states the result.
+
+### 6.6 Arranging the print: booklets and picture leaves (designed 2026-11-30, not built)
+
+The project owner's design, from a discussion on 2026-11-30. Pictures are printed on coated paper, which is less durable than uncoated paper of the same weight, so **text and pictures are never on the same sheet**: pictures go on **leaves** of their own, which the user prints separately and puts in by hand.
+
+**Plan, then arrange, then number.** The full build sets the text once for print and once for reading, as now, but **without page numbers** (their place is kept). How many pages the text takes is known only then, so everything that depends on it comes after, in a **post-build** step on the built checkpoint:
+
+1. **Booklets** (saddle stitch). The text is first split into equal booklets of at most the chosen sheets, with the least padding, at the end. The user may make any booklet shorter: it's then fixed at that size, and the rest (still automatic) are split again. Picture leaves are extra to the maximum.
+2. **The booklets as cards**, in a grid. Opening one flips through its pages (a preview). On any page, the user can **insert 1 or 2 leaves of pictures** there, choosing the **paper's type and weight** (coated, gsm).
+3. **Page design:** the toolbox, on the selected picture page or pages, lays them out: the documents placed (§10), how they fit, bleed or margins, the caption. Resolution is checked at the printed size (§6.2).
+4. **Page numbers are stamped last**, on the final arrangement: each text page is embedded and its number drawn. Picture pages are **counted but not numbered**: numbering resumes on the next text page, counting them. Anything else that names a page (a contents page, "Map 3, facing page 214") is filled in at the same step (§2).
+5. **Downloads:** the booklets' text sheets, each as its own PDF or all in one; a PDF of the picture sheets for each paper type and weight; an **assembly guide** saying how each booklet's sheets go together before folding (outside in: "T1, T2, P1 (coated 150 gsm), T3…"); and the reading PDF, with the pictures in place and its pages numbered the same way.
+
+**Where a leaf can go.** A leaf goes **between leaves**, after an even-numbered page: a page and the next after an odd one are the two sides of the same paper. Inserting whole leaves keeps every text page on its side (a right-hand page stays right).
+- **Saddle stitch:** a folded sheet is two leaves, either side of the booklet's middle. Two leaves at the **middle** are one sheet: four consecutive pages, the only place a picture can run unbroken across two facing pages. **One leaf anywhere else** brings its partner at the mirror place in the same booklet: the editor shows that leaf at once, for the user to fill or leave blank (the owner's choice, (a); gluing in a single leaf was the other). Two consecutive leaves away from the middle are two nested sheets, with two leaves at the mirror place.
+- **Coil, perfect and case binding:** single sheets, glued or bound at the edge, so any leaf goes between any two leaves, with no partner. Only the margin differs (§4). No signatures (a printer's folded sections): the book is printed at home. Included from the start (the owner, 2026-11-30).
+
+**Anchored to the text, not the page (§2).** A leaf is chosen by page, but kept with the verse that opens the text page after it. The arrangement (booklet sizes, leaves, their paper and page designs) belongs to the checkpoint whose build it arranges. **Building again** (new settings, so a new text and page count) **carries the arrangement over**, each leaf to the place of its verse, and **warns** that it may need adjusting, saying what changed (the page count, the booklet sizes, which leaves moved and from where to where), in the spirit of §7's page-placement messages.
+
+**Page numbers and running heads (the owner, 2026-11-30):** the user chooses where they go and how they look. The page number: **top outer**, **top center**, **bottom center** or **bottom outer**. The running head (the book and chapter, or the verse range): **top center** or **top outer**. The stamping step draws the page number where it's chosen; the text setting keeps that place free, and doesn't put the running head where the page number goes.
+
+**Decided with it (the rest "self-explanatory", the owner, 2026-11-30):**
+- **Paper for picture leaves:** a type (coated gloss, coated silk, coated matt, or uncoated) and a weight in gsm, typed in; one PDF of picture sheets for each type and weight.
+- **A spread across a booklet's middle** shows in the reading PDF as its two pages in order, like every other page: the reading PDF is single pages.
+- **Case binding** is single sheets bound at the edge, like perfect binding.
 
 ## 7. Swapping the compilation (and other big changes)
 
@@ -275,7 +301,7 @@ Whichever engine wins, the designer produces a **neutral book description** (JSO
 
 ## 10. Documents (assets) and the map library
 
-- **Documents** (built 2026-11-30, not yet placed in editions) are the book's assets, under this name: the user uploads images, maps and PDFs into **document collections** from the account menu (vision §3.9.1, domain-model §8.1), each with an optional title and caption, and metadata: type, size, date, pages, page sizes (a PDF's trim sizes, named where they're standard), pixel size and print size at 300 dpi (images), color profile, rights status (`own_work` · `public_domain` · `licensed` (+ license) · `permission_confirmed`), credit line. The effective dpi is worked out at each placement. How an edition places them isn't designed yet.
+- **Documents** (built 2026-11-30, not yet placed in editions) are the book's assets, under this name: the user uploads images, maps and PDFs into **document collections** from the account menu (vision §3.9.1, domain-model §8.1), each with an optional title and caption, and metadata: type, size, date, pages, page sizes (a PDF's trim sizes, named where they're standard), pixel size and print size at 300 dpi (images), color profile, rights status (`own_work` · `public_domain` · `licensed` (+ license) · `permission_confirmed`), credit line. The effective dpi is worked out at each placement. How an edition places them: as picture leaves inserted after the build (§6.6, designed, not built); anchored inserts in the text (§3.2) aren't designed yet.
 - Documents are private until published, like all user content (vision §4.2). Publishing an edition or template that contains documents goes through review.
 - **ScriptureTips default map library (later):** starter maps built from open data, such as the Ancient World Mapping Center (CC BY) and OpenBible.info's geocoding of biblical places (CC BY). Licenses to be confirmed.
 
