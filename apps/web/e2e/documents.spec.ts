@@ -73,10 +73,16 @@ test.describe("vision §3.9.1: the documents page", () => {
   test("is in the account menu, makes collections and uploads files with their metadata", async ({
     page,
   }) => {
-    await signUp(page);
+    const handle = await signUp(page);
     await page.goto("/");
-    await page.getByRole("button", { name: /▾/ }).click();
-    await page.getByRole("menuitem", { name: "Documents" }).click();
+    const item = page.getByRole("menuitem", { name: "Documents" });
+    // The page has just loaded, so a first press can come before its script has run: press again
+    // until the menu is open.
+    await expect(async () => {
+      await page.getByRole("button", { name: `@${handle}` }).click();
+      await expect(item).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+    await item.click();
     await expect(page).toHaveURL(/\/documents$/);
     await expect(page.getByRole("heading", { level: 1, name: "Documents" })).toBeVisible();
     await page.waitForLoadState("networkidle");
@@ -108,7 +114,8 @@ test.describe("vision §3.9.1: the documents page", () => {
 
     // A file that isn't a PDF, PNG or JPEG is refused, whatever it's called.
     await upload(page, maps, [{ name: "notes.pdf", buffer: Buffer.from("Just some text") }]);
-    await expect(page.getByRole("alert")).toContainText(
+    // By its text: Next.js's route announcer is an alert too.
+    await expect(page.getByRole("alert").filter({ hasText: "notes.pdf" })).toContainText(
       "notes.pdf wasn't uploaded: Only PDF, PNG and JPEG files can be uploaded.",
     );
   });
