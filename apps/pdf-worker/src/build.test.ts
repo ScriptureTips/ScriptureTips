@@ -295,6 +295,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
         revision: 3,
         print: printOf(DEFAULT_FORMAT),
         innerExtra: 0,
+        documents: {},
         arrangement: {
           fixed: {},
           inserts: [{ id: "p", at: 1, leaves: 2, paper: { kind: "silk", gsm: 150 }, anchor: null }],
@@ -314,12 +315,76 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     expect((await store.get(`${prefix}text.pdf`))?.body).toEqual(textBefore);
   }, 120_000);
 
+  it("places a document on a picture page, at the bleed or in the margins, with its caption (book-designer.md §6.6)", async () => {
+    const { store } = await made("designed", ruth);
+    const prefix = checkpointPrefix("designed");
+    const png = Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+      "base64",
+    );
+    await store.put("documents/u/a", png, "image/png");
+    const id = "11111111-1111-4111-8111-111111111111";
+    const design = (area: "bleed" | "margins", caption: string) => ({
+      document: id,
+      documentPage: 1,
+      fit: "fill" as const,
+      area,
+      caption,
+    });
+    await buildArranged(
+      {
+        checkpointId: "designed",
+        revision: 1,
+        print: printOf(DEFAULT_FORMAT),
+        innerExtra: 0,
+        documents: { [id]: { key: "documents/u/a", type: "png", pages: 1 } },
+        arrangement: {
+          fixed: {},
+          inserts: [
+            {
+              id: "p",
+              at: 1,
+              leaves: 1,
+              paper: { kind: "silk", gsm: 150 },
+              anchor: null,
+              designs: {
+                "0": design("bleed", "Seen at the bleed"),
+                "1": design("margins", "In the margins"),
+              },
+            },
+          ],
+        },
+      },
+      store,
+      { fontPath },
+    );
+    const pdf = (await store.get(`${prefix}print.pdf`))?.body ?? new Uint8Array();
+    // Pages 3 and 4 are the leaf: each holds the picture, and its caption; neither is numbered.
+    const dir = await mkdtemp(join(tmpdir(), "designed-"));
+    await writeFile(join(dir, "print.pdf"), pdf);
+    const { stdout } = await promisify(execFile)(
+      "pdfimages",
+      ["-list", "-f", "3", "-l", "4", "print.pdf"],
+      {
+        cwd: dir,
+      },
+    );
+    await rm(dir, { recursive: true, force: true });
+    const rows = stdout.split("\n").filter((l) => /^\s*[34]\s/.test(l));
+    // (an image with transparency is listed twice: itself and its mask)
+    expect([...new Set(rows.map((r) => r.trim().split(/\s+/)[0]))]).toEqual(["3", "4"]);
+    expect(await pageText(pdf, 3)).toContain("Seen at the bleed");
+    expect(await pageText(pdf, 4)).toContain("In the margins");
+    expect(await pageText(pdf, 3)).not.toMatch(/\b3\b/);
+  }, 120_000);
+
   it("won't arrange a build without its kept text, or one set on another page", async () => {
     const job = {
       checkpointId: "old",
       revision: 1,
       print: printOf(DEFAULT_FORMAT),
       innerExtra: 0,
+      documents: {},
       arrangement: { fixed: {}, inserts: [] },
     };
     await expect(buildArranged(job, memoryStore(), { fontPath })).rejects.toThrow("text-missing");

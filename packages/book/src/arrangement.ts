@@ -29,6 +29,43 @@ export interface PicturePaper {
   readonly gsm: number;
 }
 
+/** How a document fills a picture page: covering the area (cropped), or whole inside it. */
+export const PAGE_FITS = ["fill", "fit"] as const;
+export type PageFit = (typeof PAGE_FITS)[number];
+
+/** Where it goes on the page: out to the bleed edge, or inside the page's margins. */
+export const PAGE_AREAS = ["bleed", "margins"] as const;
+export type PageArea = (typeof PAGE_AREAS)[number];
+
+/** The longest caption, in characters. */
+export const CAPTION_MAX = 300;
+
+/** The most pages an insert has: 2 leaves, each with a partner in a saddle-stitched booklet. */
+export const MAX_INSERT_PAGES = 8;
+
+/**
+ * How one picture page is laid out (book-designer.md §6.6, page design): a document of the
+ * user's (a PDF's page, or an image), how it fits, where on the page, and a caption.
+ */
+export interface PageDesign {
+  /** The document's ID; null where none is chosen (the page stays blank). */
+  readonly document: string | null;
+  /** The PDF's page used, from 1 (an image has one). */
+  readonly documentPage: number;
+  readonly fit: PageFit;
+  readonly area: PageArea;
+  /** Printed under the document, within the margins; empty for none. */
+  readonly caption: string;
+}
+
+export const DEFAULT_PAGE_DESIGN: PageDesign = {
+  document: null,
+  documentPage: 1,
+  fit: "fit",
+  area: "margins",
+  caption: "",
+};
+
 /** Picture leaves inserted at a boundary between text leaves. */
 export interface LeafInsert {
   /** Unique in the arrangement: picture pages are designed by it. */
@@ -44,6 +81,11 @@ export interface LeafInsert {
    * read at its foot, which is reliable; the first, from the running head, isn't always.)
    */
   readonly anchor: string | null;
+  /**
+   * The design of each of its pages, by the page's place in the insert (from 0, as a planned
+   * picture page's `page`); a page without one is blank.
+   */
+  readonly designs?: Readonly<Record<string, PageDesign>>;
 }
 
 /** The user's arrangement of one built checkpoint. */
@@ -439,7 +481,46 @@ export type ArrangementProblem =
   | "insert-duplicate"
   | "insert-out-of-range"
   | "paper-invalid"
+  | "design-invalid"
   | "booklet-size-invalid";
+
+/**
+ * An insert's page designs as the API takes them: pages from 0 to `MAX_INSERT_PAGES`, each
+ * with a document ID (or none), a page from 1, a fit, an area and a caption. Null when one is
+ * wrong; absent is none.
+ */
+function checkDesigns(value: unknown): Record<string, PageDesign> | null {
+  if (value === undefined) return {};
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const out: Record<string, PageDesign> = {};
+  for (const [k, d] of Object.entries(value)) {
+    const page = Number(k);
+    if (!/^\d$/.test(k) || page >= MAX_INSERT_PAGES) return null;
+    if (typeof d !== "object" || d === null) return null;
+    const x = d as Record<string, unknown>;
+    const id = x["document"];
+    if (id !== null && !(typeof id === "string" && /^[0-9a-f-]{36}$/.test(id))) return null;
+    const documentPage = x["documentPage"];
+    if (
+      !Number.isInteger(documentPage) ||
+      (documentPage as number) < 1 ||
+      (documentPage as number) > 10000
+    )
+      return null;
+    if (!(PAGE_FITS as readonly unknown[]).includes(x["fit"])) return null;
+    if (!(PAGE_AREAS as readonly unknown[]).includes(x["area"])) return null;
+    const caption = x["caption"];
+    if (typeof caption !== "string" || caption.length > CAPTION_MAX) return null;
+    out[k] = {
+      document: id as string | null,
+      documentPage: documentPage as number,
+      fit: x["fit"] as PageFit,
+      area: x["area"] as PageArea,
+      caption,
+    };
+  }
+  return out;
+}
 
 /**
  * An arrangement as the API takes it (book-designer.md §6.6), for a book of `textLeaves` text
@@ -486,12 +567,15 @@ export function checkArrangement(
       !whole(paper["gsm"], PAPER_GSM.min, PAPER_GSM.max)
     )
       return { problem: "paper-invalid" };
+    const designs = checkDesigns(x["designs"]);
+    if (designs === null) return { problem: "design-invalid" };
     inserts.push({
       id: x["id"],
       at: x["at"],
       leaves: x["leaves"],
       paper: { kind: paper["kind"] as PicturePaperKind, gsm: paper["gsm"] },
       anchor: anchorAt(x["at"], book.map),
+      ...(Object.keys(designs).length > 0 ? { designs } : {}),
     });
   }
   return { arrangement: { fixed, inserts } };

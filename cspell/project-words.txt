@@ -254,3 +254,4 @@ demy
 pdfdetach
 reanchor
 bbox
+pdfimages

@@ -42,6 +42,16 @@ export interface ArrangeJob {
   readonly print: PrintSettings;
   /** The mm the inner margin was widened by when the text was set (`innerExtra`). */
   readonly innerExtra: number;
+  /** The documents its picture pages place, by ID: where each is kept, for the worker to read. */
+  readonly documents: Readonly<Record<string, ArrangeDocument>>;
+}
+
+/** A document a picture page places: its stored file (the file store's key) and what it is. */
+export interface ArrangeDocument {
+  readonly key: string;
+  readonly type: "pdf" | "png" | "jpeg";
+  /** A PDF's pages; 1 for an image. */
+  readonly pages: number;
 }
 
 /** What the worker reports for an arranged print. */

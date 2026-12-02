@@ -8,6 +8,7 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import {
+  type ArrangeDocument,
   type Arrangement,
   arrangeJobId,
   BUILD_FILES,
@@ -44,6 +45,7 @@ import {
   checkpointPreview,
   compilation,
   desc,
+  document as documentTable,
   edition,
   editionRelease,
   eq,
@@ -54,6 +56,7 @@ import {
   pdfBuildRun,
   releaseCheckpoint,
   sql,
+  storedFile,
 } from "@scripturetips/db";
 import type { User } from "../auth/session.ts";
 import { DATABASE, type Database } from "../database.ts";
@@ -437,6 +440,8 @@ export class CheckpointsService {
     const layout = layoutSettings(row.settings as LayoutSettings);
     const problem = checkLayout({ ...layout, format: withPrint(layout.format, print) });
     if (problem) throw new BadRequestException({ code: problem });
+    // Nothing changed (a field was only passed through): its PDFs stay as they are.
+    if (JSON.stringify(printOfRow(row)) === JSON.stringify(print)) return checkpointView(row);
     const [saved] = await this.db
       .update(releaseCheckpoint)
       .set({
@@ -496,6 +501,9 @@ export class CheckpointsService {
       map,
     });
     if ("problem" in checked) throw new BadRequestException({ code: checked.problem });
+    // The documents its picture pages place must be the owner's own, and readable.
+    const found = await this.documentsOf(owner.id, checked.arrangement);
+    if ("problem" in found) throw new BadRequestException({ code: found.problem });
     const [saved] = await this.db
       .update(releaseCheckpoint)
       .set({
@@ -824,18 +832,66 @@ export class CheckpointsService {
   }
 
   /**
+   * The documents an arrangement's picture pages place, with where each is kept: the owner's own
+   * and read (`ready`), and for a PDF the page chosen exists. Or the problem.
+   */
+  private async documentsOf(
+    ownerId: string,
+    arrangement: Arrangement,
+  ): Promise<{ documents: Record<string, ArrangeDocument> } | { problem: string }> {
+    const wanted = new Map<string, number>();
+    for (const insert of arrangement.inserts)
+      for (const d of Object.values(insert.designs ?? {}))
+        if (d.document)
+          wanted.set(d.document, Math.max(wanted.get(d.document) ?? 1, d.documentPage));
+    if (wanted.size === 0) return { documents: {} };
+    const rows = await this.db
+      .select({
+        id: documentTable.id,
+        key: storedFile.key,
+        type: storedFile.type,
+        pages: storedFile.pages,
+        status: storedFile.status,
+      })
+      .from(documentTable)
+      .innerJoin(storedFile, eq(storedFile.id, documentTable.fileId))
+      .where(
+        and(eq(documentTable.ownerId, ownerId), inArray(documentTable.id, [...wanted.keys()])),
+      );
+    const documents: Record<string, ArrangeDocument> = {};
+    for (const [id, page] of wanted) {
+      const row = rows.find((r) => r.id === id);
+      if (!row || row.status !== "ready") return { problem: "design-document-missing" };
+      const pages = row.type === "pdf" ? (row.pages ?? 1) : 1;
+      if (page > pages) return { problem: "design-page-missing" };
+      documents[id] = { key: row.key, type: row.type, pages };
+    }
+    return { documents };
+  }
+
+  /**
    * Queues making the checkpoint's PDFs again with its arrangement: one job per save, so a save's
    * job never stands in for a later one's. Its text was set with the inner margin widened in
    * steps of `INNER_STEP`, which the stamped page must match.
    */
   private async queueArrange(row: CheckpointRow): Promise<CheckpointRow> {
+    const arrangement = (row.arrangement as Arrangement | null) ?? EMPTY;
+    const [owner] = await this.db
+      .select({ id: edition.ownerId })
+      .from(editionRelease)
+      .innerJoin(edition, eq(edition.id, editionRelease.editionId))
+      .where(eq(editionRelease.id, row.releaseId));
+    // A document deleted since it was placed leaves the print's page blank, not the job failed.
+    const found = owner ? await this.documentsOf(owner.id, arrangement) : null;
+    const documents = found && "documents" in found ? found.documents : {};
     const format = layoutSettings(row.settings as LayoutSettings).format;
     const widened = (row.innerMargin ?? format.margins.inner) - format.margins.inner;
     const job = {
       checkpointId: row.id,
       revision: row.arrangementRevision,
       print: printOfRow(row),
-      arrangement: (row.arrangement as Arrangement | null) ?? EMPTY,
+      documents,
+      arrangement,
       innerExtra: Math.max(0, Math.round(widened / INNER_STEP) * INNER_STEP),
     };
     await this.settings.queues.arrange.remove(arrangeJobId(job));

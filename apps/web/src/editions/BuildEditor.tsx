@@ -390,6 +390,7 @@ export function BuildEditor({
     if (!res?.ok) setError(res ? await errorCode(res) : "unavailable");
     await reload();
   };
+  const [designSlot, setDesignSlot] = useState<HTMLElement | null>(null);
   const sheetsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savePrint = async (change: Partial<SettingsForm>) => {
     const next = { ...form, ...change };
@@ -848,6 +849,8 @@ export function BuildEditor({
               })}
             </small>
           ) : null}
+          {/* The selected picture page's design: filled by the arranging view. */}
+          <div ref={setDesignSlot} className="arrange-design-slot" />
           {/* The build: on whenever one has to be run, the first time or after a change. */}
           <div className="build-actions">
             {controls.buildFailed ? (
@@ -1057,7 +1060,12 @@ export function BuildEditor({
               <p role="status">{t("buildNeeded")}</p>
             </section>
           ) : (
-            <ArrangeView api={api} checkpoint={checkpoint} onChanged={reload} />
+            <ArrangeView
+              api={api}
+              checkpoint={checkpoint}
+              onChanged={reload}
+              designSlot={designSlot}
+            />
           )
         ) : null}
         {/* The preview pane: a header toolbar with the book, the page turns and the preview modes. */}

@@ -144,12 +144,53 @@ async function pageMap(dir: string, pdf: string): Promise<PageVerses[]> {
   return JSON.parse(await readFile(join(dir, "pages.json"), "utf8")) as PageVerses[];
 }
 
+/** A document's bytes, for a picture page to place. */
+export interface ArrangedDocument {
+  readonly bytes: Uint8Array;
+  readonly type: "pdf" | "png" | "jpeg";
+  readonly pages: number;
+}
+
+/** The file name a document is written to in the work directory: the ID is a UUID. */
+export const documentFile = (id: string, type: ArrangedDocument["type"]) =>
+  `doc-${id}.${type === "jpeg" ? "jpg" : type}`;
+
+/**
+ * A picture page's design for stamp.typ: the file to place, how it fits, where, and its caption
+ * (data in stamp.json, never Typst source); null where no design or its document is gone, which
+ * leaves the page blank.
+ */
+function designOf(
+  arrangement: Arrangement,
+  documents: Readonly<Record<string, ArrangedDocument>>,
+  page: { readonly insert: string; readonly page: number },
+) {
+  const design = arrangement.inserts.find((i) => i.id === page.insert)?.designs?.[
+    String(page.page)
+  ];
+  if (!design) return null;
+  const doc = design.document ? documents[design.document] : undefined;
+  return {
+    file: design.document && doc ? documentFile(design.document, doc.type) : null,
+    page: Math.min(design.documentPage, doc?.pages ?? 1),
+    fit: design.fit,
+    area: design.area,
+    caption: design.caption,
+  };
+}
+
 /**
  * The arranged print's pages for stamp.typ: the plan's, each text page numbered only where the
  * text has a running head (not the title or credits), with the books it opens.
  */
-export function stampPages(plan: Plan, map: readonly PageVerses[]) {
+export function stampPages(
+  plan: Plan,
+  map: readonly PageVerses[],
+  arrangement: Arrangement = EMPTY_ARRANGEMENT,
+  documents: Readonly<Record<string, ArrangedDocument>> = {},
+) {
   return plan.pages.map((p) => {
+    if (p.kind === "picture") return { ...p, design: designOf(arrangement, documents, p) };
     if (p.kind !== "text") return p;
     const page = map[p.text - 1];
     return { ...p, number: page?.numbered ? p.number : null, books: page?.books ?? [] };
@@ -213,6 +254,7 @@ export async function renderFull(
       extra: used,
       map,
       arrangement,
+      documents: {},
     });
     const renderer = (await run("typst", ["--version"])).stdout.trim().replace(/ \(.*\)$/, "");
     return {
@@ -254,6 +296,7 @@ async function arrangeIn(
     readonly extra: number;
     readonly map: readonly PageVerses[];
     readonly arrangement: Arrangement;
+    readonly documents: Readonly<Record<string, ArrangedDocument>>;
   },
 ): Promise<Arranged> {
   const saddle = book.format.binding === "saddle";
@@ -265,7 +308,12 @@ async function arrangeIn(
     sheets: booklet?.sheets ?? 1,
     arrangement: text.arrangement,
   });
-  await writeFile(join(dir, "stamp.json"), JSON.stringify({ pages: stampPages(plan, text.map) }));
+  for (const [id, doc] of Object.entries(text.documents))
+    await writeFile(join(dir, documentFile(id, doc.type)), doc.bytes);
+  await writeFile(
+    join(dir, "stamp.json"),
+    JSON.stringify({ pages: stampPages(plan, text.map, text.arrangement, text.documents) }),
+  );
   const margin = ["--input", `inner-extra=${text.extra}`];
   await typst([...margin, "--input", "source=text.pdf", "stamp.typ", "print.pdf"]);
   await typst([
@@ -326,6 +374,7 @@ export async function renderArranged(
   arrangement: Arrangement,
   extra: number,
   print: PrintSettings,
+  documents: Readonly<Record<string, ArrangedDocument>> = {},
 ): Promise<Arranged> {
   // The print settings now, over the format the text was described with: they change the sheets
   // and the cover (cover.typ reads book.json), not the text.
@@ -339,7 +388,7 @@ export async function renderArranged(
     const textPages = await pageCount(dir, "text.pdf");
     if (textPages !== map.length)
       throw new Error(`the text has ${textPages} pages, its page map ${map.length}`);
-    return arrangeIn(dir, typst, book, { textPages, extra, map, arrangement });
+    return arrangeIn(dir, typst, book, { textPages, extra, map, arrangement, documents });
   });
 }
 

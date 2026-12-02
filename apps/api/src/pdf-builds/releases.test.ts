@@ -15,11 +15,13 @@ import {
 import {
   checkpointPreview,
   type Database,
+  document as documentTable,
   editionRelease,
   editionReleaseChapter,
   eq,
   pdfBuildRun,
   releaseCheckpoint,
+  storedFile,
   translation,
   translationBook,
   translatorNote,
@@ -791,6 +793,7 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
         checkpointId: checkpoint,
         revision: 1,
         print: printOf(DEFAULT_LAYOUT.format),
+        documents: {},
         arrangement: { fixed: {}, inserts: [{ ...leaf("a", 2), anchor: "Joel 2:20" }] },
         innerExtra: Math.round((19.5 - inner) / 0.5) * 0.5,
       },
@@ -825,6 +828,64 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
       ready: false,
     });
     expect((await call("POST", `${path()}/arrange`)).statusCode).toBe(201);
+  });
+
+  it("places the owner's documents on picture pages, and nobody else's (book-designer.md §6.6)", async () => {
+    // Its own release: the others in this suite leave theirs mid-way.
+    release = await newRelease();
+    checkpoint = await builtCheckpoint(release);
+    const [file] = await db
+      .insert(storedFile)
+      .values({
+        ownerId,
+        key: "documents/test/map",
+        sha256: "a".repeat(64),
+        type: "png",
+        size: 10,
+        fileName: "map.png",
+        status: "ready",
+        pages: 1,
+        width: 1000,
+        height: 800,
+      })
+      .returning();
+    const [mine] = await db
+      .insert(documentTable)
+      .values({ ownerId, fileId: file?.id ?? "" })
+      .returning();
+    const design = (document: string) => ({
+      "0": { document, documentPage: 1, fit: "fit", area: "margins", caption: "A map" },
+    });
+    const put = (document: string) =>
+      call("PUT", `${path()}/arrangement`, {
+        fixed: {},
+        inserts: [{ ...leaf("a", 2), anchor: null, designs: design(document) }],
+      });
+    const missing = await put("22222222-2222-4222-8222-222222222222");
+    expect([missing.statusCode, missing.json().code]).toEqual([400, "design-document-missing"]);
+    const bad = await call("PUT", `${path()}/arrangement`, {
+      fixed: {},
+      inserts: [{ ...leaf("a", 2), designs: { "0": { document: "x" } } }],
+    });
+    expect([bad.statusCode, bad.json().code]).toEqual([400, "design-invalid"]);
+    const saved = await put(mine?.id ?? "");
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().arrangement.inserts[0].designs["0"]).toMatchObject({ caption: "A map" });
+    // Another account's document is the same as none: it isn't theirs to print.
+    const [theirs] = await db.select().from(user).where(eq(user.email, "other@example.com"));
+    const [stolen] = await db
+      .insert(documentTable)
+      .values({ ownerId: theirs?.id ?? "", fileId: file?.id ?? "" })
+      .returning();
+    const refused = await put(stolen?.id ?? "");
+    expect([refused.statusCode, refused.json().code]).toEqual([400, "design-document-missing"]);
+    // Making the PDFs gives the worker where its documents are kept.
+    await put(mine?.id ?? "");
+    const arranged = await call("POST", `${path()}/arrange`);
+    expect(arranged.statusCode).toBe(201);
+    expect(builds.queues.arrange.added.at(-1)?.job).toMatchObject({
+      documents: { [mine?.id ?? ""]: { key: "documents/test/map", type: "png", pages: 1 } },
+    });
   });
 
   it("needs a new build for a print built before the text was kept, then makes the saved one", async () => {

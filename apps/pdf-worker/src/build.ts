@@ -19,7 +19,13 @@ import {
   templatePath,
 } from "@scripturetips/book";
 import type { FileStore } from "@scripturetips/storage";
-import { type RenderSettings, renderArranged, renderFull, renderPreview } from "./render.ts";
+import {
+  type ArrangedDocument,
+  type RenderSettings,
+  renderArranged,
+  renderFull,
+  renderPreview,
+} from "./render.ts";
 
 async function description(store: FileStore, prefix: string, id: string): Promise<string> {
   const file = await store.get(`${prefix}book.json`);
@@ -76,6 +82,12 @@ export async function buildArranged(
   const decode = (b: Uint8Array) => new TextDecoder().decode(b);
   if (decode(page.body) !== (await readFile(templatePath("page.typ"), "utf8")))
     throw new Error("text-outdated");
+  // The documents its picture pages place; one gone from the store leaves its page blank.
+  const documents: Record<string, ArrangedDocument> = {};
+  for (const [id, doc] of Object.entries(job.documents)) {
+    const file = await store.get(doc.key);
+    if (file) documents[id] = { bytes: file.body, type: doc.type, pages: doc.pages };
+  }
   const out = await renderArranged(
     await description(store, prefix, job.checkpointId),
     { text: text.body, textRead: textRead.body, pageMap: decode(pageMap.body) },
@@ -83,6 +95,7 @@ export async function buildArranged(
     job.arrangement,
     job.innerExtra,
     job.print,
+    documents,
   );
   await store.put(`${prefix}print.pdf`, out.print, BUILD_FILES["print.pdf"]);
   await store.put(`${prefix}cover.pdf`, out.cover, BUILD_FILES["cover.pdf"]);

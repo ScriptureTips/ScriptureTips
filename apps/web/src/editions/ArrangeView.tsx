@@ -3,22 +3,34 @@
 import { confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Modal } from "../annotations/Modal.tsx";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
+import { type Doc, docName } from "../documents/documents.ts";
+import { Thumbnail } from "../documents/Thumbnail.tsx";
 import type { Checkpoint } from "./api.ts";
 import {
   type Arrangement,
   type ArrangementState,
   bookletPages,
   bookletVerses,
-  boundaryAfter,
+  boundaryAfterBookPage,
+  CAPTION_MAX,
+  DEFAULT_PAGE_DESIGN,
   DEFAULT_PICTURE_PAPER,
+  insertPageNumbers,
   type LeafInsert,
+  MIN_DPI,
   newInsertId,
+  PAGE_AREAS,
+  PAGE_FITS,
   PAPER_GSM,
+  type PageDesign,
   PICTURE_PAPERS,
   pageBefore,
+  printedDpi,
   withBookletSize,
+  withDesign,
   withInsert,
 } from "./arrangement.ts";
 
@@ -32,12 +44,15 @@ export function ArrangeView({
   api,
   checkpoint,
   onChanged,
+  designSlot,
 }: {
   /** `/api/releases/{id}`. */
   api: string;
   checkpoint: Checkpoint;
   /** The checkpoint's state changed (saved, or its PDFs asked for). */
   onChanged: () => void;
+  /** Where the selected picture page's design is shown: in the toolbox, beside the settings. */
+  designSlot: HTMLElement | null;
 }) {
   const t = useTranslations("printing");
   const text = useErrorText();
@@ -46,6 +61,8 @@ export function ArrangeView({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  // The picture page chosen to design (an insert's, by its place in the insert).
+  const [selected, setSelected] = useState<{ insert: string; page: number } | null>(null);
   // The new insert: the text page it goes after (0: before the first), and what it's printed on.
   const [after, setAfter] = useState("0");
   const [leaves, setLeaves] = useState<1 | 2>(1);
@@ -87,7 +104,12 @@ export function ArrangeView({
   const gsmOk =
     Number.isInteger(gsmNumber) && gsmNumber >= PAPER_GSM.min && gsmNumber <= PAPER_GSM.max;
   const pageNumber = Number(after);
-  const afterOk = Number.isInteger(pageNumber) && pageNumber >= 0 && pageNumber <= textPages;
+  // "After page" is a page of the arranged book, the leaves already added counted.
+  const bookPages = state?.plan.pages.length ?? 0;
+  const boundary = state
+    ? boundaryAfterBookPage(state.plan, state.arrangement.inserts, pageNumber)
+    : null;
+  const afterOk = Number.isInteger(pageNumber) && pageNumber >= 0 && boundary !== null;
 
   return (
     <section className="arrange account-form" aria-label={t("arrangeTitle")}>
@@ -168,6 +190,25 @@ export function ArrangeView({
                     <span>
                       {t(`paper.${i.paper.kind}`)} {i.paper.gsm} {t("gsm")}
                     </span>
+                    {/* Its pages, each designed in the toolbox once chosen. */}
+                    <fieldset className="arrange-pages">
+                      <legend className="visually-hidden">{t("designPages")}</legend>
+                      {insertPageNumbers(state.plan, i.id).map((pg) => {
+                        const chosen = selected?.insert === i.id && selected.page === pg.page;
+                        return (
+                          <button
+                            key={pg.page}
+                            type="button"
+                            className="arrange-page"
+                            aria-pressed={chosen}
+                            data-designed={i.designs?.[String(pg.page)]?.document ? "" : undefined}
+                            onClick={() => setSelected({ insert: i.id, page: pg.page })}
+                          >
+                            {t("designPage", { number: pg.at })}
+                          </button>
+                        );
+                      })}
+                    </fieldset>
                     <button
                       type="button"
                       className="action-button secondary"
@@ -215,7 +256,7 @@ export function ArrangeView({
                       void save(
                         withInsert(state.arrangement, newInsertId(state.arrangement.inserts), {
                           id: newInsertId(state.arrangement.inserts),
-                          at: boundaryAfter(pageNumber),
+                          at: boundary ?? 0,
                           leaves,
                           paper: { kind, gsm: gsmNumber },
                           anchor: null,
@@ -228,7 +269,7 @@ export function ArrangeView({
                       <input
                         type="number"
                         min={0}
-                        max={textPages}
+                        max={bookPages}
                         value={after}
                         onChange={(e) => setAfter(e.currentTarget.value)}
                       />
@@ -296,7 +337,248 @@ export function ArrangeView({
           </>
         )}
       </div>
+      {designSlot
+        ? createPortal(
+            <PageDesigner
+              state={state}
+              checkpoint={checkpoint}
+              selected={selected}
+              busy={busy}
+              onChange={(insert, page, design) =>
+                state ? save(withDesign(state.arrangement, insert, page, design)) : undefined
+              }
+            />,
+            designSlot,
+          )
+        : null}
     </section>
+  );
+}
+
+/** The documents of the user's, to choose one for a picture page. */
+function DocumentPicker({ onPick, onClose }: { onPick: (doc: Doc) => void; onClose: () => void }) {
+  const t = useTranslations("printing");
+  const [docs, setDocs] = useState<Doc[] | null>(null);
+  const [more, setMore] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const load = useCallback(async (from: number) => {
+    const res = await fetch(`/api/documents?in=all&from=${from}`).catch(() => null);
+    if (!res?.ok) return setFailed(true);
+    const page = (await res.json()) as { documents: Doc[]; more: boolean };
+    setDocs((d) => [...(from === 0 ? [] : (d ?? [])), ...page.documents]);
+    setMore(page.more);
+  }, []);
+  useEffect(() => {
+    void load(0);
+  }, [load]);
+  return (
+    <Modal title={t("designChoose")} closeLabel={t("close")} onClose={onClose}>
+      {failed ? (
+        <p role="alert" className="error">
+          {t("designDocumentsFailed")}
+        </p>
+      ) : null}
+      {docs && docs.length === 0 ? <p>{t("designNoDocuments")}</p> : null}
+      <ul className="document-pick">
+        {(docs ?? []).map((doc) => (
+          <li key={doc.id}>
+            <button
+              type="button"
+              className="document-pick-item"
+              disabled={doc.file.status !== "ready"}
+              onClick={() => onPick(doc)}
+            >
+              <Thumbnail doc={doc} />
+              <span>{docName(doc)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {more ? (
+        <div className="actions">
+          <button
+            type="button"
+            className="action-button secondary"
+            onClick={() => void load(docs?.length ?? 0)}
+          >
+            {t("designMore")}
+          </button>
+        </div>
+      ) : null}
+    </Modal>
+  );
+}
+
+/**
+ * The design of the selected picture page, in the toolbox (book-designer.md §6.6): its document
+ * (chosen from Documents), how it fits, where on the page, and a caption. Each change is saved.
+ */
+function PageDesigner({
+  state,
+  checkpoint,
+  selected,
+  busy,
+  onChange,
+}: {
+  state: ArrangementState | null;
+  checkpoint: Checkpoint;
+  selected: { insert: string; page: number } | null;
+  busy: boolean;
+  onChange: (insert: string, page: number, design: PageDesign | null) => void;
+}) {
+  const t = useTranslations("printing");
+  const insert = state?.arrangement.inserts.find((i) => i.id === selected?.insert);
+  const design = selected
+    ? (insert?.designs?.[String(selected.page)] ?? DEFAULT_PAGE_DESIGN)
+    : DEFAULT_PAGE_DESIGN;
+  const [choosing, setChoosing] = useState(false);
+  const [doc, setDoc] = useState<Doc | null>(null);
+  const [caption, setCaption] = useState(design.caption);
+  const documentId = design.document;
+  // The document's details (its type, pages and pixels), when one is chosen.
+  useEffect(() => {
+    setDoc(null);
+    if (!documentId) return;
+    let live = true;
+    (async () => {
+      const res = await fetch(`/api/documents/${documentId}`).catch(() => null);
+      if (res?.ok && live) setDoc((await res.json()) as Doc);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [documentId]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the caption is typed apart, and reset when another page is chosen.
+  useEffect(() => setCaption(design.caption), [selected?.insert, selected?.page, design.caption]);
+  if (!selected || !insert) return <p className="arrange-design-hint">{t("designSelect")}</p>;
+  const change = (c: Partial<PageDesign>) =>
+    onChange(selected.insert, selected.page, { ...design, ...c });
+  const f = checkpoint.settings.format;
+  // The room the document has, in mm: out to the bleed edge, or inside the margins less a
+  // caption's lines.
+  const box =
+    design.area === "bleed"
+      ? { width: f.width + 2 * f.bleed, height: f.height + 2 * f.bleed }
+      : {
+          width: f.width - f.margins.inner - f.margins.outer,
+          height:
+            f.height -
+            f.margins.top -
+            f.margins.bottom -
+            (design.caption ? 3 * f.fontSize * 0.3528 : 0),
+        };
+  const pixels =
+    doc?.file.width && doc.file.height ? { width: doc.file.width, height: doc.file.height } : null;
+  const dpi = pixels ? printedDpi(pixels, box, design.fit) : null;
+  const pages = doc?.file.type === "pdf" ? (doc.file.pages ?? 1) : 1;
+  return (
+    <div className="arrange-design account-form">
+      <h3>{t("designHeading")}</h3>
+      <div className="arrange-design-document">
+        {doc ? (
+          <>
+            <Thumbnail doc={doc} />
+            <span>{docName(doc)}</span>
+          </>
+        ) : (
+          <span>{documentId ? t("designLoading") : t("designNoDocument")}</span>
+        )}
+      </div>
+      <div className="actions">
+        <button
+          type="button"
+          className="action-button secondary"
+          disabled={busy}
+          onClick={() => setChoosing(true)}
+        >
+          {t(documentId ? "designChange" : "designChoose")}
+        </button>
+        {documentId ? (
+          <button
+            type="button"
+            className="action-button secondary"
+            disabled={busy}
+            onClick={() => change({ document: null, documentPage: 1 })}
+          >
+            {t("designClear")}
+          </button>
+        ) : null}
+      </div>
+      {pages > 1 ? (
+        <label>
+          <span>{t("designDocumentPage", { pages })}</span>
+          <input
+            type="number"
+            min={1}
+            max={pages}
+            step={1}
+            value={design.documentPage}
+            disabled={busy}
+            onChange={(e) => {
+              const n = Math.round(Number(e.currentTarget.value));
+              if (n >= 1 && n <= pages) change({ documentPage: n });
+            }}
+          />
+        </label>
+      ) : null}
+      <label>
+        <span>{t("designFit")}</span>
+        <select
+          value={design.fit}
+          disabled={busy}
+          onChange={(e) => change({ fit: e.currentTarget.value as PageDesign["fit"] })}
+        >
+          {PAGE_FITS.map((v) => (
+            <option key={v} value={v}>
+              {t(`designFits.${v}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <span>{t("designArea")}</span>
+        <select
+          value={design.area}
+          disabled={busy}
+          onChange={(e) => change({ area: e.currentTarget.value as PageDesign["area"] })}
+        >
+          {PAGE_AREAS.map((v) => (
+            <option key={v} value={v}>
+              {t(`designAreas.${v}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        <span>{t("designCaption")}</span>
+        <textarea
+          rows={2}
+          maxLength={CAPTION_MAX}
+          value={caption}
+          disabled={busy}
+          onChange={(e) => setCaption(e.currentTarget.value)}
+          onBlur={() => {
+            if (caption !== design.caption) change({ caption });
+          }}
+        />
+      </label>
+      {dpi !== null && dpi < MIN_DPI ? (
+        <p role="alert" className="warning">
+          {t("designLowDpi", { dpi, min: MIN_DPI })}
+        </p>
+      ) : dpi !== null ? (
+        <small>{t("designDpi", { dpi })}</small>
+      ) : null}
+      {choosing ? (
+        <DocumentPicker
+          onClose={() => setChoosing(false)}
+          onPick={(d) => {
+            setChoosing(false);
+            change({ document: d.id, documentPage: 1 });
+          }}
+        />
+      ) : null}
+    </div>
   );
 }
 
