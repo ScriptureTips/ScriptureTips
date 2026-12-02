@@ -49,6 +49,8 @@ const checkpoint = (over: Partial<Checkpoint> = {}): Checkpoint => ({
   innerMargin: null,
   error: null,
   downloaded: false,
+  arrangement: { revision: 0, made: 0, status: "none", error: null },
+  ready: true,
   ...over,
 });
 
@@ -188,6 +190,11 @@ describe("book-designer.md §8, build editor: its states", () => {
     const ready = controls({ checkpoint: checkpoint({ status: "done", downloaded: true }) });
     expect([ready.hasPdf, ready.publishOff]).toEqual([true, false]);
     expect(controls({ checkpoint: checkpoint({ status: "failed" }) }).buildFailed).toBe(true);
+  });
+
+  it("holds the PDFs back while they're made again with a new arrangement (book-designer.md §6.6)", () => {
+    const arranging = checkpoint({ status: "done", downloaded: true, ready: false });
+    expect(controls({ checkpoint: arranging })).toMatchObject({ hasPdf: false, publishOff: true });
   });
 
   it("turns pages only out of quick mode, within the book", () => {

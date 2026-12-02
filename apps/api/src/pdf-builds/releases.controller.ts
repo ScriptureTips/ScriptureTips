@@ -8,6 +8,7 @@ import {
   Inject,
   Param,
   Post,
+  Put,
   StreamableFile,
 } from "@nestjs/common";
 import { PDF_FILES, type PdfFile, type PreviewJob } from "@scripturetips/book";
@@ -18,6 +19,7 @@ import { AUTH } from "../auth/tokens.ts";
 import { DATABASE, type Database } from "../database.ts";
 import { ZodPipe } from "../zod-pipe.ts";
 import {
+  type ArrangementView,
   CheckpointsService,
   type CheckpointView,
   DECLARATION_VERSION,
@@ -141,6 +143,40 @@ export class ReleasesController {
     @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
   ): Promise<{ checkpoint: CheckpointView }> {
     return { checkpoint: await this.checkpoints.build(await this.user(headers), id, checkpoint) };
+  }
+
+  /**
+   * A built checkpoint's arrangement (book-designer.md §6.6): the one saved last, its plan, and
+   * the text's page map.
+   */
+  @Get(":id/checkpoints/:checkpoint/arrangement")
+  async arrangement(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+  ): Promise<ArrangementView> {
+    return this.checkpoints.arrangement(await this.user(headers), id, checkpoint);
+  }
+
+  /** Saves a built checkpoint's arrangement (checked in packages/book `checkArrangement`). */
+  @Put(":id/checkpoints/:checkpoint/arrangement")
+  async saveArrangement(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+    @Body() body: unknown,
+  ): Promise<ArrangementView> {
+    return this.checkpoints.saveArrangement(await this.user(headers), id, checkpoint, body);
+  }
+
+  /** Queues making the checkpoint's PDFs again with the arrangement saved last. */
+  @Post(":id/checkpoints/:checkpoint/arrange")
+  async arrange(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+  ): Promise<{ checkpoint: CheckpointView }> {
+    return { checkpoint: await this.checkpoints.arrange(await this.user(headers), id, checkpoint) };
   }
 
   /** The sizes of a draft checkpoint's PDFs, in bytes. */

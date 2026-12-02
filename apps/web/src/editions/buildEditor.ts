@@ -275,7 +275,8 @@ export function controlsOf({
   const locked = phase === "generating" || phase === "building";
   // Settings that haven't been previewed can't be built, published or switched to quick mode.
   const unseen = phase === "stale" || phase === "previewFailed";
-  const hasPdf = checkpoint?.status === "done";
+  // Built, and made with its arrangement (book-designer.md §6.6).
+  const hasPdf = checkpoint?.status === "done" && checkpoint.ready;
   return {
     /** The settings and the book can't be changed. */
     locked,

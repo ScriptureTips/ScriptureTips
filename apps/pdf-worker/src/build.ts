@@ -4,7 +4,10 @@
  * `previewImage`).
  */
 
+import { readFile } from "node:fs/promises";
 import {
+  type ArrangeJob,
+  type ArrangeResult,
   BUILD_FILES,
   checkpointPrefix,
   type FullJob,
@@ -13,9 +16,10 @@ import {
   type PreviewResult,
   previewImage,
   previewPrefix,
+  templatePath,
 } from "@scripturetips/book";
 import type { FileStore } from "@scripturetips/storage";
-import { type RenderSettings, renderFull, renderPreview } from "./render.ts";
+import { type RenderSettings, renderArranged, renderFull, renderPreview } from "./render.ts";
 
 async function description(store: FileStore, prefix: string, id: string): Promise<string> {
   const file = await store.get(`${prefix}book.json`);
@@ -50,6 +54,41 @@ export async function buildFull(
     renderer: out.renderer,
     innerMargin: out.innerMargin,
   };
+}
+
+/**
+ * A built checkpoint's print arranged again (book-designer.md §6.6): from the text its full build
+ * kept, the interior, reading PDF, sheets and cover made again with the arrangement, replacing
+ * the earlier ones. Fails with `text-missing` for a build made before the text was kept, and
+ * `text-outdated` where the page it was set on (page.typ) isn't this worker's: the numbers would
+ * be stamped where that page left no room. Both need a new full build.
+ */
+export async function buildArranged(
+  job: ArrangeJob,
+  store: FileStore,
+  settings: RenderSettings,
+): Promise<ArrangeResult> {
+  const prefix = checkpointPrefix(job.checkpointId);
+  const [text, textRead, pageMap, page] = await Promise.all(
+    ["text.pdf", "text-read.pdf", "pages.json", "page.typ"].map((n) => store.get(`${prefix}${n}`)),
+  );
+  if (!text || !textRead || !pageMap || !page) throw new Error("text-missing");
+  const decode = (b: Uint8Array) => new TextDecoder().decode(b);
+  if (decode(page.body) !== (await readFile(templatePath("page.typ"), "utf8")))
+    throw new Error("text-outdated");
+  const out = await renderArranged(
+    await description(store, prefix, job.checkpointId),
+    { text: text.body, textRead: textRead.body, pageMap: decode(pageMap.body) },
+    settings,
+    job.arrangement,
+    job.innerExtra,
+  );
+  await store.put(`${prefix}print.pdf`, out.print, BUILD_FILES["print.pdf"]);
+  await store.put(`${prefix}cover.pdf`, out.cover, BUILD_FILES["cover.pdf"]);
+  await store.put(`${prefix}read.pdf`, out.read, BUILD_FILES["read.pdf"]);
+  if (out.booklets)
+    await store.put(`${prefix}booklets.pdf`, out.booklets, BUILD_FILES["booklets.pdf"]);
+  return { revision: job.revision, pages: out.pages, spine: out.spine };
 }
 
 /** A preview of one book: its page images, replacing any made before. */

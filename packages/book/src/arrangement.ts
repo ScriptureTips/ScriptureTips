@@ -428,3 +428,71 @@ export function textNumbers(plan: Plan): number[] {
   for (const p of plan.pages) if (p.kind === "text") numbers[p.text - 1] = p.number;
   return numbers;
 }
+
+/** The most inserts an arrangement may hold. */
+export const MAX_INSERTS = 200;
+
+/** Why an arrangement sent to the API was refused. */
+export type ArrangementProblem =
+  | "arrangement-invalid"
+  | "too-many-inserts"
+  | "insert-duplicate"
+  | "insert-out-of-range"
+  | "paper-invalid"
+  | "booklet-size-invalid";
+
+/**
+ * An arrangement as the API takes it (book-designer.md §6.6), for a book of `textLeaves` text
+ * leaves in booklets of at most `sheets` sheets: each insert's ID unique, its place a boundary of
+ * the text, its paper one of `PICTURE_PAPERS` at a weight in `PAPER_GSM`; each fixed booklet a
+ * number from 1 with 1 to `sheets` sheets. Anchors are the server's, from the page map, never
+ * the sender's (`anchorAt`).
+ */
+export function checkArrangement(
+  value: unknown,
+  book: {
+    readonly textLeaves: number;
+    readonly sheets: number;
+    readonly map: readonly PageVerses[];
+  },
+): { arrangement: Arrangement } | { problem: ArrangementProblem } {
+  const obj = (v: unknown): v is Record<string, unknown> =>
+    typeof v === "object" && v !== null && !Array.isArray(v);
+  const whole = (v: unknown, min: number, max: number): v is number =>
+    Number.isInteger(v) && (v as number) >= min && (v as number) <= max;
+  if (!obj(value) || !obj(value["fixed"]) || !Array.isArray(value["inserts"]))
+    return { problem: "arrangement-invalid" };
+  const fixed: Record<string, number> = {};
+  for (const [k, v] of Object.entries(value["fixed"])) {
+    if (!/^[1-9]\d{0,3}$/.test(k) || !whole(v, 1, book.sheets))
+      return { problem: "booklet-size-invalid" };
+    fixed[k] = v;
+  }
+  const raw = value["inserts"];
+  if (raw.length > MAX_INSERTS) return { problem: "too-many-inserts" };
+  const ids = new Set<string>();
+  const inserts: LeafInsert[] = [];
+  for (const x of raw) {
+    if (!obj(x) || typeof x["id"] !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(x["id"]))
+      return { problem: "arrangement-invalid" };
+    if (ids.has(x["id"])) return { problem: "insert-duplicate" };
+    ids.add(x["id"]);
+    if (!whole(x["at"], 0, book.textLeaves) || (x["leaves"] !== 1 && x["leaves"] !== 2))
+      return { problem: "insert-out-of-range" };
+    const paper = x["paper"];
+    if (
+      !obj(paper) ||
+      !(PICTURE_PAPERS as readonly unknown[]).includes(paper["kind"]) ||
+      !whole(paper["gsm"], PAPER_GSM.min, PAPER_GSM.max)
+    )
+      return { problem: "paper-invalid" };
+    inserts.push({
+      id: x["id"],
+      at: x["at"],
+      leaves: x["leaves"],
+      paper: { kind: paper["kind"] as PicturePaperKind, gsm: paper["gsm"] },
+      anchor: anchorAt(x["at"], book.map),
+    });
+  }
+  return { arrangement: { fixed, inserts } };
+}

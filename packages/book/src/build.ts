@@ -9,6 +9,7 @@
  * preview a quick one (book-designer.md §9).
  */
 
+import type { Arrangement } from "./arrangement.ts";
 import type { PageSize } from "./paper.ts";
 
 /** The BullMQ queues, by the kind of job they hold. */
@@ -18,11 +19,35 @@ export const PDF_QUEUES = {
   boost: "pdf-boost",
   /** The user's uploaded documents: read, and a thumbnail made (domain-model §8.1). */
   document: "pdf-document",
+  /** A built checkpoint's print arranged again (book-designer.md §6.6), its text kept. */
+  arrange: "pdf-arrange",
 } as const;
 
 /** A full build of a checkpoint: its files are under `checkpointPrefix(checkpointId)`. */
 export interface FullJob {
   readonly checkpointId: string;
+}
+
+/**
+ * A built checkpoint's print arranged again with the user's arrangement (book-designer.md §6.6):
+ * from its unnumbered text (`text.pdf`, `text-read.pdf`, `pages.json`), the interior, reading PDF,
+ * sheets and cover made again, numbered. `revision` is the arrangement's, reported back.
+ */
+export interface ArrangeJob {
+  readonly checkpointId: string;
+  readonly revision: number;
+  readonly arrangement: Arrangement;
+  /** The mm the inner margin was widened by when the text was set (`innerExtra`). */
+  readonly innerExtra: number;
+}
+
+/** What the worker reports for an arranged print. */
+export interface ArrangeResult {
+  readonly revision: number;
+  /** The arranged book's pages: picture and blank pages included. */
+  readonly pages: number;
+  /** In mm; 0 for a binding without a spine. */
+  readonly spine: number;
 }
 
 /** Which page a book's first page is: left (verso) or right (recto). */
@@ -113,6 +138,8 @@ export const previewImage = (n: number) => `page-${n}.png`;
 
 /** A job's ID in its queue: one job per checkpoint, or per checkpoint, book, mode and first page. */
 export const fullJobId = (job: FullJob) => job.checkpointId;
+export const arrangeJobId = (job: Pick<ArrangeJob, "checkpointId" | "revision">) =>
+  `${job.checkpointId}.${job.revision}`;
 export const previewJobId = (job: PreviewJob) =>
   `${job.checkpointId}.${job.book}.${job.boost ? "boost" : "full"}.${job.first}`;
 

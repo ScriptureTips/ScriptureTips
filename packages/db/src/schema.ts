@@ -924,6 +924,22 @@ export const releaseCheckpoint = pgTable(
     builtAt: timestamp("built_at", { withTimezone: true }),
     /** When its print or reading PDF was first downloaded: publishing needs it. */
     downloadedAt: timestamp("downloaded_at", { withTimezone: true }),
+    /**
+     * The user's arrangement of the built print (packages/book `Arrangement`, book-designer.md
+     * §6.6): null until one is saved. `arrangementRevision` counts the saves (0: none);
+     * `arrangedRevision` is the one its PDFs were made with (a full build makes them with none,
+     * 0). They're ready to download only when the two agree.
+     */
+    arrangement: jsonb("arrangement"),
+    arrangementRevision: integer("arrangement_revision").notNull().default(0),
+    arrangedRevision: integer("arranged_revision").notNull().default(0),
+    /** Making its PDFs again with the arrangement: `none` until it's asked for. */
+    arrangeStatus: text("arrange_status", {
+      enum: ["none", "queued", "building", "done", "failed"],
+    })
+      .notNull()
+      .default("none"),
+    arrangeError: text("arrange_error"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

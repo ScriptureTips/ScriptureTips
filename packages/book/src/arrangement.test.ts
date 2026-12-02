@@ -4,6 +4,7 @@ import {
   anchorAt,
   bookletSizes,
   boundaryAt,
+  checkArrangement,
   EMPTY_ARRANGEMENT,
   type LeafInsert,
   type Plan,
@@ -324,15 +325,41 @@ describe("book-designer §6.6: leaves in a booklet's back half", () => {
   });
 });
 
-describe("book-designer §6.6: leaves in a booklet's back half", () => {
-  it("reads the user's two leaves in order, their partners mirrored before them", () => {
-    // 3 text sheets; after text leaf 5 is the back half's depth 1.
-    const plan = planBook({
-      binding: "saddle",
-      textPages: 12,
-      sheets: 8,
-      arrangement: arranged([insert("q", 5, 2)]),
+describe("book-designer §6.6: an arrangement sent to the API", () => {
+  const map = [
+    { first: "Ruth 1:1", last: "Ruth 1:9" },
+    { first: "Ruth 1:10", last: "Ruth 1:20" },
+    { first: "Ruth 1:21", last: "Ruth 2:4" },
+  ];
+  const book = { textLeaves: 2, sheets: 8, map };
+  const sent = (inserts: unknown[], fixed: unknown = {}) =>
+    checkArrangement({ fixed, inserts }, book);
+  const leaf = { id: "a", at: 1, leaves: 1, paper: { kind: "gloss", gsm: 170 } };
+
+  it("takes a sound one, its anchors the server's own", () => {
+    expect(sent([{ ...leaf, anchor: "Genesis 1:1" }], { "1": 2 })).toEqual({
+      arrangement: {
+        fixed: { "1": 2 },
+        inserts: [{ ...leaf, paper: { kind: "gloss", gsm: 170 }, anchor: "Ruth 1:20" }],
+      },
     });
-    expect(read(plan)).toEqual("1 2 q4 q5 q6 q7 3 4 5 6 7 8 9 10 q0 q1 q2 q3 11 12".split(" "));
+  });
+
+  it("refuses what isn't one, with the reason", () => {
+    expect(checkArrangement(null, book)).toEqual({ problem: "arrangement-invalid" });
+    expect(sent([leaf, leaf])).toEqual({ problem: "insert-duplicate" });
+    expect(sent([{ ...leaf, at: 3 }])).toEqual({ problem: "insert-out-of-range" });
+    expect(sent([{ ...leaf, leaves: 3 }])).toEqual({ problem: "insert-out-of-range" });
+    expect(sent([{ ...leaf, paper: { kind: "foil", gsm: 170 } }])).toEqual({
+      problem: "paper-invalid",
+    });
+    expect(sent([{ ...leaf, paper: { kind: "silk", gsm: 500 } }])).toEqual({
+      problem: "paper-invalid",
+    });
+    expect(sent([], { "0": 2 })).toEqual({ problem: "booklet-size-invalid" });
+    expect(sent([], { "1": 9 })).toEqual({ problem: "booklet-size-invalid" });
+    expect(sent(Array.from({ length: 201 }, (_, i) => ({ ...leaf, id: `x${i}` })))).toEqual({
+      problem: "too-many-inserts",
+    });
   });
 });

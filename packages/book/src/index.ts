@@ -1,10 +1,13 @@
 export {
   type Arrangement,
+  type ArrangementProblem,
   anchorAt,
   bookletSizes,
   boundaryAt,
+  checkArrangement,
   EMPTY_ARRANGEMENT,
   type LeafInsert,
+  MAX_INSERTS,
   type Moved,
   PAPER_GSM,
   type PageVerses,
@@ -50,6 +53,9 @@ export {
   smallestPaper,
 } from "./booklet.ts";
 export {
+  type ArrangeJob,
+  type ArrangeResult,
+  arrangeJobId,
   BUILD_FILES,
   type BuildFile,
   checkpointPrefix,

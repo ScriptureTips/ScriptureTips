@@ -1,5 +1,6 @@
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import {
+  arrangeJobId,
   type Book,
   checkpointPrefix,
   DEFAULT_LAYOUT,
@@ -163,10 +164,26 @@ async function finishPreview(job: PreviewJob, images = 2) {
   queue.finish(previewJobId(job), { pages: job.boost ? null : images, images });
 }
 
-/** Plays the worker's part for a full build: its three PDFs, then the job done. */
+/** A built text's page map (`pages.json`): ten pages, Joel 1–5 two to a chapter. */
+const PAGE_MAP = Array.from({ length: 10 }, (_, i) => ({
+  first: `Joel ${Math.floor(i / 2) + 1}:1`,
+  last: `Joel ${Math.floor(i / 2) + 1}:${i % 2 === 0 ? 10 : 20}`,
+  numbered: true,
+  books: i === 0 ? ["Joel"] : [],
+}));
+
+/**
+ * Plays the worker's part for a full build: its three PDFs and the text it keeps for arranging
+ * (book-designer.md §6.6), then the job done.
+ */
 async function finishBuild(checkpoint: string, pages = 120) {
-  for (const f of ["print.pdf", "cover.pdf", "read.pdf"])
+  for (const f of ["print.pdf", "cover.pdf", "read.pdf", "text.pdf", "text-read.pdf"])
     await builds.store.put(`${checkpointPrefix(checkpoint)}${f}`, f, "application/pdf");
+  await builds.store.put(
+    `${checkpointPrefix(checkpoint)}pages.json`,
+    JSON.stringify(PAGE_MAP),
+    "application/json",
+  );
   builds.queues.full.finish(checkpoint, {
     pages,
     spine: 7.2,
@@ -701,5 +718,131 @@ describe("publishing a release (book-designer.md §8, Publish)", () => {
       [release, 1],
       [draft, null],
     ]);
+  });
+});
+
+describe("arranging a built print (book-designer.md §6.6)", () => {
+  let release: string;
+  let checkpoint: string;
+  const path = () => `/api/releases/${release}/checkpoints/${checkpoint}`;
+  const current = async () =>
+    (await call("GET", `/api/releases/${release}`))
+      .json()
+      .checkpoints.find((c: { id: string }) => c.id === checkpoint);
+  const leaf = (id: string, at: number) => ({
+    id,
+    at,
+    leaves: 1,
+    paper: { kind: "gloss", gsm: 170 },
+  });
+
+  it("starts with none: the text's own pages, and its page map", async () => {
+    release = await newRelease();
+    checkpoint = await builtCheckpoint(release);
+    const res = await call("GET", `${path()}/arrangement`);
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.arrangement).toEqual({ fixed: {}, inserts: [] });
+    expect(body.plan.pages).toHaveLength(10);
+    expect(body.map).toEqual(PAGE_MAP);
+    expect(body.checkpoint).toMatchObject({
+      arrangement: { revision: 0, made: 0, status: "none" },
+      ready: true,
+    });
+  });
+
+  it("saves one, anchored to the text by the server, and its PDFs wait until made again", async () => {
+    const res = await call("PUT", `${path()}/arrangement`, {
+      fixed: {},
+      inserts: [{ ...leaf("a", 2), anchor: "Genesis 1:1" }],
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.arrangement.inserts[0].anchor).toBe("Joel 2:20");
+    expect(body.plan.pages).toHaveLength(12);
+    expect(body.checkpoint).toMatchObject({
+      arrangement: { revision: 1, made: 0 },
+      ready: false,
+      downloaded: false,
+    });
+    const file = await call("GET", `${path()}/files/print.pdf`);
+    expect([file.statusCode, file.json().code]).toEqual([404, "file-not-ready"]);
+    const published = await publish(release, checkpoint);
+    expect([published.statusCode, published.json().code]).toEqual([409, "file-not-ready"]);
+  });
+
+  it("refuses one that doesn't fit the text, with the reason", async () => {
+    const res = await call("PUT", `${path()}/arrangement`, { fixed: {}, inserts: [leaf("a", 6)] });
+    expect([res.statusCode, res.json().code]).toEqual([400, "insert-out-of-range"]);
+    const fixed = await call("PUT", `${path()}/arrangement`, { fixed: { "1": 2 }, inserts: [] });
+    // Booklets are a saddle stitch's: this book is perfect bound.
+    expect([fixed.statusCode, fixed.json().code]).toEqual([400, "booklet-size-invalid"]);
+    expect((await current()).arrangement.revision).toBe(1);
+  });
+
+  it("makes its PDFs again from the kept text, one job per save, and none twice", async () => {
+    const res = await call("POST", `${path()}/arrange`);
+    expect([res.statusCode, res.json().checkpoint.arrangement.status]).toEqual([201, "queued"]);
+    const inner = DEFAULT_LAYOUT.format.margins.inner;
+    expect(builds.queues.arrange.added.at(-1)).toEqual({
+      id: arrangeJobId({ checkpointId: checkpoint, revision: 1 }),
+      job: {
+        checkpointId: checkpoint,
+        revision: 1,
+        arrangement: { fixed: {}, inserts: [{ ...leaf("a", 2), anchor: "Joel 2:20" }] },
+        innerExtra: Math.round((19.5 - inner) / 0.5) * 0.5,
+      },
+    });
+    // Not while it's being made: no other save, build or deletion.
+    const save = await call("PUT", `${path()}/arrangement`, { fixed: {}, inserts: [] });
+    expect([save.statusCode, save.json().code]).toEqual([409, "arrange-in-progress"]);
+    const removed = await call("DELETE", path());
+    expect([removed.statusCode, removed.json().code]).toEqual([409, "build-in-progress"]);
+    builds.queues.arrange.finish(arrangeJobId({ checkpointId: checkpoint, revision: 1 }), {
+      revision: 1,
+      pages: 12,
+      spine: 0.9,
+    });
+    expect(await current()).toMatchObject({
+      pages: 12,
+      spine: 0.9,
+      arrangement: { revision: 1, made: 1, status: "done", error: null },
+      ready: true,
+    });
+    expect((await call("GET", `${path()}/files/print.pdf`)).statusCode).toBe(200);
+    const again = await call("POST", `${path()}/arrange`);
+    expect([again.statusCode, again.json().code]).toEqual([409, "file-exists"]);
+  });
+
+  it("reports one that failed, and is made again when asked", async () => {
+    await call("PUT", `${path()}/arrangement`, { fixed: {}, inserts: [] });
+    await call("POST", `${path()}/arrange`);
+    builds.queues.arrange.fail(arrangeJobId({ checkpointId: checkpoint, revision: 2 }), "boom");
+    expect(await current()).toMatchObject({
+      arrangement: { revision: 2, made: 1, status: "failed", error: "boom" },
+      ready: false,
+    });
+    expect((await call("POST", `${path()}/arrange`)).statusCode).toBe(201);
+  });
+
+  it("needs a new build for a print built before the text was kept, then makes the saved one", async () => {
+    const r = await newRelease();
+    const id = await builtCheckpoint(r);
+    const at = `/api/releases/${r}/checkpoints/${id}`;
+    await call("PUT", `${at}/arrangement`, { fixed: {}, inserts: [leaf("b", 1)] });
+    for (const f of ["text.pdf", "text-read.pdf", "pages.json"])
+      await builds.store.removeAll(`${checkpointPrefix(id)}${f}`);
+    const res = await call("GET", `${at}/arrangement`);
+    expect([res.statusCode, res.json().code]).toEqual([409, "text-missing"]);
+    // The three PDFs are there, but without the text it may be built again.
+    expect((await call("POST", `${at}/build`)).statusCode).toBe(201);
+    await finishBuild(id);
+    const listed = (await call("GET", `/api/releases/${r}`))
+      .json()
+      .checkpoints.find((c: { id: string }) => c.id === id);
+    expect(listed).toMatchObject({ arrangement: { revision: 1, made: 0, status: "queued" } });
+    expect(builds.queues.arrange.added.at(-1)?.id).toBe(
+      arrangeJobId({ checkpointId: id, revision: 1 }),
+    );
   });
 });

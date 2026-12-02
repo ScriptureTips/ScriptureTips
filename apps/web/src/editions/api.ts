@@ -181,6 +181,18 @@ export interface Checkpoint {
   innerMargin: number | null;
   error: string | null;
   downloaded: boolean;
+  /**
+   * Its arrangement of the print (book-designer.md §6.6): saves so far, the save its PDFs were
+   * made with, and making them again.
+   */
+  arrangement: {
+    revision: number;
+    made: number;
+    status: "none" | "queued" | "building" | "done" | "failed";
+    error: string | null;
+  };
+  /** Its PDFs are made, with its arrangement: they may be downloaded. */
+  ready: boolean;
 }
 
 export interface ReleaseState {

@@ -16,7 +16,7 @@ import {
 } from "@scripturetips/book";
 import { memoryStore } from "@scripturetips/storage";
 import { describe, expect, it } from "vitest";
-import { buildFull, buildPreview } from "./build.ts";
+import { buildArranged, buildFull, buildPreview } from "./build.ts";
 
 const formatOf = (changes: Partial<Format>): Format => ({ ...DEFAULT_FORMAT, ...changes });
 
@@ -279,6 +279,55 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     expect(Math.abs(left - right)).toBeLessThan(6);
     expect(left).toBeLessThan(format.height - format.margins.bottom - 10);
   }, 60_000);
+
+  it("arranges a built print again from its kept text: picture leaves counted, the numbers after them moved on (book-designer.md §6.6)", async () => {
+    const { store, result } = await made("arranged", ruth);
+    const prefix = checkpointPrefix("arranged");
+    const textBefore = (await store.get(`${prefix}text.pdf`))?.body;
+    const map = JSON.parse(
+      new TextDecoder().decode((await store.get(`${prefix}pages.json`))?.body),
+    ) as { numbered: boolean }[];
+    // Two picture leaves after the first text leaf: four pages, unnumbered.
+    const arranged = await buildArranged(
+      {
+        checkpointId: "arranged",
+        revision: 3,
+        innerExtra: 0,
+        arrangement: {
+          fixed: {},
+          inserts: [{ id: "p", at: 1, leaves: 2, paper: { kind: "silk", gsm: 150 }, anchor: null }],
+        },
+      },
+      store,
+      { fontPath },
+    );
+    expect(arranged).toEqual({ revision: 3, pages: result.pages + 4, spine: expect.any(Number) });
+    const pdf = (await store.get(`${prefix}print.pdf`))?.body ?? new Uint8Array();
+    expect(Number((await pdfInfo(pdf)).match(/^Pages:\s+(\d+)/m)?.[1])).toBe(result.pages + 4);
+    // Pages 3–6 are the pictures (blank until designed); text page 3 is now page 7, numbered so.
+    expect((await pageText(pdf, 3)).trim()).toBe("");
+    expect(map[2]?.numbered).toBe(true);
+    expect(await pageText(pdf, 7)).toMatch(/\b7\b/);
+    // The text it was arranged from is kept as it was.
+    expect((await store.get(`${prefix}text.pdf`))?.body).toEqual(textBefore);
+  }, 120_000);
+
+  it("won't arrange a build without its kept text, or one set on another page", async () => {
+    const job = {
+      checkpointId: "old",
+      revision: 1,
+      innerExtra: 0,
+      arrangement: { fixed: {}, inserts: [] },
+    };
+    await expect(buildArranged(job, memoryStore(), { fontPath })).rejects.toThrow("text-missing");
+    const { store } = await made("old", ruth);
+    await store.put(
+      `${checkpointPrefix("old")}page.typ`,
+      "// another page",
+      BUILD_FILES["page.typ"],
+    );
+    await expect(buildArranged(job, store, { fontPath })).rejects.toThrow("text-outdated");
+  }, 120_000);
 
   it("fails a build whose book.json is missing", async () => {
     await expect(buildFull({ checkpointId: "none" }, memoryStore(), { fontPath })).rejects.toThrow(

@@ -8,18 +8,26 @@ import {
   NotFoundException,
 } from "@nestjs/common";
 import {
+  type Arrangement,
+  arrangeJobId,
   BUILD_FILES,
+  bookletOf,
   boostCharacters,
+  checkArrangement,
   checkLayout,
   checkpointPrefix,
   describeCompilation,
   type FirstPage,
   fullJobId,
+  INNER_STEP,
   type LayoutSettings,
   layoutSettings,
+  type PageVerses,
   PDF_FILES,
   type PdfFile,
+  type Plan,
   type PreviewJob,
+  planBook,
   previewImage,
   previewJobId,
   previewPrefix,
@@ -106,6 +114,26 @@ export interface CheckpointView {
   readonly error: string | null;
   /** Its print or reading PDF has been downloaded: it may be published. */
   readonly downloaded: boolean;
+  /**
+   * Its arrangement (book-designer.md §6.6): the saves so far (0: none), the save its PDFs were
+   * made with, and making them again. Its PDFs may be downloaded only when the two agree.
+   */
+  readonly arrangement: {
+    readonly revision: number;
+    readonly made: number;
+    readonly status: CheckpointRow["arrangeStatus"];
+    readonly error: string | null;
+  };
+  /** Its PDFs are made, with its arrangement: they may be downloaded. */
+  readonly ready: boolean;
+}
+
+/** A built checkpoint's arrangement, the plan it makes, and the text's page map. */
+export interface ArrangementView {
+  readonly checkpoint: CheckpointView;
+  readonly arrangement: Arrangement;
+  readonly plan: Plan;
+  readonly map: readonly PageVerses[];
 }
 
 export interface PreviewView {
@@ -130,6 +158,12 @@ export interface PreviewRequest {
 
 const pending = (status: string) => status === "queued" || status === "building";
 
+/** Its PDFs are made, with the arrangement saved last, and nothing is making them again. */
+const ready = (r: CheckpointRow) =>
+  r.status === "done" && !pending(r.arrangeStatus) && r.arrangedRevision === r.arrangementRevision;
+
+const EMPTY: Arrangement = { fixed: {}, inserts: [] };
+
 const checkpointView = (r: CheckpointRow): CheckpointView => ({
   id: r.id,
   settings: layoutSettings(r.settings as LayoutSettings),
@@ -141,6 +175,13 @@ const checkpointView = (r: CheckpointRow): CheckpointView => ({
   innerMargin: r.innerMargin,
   error: r.error,
   downloaded: r.downloadedAt !== null,
+  arrangement: {
+    revision: r.arrangementRevision,
+    made: r.arrangedRevision,
+    status: r.arrangeStatus,
+    error: r.arrangeError,
+  },
+  ready: ready(r),
 });
 
 const previewView = (r: PreviewRow): PreviewView => ({
@@ -301,7 +342,9 @@ export class CheckpointsService {
     const [row] = await this.refresh([await this.row(release.id, id)]);
     if (!row) throw new NotFoundException({ code: "unknown-checkpoint" });
     if (pending(row.status)) throw new ConflictException({ code: "build-in-progress" });
-    if (row.status === "done" && (await this.hasFiles(row.id)))
+    if (pending(row.arrangeStatus)) throw new ConflictException({ code: "build-in-progress" });
+    // A build from before the text was kept (book-designer.md §6.6) may be made again, to arrange.
+    if (row.status === "done" && (await this.hasFiles(row.id)) && (await this.hasText(row.id)))
       throw new ConflictException({ code: "file-exists" });
     await this.mayBuild(owner);
     // Answered at once: the book's description is written apart from the API, one Bible book at
@@ -324,11 +367,85 @@ export class CheckpointsService {
         buildRequestedAt: new Date(),
         builtAt: null,
         downloadedAt: null,
+        arrangedRevision: 0,
+        arrangeStatus: "none",
+        arrangeError: null,
       })
       .where(eq(releaseCheckpoint.id, row.id))
       .returning();
     if (!queued) throw new NotFoundException({ code: "unknown-checkpoint" });
     return checkpointView(queued);
+  }
+
+  /**
+   * A built checkpoint's arrangement (book-designer.md §6.6): the one saved last (none at first),
+   * the plan it makes of the text, and the text's page map.
+   */
+  async arrangement(owner: User, releaseId: string, id: string): Promise<ArrangementView> {
+    const { release } = await this.draft(owner, releaseId);
+    const [row] = await this.refresh([await this.row(release.id, id)]);
+    if (!row) throw new NotFoundException({ code: "unknown-checkpoint" });
+    const map = await this.pageMap(row);
+    const arrangement = (row.arrangement as Arrangement | null) ?? EMPTY;
+    return {
+      checkpoint: checkpointView(row),
+      arrangement,
+      plan: this.plan(row, map, arrangement),
+      map,
+    };
+  }
+
+  /**
+   * Saves a built checkpoint's arrangement, checked against its text (anchors are worked out here,
+   * from the page map). Its PDFs are then out of date until they're made again (`arrange`), and
+   * must be downloaded again before it's published. Not while they're being made.
+   */
+  async saveArrangement(
+    owner: User,
+    releaseId: string,
+    id: string,
+    body: unknown,
+  ): Promise<ArrangementView> {
+    const { release } = await this.draft(owner, releaseId);
+    const [row] = await this.refresh([await this.row(release.id, id)]);
+    if (!row) throw new NotFoundException({ code: "unknown-checkpoint" });
+    if (pending(row.arrangeStatus)) throw new ConflictException({ code: "arrange-in-progress" });
+    const map = await this.pageMap(row);
+    const format = layoutSettings(row.settings as LayoutSettings).format;
+    const checked = checkArrangement(body, {
+      textLeaves: Math.ceil(map.length / 2),
+      sheets: format.binding === "saddle" ? (bookletOf(format)?.sheets ?? 0) : 0,
+      map,
+    });
+    if ("problem" in checked) throw new BadRequestException({ code: checked.problem });
+    const [saved] = await this.db
+      .update(releaseCheckpoint)
+      .set({
+        arrangement: checked.arrangement,
+        arrangementRevision: sql`${releaseCheckpoint.arrangementRevision} + 1`,
+        downloadedAt: null,
+      })
+      .where(eq(releaseCheckpoint.id, row.id))
+      .returning();
+    if (!saved) throw new NotFoundException({ code: "unknown-checkpoint" });
+    return {
+      checkpoint: checkpointView(saved),
+      arrangement: checked.arrangement,
+      plan: this.plan(saved, map, checked.arrangement),
+      map,
+    };
+  }
+
+  /** Queues making a built checkpoint's PDFs again with the arrangement saved last. */
+  async arrange(owner: User, releaseId: string, id: string): Promise<CheckpointView> {
+    const { release } = await this.draft(owner, releaseId);
+    const [row] = await this.refresh([await this.row(release.id, id)]);
+    if (!row) throw new NotFoundException({ code: "unknown-checkpoint" });
+    if (pending(row.arrangeStatus)) throw new ConflictException({ code: "arrange-in-progress" });
+    await this.pageMap(row);
+    if (row.arrangedRevision === row.arrangementRevision)
+      throw new ConflictException({ code: "file-exists" });
+    return checkpointView(await this.queueArrange(row));
   }
 
   /**
@@ -338,7 +455,7 @@ export class CheckpointsService {
   async file(owner: User, releaseId: string, id: string, name: PdfFile) {
     const { release, edition: e } = await this.draft(owner, releaseId);
     const [row] = await this.refresh([await this.row(release.id, id)]);
-    if (row?.status !== "done") throw new NotFoundException({ code: "file-not-ready" });
+    if (!row || !ready(row)) throw new NotFoundException({ code: "file-not-ready" });
     const file = await this.settings.store.get(`${checkpointPrefix(row.id)}${name}`);
     if (!file) throw new NotFoundException({ code: "file-not-ready" });
     if (name !== "cover.pdf" && !row.downloadedAt)
@@ -357,7 +474,7 @@ export class CheckpointsService {
   ): Promise<Record<PdfFile, number | null>> {
     const { release } = await this.draft(owner, releaseId);
     const [row] = await this.refresh([await this.row(release.id, id)]);
-    if (row?.status !== "done") throw new NotFoundException({ code: "file-not-ready" });
+    if (!row || !ready(row)) throw new NotFoundException({ code: "file-not-ready" });
     const sizes = await Promise.all(
       PDF_FILES.map(
         async (name) =>
@@ -392,7 +509,7 @@ export class CheckpointsService {
     if (input.declaration !== DECLARATION_VERSION)
       throw new ConflictException({ code: "declaration-outdated" });
     const [row] = await this.refresh([await this.row(release.id, input.checkpoint)]);
-    if (row?.status !== "done" || !(await this.hasFiles(row.id)))
+    if (!row || !ready(row) || !(await this.hasFiles(row.id)))
       throw new ConflictException({ code: "file-not-ready" });
     if (!row.downloadedAt) throw new ConflictException({ code: "not-downloaded" });
     const published = await this.db.transaction(async (tx) => {
@@ -505,7 +622,10 @@ export class CheckpointsService {
                 ),
               ),
           );
-    if (builds.some((b) => pending(b.status)) || previews.some((p) => pending(p.status)))
+    if (
+      builds.some((b) => pending(b.status) || pending(b.arrangeStatus)) ||
+      previews.some((p) => pending(p.status))
+    )
       throw new ConflictException({ code: "build-in-progress" });
   }
 
@@ -543,7 +663,7 @@ export class CheckpointsService {
     let over = all.length - MAX_CHECKPOINTS;
     for (const old of all) {
       if (over <= 0) break;
-      if (old.id === made.id || pending(old.status)) continue;
+      if (old.id === made.id || pending(old.status) || pending(old.arrangeStatus)) continue;
       const previews = await this.db
         .select()
         .from(checkpointPreview)
@@ -594,6 +714,61 @@ export class CheckpointsService {
     return ["print.pdf", "cover.pdf", "read.pdf"].every((f) => kept.has(`${prefix}${f}`));
   }
 
+  /** The text a full build keeps for arranging (book-designer.md §6.6) is in the store. */
+  private async hasText(id: string): Promise<boolean> {
+    const prefix = checkpointPrefix(id);
+    const kept = new Set(await this.settings.store.list(prefix));
+    return ["text.pdf", "text-read.pdf", "pages.json"].every((f) => kept.has(`${prefix}${f}`));
+  }
+
+  /**
+   * A built checkpoint's page map (`pages.json`): a 409 until it's built, and `text-missing` for
+   * a build from before the text was kept, which needs building again.
+   */
+  private async pageMap(row: CheckpointRow): Promise<PageVerses[]> {
+    if (row.status !== "done") throw new ConflictException({ code: "file-not-ready" });
+    if (!(await this.hasText(row.id))) throw new ConflictException({ code: "text-missing" });
+    const file = await this.settings.store.get(`${checkpointPrefix(row.id)}pages.json`);
+    if (!file) throw new ConflictException({ code: "text-missing" });
+    return JSON.parse(new TextDecoder().decode(file.body)) as PageVerses[];
+  }
+
+  /** The plan an arrangement makes of a checkpoint's text. */
+  private plan(row: CheckpointRow, map: readonly PageVerses[], arrangement: Arrangement): Plan {
+    const format = layoutSettings(row.settings as LayoutSettings).format;
+    const saddle = format.binding === "saddle";
+    return planBook({
+      binding: format.binding,
+      textPages: map.length,
+      sheets: saddle ? (bookletOf(format)?.sheets ?? 1) : 1,
+      arrangement,
+    });
+  }
+
+  /**
+   * Queues making the checkpoint's PDFs again with its arrangement: one job per save, so a save's
+   * job never stands in for a later one's. Its text was set with the inner margin widened in
+   * steps of `INNER_STEP`, which the stamped page must match.
+   */
+  private async queueArrange(row: CheckpointRow): Promise<CheckpointRow> {
+    const format = layoutSettings(row.settings as LayoutSettings).format;
+    const widened = (row.innerMargin ?? format.margins.inner) - format.margins.inner;
+    const job = {
+      checkpointId: row.id,
+      revision: row.arrangementRevision,
+      arrangement: (row.arrangement as Arrangement | null) ?? EMPTY,
+      innerExtra: Math.max(0, Math.round(widened / INNER_STEP) * INNER_STEP),
+    };
+    await this.settings.queues.arrange.remove(arrangeJobId(job));
+    await this.settings.queues.arrange.add(arrangeJobId(job), job);
+    const [queued] = await this.db
+      .update(releaseCheckpoint)
+      .set({ arrangeStatus: "queued", arrangeError: null })
+      .where(eq(releaseCheckpoint.id, row.id))
+      .returning();
+    return queued ?? row;
+  }
+
   /** One preview at a time per user: a 409 while another is waiting or being made. */
   private async onePreviewAtATime(owner: User): Promise<void> {
     const waiting = await this.db
@@ -639,8 +814,45 @@ export class CheckpointsService {
       );
   }
 
-  /** Brings waiting and running full builds up to date with their queue. */
+  /**
+   * Brings waiting and running full builds, and their PDFs being arranged again, up to date with
+   * their queues. A build finished for a checkpoint with an arrangement saved is arranged next.
+   */
   private async refresh(rows: CheckpointRow[]): Promise<CheckpointRow[]> {
+    const built = await this.refreshBuilds(rows);
+    return Promise.all(
+      built.map(async (r) => {
+        if (!pending(r.arrangeStatus)) return r;
+        const job = await this.settings.queues.arrange.state(
+          arrangeJobId({ checkpointId: r.id, revision: r.arrangementRevision }),
+        );
+        const change: Partial<CheckpointRow> | null = !job
+          ? { arrangeStatus: "failed", arrangeError: "lost" }
+          : job.state === "completed"
+            ? {
+                arrangeStatus: "done",
+                arrangedRevision: job.result.revision,
+                pages: job.result.pages,
+                spine: job.result.spine,
+              }
+            : job.state === "failed"
+              ? { arrangeStatus: "failed", arrangeError: job.error }
+              : job.state === "active" && r.arrangeStatus === "queued"
+                ? { arrangeStatus: "building" }
+                : null;
+        if (!change) return r;
+        const [updated] = await this.db
+          .update(releaseCheckpoint)
+          .set(change)
+          .where(eq(releaseCheckpoint.id, r.id))
+          .returning();
+        return updated ?? r;
+      }),
+    );
+  }
+
+  /** Brings waiting and running full builds up to date with their queue. */
+  private async refreshBuilds(rows: CheckpointRow[]): Promise<CheckpointRow[]> {
     return Promise.all(
       rows.map(async (r) => {
         if (!pending(r.status)) return r;
@@ -667,6 +879,9 @@ export class CheckpointsService {
           .set(change)
           .where(eq(releaseCheckpoint.id, r.id))
           .returning();
+        // Built with no arrangement: the one saved is made next.
+        if (updated?.status === "done" && updated.arrangementRevision > 0)
+          return this.queueArrange(updated);
         return updated ?? r;
       }),
     );

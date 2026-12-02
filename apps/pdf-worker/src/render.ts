@@ -107,14 +107,19 @@ async function inDirectory<T>(
       sources[name] = await readFile(templatePath(name), "utf8");
       await writeFile(join(dir, name), sources[name]);
     }
-    const typst = (args: string[]) =>
-      run("typst", [...typstArgs(settings), ...args], {
+    const typst = async (args: string[]) => {
+      const out = await run("typst", [...typstArgs(settings), ...args], {
         cwd: dir,
         maxBuffer: 1 << 24,
         timeout: settings.timeout ?? 0,
         killSignal: "SIGKILL",
         ...(settings.signal ? { signal: settings.signal } : {}),
       });
+      // A layout that didn't settle can leave the page map (pages.json) wrong: say so in the log.
+      if (out.stderr.includes("did not converge"))
+        console.warn(`typst ${args.join(" ")}: the layout did not converge\n${out.stderr}`);
+      return out;
+    };
     return await work(dir, typst, sources);
   } finally {
     await rm(dir, { recursive: true, force: true });
@@ -201,69 +206,133 @@ export async function renderFull(
     if (readPages !== textPages)
       throw new Error(`the reading text has ${readPages} pages, the print ${textPages}`);
     const map = await pageMap(dir, "text.pdf");
-    const saddle = book.format.binding === "saddle";
-    const booklet = saddle ? bookletOf(book.format) : null;
-    if (saddle && !booklet) throw new Error("no paper two pages fit on side by side");
-    const plan = planBook({
-      binding: book.format.binding,
+    const arranged = await arrangeIn(dir, typst, book, {
       textPages,
-      sheets: booklet?.sheets ?? 1,
+      extra: used,
+      map,
       arrangement,
     });
-    await writeFile(join(dir, "stamp.json"), JSON.stringify({ pages: stampPages(plan, map) }));
-    const margin = ["--input", `inner-extra=${used}`];
-    await typst([...margin, "--input", "source=text.pdf", "stamp.typ", "print.pdf"]);
-    await typst([
-      ...margin,
-      "--input",
-      "source=text-read.pdf",
-      "--input",
-      "reading=true",
-      "stamp.typ",
-      "read.pdf",
-    ]);
-    const pages = plan.pages.length;
-    let booklets: Uint8Array | null = null;
-    if (booklet) {
-      // The text's sheets, booklet by booklet; picture sheets are printed on their own paper.
-      const sides = plan.booklets.flatMap((b) =>
-        b.sheets
-          .filter((s) => s.sheet.kind === "text")
-          .flatMap((s) => [
-            { left: s.front.left + 1, right: s.front.right + 1 },
-            { left: s.back.left + 1, right: s.back.right + 1 },
-          ]),
-      );
-      await writeFile(join(dir, "sides.json"), JSON.stringify(sides));
-      await typst([
-        "--input",
-        `paper-width=${booklet.width}`,
-        "--input",
-        `paper-height=${booklet.height}`,
-        "booklets.typ",
-        "booklets.pdf",
-      ]);
-      booklets = await readFile(join(dir, "booklets.pdf"));
-    }
-    // A coil or a saddle stitch has no spine: the cover is a plain spread.
-    const hasSpine = book.format.binding !== "coil" && book.format.binding !== "saddle";
-    const spine = hasSpine ? Math.round(pages * book.format.caliper * 10) / 10 : 0;
-    await typst(["--input", `pages=${pages}`, "cover.typ", "cover.pdf"]);
     const renderer = (await run("typst", ["--version"])).stdout.trim().replace(/ \(.*\)$/, "");
     return {
-      print: await readFile(join(dir, "print.pdf")),
-      cover: await readFile(join(dir, "cover.pdf")),
-      read: await readFile(join(dir, "read.pdf")),
-      booklets,
+      ...arranged,
       text: await readFile(join(dir, "text.pdf")),
       textRead: await readFile(join(dir, "text-read.pdf")),
       pageMap: JSON.stringify(map),
-      pages,
-      spine,
       sources,
       renderer,
       innerMargin: Math.round((book.format.margins.inner + used) * 10) / 10,
     };
+  });
+}
+
+/** The arranged print: what arranging the set text makes (book-designer.md §6.6). */
+export interface Arranged {
+  readonly print: Uint8Array;
+  readonly cover: Uint8Array;
+  readonly read: Uint8Array;
+  readonly booklets: Uint8Array | null;
+  /** The arranged book's pages: picture and blank pages (a saddle stitch's) included. */
+  readonly pages: number;
+  /** In mm. */
+  readonly spine: number;
+}
+
+/**
+ * Arranges the text set in `dir` (`text.pdf`, `text-read.pdf`, unnumbered) by the arrangement
+ * and stamps the page numbers on it (stamp.typ): the interior, the reading PDF, a saddle-stitched
+ * book's sheets, and the cover, whose spine width comes from the arranged page count.
+ */
+async function arrangeIn(
+  dir: string,
+  typst: (args: string[]) => Promise<unknown>,
+  book: Book,
+  text: {
+    readonly textPages: number;
+    /** The mm the inner margin was widened by when the text was set. */
+    readonly extra: number;
+    readonly map: readonly PageVerses[];
+    readonly arrangement: Arrangement;
+  },
+): Promise<Arranged> {
+  const saddle = book.format.binding === "saddle";
+  const booklet = saddle ? bookletOf(book.format) : null;
+  if (saddle && !booklet) throw new Error("no paper two pages fit on side by side");
+  const plan = planBook({
+    binding: book.format.binding,
+    textPages: text.textPages,
+    sheets: booklet?.sheets ?? 1,
+    arrangement: text.arrangement,
+  });
+  await writeFile(join(dir, "stamp.json"), JSON.stringify({ pages: stampPages(plan, text.map) }));
+  const margin = ["--input", `inner-extra=${text.extra}`];
+  await typst([...margin, "--input", "source=text.pdf", "stamp.typ", "print.pdf"]);
+  await typst([
+    ...margin,
+    "--input",
+    "source=text-read.pdf",
+    "--input",
+    "reading=true",
+    "stamp.typ",
+    "read.pdf",
+  ]);
+  const pages = plan.pages.length;
+  let booklets: Uint8Array | null = null;
+  if (booklet) {
+    // The text's sheets, booklet by booklet; picture sheets are printed on their own paper.
+    const sides = plan.booklets.flatMap((b) =>
+      b.sheets
+        .filter((s) => s.sheet.kind === "text")
+        .flatMap((s) => [
+          { left: s.front.left + 1, right: s.front.right + 1 },
+          { left: s.back.left + 1, right: s.back.right + 1 },
+        ]),
+    );
+    await writeFile(join(dir, "sides.json"), JSON.stringify(sides));
+    await typst([
+      "--input",
+      `paper-width=${booklet.width}`,
+      "--input",
+      `paper-height=${booklet.height}`,
+      "booklets.typ",
+      "booklets.pdf",
+    ]);
+    booklets = await readFile(join(dir, "booklets.pdf"));
+  }
+  // A coil or a saddle stitch has no spine: the cover is a plain spread.
+  const hasSpine = book.format.binding !== "coil" && book.format.binding !== "saddle";
+  const spine = hasSpine ? Math.round(pages * book.format.caliper * 10) / 10 : 0;
+  await typst(["--input", `pages=${pages}`, "cover.typ", "cover.pdf"]);
+  return {
+    print: await readFile(join(dir, "print.pdf")),
+    cover: await readFile(join(dir, "cover.pdf")),
+    read: await readFile(join(dir, "read.pdf")),
+    booklets,
+    pages,
+    spine,
+  };
+}
+
+/**
+ * A built checkpoint's print arranged again (book-designer.md §6.6): its text as the full build
+ * set it, unnumbered, with its page map, arranged by `arrangement` and numbered. Its text was set
+ * with the inner margin widened by `extra` mm, which the stamped numbers must match.
+ */
+export async function renderArranged(
+  bookJson: string,
+  text: { readonly text: Uint8Array; readonly textRead: Uint8Array; readonly pageMap: string },
+  settings: RenderSettings,
+  arrangement: Arrangement,
+  extra: number,
+): Promise<Arranged> {
+  const book = JSON.parse(bookJson) as Book;
+  return inDirectory(bookJson, settings, async (dir, typst) => {
+    await writeFile(join(dir, "text.pdf"), text.text);
+    await writeFile(join(dir, "text-read.pdf"), text.textRead);
+    const map = JSON.parse(text.pageMap) as PageVerses[];
+    const textPages = await pageCount(dir, "text.pdf");
+    if (textPages !== map.length)
+      throw new Error(`the text has ${textPages} pages, its page map ${map.length}`);
+    return arrangeIn(dir, typst, book, { textPages, extra, map, arrangement });
   });
 }
 

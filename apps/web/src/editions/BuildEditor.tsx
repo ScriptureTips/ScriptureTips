@@ -318,7 +318,7 @@ export function BuildEditor({
   }, [api, preview]);
 
   // The sizes of the PDFs, once the checkpoint's are built.
-  const builtId = checkpoint?.status === "done" ? checkpoint.id : null;
+  const builtId = checkpoint?.status === "done" && checkpoint.ready ? checkpoint.id : null;
   useEffect(() => {
     setSizes({});
     if (!builtId) return;
