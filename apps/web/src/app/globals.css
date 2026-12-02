@@ -6873,3 +6873,135 @@ button.edition-card:disabled {
   opacity: 0.5;
   cursor: default;
 }
+
+/* Flipping through a booklet: two pages facing each other. */
+.flip {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.flip-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.flip-bar strong {
+  margin-right: auto;
+}
+
+.flip-spread {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  max-width: 60rem;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.flip-page {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 2 / 3;
+  background: #fff;
+  border: 1px solid var(--rule);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.flip-page img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.flip-page-none {
+  border-style: dashed;
+  background: transparent;
+}
+
+.flip-page-picture {
+  position: relative;
+  background: #eef2f7;
+}
+
+.flip-caption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 0.25rem 0.5rem;
+  background: rgba(255, 255, 255, 0.85);
+  font-size: 0.8rem;
+}
+
+.flip-numbers {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  max-width: 60rem;
+  margin: 0 auto;
+  width: 100%;
+  text-align: center;
+  font-size: 0.9rem;
+}
+
+/* A text page screens over when hovered: a big square + card in its middle inserts leaves. */
+.flip-insert {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.flip-page:hover .flip-insert,
+.flip-insert:focus-visible {
+  opacity: 1;
+}
+
+.flip-insert-plus {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(9rem, 50%);
+  aspect-ratio: 1;
+  border: 1px solid var(--deep);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--deep);
+  font-size: 3rem;
+  line-height: 1;
+}
+
+/* A picture page is one button over its picture: choosing it opens the image tool. */
+.flip-pick {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.flip-page-picture[data-selected] {
+  outline: 3px solid var(--deep);
+  outline-offset: -3px;
+}
+
+.flip-pick:focus-visible {
+  outline: 3px solid var(--deep);
+  outline-offset: -3px;
+}

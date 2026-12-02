@@ -50,6 +50,7 @@ import {
   type Zoom,
 } from "./buildEditor.ts";
 import { PDF_FILES, type PdfName, pdfFilesFor } from "./DownloadButton.tsx";
+import type { PictureSelection } from "./FlipView.tsx";
 import { MeasureInput, usePresetLabel } from "./measure.tsx";
 import {
   HEAD_POSITIONS,
@@ -84,7 +85,7 @@ type Single = "history";
 const isSingle = (tool: Tool): tool is Single => tool !== "design" && tool !== "downloads";
 /** The tools that group others, each with its own, in a second row at the top of its panel. */
 type Group = Exclude<Tool, Single>;
-type SubTool = "margins" | "font" | "numbers" | "arrange" | "download";
+type SubTool = "margins" | "font" | "numbers" | "arrange" | "image" | "download";
 /**
  * What a tool's panel shows: one of *Design*'s tools (*Page*, *Font*, *Page numbers*),
  * *History*, or one of *Export PDF*'s: *Arrange pages* and *Download*.
@@ -92,7 +93,7 @@ type SubTool = "margins" | "font" | "numbers" | "arrange" | "download";
 type Panel = SubTool | "history";
 const SUB_TOOLS: Record<Group, readonly SubTool[]> = {
   design: ["margins", "font", "numbers"],
-  downloads: ["arrange", "download"],
+  downloads: ["arrange", "image", "download"],
 };
 /** A single tool's panel. */
 const panelOf = (tool: Single): Panel => tool;
@@ -149,6 +150,14 @@ export function BuildEditor({
     design: "margins",
     downloads: "arrange",
   });
+  // The picture page being worked on, chosen in the arranging view; choosing one opens *Image*.
+  const [picture, setPicture] = useState<PictureSelection | null>(null);
+  const choosePicture = (page: PictureSelection | null) => {
+    setPicture(page);
+    if (!page) return;
+    setTool("downloads");
+    setSubTool((s) => ({ ...s, downloads: "image" }));
+  };
   // The panel shown: *Design*'s chosen tool, *Paper and binding*, *History* or *Export PDF*.
   // Under 72rem: the *Tools* menu, and the tool it opened in a modal.
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -219,13 +228,18 @@ export function BuildEditor({
   const controls = controlsOf({ phase, checkpoint, boost, spread, first, images });
   // *Download* waits for a build to be made: the first, or after the settings changed.
   const downloadOff = !built || controls.buildOff || checkpoint?.needsBuild === true;
+  // *Image* works on the picture page chosen in the arranging view: off until one is.
+  const imageOff = !picture || downloadOff;
   const panel: Panel = isSingle(tool)
     ? panelOf(tool)
-    : tool === "downloads" && subTool.downloads === "download" && downloadOff
+    : tool === "downloads" &&
+        ((subTool.downloads === "download" && downloadOff) ||
+          (subTool.downloads === "image" && imageOff))
       ? "arrange"
       : subTool[tool];
-  // The arrangement fills the main column once the PDF is built, while the settings still match.
-  const showArrange = panel === "arrange" && built && !controls.buildOff;
+  // The arrangement fills the main column once the PDF is built, while the settings still match;
+  // *Image* works on a page of it, so it stays.
+  const showArrange = (panel === "arrange" || panel === "image") && built && !controls.buildOff;
 
   const reload = useCallback(async () => {
     const res = await fetch(api).catch(() => null);
@@ -849,8 +863,6 @@ export function BuildEditor({
               })}
             </small>
           ) : null}
-          {/* The selected picture page's design: filled by the arranging view. */}
-          <div ref={setDesignSlot} className="arrange-design-slot" />
           {/* The build: on whenever one has to be run, the first time or after a change. */}
           <div className="build-actions">
             {controls.buildFailed ? (
@@ -872,6 +884,10 @@ export function BuildEditor({
             </button>
           </div>
         </>
+      ) : null}
+      {p === "image" ? (
+        // The chosen picture page's image: filled in by the arranging view.
+        <div ref={setDesignSlot} className="arrange-design-slot" />
       ) : null}
       {p === "download" ? (
         <div className="build-actions">
@@ -1032,9 +1048,18 @@ export function BuildEditor({
                     aria-pressed={panel === k}
                     aria-label={t(`tool.${k}`)}
                     title={
-                      k === "download" && downloadOff ? t("downloadBuildFirst") : t(`tool.${k}`)
+                      k === "download" && downloadOff
+                        ? t("downloadBuildFirst")
+                        : k === "image" && imageOff
+                          ? t("imageChoosePage")
+                          : t(`tool.${k}`)
                     }
-                    disabled={controls.covered || !hydrated || (k === "download" && downloadOff)}
+                    disabled={
+                      controls.covered ||
+                      !hydrated ||
+                      (k === "download" && downloadOff) ||
+                      (k === "image" && imageOff)
+                    }
                     onClick={() => setSubTool((s) => ({ ...s, [tool]: k }))}
                   >
                     <ToolIcon tool={k} />
@@ -1065,6 +1090,8 @@ export function BuildEditor({
               checkpoint={checkpoint}
               onChanged={reload}
               designSlot={designSlot}
+              selected={picture}
+              onSelect={choosePicture}
             />
           )
         ) : null}
@@ -1131,11 +1158,13 @@ export function BuildEditor({
                               type="button"
                               className="tools-menu-item"
                               aria-haspopup="dialog"
-                              disabled={sk === "download" && downloadOff}
+                              disabled={
+                                (sk === "download" && downloadOff) || (sk === "image" && imageOff)
+                              }
                               onClick={() => {
                                 setToolsOpen(false);
                                 // *Arrange pages* also fills the main column, behind its modal.
-                                if (sk === "arrange") {
+                                if (sk === "arrange" || sk === "image") {
                                   setTool(k);
                                   setSubTool((s) => ({ ...s, [k]: sk }));
                                 }
@@ -1755,6 +1784,13 @@ function ToolIcon({ tool }: { tool: Tool | SubTool }) {
           <path d="M6 9V3h12v6" />
           <rect x="3" y="9" width="18" height="8" rx="1" />
           <path d="M7 14h10v7H7z" />
+        </>
+      ) : null}
+      {tool === "image" ? (
+        <>
+          <rect x="3" y="4" width="18" height="16" rx="1" />
+          <circle cx="9" cy="10" r="2" />
+          <path d="M3 18l6-5 4 3 3-2 5 4" />
         </>
       ) : null}
       {tool === "download" ? (

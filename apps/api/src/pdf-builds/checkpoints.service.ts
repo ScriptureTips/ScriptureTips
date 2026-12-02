@@ -19,6 +19,10 @@ import {
   checkpointPrefix,
   describeCompilation,
   type FirstPage,
+  FLIP_BLOCK,
+  flipImage,
+  flipJobId,
+  flipPrefix,
   fullJobId,
   INNER_STEP,
   type LayoutSettings,
@@ -172,6 +176,14 @@ export interface PreviewRequest {
   readonly boost: boolean;
   readonly first: FirstPage;
 }
+
+/** JSON with its keys in order: jsonb doesn't keep the order a value was written in. */
+const canonical = (v: unknown): string =>
+  JSON.stringify(v, (_, x) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b)))
+      : x,
+  );
 
 const pending = (status: string) => status === "queued" || status === "building";
 
@@ -359,6 +371,43 @@ export class CheckpointsService {
     return file;
   }
 
+  /**
+   * Makes sure a block of page images of the checkpoint's kept text is there, for flipping
+   * through its booklets (book-designer.md §6.6): `done` once the block's first page is kept,
+   * else queued (once: the queue ignores a job it still holds) and `waiting`, or `failed`.
+   */
+  async flipBlock(
+    owner: User,
+    releaseId: string,
+    id: string,
+    block: number,
+  ): Promise<{ state: "done" | "waiting" | "failed"; error: string | null }> {
+    const { release } = await this.draft(owner, releaseId);
+    const [row] = await this.refresh([await this.row(release.id, id)]);
+    if (!row || row.status !== "done" || !(await this.hasText(row.id)))
+      throw new ConflictException({ code: "text-missing" });
+    const first = block * FLIP_BLOCK + 1;
+    if (await this.settings.store.get(flipImage(row.id, first)))
+      return { state: "done", error: null };
+    const queue = this.settings.queues.flip;
+    const job = { checkpointId: row.id, block };
+    const state = await queue.state(flipJobId(job));
+    if (state?.state === "failed") return { state: "failed", error: state.error };
+    // A finished job with no image is a block past the book's end: nothing to wait for.
+    if (state?.state === "completed") return { state: "done", error: null };
+    await queue.add(flipJobId(job), job);
+    return { state: "waiting", error: null };
+  }
+
+  /** A page image of the checkpoint's kept text (page from 1). */
+  async flipPage(owner: User, releaseId: string, id: string, page: number) {
+    const { release } = await this.draft(owner, releaseId);
+    const row = await this.row(release.id, id);
+    const file = await this.settings.store.get(flipImage(row.id, page));
+    if (!file) throw new NotFoundException({ code: "file-not-ready" });
+    return file;
+  }
+
   /** Deletes a draft's checkpoint, its settings and its files. Not while it's being built. */
   async remove(owner: User, releaseId: string, id: string): Promise<void> {
     const { release } = await this.draft(owner, releaseId);
@@ -388,6 +437,8 @@ export class CheckpointsService {
     )
       throw new ConflictException({ code: "file-exists" });
     await this.mayBuild(owner);
+    // The text is set again: the page images of the one kept before are out of date.
+    await this.settings.store.removeAll(flipPrefix(row.id));
     // Answered at once: the book's description is written apart from the API, one Bible book at
     // a time (apps/api/src/prepare), and the job then waits for a remote worker. The job goes in
     // before the checkpoint is marked as waiting for it: one marked so without
@@ -441,7 +492,7 @@ export class CheckpointsService {
     const problem = checkLayout({ ...layout, format: withPrint(layout.format, print) });
     if (problem) throw new BadRequestException({ code: problem });
     // Nothing changed (a field was only passed through): its PDFs stay as they are.
-    if (JSON.stringify(printOfRow(row)) === JSON.stringify(print)) return checkpointView(row);
+    if (canonical(printOfRow(row)) === canonical(print)) return checkpointView(row);
     const [saved] = await this.db
       .update(releaseCheckpoint)
       .set({
@@ -881,9 +932,17 @@ export class CheckpointsService {
       .from(editionRelease)
       .innerJoin(edition, eq(edition.id, editionRelease.editionId))
       .where(eq(editionRelease.id, row.releaseId));
-    // A document deleted since it was placed leaves the print's page blank, not the job failed.
-    const found = owner ? await this.documentsOf(owner.id, arrangement) : null;
-    const documents = found && "documents" in found ? found.documents : {};
+    // A document deleted since it was placed fails the job: its page must not print blank while
+    // the book reads as made.
+    const found = owner ? await this.documentsOf(owner.id, arrangement) : { documents: {} };
+    if ("problem" in found) {
+      await this.db
+        .update(releaseCheckpoint)
+        .set({ arrangeStatus: "failed", arrangeError: found.problem })
+        .where(eq(releaseCheckpoint.id, row.id));
+      throw new BadRequestException({ code: found.problem });
+    }
+    const documents = found.documents;
     const format = layoutSettings(row.settings as LayoutSettings).format;
     const widened = (row.innerMargin ?? format.margins.inner) - format.margins.inner;
     const job = {
@@ -1016,7 +1075,15 @@ export class CheckpointsService {
           .returning();
         // Built with no arrangement: the one saved is made next.
         if (updated?.status === "done" && updated.arrangementRevision > 0)
-          return this.queueArrange(updated);
+          return this.queueArrange(updated).catch(async (error) => {
+            if (!(error instanceof BadRequestException)) throw error;
+            // The reason is on the row now (a document gone): it shows as a failed arrange.
+            const [failed] = await this.db
+              .select()
+              .from(releaseCheckpoint)
+              .where(eq(releaseCheckpoint.id, updated.id));
+            return failed ?? updated;
+          });
         return updated ?? r;
       }),
     );

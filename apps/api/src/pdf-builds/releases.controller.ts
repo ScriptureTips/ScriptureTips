@@ -33,6 +33,7 @@ const Book = z.string().regex(/^[1-4]?[A-Za-z]{2,8}$/);
 const Mode = z.enum(["boost", "full"]);
 const First = z.enum(["left", "right"]);
 const Page = z.coerce.number().int().min(1).max(5000);
+const Block = z.coerce.number().int().min(0).max(1000);
 const FileName = z.enum(PDF_FILES);
 const PreviewBody = z
   .object({ settings: LayoutBody, book: Book, boost: z.boolean(), first: First })
@@ -121,6 +122,30 @@ export class ReleasesController {
   ): Promise<StreamableFile> {
     const key: PreviewJob = { checkpointId: checkpoint, book, boost: mode === "boost", first };
     const file = await this.checkpoints.previewPage(await this.user(headers), id, key, page);
+    return new StreamableFile(file.body, { type: file.contentType, length: file.size });
+  }
+
+  /** Asks for a block of page images of the checkpoint's kept text; says whether it's there. */
+  @Post(":id/checkpoints/:checkpoint/flip/:block")
+  @HttpCode(200)
+  async flipBlock(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+    @Param("block", new ZodPipe(Block)) block: number,
+  ): Promise<{ state: "done" | "waiting" | "failed"; error: string | null }> {
+    return this.checkpoints.flipBlock(await this.user(headers), id, checkpoint, block);
+  }
+
+  /** A page image of the kept text, from 1. */
+  @Get(":id/checkpoints/:checkpoint/flip/:page")
+  async flipPage(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+    @Param("page", new ZodPipe(Page)) page: number,
+  ): Promise<StreamableFile> {
+    const file = await this.checkpoints.flipPage(await this.user(headers), id, checkpoint, page);
     return new StreamableFile(file.body, { type: file.contentType, length: file.size });
   }
 

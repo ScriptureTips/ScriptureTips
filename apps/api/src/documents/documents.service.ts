@@ -124,6 +124,9 @@ export interface DocumentChanges {
 /** How many documents a page of the list has. */
 export const PAGE = 100;
 
+/** Where an image of one page of a stored PDF is kept: beside it (page from 1). */
+export const pageImageKey = (key: string, page: number) => `${key}.page-${page}.png`;
+
 /** Where a stored file's thumbnail is kept: beside it. */
 export const thumbnailKey = (key: string) => `${key}.thumb.png`;
 
@@ -480,6 +483,44 @@ export class DocumentsService {
     const file = await this.fileOf(owner, id);
     const found =
       file.status === "ready" ? await this.builds.store.getStream(thumbnailKey(file.key)) : null;
+    if (!found) throw new NotFoundException({ code: "no-thumbnail" });
+    return { size: found.size, body: found.body };
+  }
+
+  /**
+   * Makes sure the image of one page of the owner's PDF is there (for a picture page's preview):
+   * `done` once kept, else queued (the queue ignores a job it still holds) and `waiting`, or
+   * `failed`. A 404 for another type of file or a page it doesn't have.
+   */
+  async pageImage(
+    owner: User,
+    id: string,
+    page: number,
+  ): Promise<{ state: "done" | "waiting" | "failed"; error: string | null }> {
+    const file = await this.fileOf(owner, id);
+    if (file.status !== "ready" || file.type !== "pdf" || page < 1 || page > (file.pages ?? 1))
+      throw new NotFoundException({ code: "no-thumbnail" });
+    const imageKey = pageImageKey(file.key, page);
+    if (await this.builds.store.get(imageKey)) return { state: "done", error: null };
+    const queue = this.builds.queues.documentPage;
+    const jobId = `${file.id}.page.${page}`;
+    const state = await queue.state(jobId);
+    if (state?.state === "failed") return { state: "failed", error: state.error };
+    await queue.add(jobId, { key: file.key, page, imageKey });
+    return { state: "waiting", error: null };
+  }
+
+  /** The image of one page of the owner's PDF, as a stream; a 404 while it isn't made. */
+  async pagePicture(
+    owner: User,
+    id: string,
+    page: number,
+  ): Promise<{ size: number; body: Readable }> {
+    const file = await this.fileOf(owner, id);
+    const found =
+      file.status === "ready"
+        ? await this.builds.store.getStream(pageImageKey(file.key, page))
+        : null;
     if (!found) throw new NotFoundException({ code: "no-thumbnail" });
     return { size: found.size, body: found.body };
   }

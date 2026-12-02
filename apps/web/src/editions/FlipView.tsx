@@ -1,0 +1,216 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useEffect, useState } from "react";
+import { DocumentPageImage } from "../documents/PageImage.tsx";
+import type { ArrangementState, PlannedBooklet, PlannedPage } from "./arrangement.ts";
+
+/** A picture page: an insert's, by its place in the insert (from 0). */
+export interface PictureSelection {
+  readonly insert: string;
+  readonly page: number;
+}
+
+/** Text pages per block of page images (packages/book `FLIP_BLOCK`). */
+const FLIP_BLOCK = 8;
+
+/**
+ * Whether the page images of the block holding text page `text` are ready: asked for (the PDF
+ * worker makes them from the kept text) and asked about every 1.5 seconds until they are there.
+ */
+function useFlipBlock(at: string, text: number | null): "waiting" | "done" | "failed" {
+  const [state, setState] = useState<"waiting" | "done" | "failed">("waiting");
+  const block = text === null ? null : Math.floor((text - 1) / FLIP_BLOCK);
+  useEffect(() => {
+    if (block === null) return;
+    setState("waiting");
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = async () => {
+      const res = await fetch(`${at}/flip/${block}`, { method: "POST" }).catch(() => null);
+      if (!live) return;
+      const now = res?.ok ? ((await res.json()) as { state: typeof state }).state : "failed";
+      if (!live) return;
+      setState(now);
+      if (now === "waiting") timer = setTimeout(ask, 1500);
+    };
+    void ask();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [at, block]);
+  return state;
+}
+
+/** One page of a booklet: the text page's image, or a stand-in for a picture or blank page. */
+function FlipPage({
+  at,
+  page,
+  state,
+  number,
+  onInsert,
+  selected,
+  onSelect,
+}: {
+  selected: PictureSelection | null;
+  onSelect: (page: PictureSelection) => void;
+  at: string;
+  page: PlannedPage | null;
+  state: ArrangementState;
+  /** The page's place in the arranged book: where "insert here" puts leaves after its leaf. */
+  number: number;
+  onInsert: (afterPage: number) => void;
+}) {
+  const t = useTranslations("printing");
+  const text = page?.kind === "text" ? page.text : null;
+  const images = useFlipBlock(at, text);
+  if (!page) return <div className="flip-page flip-page-none" aria-hidden="true" />;
+  if (page.kind === "picture") {
+    // The document chosen for it, as its thumbnail (a PDF's first page), fitted as it is printed.
+    const design = state.arrangement.inserts.find((i) => i.id === page.insert)?.designs?.[
+      String(page.page)
+    ];
+    const chosen = selected?.insert === page.insert && selected.page === page.page;
+    return (
+      <div className="flip-page flip-page-picture" data-selected={chosen ? "" : undefined}>
+        {/* The whole page is the button: choosing it opens the image tool. */}
+        <button
+          type="button"
+          className="flip-pick"
+          aria-label={t("flipPickPicture", { number })}
+          aria-pressed={chosen}
+          onClick={() => onSelect({ insert: page.insert, page: page.page })}
+        />
+        {design?.document ? (
+          <>
+            <DocumentPageImage
+              id={design.document}
+              page={design.documentPage}
+              style={{ objectFit: design.fit === "fill" ? "cover" : "contain" }}
+            />
+            {design.caption ? <span className="flip-caption">{design.caption}</span> : null}
+          </>
+        ) : (
+          t("flipPicture")
+        )}
+      </div>
+    );
+  }
+  if (page.kind === "blank")
+    return <div className="flip-page flip-page-blank">{t("flipBlank")}</div>;
+  return (
+    <div className="flip-page">
+      {/* A text page screens over when hovered, with a card to insert picture leaves after its leaf. */}
+      <button
+        type="button"
+        className="flip-insert"
+        aria-label={t("flipInsert")}
+        title={t("flipInsert")}
+        onClick={() => onInsert(number)}
+      >
+        <span className="flip-insert-plus" aria-hidden="true">
+          +
+        </span>
+      </button>
+      {images === "done" ? (
+        // biome-ignore lint/performance/noImgElement: a private, per-user image the API serves.
+        <img src={`${at}/flip/${page.text}`} alt={t("flipTextPage", { number: page.number })} />
+      ) : images === "failed" ? (
+        <span role="alert">{t("flipFailed")}</span>
+      ) : (
+        <span role="status">{t("flipLoading")}</span>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Flipping through one booklet (book-designer.md §6.6): its pages two at a time as they face each
+ * other in the printed book, the text pages as unnumbered images of the kept text (the exact
+ * pages are in the PDFs), picture and blank pages marked. Hovering a text page offers a
+ * card to insert picture leaves after its leaf.
+ */
+export function FlipView({
+  at,
+  state,
+  booklet,
+  selected,
+  onSelect,
+  onBack,
+  onInsert,
+}: {
+  selected: PictureSelection | null;
+  onSelect: (page: PictureSelection) => void;
+  /** `/api/releases/{id}/checkpoints/{checkpoint}`. */
+  at: string;
+  state: ArrangementState;
+  booklet: PlannedBooklet;
+  onBack: () => void;
+  /** Insert leaves after this page of the arranged book (0 is the front). */
+  onInsert: (afterPage: number) => void;
+}) {
+  const t = useTranslations("printing");
+  const pages = state.plan.pages.slice(booklet.start, booklet.start + booklet.length);
+  // The book's first page is a right-hand one, and a booklet starts on a leaf: so its first
+  // spread has a right page alone, then pairs (left, right).
+  const spreads = Math.floor(pages.length / 2) + 1;
+  const [spread, setSpread] = useState(0);
+  const left = spread === 0 ? null : (pages[2 * spread - 1] ?? null);
+  const right = pages[2 * spread] ?? null;
+  const leftNumber = booklet.start + 2 * spread;
+  // The number printed on a page: text pages only; picture and blank pages are counted, not numbered.
+  const label = (p: PlannedPage | null) => (p?.kind === "text" ? String(p.number) : p ? "—" : "");
+  return (
+    <div className="flip">
+      <div className="flip-bar">
+        <button type="button" className="action-button secondary" onClick={onBack}>
+          {t("flipBack")}
+        </button>
+        <strong>{t("arrangeBooklet", { number: booklet.number })}</strong>
+      </div>
+      <div className="flip-spread">
+        <FlipPage
+          at={at}
+          page={left}
+          state={state}
+          number={leftNumber}
+          onInsert={onInsert}
+          selected={selected}
+          onSelect={onSelect}
+        />
+        <FlipPage
+          at={at}
+          page={right}
+          state={state}
+          number={leftNumber + 1}
+          onInsert={onInsert}
+          selected={selected}
+          onSelect={onSelect}
+        />
+      </div>
+      <div className="flip-numbers">
+        <span>{label(left)}</span>
+        <span>{label(right)}</span>
+      </div>
+      <div className="actions">
+        <button
+          type="button"
+          className="action-button secondary"
+          disabled={spread === 0}
+          onClick={() => setSpread((s) => Math.max(0, s - 1))}
+        >
+          {t("flipPrevious")}
+        </button>
+        <button
+          type="button"
+          className="action-button secondary"
+          disabled={spread >= spreads - 1}
+          onClick={() => setSpread((s) => Math.min(spreads - 1, s + 1))}
+        >
+          {t("flipNext")}
+        </button>
+      </div>
+    </div>
+  );
+}

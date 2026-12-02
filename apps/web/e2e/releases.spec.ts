@@ -96,6 +96,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
       "Page numbers",
       "History",
       "Arrange pages",
+      "Image",
       "Download",
     ]);
     await page.screenshot(shot("build-editor-tools-menu"));
@@ -248,17 +249,25 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await grip.scrollIntoViewIfNeeded();
   const before = await rulerBox();
   expect(before.width).toBeGreaterThan(before.height);
-  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  // It stays on the sheet, which is short on a phone: drag toward the side with room.
+  const sheet = await page
+    .locator(".movable-ruler")
+    .locator("xpath=ancestor::*[contains(@class,'preview-sheet')][1]")
+    .boundingBox();
+  if (!sheet) throw new Error("no preview sheet");
+  const centerX = before.x + before.width / 2;
+  const centerY = before.y + before.height / 2;
+  const dx = centerX + 30 < sheet.x + sheet.width - 5 ? 30 : -30;
+  const dy = centerY + 20 < sheet.y + sheet.height - 5 ? 20 : -20;
+  await page.mouse.move(centerX, centerY);
   await page.mouse.down();
-  await page.mouse.move(before.x + before.width / 2 + 30, before.y + before.height / 2 + 20, {
-    steps: 4,
-  });
+  await page.mouse.move(centerX + dx, centerY + dy, { steps: 4 });
   await page.mouse.up();
   const after = await rulerBox();
   // A drag leaves it without the outline; a click focuses it.
   await expect(grip).not.toBeFocused();
-  expect(Math.abs(after.x - before.x - 30)).toBeLessThan(2);
-  expect(Math.abs(after.y - before.y - 20)).toBeLessThan(2);
+  expect(Math.abs(after.x - before.x - dx)).toBeLessThan(2);
+  expect(Math.abs(after.y - before.y - dy)).toBeLessThan(2);
   // A click focuses it; then R turns it a quarter, Shift+R back, Ctrl+L makes it longer.
   await grip.click();
   await expect(grip).toBeFocused();

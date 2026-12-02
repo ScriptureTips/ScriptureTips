@@ -49,6 +49,8 @@ beforeAll(async () => {
       boost: memoryQueue(),
       document: memoryQueue(),
       arrange: memoryQueue(),
+      flip: memoryQueue(),
+      documentPage: memoryQueue(),
     },
     dailyLimit: 10,
   };

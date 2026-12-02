@@ -174,8 +174,9 @@
 // Its height is measured once, from the layout without it (the pass after the first, which has no
 // layout to read), and kept from then on (<balance>): measuring the layout with the float in it
 // never settles. A line to spare keeps the text on the page; should the book still run onto
-// another page, the float is dropped and the page left as it was. Footnotes on the page aren't
-// counted: the columns come out near even.
+// another page, the float is dropped and the page left as it was (only when a float was placed: the
+// page the check reads comes from the pass before, and can differ). A last page with footnotes isn't
+// balanced at all (see below).
 #let balance-columns(name) = context {
   let pos = here().position()
   let opening = query(<book-start>).find(m => m.value == name)
@@ -192,9 +193,17 @@
     let left = b + if calc.odd(pos.page) { inner } else { outer }
     let second = pos.x > left + (W - inner - outer) / 2
     let text-height = if second { full + used } else { used }
-    let gap = full - (text-height / 2 + f.leading * 1pt)
-    (book: name, measured: true, span: pos.page - start, gap: if gap > 1pt { gap } else { 0pt }, failed: false)
-  } else if not prev.value.failed and pos.page - start > prev.value.span {
+    // A line and a paragraph's spacing to spare: the halves split where a line and its spacing
+    // don't both fit.
+    let spare = f.leading * 1pt + (f.leading - f.fontSize) * 1pt + 0.2 * f.fontSize * 1pt
+    let gap = full - (text-height / 2 + spare)
+    // Footnotes at the columns' foot take room the float doesn't know of: the text would spill onto
+    // another page, and undoing that moves every later page, which a whole Bible's layout never
+    // settles. A last page with footnotes is left as it is. A footnote whose line moved to the next
+    // page keeps the page it was first set on, so the page before counts too.
+    let notes = query(footnote).any(n => n.location().page() >= pos.page - 1)
+    (book: name, measured: true, span: pos.page - start, gap: if gap > 1pt and not notes { gap } else { 0pt }, failed: false)
+  } else if prev.value.gap > 0pt and not prev.value.failed and pos.page - start > prev.value.span {
     (..prev.value, gap: 0pt, failed: true)
   } else {
     prev.value

@@ -8,7 +8,9 @@ import {
   checkpointPrefix,
   DEFAULT_FORMAT,
   describeCompilation,
+  FLIP_BLOCK,
   type Format,
+  flipImage,
   innerExtra,
   type PreviewJob,
   previewImage,
@@ -16,8 +18,9 @@ import {
   printOf,
 } from "@scripturetips/book";
 import { memoryStore } from "@scripturetips/storage";
-import { describe, expect, it } from "vitest";
-import { buildArranged, buildFull, buildPreview } from "./build.ts";
+import { describe, expect, it, vi } from "vitest";
+import { buildArranged, buildFlip, buildFull, buildPreview } from "./build.ts";
+import { buildDocumentPage } from "./document.ts";
 
 const formatOf = (changes: Partial<Format>): Format => ({ ...DEFAULT_FORMAT, ...changes });
 
@@ -259,7 +262,19 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
 
   it("ends a book with its two columns of equal height", async () => {
     const format = formatOf({ width: 105, height: 148 });
-    const { store } = await made("balance", describeRuth(format));
+    // Ruth with its only footnote in chapter 1, well before its last page.
+    const early = (chapters: (typeof ruthInput.books)[number]["chapters"]) =>
+      chapters.map((c) =>
+        c.chapter === 1
+          ? c
+          : { ...c, verses: c.verses.map((v) => ({ ...v, notes: [] as typeof v.notes })) },
+      );
+    const book = describeCompilation({
+      ...ruthInput,
+      format,
+      books: ruthInput.books.map((b) => ({ ...b, chapters: early(b.chapters) })),
+    });
+    const { store } = await made("balance", book);
     const prefix = checkpointPrefix("balance");
     const text = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
     const map = JSON.parse(
@@ -275,11 +290,52 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     const end = (column: typeof body) => Math.max(...column.map((w) => w.bottom));
     const left = end(body.filter((w) => w.right < mid));
     const right = end(body.filter((w) => w.left > mid));
-    // Within a line or so (a line is 4–5 mm here), and well short of the page's foot.
+    // Within a couple of lines (a line is 4–5 mm here: the columns are balanced to within the
+    // spare the float leaves so the text can't spill), and well short of the page's foot.
     expect(right).toBeGreaterThan(0);
-    expect(Math.abs(left - right)).toBeLessThan(6);
+    expect(Math.abs(left - right)).toBeLessThan(12);
     expect(left).toBeLessThan(format.height - format.margins.bottom - 10);
   }, 60_000);
+
+  it("settles the layout of a Bible's worth of books, balanced or not: the footnotes on a last page are left alone", async () => {
+    // Several books on a small page: some end with a footnote at the columns' foot, some without.
+    // Balancing those the float can't know the room of used to spill a page, and undoing that
+    // moved every page after it, which five passes of the layout never settled.
+    const verses = (chapter: number, count: number, note: boolean) =>
+      Array.from({ length: count }, (_, i) => ({
+        chapter,
+        verse: i + 1,
+        to: null,
+        published: null,
+        headings: [],
+        content: ["In the days when the judges ruled there was a famine in the land, and a man. "],
+        notes:
+          note && i === count - 1
+            ? [{ position: 0, body: ["Or “lived as a foreigner”, a long note of several words"] }]
+            : [],
+        source: "leb",
+      }));
+    const books = ["Ruth", "Jonah", "Obad", "Nah", "Hab", "Zeph"].map((osis, n) => ({
+      osis,
+      chapters: [1, 2].map((chapter) => ({
+        chapter,
+        verses: verses(chapter, 9 + n * 3, n % 2 === 0),
+      })),
+    }));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const book = describeCompilation({
+        ...ruthInput,
+        books,
+        format: formatOf({ width: 105, height: 148 }),
+      });
+      const { result } = await made("settles", book);
+      expect(result.pages).toBeGreaterThan(8);
+      expect(warn.mock.calls.flat().join("\n")).not.toContain("did not converge");
+    } finally {
+      warn.mockRestore();
+    }
+  }, 120_000);
 
   it("arranges a built print again from its kept text: picture leaves counted, the numbers after them moved on (book-designer.md §6.6)", async () => {
     const { store, result } = await made("arranged", ruth);
@@ -376,6 +432,44 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     expect(await pageText(pdf, 3)).toContain("Seen at the bleed");
     expect(await pageText(pdf, 4)).toContain("In the margins");
     expect(await pageText(pdf, 3)).not.toMatch(/\b3\b/);
+  }, 120_000);
+
+  it("makes page images of the kept text a block at a time, none past its end (book-designer.md §6.6)", async () => {
+    const { store, result } = await made("flipped", ruth);
+    const first = await buildFlip({ checkpointId: "flipped", block: 0 }, store);
+    expect(first.images).toBe(Math.min(FLIP_BLOCK, result.pages));
+    const image = await store.get(flipImage("flipped", 1));
+    expect(
+      Buffer.from(image?.body ?? [])
+        .subarray(1, 4)
+        .toString(),
+    ).toBe("PNG");
+    expect(await buildFlip({ checkpointId: "flipped", block: 50 }, store)).toEqual({
+      block: 50,
+      images: 0,
+    });
+    await expect(buildFlip({ checkpointId: "none", block: 0 }, memoryStore())).rejects.toThrow(
+      "text-missing",
+    );
+  }, 120_000);
+
+  it("makes an image of one page of a PDF document, for a picture page's preview", async () => {
+    const { store } = await made("doc-page", ruth);
+    const key = `${checkpointPrefix("doc-page")}text.pdf`;
+    const done = await buildDocumentPage(
+      { key, page: 1, imageKey: "documents/u/x.page-1.png" },
+      store,
+    );
+    expect(done).toEqual({ page: 1 });
+    const image = await store.get("documents/u/x.page-1.png");
+    expect(
+      Buffer.from(image?.body ?? [])
+        .subarray(1, 4)
+        .toString(),
+    ).toBe("PNG");
+    await expect(
+      buildDocumentPage({ key: "nothing", page: 1, imageKey: "x" }, memoryStore()),
+    ).rejects.toThrow("document-missing");
   }, 120_000);
 
   it("won't arrange a build without its kept text, or one set on another page", async () => {

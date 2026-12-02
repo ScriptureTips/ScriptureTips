@@ -8,7 +8,11 @@ import {
   type ArrangeJob,
   type ArrangeResult,
   type DocumentJob,
+  type DocumentPageJob,
+  type DocumentPageResult,
   type DocumentResult,
+  type FlipJob,
+  type FlipResult,
   PDF_QUEUES,
   type PreviewJob,
   type PreviewResult,
@@ -16,8 +20,8 @@ import {
 import { s3Store, settingsFromEnv } from "@scripturetips/storage";
 import { Worker } from "bullmq";
 import { Redis } from "ioredis";
-import { buildArranged, buildPreview } from "./build.ts";
-import { readDocument } from "./document.ts";
+import { buildArranged, buildFlip, buildPreview } from "./build.ts";
+import { buildDocumentPage, readDocument } from "./document.ts";
 import type { RenderSettings } from "./render.ts";
 import { HEARTBEAT_EVERY } from "./settings.ts";
 
@@ -77,11 +81,33 @@ export async function runQueues(settings: RenderSettings, touch: () => Promise<v
     },
     { connection: connection(), concurrency: 1, lockDuration: 300_000 },
   );
-  const all = [...workers, documents, arrange];
+  // Page images of a built text, to flip through before arranging (book-designer.md §6.6).
+  const flip = new Worker<FlipJob, FlipResult>(
+    PDF_QUEUES.flip,
+    async (job) => {
+      const started = performance.now();
+      const result = await buildFlip(job.data, store);
+      console.log(`flip ${job.id}: ${result.images} pages in ${seconds(started)} s`);
+      return result;
+    },
+    { connection: connection(), concurrency: 1, lockDuration: 60_000 },
+  );
+  // One page of a PDF document as an image, for a picture page's preview.
+  const documentPages = new Worker<DocumentPageJob, DocumentPageResult>(
+    PDF_QUEUES.documentPage,
+    async (job) => {
+      const started = performance.now();
+      const result = await buildDocumentPage(job.data, store);
+      console.log(`document-page ${job.id}: page ${result.page} in ${seconds(started)} s`);
+      return result;
+    },
+    { connection: connection(), concurrency: 1, lockDuration: 60_000 },
+  );
+  const all = [...workers, documents, arrange, flip, documentPages];
   for (const worker of all)
     worker.on("failed", (job, error) => console.error(`job ${job?.id} failed:`, error));
   console.log(
-    `pdf-worker: waiting for jobs on ${[...kinds.map((k) => PDF_QUEUES[k]), PDF_QUEUES.document, PDF_QUEUES.arrange].join(", ")}`,
+    `pdf-worker: waiting for jobs on ${[...kinds.map((k) => PDF_QUEUES[k]), PDF_QUEUES.document, PDF_QUEUES.arrange, PDF_QUEUES.flip, PDF_QUEUES.documentPage].join(", ")}`,
   );
 
   for (const signal of ["SIGINT", "SIGTERM"] as const)

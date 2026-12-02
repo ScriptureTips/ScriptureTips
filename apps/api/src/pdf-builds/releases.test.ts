@@ -4,6 +4,8 @@ import {
   type Book,
   checkpointPrefix,
   DEFAULT_LAYOUT,
+  flipImage,
+  flipJobId,
   type LayoutSettings,
   type PreviewJob,
   previewImage,
@@ -886,6 +888,52 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
     expect(builds.queues.arrange.added.at(-1)?.job).toMatchObject({
       documents: { [mine?.id ?? ""]: { key: "documents/test/map", type: "png", pages: 1 } },
     });
+  });
+
+  it("keeps a built checkpoint's PDFs when the same print settings are saved again", async () => {
+    release = await newRelease();
+    checkpoint = await builtCheckpoint(release);
+    const saddle = {
+      binding: "saddle",
+      caliper: 0.04,
+      booklet: { sheets: 3, paper: "a3", width: 297, height: 420 },
+    };
+    const put = () => call("PUT", `${path()}/print`, saddle);
+    const first = await put();
+    expect(first.statusCode).toBe(200);
+    const revision = first.json().checkpoint.arrangement.revision;
+    // The same again, from the database's own order of keys: nothing changes.
+    const again = await put();
+    expect(again.json().checkpoint.arrangement.revision).toBe(revision);
+  });
+
+  it("makes page images of the kept text a block at a time, for the owner only (book-designer.md §6.6)", async () => {
+    release = await newRelease();
+    checkpoint = await builtCheckpoint(release);
+    const block = (n: number, cookie = owner) =>
+      call("POST", `${path()}/flip/${n}`, undefined, cookie);
+    const asked = await block(0);
+    expect([asked.statusCode, asked.json().state]).toEqual([200, "waiting"]);
+    expect(builds.queues.flip.added.at(-1)).toEqual({
+      id: flipJobId({ checkpointId: checkpoint, block: 0 }),
+      job: { checkpointId: checkpoint, block: 0 },
+    });
+    // Asking again doesn't queue it twice, and the image isn't there yet.
+    expect((await block(0)).json().state).toBe("waiting");
+    expect((await call("GET", `${path()}/flip/1`)).statusCode).toBe(404);
+    await builds.store.put(
+      flipImage(checkpoint, 1),
+      new Uint8Array([137, 80, 78, 71]),
+      "image/png",
+    );
+    expect((await block(0)).json().state).toBe("done");
+    const image = await call("GET", `${path()}/flip/1`);
+    expect([image.statusCode, image.headers["content-type"]]).toEqual([200, "image/png"]);
+    // Someone else's checkpoint isn't theirs to see.
+    expect((await block(0, other)).statusCode).toBeGreaterThanOrEqual(400);
+    expect(
+      (await call("GET", `${path()}/flip/1`, undefined, other)).statusCode,
+    ).toBeGreaterThanOrEqual(400);
   });
 
   it("needs a new build for a print built before the text was kept, then makes the saved one", async () => {

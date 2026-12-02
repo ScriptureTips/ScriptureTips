@@ -22,6 +22,10 @@ export const PDF_QUEUES = {
   document: "pdf-document",
   /** A built checkpoint's print arranged again (book-designer.md §6.6), its text kept. */
   arrange: "pdf-arrange",
+  /** Page images of a built checkpoint's kept text, to flip through (book-designer.md §6.6). */
+  flip: "pdf-flip",
+  /** One page of a PDF document as an image, for a picture page's preview (§6.6). */
+  documentPage: "pdf-document-page",
 } as const;
 
 /** A full build of a checkpoint: its files are under `checkpointPrefix(checkpointId)`. */
@@ -52,6 +56,42 @@ export interface ArrangeDocument {
   readonly type: "pdf" | "png" | "jpeg";
   /** A PDF's pages; 1 for an image. */
   readonly pages: number;
+}
+
+/** The text pages in a block of page images made at once. */
+export const FLIP_BLOCK = 8;
+
+/**
+ * Page images of a built checkpoint's kept text (`text.pdf`, unnumbered), for flipping through
+ * the booklets before the PDFs are made: text pages `block × FLIP_BLOCK + 1` onward, `FLIP_BLOCK`
+ * of them. Fixed blocks, so a job's ID doesn't move when a booklet's size does.
+ */
+export interface FlipJob {
+  readonly checkpointId: string;
+  /** From 0. */
+  readonly block: number;
+}
+
+export interface FlipResult {
+  readonly block: number;
+  readonly images: number;
+}
+
+export const flipJobId = (job: FlipJob) => `${job.checkpointId}.flip.${job.block}`;
+/** Where a text page's image is kept (page from 1), under the checkpoint's own prefix. */
+export const flipImage = (checkpointId: string, page: number) =>
+  `${checkpointPrefix(checkpointId)}flip/${page}.png`;
+export const flipPrefix = (checkpointId: string) => `${checkpointPrefix(checkpointId)}flip/`;
+
+/** One page (from 1) of a PDF document made into an image at `imageKey`. */
+export interface DocumentPageJob {
+  readonly key: string;
+  readonly page: number;
+  readonly imageKey: string;
+}
+
+export interface DocumentPageResult {
+  readonly page: number;
 }
 
 /** What the worker reports for an arranged print. */

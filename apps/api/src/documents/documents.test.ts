@@ -195,6 +195,37 @@ describe("domain-model §8.1: the PDF worker's result", () => {
     });
   });
 
+  it("makes the image of one page of a PDF, for a picture page's preview, for its owner only", async () => {
+    const mine = await collection(owner, "Pages");
+    const doc = (await upload(owner, bytes("pdf", 200, 0x51), `in=${mine}&name=atlas.pdf`)).json();
+    const file = await fileOf(doc.id);
+    builds.queues.document.finish(documentJobId(file.id), {
+      ok: true,
+      pages: 3,
+      pageSizes: [{ width: 210, height: 297, pages: 3 }],
+      width: null,
+      height: null,
+      colorProfile: null,
+    });
+    await call("GET", owner, `/api/documents?in=${mine}`);
+    const ask = (page: number, cookie = owner) =>
+      call("POST", cookie, `/api/documents/${doc.id}/pages/${page}`);
+    const waiting = await ask(2);
+    expect([waiting.statusCode, waiting.json().state]).toEqual([200, "waiting"]);
+    expect(builds.queues.documentPage.added.at(-1)?.job).toEqual({
+      key: file.key,
+      page: 2,
+      imageKey: `${file.key}.page-2.png`,
+    });
+    expect((await call("GET", owner, `/api/documents/${doc.id}/pages/2`)).statusCode).toBe(404);
+    await builds.store.put(`${file.key}.page-2.png`, Buffer.from([137, 80, 78, 71]), "image/png");
+    expect((await ask(2)).json().state).toBe("done");
+    expect((await call("GET", owner, `/api/documents/${doc.id}/pages/2`)).statusCode).toBe(200);
+    // A page the PDF doesn't have, and someone else's document.
+    expect((await ask(4)).statusCode).toBe(404);
+    expect((await ask(2, other)).statusCode).toBe(404);
+  });
+
   it("is asked for again when the queue no longer has the job", async () => {
     const doc = (await upload(other, bytes("jpeg", 150, 0x43), "in=default&name=c.jpg")).json();
     const file = await fileOf(doc.id);

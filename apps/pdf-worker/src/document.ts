@@ -12,6 +12,8 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import {
   type DocumentJob,
+  type DocumentPageJob,
+  type DocumentPageResult,
   type DocumentResult,
   gatherPageSizes,
   mmFromPoints,
@@ -219,6 +221,45 @@ export async function readDocument(
     if (!made) return { ok: false, reason: "damaged" };
     await store.put(job.thumbnailKey, await readFile(join(dir, "thumbnail.png")), "image/png");
     return result;
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/** A document page's image is made at this resolution: for a picture page's small preview. */
+const PAGE_IMAGE_PPI = 72;
+
+/**
+ * One page of a PDF document as an image (PNG), for a picture page's preview when it uses another
+ * page than the first (whose thumbnail is made when the document is read). The page must exist.
+ */
+export async function buildDocumentPage(
+  job: DocumentPageJob,
+  store: FileStore,
+): Promise<DocumentPageResult> {
+  const file = await store.get(job.key);
+  if (!file) throw new Error("document-missing");
+  const dir = await mkdtemp(join(tmpdir(), "pdf-page-"));
+  try {
+    await writeFile(join(dir, "in.pdf"), file.body);
+    await run(
+      "pdftoppm",
+      [
+        "-png",
+        "-r",
+        String(PAGE_IMAGE_PPI),
+        "-f",
+        String(job.page),
+        "-l",
+        String(job.page),
+        "-singlefile",
+        "in.pdf",
+        "out",
+      ],
+      { cwd: dir },
+    );
+    await store.put(job.imageKey, await readFile(join(dir, "out.png")), "image/png");
+    return { page: job.page };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

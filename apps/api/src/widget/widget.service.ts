@@ -7,6 +7,7 @@ import {
   passageFromCanonical,
   passageToCanonical,
   type SchemeId,
+  VersificationError,
 } from "@scripturetips/versification";
 import { editableText, type Inline } from "../compilations/wording.ts";
 import { DATABASE, type Database } from "../database.ts";
@@ -196,7 +197,7 @@ export class WidgetService {
       max + 1,
     );
     const counts = await this.translations.verseCounts(row.id);
-    const here = passageFromCanonical(row.scheme as SchemeId, canonical) ?? canonical;
+    const here = inScheme(row.scheme as SchemeId, canonical) ?? canonical;
     const attribution = attributionFor(row.licenseKey);
     const lettered = { count: 0 };
     return {
@@ -269,5 +270,21 @@ export class WidgetService {
     if (!row || !licenseFor(row.licenseKey))
       throw new NotFoundException({ code: "unknown-translation" });
     return row;
+  }
+}
+
+/**
+ * A passage in a translation's own numbering; undefined where that numbering has none of it: a book
+ * it doesn't number (the New Testament in the JPS), which then has no verses, labeled as asked.
+ */
+function inScheme(
+  scheme: SchemeId,
+  canonical: Parameters<typeof passageFromCanonical>[1],
+): ReturnType<typeof passageFromCanonical> {
+  try {
+    return passageFromCanonical(scheme, canonical);
+  } catch (e) {
+    if (e instanceof VersificationError) return undefined;
+    throw e;
   }
 }

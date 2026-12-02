@@ -271,6 +271,32 @@ export class DocumentsController {
     return new StreamableFile(thumb.body, { type: "image/png", length: thumb.size });
   }
 
+  /** Asks for the image of one page of a PDF document; says whether it's made. */
+  @Post(":id/pages/:page")
+  @HttpCode(200)
+  async pageImage(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(z.uuid())) id: string,
+    @Param("page", new ZodPipe(z.coerce.number().int().min(1).max(10000))) page: number,
+  ): Promise<{ state: "done" | "waiting" | "failed"; error: string | null }> {
+    return this.documents.pageImage(await this.user(headers), id, page);
+  }
+
+  /** The image of one page of a PDF document (PNG), once made. */
+  @Get(":id/pages/:page")
+  async pagePicture(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(z.uuid())) id: string,
+    @Param("page", new ZodPipe(z.coerce.number().int().min(1).max(10000))) page: number,
+    @Res({ passthrough: true }) reply: FastifyReplyLike,
+  ): Promise<StreamableFile> {
+    const image = await this.documents.pagePicture(await this.user(headers), id, page);
+    reply
+      .header("x-content-type-options", "nosniff")
+      .header("cache-control", "private, max-age=86400");
+    return new StreamableFile(image.body, { type: "image/png", length: image.size });
+  }
+
   private user(headers: Record<string, string>): Promise<User> {
     return signedInUser(this.auth, this.db, headers);
   }

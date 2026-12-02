@@ -4,14 +4,22 @@
  * `previewImage`).
  */
 
-import { readFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import {
   type ArrangeJob,
   type ArrangeResult,
   BUILD_FILES,
   checkpointPrefix,
+  FLIP_BLOCK,
+  type FlipJob,
+  type FlipResult,
   type FullJob,
   type FullResult,
+  flipImage,
   type PreviewJob,
   type PreviewResult,
   previewImage,
@@ -26,6 +34,8 @@ import {
   renderFull,
   renderPreview,
 } from "./render.ts";
+
+const run = promisify(execFile);
 
 async function description(store: FileStore, prefix: string, id: string): Promise<string> {
   const file = await store.get(`${prefix}book.json`);
@@ -119,4 +129,50 @@ export async function buildPreview(
   for (const [i, image] of out.images.entries())
     await store.put(`${prefix}${previewImage(i + 1)}`, image, "image/png");
   return { pages: out.pages, images: out.images.length };
+}
+
+/** Page images are made at this resolution: enough to see a page's layout, quick to make. */
+const FLIP_PPI = 70;
+
+/**
+ * A block of page images of a built checkpoint's kept text (`text.pdf`), for flipping through the
+ * booklets before its PDFs are made (book-designer.md §6.6). Fails with `text-missing` for a
+ * build made before the text was kept.
+ */
+export async function buildFlip(job: FlipJob, store: FileStore): Promise<FlipResult> {
+  const text = await store.get(`${checkpointPrefix(job.checkpointId)}text.pdf`);
+  if (!text) throw new Error("text-missing");
+  const first = job.block * FLIP_BLOCK + 1;
+  const dir = await mkdtemp(join(tmpdir(), "pdf-flip-"));
+  try {
+    await writeFile(join(dir, "text.pdf"), text.body);
+    await run(
+      "pdftoppm",
+      [
+        "-png",
+        "-r",
+        String(FLIP_PPI),
+        "-f",
+        String(first),
+        "-l",
+        String(first + FLIP_BLOCK - 1),
+        "text.pdf",
+        "page",
+      ],
+      { cwd: dir },
+    ).catch(() => undefined);
+    // pdftoppm names them `page-<n>.png`, the page number padded to the PDF's page count.
+    const made = (await readdir(dir)).filter((n) => /^page-\d+\.png$/.test(n));
+    for (const name of made) {
+      const page = Number(name.match(/(\d+)\.png$/)?.[1]);
+      await store.put(
+        flipImage(job.checkpointId, page),
+        await readFile(join(dir, name)),
+        "image/png",
+      );
+    }
+    return { block: job.block, images: made.length };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }

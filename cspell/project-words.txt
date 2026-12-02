@@ -255,3 +255,5 @@ pdfdetach
 reanchor
 bbox
 pdfimages
+pdftoppm
+singlefile

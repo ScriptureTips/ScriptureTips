@@ -190,6 +190,13 @@ describe("vision §3.6: what website plugins read", () => {
     expect(other.json()).toMatchObject({ label: "Joel 2:28", verses: [{ text: "KJV 2:28." }] });
   });
 
+  it("answers a book the translation's numbering doesn't have with no verses, not an error", async () => {
+    // The Hebrew numbering has no New Testament: the tooltip says it isn't in this translation.
+    const res = await passage("heb", "John.3.16");
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ label: "John 3:16", verses: [] });
+  });
+
   it("carries the attribution a license asks for", async () => {
     const res = await passage("leb", "Joel.2.28");
     expect(res.json().attribution).toMatchObject({

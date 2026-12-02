@@ -2,7 +2,11 @@ import {
   type ArrangeJob,
   type ArrangeResult,
   type DocumentJob,
+  type DocumentPageJob,
+  type DocumentPageResult,
   type DocumentResult,
+  type FlipJob,
+  type FlipResult,
   type FullJob,
   type FullResult,
   PDF_QUEUES,
@@ -39,6 +43,8 @@ export interface PdfQueues {
   readonly boost: JobQueue<PreviewJob, PreviewResult>;
   readonly document: JobQueue<DocumentJob, DocumentResult>;
   readonly arrange: JobQueue<ArrangeJob, ArrangeResult>;
+  readonly flip: JobQueue<FlipJob, FlipResult>;
+  readonly documentPage: JobQueue<DocumentPageJob, DocumentPageResult>;
 }
 
 /** What PDF builds need besides the database. Tests pass their own (memory store and queues). */
@@ -68,12 +74,18 @@ function bullmqQueue<J, R>(name: string, url: string): JobQueue<J, R> {
       await queue.remove(id);
     },
     async state(id) {
+      // The state first, then the job: a job read before it finished has no result yet, and
+      // asking its state after it finished said "completed" with a result of null. The worker
+      // sets the result and the state together, so a job read after it finished has both.
+      const state = await queue.getJobState(id);
+      if (state === "unknown") return null;
+      if (state !== "completed" && state !== "failed")
+        return { state: state === "active" ? "active" : "waiting" };
       const job = await queue.getJob(id);
       if (!job) return null;
-      const state = await job.getState();
-      if (state === "completed") return { state, result: job.returnvalue as R };
-      if (state === "failed") return { state, error: job.failedReason };
-      return { state: state === "active" ? "active" : "waiting" };
+      return state === "completed"
+        ? { state, result: job.returnvalue as R }
+        : { state, error: job.failedReason };
     },
     async close() {
       await queue.close();
@@ -127,6 +139,8 @@ export function memoryQueues() {
     boost: memoryQueue<PreviewJob, PreviewResult>(),
     document: memoryQueue<DocumentJob, DocumentResult>(),
     arrange: memoryQueue<ArrangeJob, ArrangeResult>(),
+    flip: memoryQueue<FlipJob, FlipResult>(),
+    documentPage: memoryQueue<DocumentPageJob, DocumentPageResult>(),
   };
 }
 
@@ -146,6 +160,8 @@ export function buildSettingsFromEnv(full: JobQueue<FullJob, FullResult>): Build
       boost: bullmqQueue(PDF_QUEUES.boost, url),
       document: bullmqQueue(PDF_QUEUES.document, url),
       arrange: bullmqQueue(PDF_QUEUES.arrange, url),
+      flip: bullmqQueue(PDF_QUEUES.flip, url),
+      documentPage: bullmqQueue(PDF_QUEUES.documentPage, url),
     },
     dailyLimit: Number(process.env["PDF_DAILY_BUILDS"] ?? 10),
   };

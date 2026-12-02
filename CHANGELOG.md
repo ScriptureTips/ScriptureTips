@@ -6,13 +6,20 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-03
+
 ### Added
 
-- *Page numbers* in the build editor's Design tools: put the page number at the top or bottom, in the centre or the outer corner, and the running head at the top, in the centre or the outer corner. A full build now sets the text without page numbers and stamps them on afterwards, ready for picture leaves to be inserted between pages; remote PDF workers need updating to take full builds. The page that opens a book no longer has a running head above its title. A book's last page ends with its two columns of equal height.
+- *Page numbers* in the build editor's Design tools: put the page number at the top or bottom, in the centre or the outer corner, and the running head at the top, in the centre or the outer corner. A full build now sets the text without page numbers and stamps them on afterwards, ready for picture leaves to be inserted between pages; remote PDF workers need updating to take full builds. The page that opens a book no longer has a running head above its title. A book's last page ends with its two columns of equal height, unless it has footnotes, which the balancing can't make room for; the columns may differ by a line or two.
 - *Preferences* in the account settings: choose millimeters or inches as your unit of measurement. The build editor's guides and ruler use it until you pick a unit for them.
 - Saddle-stitched Bibles: the interior is padded with blank pages to a multiple of 4, and a full build also makes a *Booklets* PDF: the pages two to a side, in printing order, a booklet at a time, centered on the sheet paper chosen with crop and fold marks, for printing on both sides, folding and stapling. *Sheets per booklet* and *Sheet paper* are chosen beside the binding. Remote PDF workers need updating to take full builds.
 - *Documents* in the account menu: upload PDF, PNG and JPEG files (pictures, maps and pages to add to a printed Bible) into document collections, made and named as annotation collections are. Each document shows a thumbnail and its type, size, page count, page size (such as A4, or each size when its pages differ) and upload date, and an image how large it prints at 300 dpi; open it to give it a title, a caption, its rights and a credit line, or to download it. Documents can be copied, linked or moved between collections by dragging their handle. Each file can be up to 50 MB, and each account has 1 GB of storage.
-- *Export PDF* in the build editor now has *Arrange pages* and *Download*. Arrange a built Bible: split a saddle-stitched book into booklets (a slider for each booklet's sheets), insert leaves of pictures between its pages on the paper you choose, and design each picture page: pick a document from *Documents*, choose how it fits (the whole document, or covering the area), whether it goes to the page edge or inside the margins, and add a caption. Picture pages have no page number or running head and are counted in the page numbers after them. Binding, paper thickness and booklet sheets are changed on the built book without a new preview; moving between a perfect or case binding and a coil or saddle stitch needs a new build and asks first.
+- *Export PDF* in the build editor now has *Arrange pages* and *Download*. Arrange a built Bible: split a saddle-stitched book into booklets (a slider for each booklet's sheets), insert leaves of pictures between its pages on the paper you choose, and design each picture page: pick a document from *Documents*, choose how it fits (the whole document, or covering the area), whether it goes to the page edge or inside the margins, and add a caption. Each booklet can be flipped through, two pages at a time, before the PDFs are made. Picture pages have no page number or running head and are counted in the page numbers after them. Binding, paper thickness and booklet sheets are changed on the built book without a new preview; moving between a perfect or case binding and a coil or saddle stitch needs a new build and asks first.
+
+### Fixed
+
+- Waiting on a preview or a build no longer fails now and then with "Something went wrong" when the PDF worker finishes at the moment it's checked.
+- In the website plugin and the browser extension, a New Testament reference in a translation that has only the Old Testament (the JPS) says it isn't in that translation, instead of failing.
 
 ## [1.6.0] - 2026-11-29
 
@@ -267,7 +274,11 @@ The first tagged version: the extension release.
 ### Security
 - Next.js, nodemailer and NestJS upgraded for security advisories.
 
-[Unreleased]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.4.1...HEAD
+[Unreleased]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.7.0...HEAD
+[1.7.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.6.0...v1.7.0
+[1.6.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.5.1...v1.6.0
+[1.5.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.5.0...v1.5.1
+[1.5.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.4.1...v1.5.0
 [1.4.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.4.0...v1.4.1
 [1.4.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.3.3...v1.4.0
 [1.3.3]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.3.2...v1.3.3

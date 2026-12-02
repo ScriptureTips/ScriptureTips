@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { Modal } from "../annotations/Modal.tsx";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
 import { type Doc, docName } from "../documents/documents.ts";
+import { DocumentPageImage } from "../documents/PageImage.tsx";
 import { Thumbnail } from "../documents/Thumbnail.tsx";
 import type { Checkpoint } from "./api.ts";
 import {
@@ -33,6 +34,7 @@ import {
   withDesign,
   withInsert,
 } from "./arrangement.ts";
+import { FlipView, type PictureSelection } from "./FlipView.tsx";
 
 /**
  * Arranging a built print (book-designer.md §6.6), in the build editor's main column: the
@@ -45,6 +47,8 @@ export function ArrangeView({
   checkpoint,
   onChanged,
   designSlot,
+  selected,
+  onSelect,
 }: {
   /** `/api/releases/{id}`. */
   api: string;
@@ -53,6 +57,10 @@ export function ArrangeView({
   onChanged: () => void;
   /** Where the selected picture page's design is shown: in the toolbox, beside the settings. */
   designSlot: HTMLElement | null;
+  /** The picture page being worked on (an insert's, by its place in the insert), if any. */
+  selected: PictureSelection | null;
+  /** A picture page was chosen (opening the image tool), or none is any more. */
+  onSelect: (page: PictureSelection | null) => void;
 }) {
   const t = useTranslations("printing");
   const text = useErrorText();
@@ -61,8 +69,8 @@ export function ArrangeView({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
-  // The picture page chosen to design (an insert's, by its place in the insert).
-  const [selected, setSelected] = useState<{ insert: string; page: number } | null>(null);
+  // The booklet being flipped through (its number), in place of the cards.
+  const [flipping, setFlipping] = useState<number | null>(null);
   // The new insert: the text page it goes after (0: before the first), and what it's printed on.
   const [after, setAfter] = useState("0");
   const [leaves, setLeaves] = useState<1 | 2>(1);
@@ -99,6 +107,16 @@ export function ArrangeView({
   // The checkpoint's own binding decides, not a plan loaded before it changed.
   const saddle = checkpoint.print.binding === "saddle";
   const textPages = state?.map.length ?? 0;
+  // A picture page whose leaf was removed is no longer one to work on.
+  const selectedGone =
+    state !== null &&
+    selected !== null &&
+    !state.arrangement.inserts.some((i) => i.id === selected.insert);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onSelect is the parent's setter.
+  useEffect(() => {
+    if (selectedGone) onSelect(null);
+  }, [selectedGone]);
+  const flippedBooklet = state?.plan.booklets.find((b) => b.number === flipping) ?? null;
   const maxSheets = checkpoint.print.booklet?.sheets ?? 8;
   const gsmNumber = Number(gsm);
   const gsmOk =
@@ -123,6 +141,19 @@ export function ArrangeView({
           ) : (
             <p role="status">{t("arrangeLoading")}</p>
           )
+        ) : flippedBooklet && state ? (
+          <FlipView
+            at={at}
+            state={state}
+            booklet={flippedBooklet}
+            selected={selected}
+            onSelect={onSelect}
+            onBack={() => setFlipping(null)}
+            onInsert={(afterPage) => {
+              setAfter(String(afterPage));
+              setAdding(true);
+            }}
+          />
         ) : (
           <>
             <p>{t("arrangeSummary", { pages: state.plan.pages.length, text: textPages })}</p>
@@ -160,6 +191,13 @@ export function ArrangeView({
                         disabled={busy}
                         onCommit={(n) => save(withBookletSize(state.arrangement, b.number, n))}
                       />
+                      <button
+                        type="button"
+                        className="action-button secondary"
+                        onClick={() => setFlipping(b.number)}
+                      >
+                        {t("arrangeFlip")}
+                      </button>
                       {b.fixed ? (
                         <button
                           type="button"
@@ -202,7 +240,7 @@ export function ArrangeView({
                             className="arrange-page"
                             aria-pressed={chosen}
                             data-designed={i.designs?.[String(pg.page)]?.document ? "" : undefined}
-                            onClick={() => setSelected({ insert: i.id, page: pg.page })}
+                            onClick={() => onSelect({ insert: i.id, page: pg.page })}
                           >
                             {t("designPage", { number: pg.at })}
                           </button>
@@ -243,91 +281,6 @@ export function ArrangeView({
                   </button>
                 </li>
               </ul>
-              {adding ? (
-                <Modal
-                  title={t("arrangeAddTitle")}
-                  closeLabel={t("close")}
-                  onClose={() => setAdding(false)}
-                >
-                  <form
-                    className="arrange-add account-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      void save(
-                        withInsert(state.arrangement, newInsertId(state.arrangement.inserts), {
-                          id: newInsertId(state.arrangement.inserts),
-                          at: boundary ?? 0,
-                          leaves,
-                          paper: { kind, gsm: gsmNumber },
-                          anchor: null,
-                        }),
-                      ).then(() => setAdding(false));
-                    }}
-                  >
-                    <label>
-                      <span>{t("arrangeAfter")}</span>
-                      <input
-                        type="number"
-                        min={0}
-                        max={bookPages}
-                        value={after}
-                        onChange={(e) => setAfter(e.currentTarget.value)}
-                      />
-                      <small>{t("arrangeAfterHelp")}</small>
-                    </label>
-                    <label>
-                      <span>{t("arrangeLeaves")}</span>
-                      <select
-                        value={leaves}
-                        onChange={(e) => setLeaves(Number(e.currentTarget.value) === 2 ? 2 : 1)}
-                      >
-                        <option value={1}>1</option>
-                        <option value={2}>2</option>
-                      </select>
-                      {saddle ? <small>{t("arrangePartnerHelp")}</small> : null}
-                    </label>
-                    <label>
-                      <span>{t("arrangePaper")}</span>
-                      <select
-                        value={kind}
-                        onChange={(e) => setKind(e.currentTarget.value as typeof kind)}
-                      >
-                        {PICTURE_PAPERS.map((k) => (
-                          <option key={k} value={k}>
-                            {t(`paper.${k}`)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      <span>{t("arrangeWeight")}</span>
-                      <input
-                        type="number"
-                        min={PAPER_GSM.min}
-                        max={PAPER_GSM.max}
-                        value={gsm}
-                        onChange={(e) => setGsm(e.currentTarget.value)}
-                      />
-                    </label>
-                    <div className="actions">
-                      <button
-                        type="button"
-                        className="action-button secondary"
-                        onClick={() => setAdding(false)}
-                      >
-                        {t("cancel")}
-                      </button>
-                      <button
-                        type="submit"
-                        className="action-button"
-                        disabled={busy || !afterOk || !gsmOk}
-                      >
-                        {t("arrangeAdd")}
-                      </button>
-                    </div>
-                  </form>
-                </Modal>
-              ) : null}
             </section>
             {error ? (
               <p role="alert" className="error">
@@ -337,6 +290,84 @@ export function ArrangeView({
           </>
         )}
       </div>
+      {adding && state ? (
+        <Modal
+          title={t("arrangeAddTitle")}
+          closeLabel={t("close")}
+          onClose={() => setAdding(false)}
+        >
+          <form
+            className="arrange-add account-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void save(
+                withInsert(state.arrangement, newInsertId(state.arrangement.inserts), {
+                  id: newInsertId(state.arrangement.inserts),
+                  at: boundary ?? 0,
+                  leaves,
+                  paper: { kind, gsm: gsmNumber },
+                  anchor: null,
+                }),
+              ).then(() => setAdding(false));
+            }}
+          >
+            <label>
+              <span>{t("arrangeAfter")}</span>
+              <input
+                type="number"
+                min={0}
+                max={bookPages}
+                value={after}
+                onChange={(e) => setAfter(e.currentTarget.value)}
+              />
+              <small>{t("arrangeAfterHelp")}</small>
+            </label>
+            <label>
+              <span>{t("arrangeLeaves")}</span>
+              <select
+                value={leaves}
+                onChange={(e) => setLeaves(Number(e.currentTarget.value) === 2 ? 2 : 1)}
+              >
+                <option value={1}>1</option>
+                <option value={2}>2</option>
+              </select>
+              {saddle ? <small>{t("arrangePartnerHelp")}</small> : null}
+            </label>
+            <label>
+              <span>{t("arrangePaper")}</span>
+              <select value={kind} onChange={(e) => setKind(e.currentTarget.value as typeof kind)}>
+                {PICTURE_PAPERS.map((k) => (
+                  <option key={k} value={k}>
+                    {t(`paper.${k}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>{t("arrangeWeight")}</span>
+              <input
+                type="number"
+                min={PAPER_GSM.min}
+                max={PAPER_GSM.max}
+                value={gsm}
+                onChange={(e) => setGsm(e.currentTarget.value)}
+              />
+            </label>
+            <div className="actions">
+              <button
+                type="button"
+                className="action-button secondary"
+                onClick={() => setAdding(false)}
+              >
+                {t("cancel")}
+              </button>
+              <button type="submit" className="action-button" disabled={busy || !afterOk || !gsmOk}>
+                {t("arrangeAdd")}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
       {designSlot
         ? createPortal(
             <PageDesigner
@@ -422,7 +453,7 @@ function PageDesigner({
 }: {
   state: ArrangementState | null;
   checkpoint: Checkpoint;
-  selected: { insert: string; page: number } | null;
+  selected: PictureSelection | null;
   busy: boolean;
   onChange: (insert: string, page: number, design: PageDesign | null) => void;
 }) {
@@ -477,7 +508,15 @@ function PageDesigner({
       <div className="arrange-design-document">
         {doc ? (
           <>
-            <Thumbnail doc={doc} />
+            {design.documentPage > 1 ? (
+              <DocumentPageImage
+                id={doc.id}
+                page={design.documentPage}
+                className="document-thumb"
+              />
+            ) : (
+              <Thumbnail doc={doc} />
+            )}
             <span>{docName(doc)}</span>
           </>
         ) : (
