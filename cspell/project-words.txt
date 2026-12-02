@@ -251,3 +251,5 @@ sandboxed
 Mbit
 filechooser
 demy
+pdfdetach
+reanchor

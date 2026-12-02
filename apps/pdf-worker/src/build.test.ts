@@ -174,7 +174,56 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
       expect(new TextDecoder().decode(pdf?.body.slice(0, 5))).toBe("%PDF-");
     }
     const source = new TextDecoder().decode((await store.get(`${prefix}book.typ`))?.body);
-    expect(source).toContain('json("book.json")');
+    expect(source).toContain('#import "page.typ"');
+    // The page both book.typ and stamp.typ set reads book.json.
+    const page = new TextDecoder().decode((await store.get(`${prefix}page.typ`))?.body);
+    expect(page).toContain('json("book.json")');
+  }, 60_000);
+
+  it("stamps the page numbers on the arranged print where they're chosen, and keeps the unnumbered text and its verses (book-designer.md §6.6)", async () => {
+    const { store, pdf } = await made(
+      "numbers",
+      describeRuth(formatOf({ numbers: "bottom-center" })),
+    );
+    const prefix = checkpointPrefix("numbers");
+    const map = JSON.parse(
+      new TextDecoder().decode((await store.get(`${prefix}pages.json`))?.body),
+    ) as { first: string | null; last: string | null; numbered: boolean; books: string[] }[];
+    // The title and credits pages aren't numbered; Ruth's first page opens the book.
+    const first = map.findIndex((p) => p.numbered);
+    expect(first).toBeGreaterThan(0);
+    expect(map[first]?.books).toEqual(["Ruth"]);
+    expect(map.at(-1)?.last).toBe("Ruth 2:22");
+    // The number is the page's last line, at the bottom; the unnumbered text has none.
+    const lines = (t: string) => t.split("\n").filter((l) => l.trim() !== "");
+    expect(
+      lines(await pageText(pdf, first + 1))
+        .at(-1)
+        ?.trim(),
+    ).toBe(String(first + 1));
+    const text = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
+    expect(
+      lines(await pageText(text, first + 1))
+        .at(-1)
+        ?.trim(),
+    ).not.toBe(String(first + 1));
+    expect(lines(await pageText(pdf, 1)).join(" ")).not.toMatch(/\b1\b/);
+  }, 60_000);
+
+  it("leaves the running head off a book's opening page, and puts it on the pages after", async () => {
+    // A small page, so Ruth runs on past its opening page.
+    const { store } = await made("opening", describeRuth(formatOf({ width: 105, height: 148 })));
+    const prefix = checkpointPrefix("opening");
+    const map = JSON.parse(
+      new TextDecoder().decode((await store.get(`${prefix}pages.json`))?.body),
+    ) as { numbered: boolean; books: string[] }[];
+    const opening = map.findIndex((p) => p.books.includes("Ruth"));
+    const text = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
+    const head = /Ruth \d+:\d+/;
+    expect(await pageText(text, opening + 1)).not.toMatch(head);
+    expect(await pageText(text, opening + 2)).toMatch(head);
+    // Still a scripture page: numbered when stamped, and its verses kept for anchors.
+    expect(map[opening]?.numbered).toBe(true);
   }, 60_000);
 
   it("fails a build whose book.json is missing", async () => {

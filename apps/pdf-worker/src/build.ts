@@ -23,7 +23,10 @@ async function description(store: FileStore, prefix: string, id: string): Promis
   return new TextDecoder().decode(file.body);
 }
 
-/** A checkpoint's full build: the three PDFs (a saddle-stitched book's sheets too), and the Typst sources they were compiled from. */
+/**
+ * A checkpoint's full build: the three PDFs (a saddle-stitched book's sheets too), the unnumbered
+ * text and its page map (for arranging the print, book-designer.md §6.6), and the Typst sources.
+ */
 export async function buildFull(
   job: FullJob,
   store: FileStore,
@@ -36,6 +39,9 @@ export async function buildFull(
   await store.put(`${prefix}read.pdf`, out.read, BUILD_FILES["read.pdf"]);
   if (out.booklets)
     await store.put(`${prefix}booklets.pdf`, out.booklets, BUILD_FILES["booklets.pdf"]);
+  await store.put(`${prefix}text.pdf`, out.text, BUILD_FILES["text.pdf"]);
+  await store.put(`${prefix}text-read.pdf`, out.textRead, BUILD_FILES["text-read.pdf"]);
+  await store.put(`${prefix}pages.json`, out.pageMap, BUILD_FILES["pages.json"]);
   for (const [name, text] of Object.entries(out.sources))
     await store.put(`${prefix}${name}`, text, BUILD_FILES["book.typ"]);
   return {

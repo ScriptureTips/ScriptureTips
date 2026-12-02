@@ -46,7 +46,12 @@ export const UPLOADS = [
   "print.pdf",
   "cover.pdf",
   "read.pdf",
+  "text.pdf",
+  "text-read.pdf",
+  "pages.json",
   "book.typ",
+  "page.typ",
+  "stamp.typ",
   "cover.typ",
   "booklets.typ",
 ] as const;

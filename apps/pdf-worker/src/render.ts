@@ -1,8 +1,9 @@
 /**
- * Renders a book description with Typst (book-designer.md §8, §9). A full build sets the interior
- * to print, then the reading PDF and the cover, whose spine width comes from the interior's page
- * count; a saddle-stitched book's interior is padded to a multiple of 4 pages and also laid out
- * on sheets, booklet by booklet (`booklets.pdf`); a preview sets one book's pages as images. Each render runs in a fresh temporary
+ * Renders a book description with Typst (book-designer.md §6.6, §8, §9). A full build sets the
+ * text to print and to read without page numbers, arranges its pages (a saddle stitch's booklets
+ * and blank pages, picture leaves) and stamps the numbers on them, lays a saddle-stitched book's
+ * sheets out booklet by booklet (`booklets.pdf`), and makes the cover, whose spine width comes from
+ * the arranged page count; a preview sets one book's pages as images, numbered as it goes. Each render runs in a fresh temporary
  * directory holding only its `book.json` and the templates.
  */
 
@@ -12,12 +13,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import {
+  type Arrangement,
   type Book,
   bookletOf,
+  EMPTY_ARRANGEMENT,
   type FirstPage,
   innerExtra,
-  paddedPages,
-  sheetSides,
+  type PageVerses,
+  type Plan,
+  planBook,
   TEMPLATES,
   templatePath,
 } from "@scripturetips/book";
@@ -63,9 +67,14 @@ export interface Rendered {
   readonly cover: Uint8Array;
   /** The reading PDF: no bleed, the same margin on both sides, bookmarked (§6.1). */
   readonly read: Uint8Array;
-  /** A saddle-stitched book's sheets, booklet by booklet (`booklets.typ`); null for others. */
+  /** A saddle-stitched book's text sheets, booklet by booklet (`booklets.typ`); null for others. */
   readonly booklets: Uint8Array | null;
-  /** The interior's pages, a saddle-stitched book's blank ones at the end included. */
+  /** The text as set, without page numbers, to print and to read: for arranging again. */
+  readonly text: Uint8Array;
+  readonly textRead: Uint8Array;
+  /** The text's page map (`pages.json`, packages/book `PageVerses`). */
+  readonly pageMap: string;
+  /** The arranged book's pages: picture and blank pages (a saddle stitch's) included. */
   readonly pages: number;
   /** In mm. */
   readonly spine: number;
@@ -119,8 +128,39 @@ async function pageCount(dir: string, pdf: string): Promise<number> {
   return pages;
 }
 
-/** A full build: the interior, the reading PDF and the cover. */
-export async function renderFull(bookJson: string, settings: RenderSettings): Promise<Rendered> {
+/**
+ * The text's page map (book-designer.md §6.6): the `pages.json` book.typ attaches to a text PDF
+ * set with `stamp=true`.
+ */
+async function pageMap(dir: string, pdf: string): Promise<PageVerses[]> {
+  await run("pdfdetach", ["-savefile", "pages.json", "-o", "pages.json", pdf], { cwd: dir });
+  return JSON.parse(await readFile(join(dir, "pages.json"), "utf8")) as PageVerses[];
+}
+
+/**
+ * The arranged print's pages for stamp.typ: the plan's, each text page numbered only where the
+ * text has a running head (not the title or credits), with the books it opens.
+ */
+export function stampPages(plan: Plan, map: readonly PageVerses[]) {
+  return plan.pages.map((p) => {
+    if (p.kind !== "text") return p;
+    const page = map[p.text - 1];
+    return { ...p, number: page?.numbered ? p.number : null, books: page?.books ?? [] };
+  });
+}
+
+/**
+ * A full build: the text set once to print and once to read, without page numbers (book.typ,
+ * `stamp=true`), then arranged (book-designer.md §6.6: with the default arrangement, no picture
+ * leaves) and numbered (stamp.typ): the interior, the reading PDF, a saddle-stitched book's
+ * sheets, and the cover, whose spine width comes from the arranged page count. The unnumbered
+ * text PDFs and their page map are kept, for arranging again.
+ */
+export async function renderFull(
+  bookJson: string,
+  settings: RenderSettings,
+  arrangement: Arrangement = EMPTY_ARRANGEMENT,
+): Promise<Rendered> {
   const book = JSON.parse(bookJson) as Book;
   return inDirectory(bookJson, settings, async (dir, typst, sources) => {
     // The inner margin widens with the page count, and a wider margin can add pages: the interior
@@ -128,35 +168,73 @@ export async function renderFull(bookJson: string, settings: RenderSettings): Pr
     // (it moves in steps, so it does) or MAX_PASSES is reached. The last pass is the book.
     let extra = 0;
     let used = 0;
-    let pages = 0;
+    let textPages = 0;
     for (let pass = 1; pass <= MAX_PASSES; pass++) {
       used = extra;
-      await typst(["--input", `inner-extra=${used}`, "book.typ", "print.pdf"]);
-      pages = await pageCount(dir, "print.pdf");
-      const next = innerExtra(book.format, pages);
-      // The first pass finds how thick the book is; it is set again only if that changes the margin.
-      if (next === used) break;
-      extra = next;
-    }
-    // A saddle-stitched book is folded from sheets of 4 pages: blank pages make up the last one.
-    const saddle = book.format.binding === "saddle";
-    const blank = saddle ? paddedPages(pages) - pages : 0;
-    if (blank > 0) {
       await typst([
         "--input",
         `inner-extra=${used}`,
         "--input",
-        `blank-pages=${blank}`,
+        "stamp=true",
         "book.typ",
-        "print.pdf",
+        "text.pdf",
       ]);
-      pages = await pageCount(dir, "print.pdf");
+      textPages = await pageCount(dir, "text.pdf");
+      const next = innerExtra(book.format, textPages);
+      // The first pass finds how thick the book is; it is set again only if that changes the margin.
+      if (next === used) break;
+      extra = next;
     }
+    await typst([
+      "--input",
+      `inner-extra=${used}`,
+      "--input",
+      "stamp=true",
+      "--input",
+      "reading=true",
+      "book.typ",
+      "text-read.pdf",
+    ]);
+    // The reading PDF is arranged by the print's plan: its text must break into the same pages
+    // (the same text width, the margins only evened out).
+    const readPages = await pageCount(dir, "text-read.pdf");
+    if (readPages !== textPages)
+      throw new Error(`the reading text has ${readPages} pages, the print ${textPages}`);
+    const map = await pageMap(dir, "text.pdf");
+    const saddle = book.format.binding === "saddle";
+    const booklet = saddle ? bookletOf(book.format) : null;
+    if (saddle && !booklet) throw new Error("no paper two pages fit on side by side");
+    const plan = planBook({
+      binding: book.format.binding,
+      textPages,
+      sheets: booklet?.sheets ?? 1,
+      arrangement,
+    });
+    await writeFile(join(dir, "stamp.json"), JSON.stringify({ pages: stampPages(plan, map) }));
+    const margin = ["--input", `inner-extra=${used}`];
+    await typst([...margin, "--input", "source=text.pdf", "stamp.typ", "print.pdf"]);
+    await typst([
+      ...margin,
+      "--input",
+      "source=text-read.pdf",
+      "--input",
+      "reading=true",
+      "stamp.typ",
+      "read.pdf",
+    ]);
+    const pages = plan.pages.length;
     let booklets: Uint8Array | null = null;
-    if (saddle) {
-      const booklet = bookletOf(book.format);
-      if (!booklet) throw new Error("no paper two pages fit on side by side");
-      await writeFile(join(dir, "sides.json"), JSON.stringify(sheetSides(pages, booklet.sheets)));
+    if (booklet) {
+      // The text's sheets, booklet by booklet; picture sheets are printed on their own paper.
+      const sides = plan.booklets.flatMap((b) =>
+        b.sheets
+          .filter((s) => s.sheet.kind === "text")
+          .flatMap((s) => [
+            { left: s.front.left + 1, right: s.front.right + 1 },
+            { left: s.back.left + 1, right: s.back.right + 1 },
+          ]),
+      );
+      await writeFile(join(dir, "sides.json"), JSON.stringify(sides));
       await typst([
         "--input",
         `paper-width=${booklet.width}`,
@@ -167,14 +245,6 @@ export async function renderFull(bookJson: string, settings: RenderSettings): Pr
       ]);
       booklets = await readFile(join(dir, "booklets.pdf"));
     }
-    await typst([
-      "--input",
-      `inner-extra=${used}`,
-      "--input",
-      "reading=true",
-      "book.typ",
-      "read.pdf",
-    ]);
     // A coil or a saddle stitch has no spine: the cover is a plain spread.
     const hasSpine = book.format.binding !== "coil" && book.format.binding !== "saddle";
     const spine = hasSpine ? Math.round(pages * book.format.caliper * 10) / 10 : 0;
@@ -185,6 +255,9 @@ export async function renderFull(bookJson: string, settings: RenderSettings): Pr
       cover: await readFile(join(dir, "cover.pdf")),
       read: await readFile(join(dir, "read.pdf")),
       booklets,
+      text: await readFile(join(dir, "text.pdf")),
+      textRead: await readFile(join(dir, "text-read.pdf")),
+      pageMap: JSON.stringify(map),
       pages,
       spine,
       sources,

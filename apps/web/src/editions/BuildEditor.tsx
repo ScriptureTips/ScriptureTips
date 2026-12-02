@@ -49,6 +49,12 @@ import {
 } from "./buildEditor.ts";
 import { PDF_FILES, type PdfName, pdfFilesFor } from "./DownloadButton.tsx";
 import { MeasureInput, usePresetLabel } from "./measure.tsx";
+import {
+  HEAD_POSITIONS,
+  type HeadPosition,
+  NUMBER_POSITIONS,
+  type NumberPosition,
+} from "./positions.ts";
 
 /** A section of the release's books, for the book menu. */
 export interface BookChoice {
@@ -76,14 +82,14 @@ type Single = "publishing" | "history" | "downloads";
 const isSingle = (tool: Tool): tool is Single => tool !== "design";
 /** The tools that group others, each with its own, in a second row at the top of its panel. */
 type Group = Exclude<Tool, Single>;
-type SubTool = "margins" | "font";
+type SubTool = "margins" | "font" | "numbers";
 /**
  * What a tool's panel shows: one of *Design*'s tools, *Paper and binding* (*Publishing*'s
  * panel), *History* or *Export PDF* (`downloads`).
  */
 type Panel = SubTool | "paper" | "history" | "downloads";
 const SUB_TOOLS: Record<Group, readonly SubTool[]> = {
-  design: ["margins", "font"],
+  design: ["margins", "font", "numbers"],
 };
 /** A single tool's panel: *Publishing* opens *Paper and binding*. */
 const panelOf = (tool: Single): Panel => (tool === "publishing" ? "paper" : tool);
@@ -495,6 +501,47 @@ export function BuildEditor({
           </label>
           {number("fontSize", t("fontSize"), "fontSize", { step: "0.1" })}
           {number("leading", t("leading"), "leading", { step: "0.1" })}
+        </>
+      ) : null}
+      {p === "numbers" ? (
+        <>
+          <label>
+            <span>{t("numbersAt")}</span>
+            <select
+              value={form.numbers}
+              disabled={controls.locked}
+              onChange={(e) => {
+                const numbers = e.currentTarget.value as NumberPosition;
+                // The running head moves out of the page number's way.
+                const head =
+                  numbers === form.head
+                    ? (HEAD_POSITIONS.find((h) => h !== numbers) ?? form.head)
+                    : form.head;
+                setField({ numbers, head });
+              }}
+            >
+              {NUMBER_POSITIONS.map((v) => (
+                <option key={v} value={v}>
+                  {t(`positions.${v}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <span>{t("headAt")}</span>
+            <select
+              value={form.head}
+              disabled={controls.locked}
+              onChange={(e) => setField({ head: e.currentTarget.value as HeadPosition })}
+            >
+              {HEAD_POSITIONS.filter((v) => v !== form.numbers).map((v) => (
+                <option key={v} value={v}>
+                  {t(`positions.${v}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <small>{t("numbersHelp")}</small>
         </>
       ) : null}
       {p === "paper" ? (
@@ -1394,6 +1441,13 @@ function CheckpointDetails({
       ],
     ],
     [
+      t("tool.numbers"),
+      [
+        [t("numbersAt"), t(`positions.${f.numbers ?? "top-outer"}`)],
+        [t("headAt"), t(`positions.${f.head ?? "top-center"}`)],
+      ],
+    ],
+    [
       t("tool.paper"),
       [
         [t("width", { unit: "mm" }), mm(f.width)],
@@ -1474,6 +1528,13 @@ function ToolIcon({ tool }: { tool: Tool | SubTool }) {
         <>
           <path d="M5 20L12 4l7 16" />
           <path d="M8 14h8" />
+        </>
+      ) : null}
+      {tool === "numbers" ? (
+        <>
+          <rect x="5" y="3" width="14" height="18" />
+          <path d="M9 8h6" />
+          <path d="M14 17h2" />
         </>
       ) : null}
       {tool === "publishing" ? (

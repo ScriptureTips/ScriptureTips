@@ -2,37 +2,20 @@
 // (packages/book). Every page is the trim size plus bleed on all sides, so a full-bleed page
 // prints to the trimmed edge. Compile: typst compile --font-path <fonts> book.typ book.pdf
 //
-// Inputs: `inner-extra` (mm the inner margin widens for the page count); `reading=true` for the
-// reading PDF (§6.1: no bleed, the same margin on both sides, the books bookmarked); `first=left`
-// for a preview whose first page is a left-hand one (a blank page comes before it);
-// `blank-pages` (a saddle-stitched book's) blank pages at the end, to make the page count a
-// multiple of 4.
+// Inputs: those of page.typ (`inner-extra`, `reading=true` for the reading PDF: §6.1, the books
+// bookmarked); `first=left` for a preview whose first page is a left-hand one (a blank page comes
+// before it); `stamp=true` for a full build, whose page numbers are stamped later, on the
+// arranged print (stamp.typ, book-designer.md §6.6): their place is left empty, and the text
+// page's verses (`pages.json`: the first and last verse on each page, whether it's numbered, and
+// the books it opens) are attached to the PDF for the arranging.
 
-#let book = json("book.json")
-#let f = book.format
-#let reading = sys.inputs.at("reading", default: "false") == "true"
-#let b = if reading { 0mm } else { f.bleed * 1mm }
-#let W = f.width * 1mm
-#let H = f.height * 1mm
+#import "page.typ": *
 #let gutter = f.gutter * 1mm
 #let center-width = 12mm
-// The inner margin widens with the page count (the worker sets the book again with it).
-#let inner-print = (f.margins.inner + float(sys.inputs.at("inner-extra", default: "0"))) * 1mm
-#let inner = if reading { (inner-print + f.margins.outer * 1mm) / 2 } else { inner-print }
-#let outer = if reading { inner } else { f.margins.outer * 1mm }
+#let stamp = sys.inputs.at("stamp", default: "false") == "true"
 
 #set document(title: book.title)
-#set page(
-  width: W + 2 * b,
-  height: H + 2 * b,
-  margin: (
-    top: f.margins.top * 1mm + b,
-    bottom: f.margins.bottom * 1mm + b,
-    inside: inner + b,
-    outside: outer + b,
-  ),
-  binding: left,
-)
+#set page(..page-setup)
 #set text(font: book.fonts.body, size: f.fontSize * 1pt, lang: "en", hyphenate: true)
 #set par(justify: true, leading: (f.leading - f.fontSize) * 1pt + 0.2em, spacing: (f.leading - f.fontSize) * 1pt + 0.2em)
 #set footnote(numbering: "a")
@@ -44,12 +27,15 @@
 // it at the top of the page and at the page's foot (a marker the footer leaves). Querying every
 // verse from every page instead is quadratic, and a whole Bible never finishes.
 #let current = state("verse", none)
-#let page-end() = context [#metadata(here().page())<page-end>]
+#let verse-name(v) = if v == none { none } else { v.book + " " + v.cv }
 #let running-head() = context {
   let p = here().page()
   let end = query(<page-end>).find(e => e.value == p)
   let last = if end != none { current.at(end.location()) } else { current.get() }
-  if last == none { return }
+  if last == none {
+    [#metadata((first: none, last: none))<page-verses>]
+    return
+  }
   let first = current.get()
   // A page that opens a book starts at its first verse, not the last of the book before.
   if first == none or first.book != last.book { first = (book: last.book, cv: last.cv.split(":").first() + ":1") }
@@ -60,8 +46,15 @@
   } else {
     first.book + " " + first.cv + "–" + last.cv
   }
-  set text(size: 0.85em)
-  if calc.even(p) [#str(p) #h(1fr) #smallcaps(range) #h(1fr)] else [#h(1fr) #smallcaps(range) #h(1fr) #str(p)]
+  [#metadata((first: verse-name(first), last: verse-name(last)))<page-verses>]
+  // A book's opening page has its name in large type: no running head over it.
+  let opens = query(<book-start>).any(m => m.location().page() == p)
+  page-line(p, true, number: if stamp { none } else { str(p) }, head: if opens { none } else { range })
+}
+// The page's foot: the marker the head reads, and the number when it goes at the bottom.
+#let page-foot() = context {
+  [#metadata(here().page())<page-end>]
+  if not stamp { page-line(here().page(), false, number: str(here().page())) }
 }
 
 // Notes in the center column, beside the line of their verse; pushed down so none overlap.
@@ -177,10 +170,11 @@
 }
 
 #let scripture(el) = {
-  set page(columns: 2, header: running-head(), footer: page-end(), foreground: if el.notes == "center" { center-notes() })
+  set page(columns: 2, header: running-head(), footer: page-foot(), foreground: if el.notes == "center" { center-notes() })
   set columns(gutter: if el.notes == "center" { center-width + 2 * gutter } else { gutter })
   // The book's name, as a bookmark in the PDF's outline only.
   place(hide(heading(outlined: false, bookmarked: true, el.name)))
+  [#metadata(el.name)<book-start>]
   place(top + center, scope: "parent", float: true, clearance: 4mm, text(size: 1.8em, smallcaps(el.name)))
   for c in el.chapters {
     counter(footnote).update(0)
@@ -225,12 +219,28 @@
   }
 }
 
-// A saddle-stitched book's blank pages at the end: no running head or page number.
-#let blank-pages = int(sys.inputs.at("blank-pages", default: "0"))
-#if blank-pages > 0 {
-  set page(header: none, footer: none, columns: 1, foreground: none)
-  for i in range(blank-pages) {
-    pagebreak()
-    box()
+// The text's pages for arranging the print (book-designer.md §6.6): for each page, the first and
+// last verse on it, null where none; whether it has a running head (scripture pages: they're
+// numbered when stamped); and the books each page opens, for the reading PDF's bookmarks.
+#if stamp {
+  context {
+    // By page, in one pass each: finding each page's markers among all of them is quadratic.
+    let heads = (:)
+    for m in query(<page-verses>) { heads.insert(str(m.location().page()), m.value) }
+    let starts = (:)
+    for m in query(<book-start>) {
+      let k = str(m.location().page())
+      starts.insert(k, starts.at(k, default: ()) + (m.value,))
+    }
+    let pages = range(1, counter(page).final().first() + 1).map(p => {
+      let h = heads.at(str(p), default: none)
+      (
+        first: if h == none { none } else { h.first },
+        last: if h == none { none } else { h.last },
+        numbered: h != none,
+        books: starts.at(str(p), default: ()),
+      )
+    })
+    pdf.attach("pages.json", bytes(json.encode(pages, pretty: false)), mime-type: "application/json")
   }
 }

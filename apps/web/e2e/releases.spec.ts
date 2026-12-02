@@ -93,6 +93,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
     await expect(menu.getByRole("button")).toHaveText([
       "Margins",
       "Font",
+      "Page numbers",
       "Publishing",
       "History",
       "Export PDF",
@@ -102,14 +103,14 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
     await expect(menu).toBeHidden();
   } else {
     await expect(tools.getByRole("button")).toHaveCount(4);
-    // *Design* is open first, with its own tools: margins and font.
+    // *Design* is open first, with its own tools: margins, font and page numbers.
     await expect(tools.getByRole("button", { name: "Design" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     await expect(
       page.getByRole("toolbar", { name: "Design tools" }).getByRole("button"),
-    ).toHaveCount(2);
+    ).toHaveCount(3);
     await expect(page.getByRole("heading", { name: "Margins", level: 2 })).toBeVisible();
   }
   // The page size is at the top of *Paper and binding*: a common size fills in the width and
@@ -174,7 +175,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   ).toBe(true);
   await page.screenshot(shot("build-editor-boost-help"));
   await page.mouse.move(0, 0);
-  await page.getByRole("checkbox", { name: "Quick mode" }).check();
+  await page.getByRole("checkbox", { name: "Quick", exact: true }).check();
   await expect(page.locator(".page-count")).toHaveText("2 pages");
   await expect(pageImage(page, 1)).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
@@ -341,13 +342,33 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   }
   await closeTool(area);
 
+  // book-designer.md §6.6: the page number goes in one of four places, the running head in one of
+  // two, never the same: putting the number at the top centre moves the head to the outer corner.
+  area = await openTool(page, "Design", "Page numbers");
+  const numbersAt = area.getByRole("combobox", { name: "Page number" });
+  const headAt = area.getByRole("combobox", { name: "Running head" });
+  await expect(numbersAt.getByRole("option")).toHaveText([
+    "Top, outer corner",
+    "Top, centre",
+    "Bottom, centre",
+    "Bottom, outer corner",
+  ]);
+  await expect(headAt.getByRole("option")).toHaveText(["Top, centre"]);
+  await numbersAt.selectOption({ label: "Top, centre" });
+  await expect(headAt).toHaveValue("top-outer");
+  await expect(headAt.getByRole("option")).toHaveText(["Top, outer corner"]);
+  await page.screenshot(shot("build-editor-page-numbers"));
+  await numbersAt.selectOption({ label: "Top, outer corner" });
+  await headAt.selectOption({ label: "Top, centre" });
+  await closeTool(area);
+
   // A change isn't applied by itself: *Regenerate preview* saves it as a checkpoint.
   area = await openTool(page, "Design", "Margins");
   await area.getByRole("spinbutton", { name: "Top (mm)" }).fill("20");
   await closeTool(area);
   const regenerate = page.getByRole("button", { name: "Regenerate preview" });
   await expect(regenerate).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Quick mode" })).toBeDisabled();
+  await expect(page.getByRole("checkbox", { name: "Quick", exact: true })).toBeDisabled();
   await page.screenshot(shot("build-editor-stale"));
   // *Publishing* opens *Paper and binding*, with no second row; *Export PDF*, a tool of its own
   // after *History*, has *Build PDF*, which waits meanwhile.

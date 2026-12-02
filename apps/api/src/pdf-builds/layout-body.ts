@@ -1,4 +1,10 @@
-import { BINDINGS, type LayoutSettings, type PaperId } from "@scripturetips/book";
+import {
+  BINDINGS,
+  DEFAULT_HEAD,
+  DEFAULT_NUMBERS,
+  type LayoutSettings,
+  type PaperId,
+} from "@scripturetips/book";
 import { z } from "zod";
 
 // The shape only: what the values may be is `checkLayout`'s, which says what's wrong.
@@ -29,16 +35,26 @@ export const LayoutBody = z
           .strict()
           .optional(),
         color: z.boolean(),
+        // Checked by `checkLayout` (unknown-position), as the other values are.
+        numbers: z.string().max(20).optional(),
+        head: z.string().max(20).optional(),
       })
       .strict(),
     fonts: z.object({ body: FontName, hebrew: FontName }).strict(),
   })
   .strict()
-  // Left out rather than undefined, and for any binding but a saddle stitch, so the settings'
-  // key (their checkpoint) is the same as without it.
-  .transform(
-    ({ format: { booklet, ...format }, fonts }): LayoutSettings => ({
-      format: booklet && format.binding === "saddle" ? { ...format, booklet } : format,
+  // Left out rather than undefined, and for any binding but a saddle stitch (the booklet) or at
+  // their defaults (the positions), so the settings are kept as they were before these existed.
+  .transform(({ format: { booklet, numbers, head, ...format }, fonts }): LayoutSettings => {
+    const n = numbers as LayoutSettings["format"]["numbers"];
+    const h = head as LayoutSettings["format"]["head"];
+    return {
+      format: {
+        ...format,
+        ...(booklet && format.binding === "saddle" ? { booklet } : {}),
+        ...(n && n !== DEFAULT_NUMBERS ? { numbers: n } : {}),
+        ...(h && h !== DEFAULT_HEAD ? { head: h } : {}),
+      },
       fonts,
-    }),
-  );
+    };
+  });

@@ -40,7 +40,25 @@ export interface Format {
   booklet?: Booklet;
   /** A color interior, or black and white. */
   color: boolean;
+  /** Where the page number goes; left out, at the top outer corner (`DEFAULT_NUMBERS`). */
+  numbers?: NumberPosition;
+  /** Where the running head goes; left out, at the top center (`DEFAULT_HEAD`). */
+  head?: HeadPosition;
 }
+
+/** Where a page's number is printed (book-designer.md §6.6). */
+export const NUMBER_POSITIONS = [
+  "top-outer",
+  "top-center",
+  "bottom-center",
+  "bottom-outer",
+] as const;
+export type NumberPosition = (typeof NUMBER_POSITIONS)[number];
+/** Where the running head (the verse range on the page) is printed. */
+export const HEAD_POSITIONS = ["top-center", "top-outer"] as const;
+export type HeadPosition = (typeof HEAD_POSITIONS)[number];
+export const DEFAULT_NUMBERS: NumberPosition = "top-outer";
+export const DEFAULT_HEAD: HeadPosition = "top-center";
 
 export type Binding = "perfect" | "case" | "coil" | "saddle";
 

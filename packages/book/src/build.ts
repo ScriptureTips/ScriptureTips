@@ -63,8 +63,15 @@ export const BUILD_FILES = {
   "cover.pdf": "application/pdf",
   "read.pdf": "application/pdf",
   "booklets.pdf": "application/pdf",
+  /** The text as set, without page numbers, to print and to read, for arranging (§6.6). */
+  "text.pdf": "application/pdf",
+  "text-read.pdf": "application/pdf",
+  /** The text's page map (`PageVerses`, arrangement.ts). */
+  "pages.json": "application/json",
   "book.json": "application/json",
   "book.typ": "text/plain; charset=utf-8",
+  "page.typ": "text/plain; charset=utf-8",
+  "stamp.typ": "text/plain; charset=utf-8",
   "cover.typ": "text/plain; charset=utf-8",
   "booklets.typ": "text/plain; charset=utf-8",
 } as const;

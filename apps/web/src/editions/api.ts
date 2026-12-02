@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
+import type { HeadPosition, NumberPosition } from "./positions.ts";
 
 /**
  * The signed-in user's editions and releases (apps/api `EditionsController`,
@@ -108,9 +109,14 @@ export interface LayoutSettings {
      */
     booklet?: { sheets: number; paper: string; width: number; height: number };
     color: boolean;
+    /** Left out at their defaults: top outer, top center. */
+    numbers?: NumberPosition;
+    head?: HeadPosition;
   };
   fonts: { body: string; hebrew: string };
 }
+
+export type { HeadPosition, NumberPosition } from "./positions.ts";
 
 /** A named paper size, in mm, portrait (apps/api `LayoutOptions.booklet.papers`). */
 export interface Paper {

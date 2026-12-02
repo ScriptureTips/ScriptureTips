@@ -122,3 +122,19 @@ describe("book-designer.md §8: a checkpoint is its settings", () => {
     expect(keys.size).toBe(5);
   });
 });
+
+describe("book-designer.md §6.6: where the page number and running head go", () => {
+  it("takes the four places for the number and two for the head, never the same", () => {
+    expect(checkLayout(format({ numbers: "bottom-center" }))).toBeNull();
+    expect(checkLayout(format({ numbers: "top-center", head: "top-outer" }))).toBeNull();
+    expect(checkLayout(format({ numbers: "top-center" }))).toBe("number-over-head");
+    expect(checkLayout(format({ head: "top-outer" }))).toBe("number-over-head");
+    expect(checkLayout(format({ numbers: "middle" as "top-outer" }))).toBe("unknown-position");
+  });
+
+  it("keeps a checkpoint's key when they're at their defaults", () => {
+    const key = settingsKey(DEFAULT_LAYOUT);
+    expect(settingsKey(format({ numbers: "top-outer", head: "top-center" }))).toBe(key);
+    expect(settingsKey(format({ numbers: "bottom-outer" }))).not.toBe(key);
+  });
+});

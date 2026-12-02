@@ -580,7 +580,9 @@
     "booklet-sheets-out-of-range": "Use 1 to 25 sheets in each booklet.",
     "unknown-paper": "That sheet paper isn't one we know. Choose another, or Custom.",
     "sheet-paper-out-of-range": "Use a sheet paper 100 to 1,500 mm on each side.",
-    "booklet-paper-too-small": "Two pages don't fit side by side on that sheet paper. Choose a larger one."
+    "booklet-paper-too-small": "Two pages don't fit side by side on that sheet paper. Choose a larger one.",
+    "unknown-position": "That isn't a place the page number or running head can go. Choose another.",
+    "number-over-head": "The page number and the running head can't go in the same place."
   },
   "printing": {
     "title": "Bible printing",
@@ -678,9 +680,10 @@
       "margins": "Margins",
       "font": "Font",
       "paper": "Paper and binding",
-      "history": "History"
+      "history": "History",
+      "numbers": "Page numbers"
     },
-    "boost": "Quick mode",
+    "boost": "Quick",
     "boostHelpLabel": "About quick mode",
     "boostHelp": "Quick mode makes previews much faster by typesetting only the first two pages of the book you're looking at. Use it while you try out settings. The page count isn't shown in quick mode; turn it off to preview a whole book.",
     "boostCount": "The page count can't be calculated in quick mode.",
@@ -795,7 +798,16 @@
     "regenerate": "Regenerate preview",
     "previewFailed": "The preview couldn't be made.",
     "tryAgain": "Try again",
-    "generating": "Making the preview"
+    "generating": "Making the preview",
+    "numbersAt": "Page number",
+    "headAt": "Running head",
+    "positions": {
+      "top-outer": "Top, outer corner",
+      "top-center": "Top, centre",
+      "bottom-center": "Bottom, centre",
+      "bottom-outer": "Bottom, outer corner"
+    },
+    "numbersHelp": "Picture pages are counted but not numbered. The running head shows the verses on the page."
   },
   "composition": {
     "chartLabel": "Where this compilation's verses come from",

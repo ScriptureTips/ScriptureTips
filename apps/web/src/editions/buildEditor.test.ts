@@ -281,3 +281,15 @@ describe("book-designer.md §8, build editor: Export PDF's file sizes", () => {
     expect(sizeText(245_600_000)).toBe("246 MB");
   });
 });
+
+describe("book-designer.md §6.6, build editor: where the page number and running head go", () => {
+  it("leaves them out at their defaults, and keeps them otherwise", () => {
+    expect(formOf(SETTINGS).numbers).toBe("top-outer");
+    expect(formOf(SETTINGS).head).toBe("top-center");
+    expect(settingsOf(formOf(SETTINGS))?.format).not.toHaveProperty("numbers");
+    const moved = settingsOf({ ...formOf(SETTINGS), numbers: "top-center", head: "top-outer" });
+    expect(moved?.format.numbers).toBe("top-center");
+    expect(moved?.format.head).toBe("top-outer");
+    expect(formOf(moved as LayoutSettings).numbers).toBe("top-center");
+  });
+});

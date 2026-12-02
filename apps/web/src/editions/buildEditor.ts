@@ -1,4 +1,11 @@
-import type { Binding, Checkpoint, LayoutSettings, Paper } from "./api.ts";
+import type {
+  Binding,
+  Checkpoint,
+  HeadPosition,
+  LayoutSettings,
+  NumberPosition,
+  Paper,
+} from "./api.ts";
 
 /**
  * The build editor's rules (book-designer.md §8), apart from the page so they can be tested: the
@@ -54,6 +61,9 @@ export interface SettingsForm {
   caliper: string;
   color: boolean;
   bleed: boolean;
+  /** Where the page number and the running head go (book-designer.md §6.6). */
+  numbers: NumberPosition;
+  head: HeadPosition;
   /** Not on the form: kept as it was. */
   hebrew: string;
 }
@@ -77,6 +87,8 @@ export const formOf = (s: LayoutSettings): SettingsForm => ({
   caliper: String(s.format.caliper),
   color: s.format.color,
   bleed: s.format.bleed > 0,
+  numbers: s.format.numbers ?? "top-outer",
+  head: s.format.head ?? "top-center",
   hebrew: s.fonts.hebrew,
 });
 
@@ -123,6 +135,9 @@ export function settingsOf(f: SettingsForm): LayoutSettings | null {
         ? { booklet: { sheets, paper: f.paper, width: sheetWidth, height: sheetHeight } }
         : {}),
       color: f.color,
+      // Left out at their defaults, as settings made before they existed were kept.
+      ...(f.numbers !== "top-outer" ? { numbers: f.numbers } : {}),
+      ...(f.head !== "top-center" ? { head: f.head } : {}),
     },
     fonts: { body: f.font, hebrew: f.hebrew },
   };

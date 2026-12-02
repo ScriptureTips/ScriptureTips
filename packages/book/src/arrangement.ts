@@ -1,0 +1,430 @@
+/**
+ * Arranging the print after the build (book-designer.md §6.6): a saddle-stitched book's booklets,
+ * the picture leaves inserted between text leaves on paper of their own, and the page numbers
+ * stamped last. Pure: the plan is worked out from the text's page count and the user's choices.
+ *
+ * Words used here:
+ * - A **leaf** is one piece of paper in the bound book: two pages, front and back. Text leaf `t`
+ *   (from 1) holds text pages 2t−1 and 2t.
+ * - A **boundary** is a place between text leaves: boundary `b` is after text leaf `b` (0 is
+ *   before the first). Leaves are only ever inserted at a boundary, so every text page stays on
+ *   its side (a right-hand page stays right).
+ * - In a saddle-stitched booklet a folded **sheet** is two leaves, either side of its middle. A
+ *   booklet is a stack of sheets, outside in, each all text or all pictures: text and pictures
+ *   never share a sheet.
+ */
+
+import type { Binding } from "./book.ts";
+import { BOOKLET_SHEETS } from "./booklet.ts";
+
+/** The paper picture leaves are printed on. */
+export const PICTURE_PAPERS = ["gloss", "silk", "matt", "uncoated"] as const;
+export type PicturePaperKind = (typeof PICTURE_PAPERS)[number];
+
+/** A paper's weight in gsm. */
+export const PAPER_GSM = { min: 60, max: 400 } as const;
+
+export interface PicturePaper {
+  readonly kind: PicturePaperKind;
+  readonly gsm: number;
+}
+
+/** Picture leaves inserted at a boundary between text leaves. */
+export interface LeafInsert {
+  /** Unique in the arrangement: picture pages are designed by it. */
+  readonly id: string;
+  /** The boundary: after this many text leaves. */
+  readonly at: number;
+  /** The leaves the user asked for, 1 or 2. In a booklet away from its middle each brings a partner. */
+  readonly leaves: 1 | 2;
+  readonly paper: PicturePaper;
+  /**
+   * The last verse before it ("Exodus 13:22"), so it can follow its place when the text is set
+   * again (`reanchor`). Null where none is (the front of the book). The last verse on a page is
+   * read at its foot, which is reliable; the first, from the running head, isn't always.)
+   */
+  readonly anchor: string | null;
+}
+
+/** The user's arrangement of one built checkpoint. */
+export interface Arrangement {
+  /**
+   * Booklets the user made shorter, by number (from 1): text sheets in each. The others share the
+   * rest equally, at most the booklet's sheets (`Booklet.sheets`) each.
+   */
+  readonly fixed: Readonly<Record<string, number>>;
+  readonly inserts: readonly LeafInsert[];
+}
+
+export const EMPTY_ARRANGEMENT: Arrangement = { fixed: {}, inserts: [] };
+
+/** A page of the book in reading order. */
+export type PlannedPage =
+  | {
+      readonly kind: "text";
+      /** The page in the text as set (print.pdf), from 1. */
+      readonly text: number;
+      /** The number printed on it: its place in the book, picture pages counted. */
+      readonly number: number;
+    }
+  /** A blank page that makes the last booklet's sheets up: counted, not numbered. */
+  | { readonly kind: "blank" }
+  /** A picture page: counted, not numbered. `page` is its place in its insert's pages, from 0. */
+  | { readonly kind: "picture"; readonly insert: string; readonly page: number };
+
+/** A sheet in a booklet's stack, outside in. */
+export type StackSheet =
+  | { readonly kind: "text" }
+  | { readonly kind: "picture"; readonly insert: string; readonly paper: PicturePaper };
+
+export interface PlannedSheetSide {
+  /** The book's pages (index into `Plan.pages`, from 0) on the left and right halves. */
+  readonly left: number;
+  readonly right: number;
+}
+
+export interface PlannedSheet {
+  readonly sheet: StackSheet;
+  readonly front: PlannedSheetSide;
+  readonly back: PlannedSheetSide;
+}
+
+export interface PlannedBooklet {
+  /** From 1. */
+  readonly number: number;
+  /** Its text sheets. */
+  readonly textSheets: number;
+  /** Whether the user fixed its size. */
+  readonly fixed: boolean;
+  /** Its sheets, outside in. */
+  readonly sheets: readonly PlannedSheet[];
+  /** Its first page in the book (index into `Plan.pages`) and how many it has. */
+  readonly start: number;
+  readonly length: number;
+  /** The text leaves before it (its first boundary) and its own. */
+  readonly firstLeaf: number;
+  readonly textLeaves: number;
+}
+
+/** A loose-leaf book's (coil, perfect, case) leaf, in order. */
+export type PlannedLeaf =
+  | { readonly kind: "text"; readonly leaf: number }
+  | { readonly kind: "picture"; readonly insert: string; readonly paper: PicturePaper };
+
+export interface Plan {
+  readonly binding: Binding;
+  /** Every page in reading order. */
+  readonly pages: readonly PlannedPage[];
+  /** A saddle-stitched book's booklets; empty for the others. */
+  readonly booklets: readonly PlannedBooklet[];
+  /** A loose-leaf book's leaves; empty for a saddle-stitched one. */
+  readonly leaves: readonly PlannedLeaf[];
+  /** Each insert's pages (its leaves, partners included, two pages each). */
+  readonly insertPages: Readonly<Record<string, number>>;
+  /** Inserts left out: their boundary is past the end of the text. */
+  readonly dropped: readonly string[];
+  /** The text's leaves (with a saddle stitch's blank pages). */
+  readonly textLeaves: number;
+}
+
+const clampSheets = (n: number, max: number) => Math.min(Math.max(Math.round(n), 1), max);
+
+/**
+ * The text sheets of each booklet: those the user fixed keep their size; the rest share the
+ * other sheets equally (the larger first), at most `max` each, with the fewest booklets. The
+ * text is padded only at the end, in the last booklet.
+ */
+export function bookletSizes(
+  textPages: number,
+  max: number,
+  fixed: Readonly<Record<string, number>> = {},
+): { sheets: number; fixed: boolean }[] {
+  const top = clampSheets(max, BOOKLET_SHEETS.max);
+  const total = Math.ceil(Math.max(textPages, 0) / 4);
+  if (total === 0) return [];
+  const own = new Map<number, number>();
+  for (const [k, v] of Object.entries(fixed)) {
+    const i = Number(k);
+    if (Number.isInteger(i) && i >= 1 && Number.isFinite(v)) own.set(i, clampSheets(v, top));
+  }
+  // The fewest booklets whose fixed ones and automatic ones hold every sheet, each automatic one
+  // with at least a sheet.
+  let count = 0;
+  for (let n = 1; n <= total + own.size; n++) {
+    const fixedIn = [...own].filter(([i]) => i <= n);
+    const rest = total - fixedIn.reduce((s, [, v]) => s + v, 0);
+    const slots = n - fixedIn.length;
+    if (rest <= 0 ? slots === 0 : slots > 0 && slots * top >= rest && rest >= slots) {
+      count = n;
+      break;
+    }
+  }
+  if (count === 0) count = Math.ceil(total / top);
+  const fixedIn = [...own].filter(([i]) => i <= count);
+  const rest = Math.max(total - fixedIn.reduce((s, [, v]) => s + v, 0), 0);
+  const slots = count - fixedIn.length;
+  const base = slots > 0 ? Math.floor(rest / slots) : 0;
+  let extra = slots > 0 ? rest - base * slots : 0;
+  const sizes: { sheets: number; fixed: boolean }[] = [];
+  let left = total;
+  for (let i = 1; i <= count && left > 0; i++) {
+    const f = own.get(i);
+    let sheets: number;
+    if (f !== undefined) sheets = f;
+    else {
+      sheets = base + (extra > 0 ? 1 : 0);
+      if (extra > 0) extra--;
+    }
+    sheets = Math.min(sheets, left);
+    if (sheets <= 0) continue;
+    sizes.push({ sheets, fixed: f !== undefined });
+    left -= sheets;
+  }
+  return sizes;
+}
+
+/** How many sheets an insert takes in a booklet: one at its middle, else one for each leaf. */
+const sheetsAt = (leaves: 1 | 2, middle: boolean) => (middle ? 1 : leaves);
+
+/**
+ * The whole book's plan: its pages in reading order with their printed numbers, and either a
+ * saddle stitch's booklets (each a stack of sheets, with what goes on each side) or a loose-leaf
+ * book's leaves. `sheets` is the most text sheets a booklet has.
+ */
+export function planBook(input: {
+  readonly binding: Binding;
+  readonly textPages: number;
+  readonly sheets: number;
+  readonly arrangement: Arrangement;
+}): Plan {
+  const { binding, arrangement } = input;
+  const textPages = Math.max(input.textPages, 0);
+  const saddle = binding === "saddle";
+  const textLeaves = saddle ? Math.ceil(textPages / 4) * 2 : Math.ceil(textPages / 2);
+  const dropped: string[] = [];
+  const valid = arrangement.inserts.filter((x) => {
+    const ok = Number.isInteger(x.at) && x.at >= 0 && x.at <= textLeaves;
+    if (!ok) dropped.push(x.id);
+    return ok;
+  });
+  const pages: PlannedPage[] = [];
+  const insertPages: Record<string, number> = {};
+  const textPage = (leaf: number, side: 0 | 1): PlannedPage => {
+    const text = 2 * leaf - 1 + side;
+    return text <= textPages ? { kind: "text", text, number: 0 } : { kind: "blank" };
+  };
+  if (!saddle) {
+    const leaves: PlannedLeaf[] = [];
+    const byAt = new Map<number, LeafInsert[]>();
+    for (const x of valid) byAt.set(x.at, [...(byAt.get(x.at) ?? []), x]);
+    const pictures = (b: number) => {
+      for (const x of byAt.get(b) ?? []) {
+        insertPages[x.id] = x.leaves * 2;
+        for (let l = 0; l < x.leaves; l++) {
+          leaves.push({ kind: "picture", insert: x.id, paper: x.paper });
+          pages.push({ kind: "picture", insert: x.id, page: 2 * l });
+          pages.push({ kind: "picture", insert: x.id, page: 2 * l + 1 });
+        }
+      }
+    };
+    pictures(0);
+    for (let t = 1; t <= textLeaves; t++) {
+      leaves.push({ kind: "text", leaf: t });
+      pages.push(textPage(t, 0), textPage(t, 1));
+      pictures(t);
+    }
+    // A loose-leaf book's last text leaf may have only a front: its back isn't a page.
+    if (textPages % 2 === 1) {
+      const i = pages.findLastIndex((p) => p.kind === "blank");
+      if (i >= 0) pages.splice(i, 1);
+    }
+    return {
+      binding,
+      pages: numbered(pages),
+      booklets: [],
+      leaves,
+      insertPages,
+      dropped,
+      textLeaves,
+    };
+  }
+
+  const sizes = bookletSizes(textPages, input.sheets, arrangement.fixed);
+  const booklets: PlannedBooklet[] = [];
+  let firstLeaf = 0;
+  for (const [i, size] of sizes.entries()) {
+    const k = size.sheets;
+    const own = 2 * k;
+    // A boundary between two booklets belongs to the one before it (its end), except the very
+    // first, which is the first booklet's front.
+    const mine = valid.filter((x) =>
+      i === 0 ? x.at >= 0 && x.at <= own : x.at > firstLeaf && x.at <= firstLeaf + own,
+    );
+    // Each insert at a depth: the text sheets outside it.
+    const atDepth = new Map<number, { x: LeafInsert; back: boolean }[]>();
+    for (const x of mine) {
+      const g = x.at - firstLeaf;
+      const depth = Math.min(g, own - g);
+      // In the booklet's back half the user's leaves are the sheets' back halves.
+      atDepth.set(depth, [...(atDepth.get(depth) ?? []), { x, back: g > k }]);
+    }
+    // The stack, outside in, and each sheet's two leaves: A (front half) and B (back half).
+    type Leaf = { readonly page: (side: 0 | 1) => PlannedPage };
+    const stack: { sheet: StackSheet; a: Leaf; b: Leaf }[] = [];
+    let front = firstLeaf + 1;
+    let back = firstLeaf + own;
+    const pictureSheets = (depth: number) => {
+      for (const { x, back } of atDepth.get(depth) ?? []) {
+        const middle = depth === k;
+        const n = sheetsAt(x.leaves, middle);
+        insertPages[x.id] = n * 4;
+        // The user's leaves are the insert's first pages, read in order; their partners (at the
+        // mirror place) follow. A sheet's front halves are read outside in, its back halves
+        // inside out. At the middle a sheet's two leaves are consecutive.
+        for (let s = 0; s < n; s++) {
+          const outward = 2 * s;
+          const inward = 2 * (n - 1 - s);
+          const aPage = middle ? 0 : back ? 2 * n + outward : outward;
+          const bPage = middle ? 2 : back ? inward : 2 * n + inward;
+          stack.push({
+            sheet: { kind: "picture", insert: x.id, paper: x.paper },
+            a: { page: (side) => ({ kind: "picture", insert: x.id, page: aPage + side }) },
+            b: { page: (side) => ({ kind: "picture", insert: x.id, page: bPage + side }) },
+          });
+        }
+      }
+    };
+    for (let d = 0; d < k; d++) {
+      pictureSheets(d);
+      const f = front++;
+      const b = back--;
+      stack.push({
+        sheet: { kind: "text" },
+        a: { page: (side) => textPage(f, side) },
+        b: { page: (side) => textPage(b, side) },
+      });
+    }
+    pictureSheets(k);
+    // Reading order: every sheet's A leaf outside in, then every B leaf inside out.
+    const start = pages.length;
+    const order = [...stack.map((s) => s.a), ...stack.map((s) => s.b).reverse()];
+    for (const leaf of order) pages.push(leaf.page(0), leaf.page(1));
+    const n = stack.length * 4;
+    const at = (j: number) => start + j;
+    booklets.push({
+      number: i + 1,
+      textSheets: k,
+      fixed: size.fixed,
+      sheets: stack.map((s, j) => ({
+        sheet: s.sheet,
+        front: { left: at(n - 1 - 2 * j), right: at(2 * j) },
+        back: { left: at(2 * j + 1), right: at(n - 2 - 2 * j) },
+      })),
+      start,
+      length: n,
+      firstLeaf,
+      textLeaves: own,
+    });
+    firstLeaf += own;
+  }
+  return {
+    binding,
+    pages: numbered(pages),
+    booklets,
+    leaves: [],
+    insertPages,
+    dropped,
+    textLeaves,
+  };
+}
+
+/** Numbers the text pages by their place in the book: picture and blank pages count, unnumbered. */
+function numbered(pages: PlannedPage[]): PlannedPage[] {
+  return pages.map((p, i) => (p.kind === "text" ? { ...p, number: i + 1 } : p));
+}
+
+/**
+ * Where a picture leaf can go: the boundary after the leaf holding a text page (`after`) or
+ * before it. Text page `p` is on text leaf ⌈p/2⌉.
+ */
+export function boundaryAt(textPage: number, where: "before" | "after"): number {
+  const leaf = Math.ceil(textPage / 2);
+  return where === "after" ? leaf : leaf - 1;
+}
+
+/**
+ * One text page of the build (`pages.json`, attached to the text PDF by book.typ): the first and
+ * last verse on it ("Exodus 14:1"), null if none; whether it's numbered (a scripture page, with a
+ * running head); and the books it opens.
+ */
+export interface PageVerses {
+  readonly first: string | null;
+  readonly last: string | null;
+  readonly numbered?: boolean;
+  readonly books?: readonly string[];
+}
+
+/** The last verse before a boundary: the last on the nearest text page before it with one. */
+export function anchorAt(at: number, map: readonly PageVerses[]): string | null {
+  for (let p = Math.min(2 * at, map.length); p >= 1; p--) {
+    const v = map[p - 1];
+    if (v?.last) return v.last;
+  }
+  return null;
+}
+
+export interface Moved {
+  readonly insert: string;
+  readonly anchor: string | null;
+  /** The text page after it, before and after. */
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * The arrangement carried over to the text set again (book-designer §6.6): each insert goes to
+ * the boundary after the leaf where its verse now ends a page (the first such page), its anchor
+ * kept; one whose verse is gone keeps its boundary, as near as the new text allows. Booklets the
+ * user fixed keep their sizes. Returns the moved inserts, so the user can be told.
+ */
+export function reanchor(
+  arrangement: Arrangement,
+  map: readonly PageVerses[],
+  textLeaves: number,
+): { arrangement: Arrangement; moved: Moved[] } {
+  const pageOf = new Map<string, number>();
+  map.forEach((v, i) => {
+    if (v.last && !pageOf.has(v.last)) pageOf.set(v.last, i + 1);
+  });
+  const moved: Moved[] = [];
+  const inserts = arrangement.inserts.map((x) => {
+    const page = x.anchor ? pageOf.get(x.anchor) : undefined;
+    const at = page !== undefined ? boundaryAt(page, "after") : Math.min(x.at, textLeaves);
+    if (at !== x.at)
+      moved.push({ insert: x.id, anchor: x.anchor, from: 2 * x.at + 1, to: 2 * at + 1 });
+    return at === x.at ? x : { ...x, at };
+  });
+  return { arrangement: { ...arrangement, inserts }, moved };
+}
+
+/** A paper's key, for one picture PDF per paper ("silk-150"). */
+export const paperKey = (p: PicturePaper) => `${p.kind}-${p.gsm}`;
+
+/** The papers the picture leaves use, each once, in the order they first appear. */
+export function picturePapers(plan: Plan): PicturePaper[] {
+  const seen = new Map<string, PicturePaper>();
+  const add = (p: PicturePaper) => {
+    if (!seen.has(paperKey(p))) seen.set(paperKey(p), p);
+  };
+  for (const b of plan.booklets)
+    for (const s of b.sheets) if (s.sheet.kind === "picture") add(s.sheet.paper);
+  for (const l of plan.leaves) if (l.kind === "picture") add(l.paper);
+  return [...seen.values()];
+}
+
+/** The text's page numbers: for each text page (from 1), the number printed on it. */
+export function textNumbers(plan: Plan): number[] {
+  const numbers: number[] = [];
+  for (const p of plan.pages) if (p.kind === "text") numbers[p.text - 1] = p.number;
+  return numbers;
+}

@@ -4,7 +4,14 @@
  * `fonts`, so a build can take them as they are. Pure.
  */
 
-import type { Book, Format } from "./book.ts";
+import {
+  type Book,
+  DEFAULT_HEAD,
+  DEFAULT_NUMBERS,
+  type Format,
+  HEAD_POSITIONS,
+  NUMBER_POSITIONS,
+} from "./book.ts";
 import { BOOKLET_SHEETS, paperFits, SHEET_PAPER } from "./booklet.ts";
 import { DEFAULT_FONTS, DEFAULT_FORMAT } from "./describe.ts";
 import { innerExtra, LIMITS } from "./edition.ts";
@@ -45,7 +52,9 @@ export type LayoutProblem =
   | "booklet-sheets-out-of-range"
   | "unknown-paper"
   | "sheet-paper-out-of-range"
-  | "booklet-paper-too-small";
+  | "booklet-paper-too-small"
+  | "unknown-position"
+  | "number-over-head";
 
 /** What's wrong with the settings, as an error code; null when a book can be set with them. */
 export function checkLayout({ format: f, fonts }: LayoutSettings): LayoutProblem | null {
@@ -70,6 +79,12 @@ export function checkLayout({ format: f, fonts }: LayoutSettings): LayoutProblem
   if (column < Math.max(MIN_COLUMN_WIDTH, MIN_COLUMN_EMS * f.fontSize * MM_PER_POINT))
     return "text-too-narrow";
   if (f.height - f.margins.top - f.margins.bottom < MIN_TEXT_HEIGHT) return "text-too-short";
+  const numbers = f.numbers ?? DEFAULT_NUMBERS;
+  const head = f.head ?? DEFAULT_HEAD;
+  if (!includes(NUMBER_POSITIONS, numbers) || !includes(HEAD_POSITIONS, head))
+    return "unknown-position";
+  // The running head is never where the page number goes.
+  if (numbers === head) return "number-over-head";
   if (f.binding === "saddle" && f.booklet) {
     const { sheets, paper, width, height } = f.booklet;
     if (!(Number.isInteger(sheets) && sheets >= BOOKLET_SHEETS.min && sheets <= BOOKLET_SHEETS.max))
@@ -131,5 +146,18 @@ export function settingsKey(settings: LayoutSettings): string {
             .map((k) => [k, sorted((v as Record<string, unknown>)[k])]),
         )
       : v;
-  return JSON.stringify(sorted(layoutSettings(settings)));
+  const full = layoutSettings(settings);
+  // The positions are left out at their defaults, so settings made before they existed keep
+  // their key (their checkpoint).
+  const { numbers, head, ...format } = full.format;
+  return JSON.stringify(
+    sorted({
+      ...full,
+      format: {
+        ...format,
+        ...(numbers && numbers !== DEFAULT_NUMBERS ? { numbers } : {}),
+        ...(head && head !== DEFAULT_HEAD ? { head } : {}),
+      },
+    }),
+  );
 }
