@@ -69,6 +69,36 @@ function imageSize(png: Uint8Array): { width: number; height: number } {
 }
 
 /** A PDF page's text, laid out as printed. */
+/** The words on a PDF's page with their boxes, in mm from the page's top left (pdftotext -bbox). */
+async function wordBoxes(
+  bytes: Uint8Array,
+  page: number,
+): Promise<{ left: number; right: number; top: number; bottom: number }[]> {
+  const dir = await mkdtemp(join(tmpdir(), "pdf-words-"));
+  try {
+    await writeFile(join(dir, "x.pdf"), bytes);
+    const { stdout } = await run("pdftotext", [
+      "-bbox",
+      "-f",
+      String(page),
+      "-l",
+      String(page),
+      join(dir, "x.pdf"),
+      "-",
+    ]);
+    return [
+      ...stdout.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"/g),
+    ].map((m) => ({
+      left: Number(m[1]) / PT,
+      top: Number(m[2]) / PT,
+      right: Number(m[3]) / PT,
+      bottom: Number(m[4]) / PT,
+    }));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
 async function pageText(bytes: Uint8Array, page: number): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), "pdf-text-"));
   try {
@@ -224,6 +254,30 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     expect(await pageText(text, opening + 2)).toMatch(head);
     // Still a scripture page: numbered when stamped, and its verses kept for anchors.
     expect(map[opening]?.numbered).toBe(true);
+  }, 60_000);
+
+  it("ends a book with its two columns of equal height", async () => {
+    const format = formatOf({ width: 105, height: 148 });
+    const { store } = await made("balance", describeRuth(format));
+    const prefix = checkpointPrefix("balance");
+    const text = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
+    const map = JSON.parse(
+      new TextDecoder().decode((await store.get(`${prefix}pages.json`))?.body),
+    ) as { last: string | null }[];
+    // Ruth's last page: a page or so of text past its opening page, not the blank ones after it.
+    const page = map.findIndex((p) => p.last === "Ruth 2:22") + 1;
+    expect(page).toBeGreaterThan(map.findIndex((p) => p.last !== null) + 1);
+    // The words below the running head, in each column: where each column's text ends, in mm.
+    const words = await wordBoxes(text, page);
+    const mid = (format.width + 2 * format.bleed) / 2;
+    const body = words.filter((w) => w.top > format.margins.top + format.bleed);
+    const end = (column: typeof body) => Math.max(...column.map((w) => w.bottom));
+    const left = end(body.filter((w) => w.right < mid));
+    const right = end(body.filter((w) => w.left > mid));
+    // Within a line or so (a line is 4–5 mm here), and well short of the page's foot.
+    expect(right).toBeGreaterThan(0);
+    expect(Math.abs(left - right)).toBeLessThan(6);
+    expect(left).toBeLessThan(format.height - format.margins.bottom - 10);
   }, 60_000);
 
   it("fails a build whose book.json is missing", async () => {

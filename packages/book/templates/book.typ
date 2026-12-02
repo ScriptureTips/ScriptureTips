@@ -169,6 +169,40 @@
   })
 }
 
+// The book's last page with its two columns of equal height. Typst doesn't balance columns, so an
+// empty float across both columns at the page's foot shortens them to half the text on the page.
+// Its height is measured once, from the layout without it (the pass after the first, which has no
+// layout to read), and kept from then on (<balance>): measuring the layout with the float in it
+// never settles. A line to spare keeps the text on the page; should the book still run onto
+// another page, the float is dropped and the page left as it was. Footnotes on the page aren't
+// counted: the columns come out near even.
+#let balance-columns(name) = context {
+  let pos = here().position()
+  let opening = query(<book-start>).find(m => m.value == name)
+  let start = if opening == none { pos.page } else { opening.location().page() }
+  let prev = query(<balance>).find(m => m.value.book == name)
+  let record = if prev == none {
+    (book: name, measured: false, span: 0, gap: 0pt, failed: false)
+  } else if not prev.value.measured {
+    let top-mark = query(<column-top>).find(m => m.value == name and m.location().page() == pos.page)
+    let top = if top-mark != none { top-mark.location().position().y } else { f.margins.top * 1mm + b }
+    let full = H + b - f.margins.bottom * 1mm - top
+    let used = pos.y - top
+    // In the second column past the text area's middle (odd pages have the inner margin at the left).
+    let left = b + if calc.odd(pos.page) { inner } else { outer }
+    let second = pos.x > left + (W - inner - outer) / 2
+    let text-height = if second { full + used } else { used }
+    let gap = full - (text-height / 2 + f.leading * 1pt)
+    (book: name, measured: true, span: pos.page - start, gap: if gap > 1pt { gap } else { 0pt }, failed: false)
+  } else if not prev.value.failed and pos.page - start > prev.value.span {
+    (..prev.value, gap: 0pt, failed: true)
+  } else {
+    prev.value
+  }
+  [#metadata(record)<balance>]
+  if record.gap > 0pt { place(bottom, float: true, scope: "parent", clearance: 0pt, block(height: record.gap)) }
+}
+
 #let scripture(el) = {
   set page(columns: 2, header: running-head(), footer: page-foot(), foreground: if el.notes == "center" { center-notes() })
   set columns(gutter: if el.notes == "center" { center-width + 2 * gutter } else { gutter })
@@ -176,6 +210,8 @@
   place(hide(heading(outlined: false, bookmarked: true, el.name)))
   [#metadata(el.name)<book-start>]
   place(top + center, scope: "parent", float: true, clearance: 4mm, text(size: 1.8em, smallcaps(el.name)))
+  // Where the columns start below the title, for balancing the last page's.
+  [#metadata(el.name)<column-top>]
   for c in el.chapters {
     counter(footnote).update(0)
     for blk in c.blocks {
@@ -194,6 +230,7 @@
       }
     }
   }
+  balance-columns(el.name)
 }
 
 #if sys.inputs.at("first", default: "right") == "left" { pagebreak() }

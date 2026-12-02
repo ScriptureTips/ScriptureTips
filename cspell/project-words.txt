@@ -253,3 +253,4 @@ filechooser
 demy
 pdfdetach
 reanchor
+bbox
