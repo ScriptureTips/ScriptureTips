@@ -5391,6 +5391,13 @@ button.edition-card:disabled {
   align-items: start;
 }
 
+/* A wider left column on a large screen. */
+@media (width > 1400px) {
+  .edition-editor {
+    grid-template-columns: 28rem minmax(0, 1fr);
+  }
+}
+
 .edition-editor > .breadcrumbs {
   grid-column: 2;
   grid-row: 1;
@@ -5592,6 +5599,8 @@ button.edition-card:disabled {
 }
 
 .toolbox {
+  /* The column's width: a form's own limit (26rem) would leave it short of the column. */
+  max-width: none;
   padding: 1rem;
   background: #fff;
   border: 1px solid var(--rule);
