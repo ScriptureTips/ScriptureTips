@@ -11,7 +11,7 @@ import {
   Put,
   StreamableFile,
 } from "@nestjs/common";
-import { PDF_FILES, type PdfFile, type PreviewJob } from "@scripturetips/book";
+import { PDF_FILES, type PdfFile, type PreviewJob, type PrintSettings } from "@scripturetips/book";
 import { z } from "zod";
 import type { Auth } from "../auth/auth.ts";
 import { signedInUser, type User } from "../auth/session.ts";
@@ -25,7 +25,7 @@ import {
   DECLARATION_VERSION,
   type PreviewView,
 } from "./checkpoints.service.ts";
-import { LayoutBody } from "./layout-body.ts";
+import { LayoutBody, PrintBody } from "./layout-body.ts";
 import { ReleasesService, type ReleaseView } from "./releases.service.ts";
 
 const Id = z.uuid();
@@ -167,6 +167,19 @@ export class ReleasesController {
     @Body() body: unknown,
   ): Promise<ArrangementView> {
     return this.checkpoints.saveArrangement(await this.user(headers), id, checkpoint, body);
+  }
+
+  /** Saves how a checkpoint is printed: binding, paper thickness, booklets (no new preview). */
+  @Put(":id/checkpoints/:checkpoint/print")
+  async savePrint(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+    @Body(new ZodPipe(PrintBody)) body: PrintSettings,
+  ): Promise<{ checkpoint: CheckpointView }> {
+    return {
+      checkpoint: await this.checkpoints.savePrint(await this.user(headers), id, checkpoint, body),
+    };
   }
 
   /** Queues making the checkpoint's PDFs again with the arrangement saved last. */

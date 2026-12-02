@@ -16,6 +16,7 @@ import { errorCode, useErrorText } from "../compilations/errors.ts";
 import { LocalDateTime } from "../dates.tsx";
 import { useHydrated } from "../hydrated.ts";
 import { HelpTip } from "../ui/HelpTip.tsx";
+import { ArrangeView } from "./ArrangeView.tsx";
 import type { Checkpoint, LayoutOptions, LayoutSettings, ReleaseState } from "./api.ts";
 import {
   boostKey,
@@ -33,6 +34,7 @@ import {
   paperFits,
   phaseOf,
   presetOf,
+  printFormOf,
   readCalibration,
   readView,
   type SettingsForm,
@@ -75,24 +77,25 @@ interface Preview {
   error: string | null;
 }
 
-type Tool = "design" | "publishing" | "history" | "downloads";
-const TOOLS: readonly Tool[] = ["design", "publishing", "history", "downloads"];
+type Tool = "design" | "history" | "downloads";
+const TOOLS: readonly Tool[] = ["design", "history", "downloads"];
 /** The tools that are a panel of their own, with no second row. */
-type Single = "publishing" | "history" | "downloads";
-const isSingle = (tool: Tool): tool is Single => tool !== "design";
+type Single = "history";
+const isSingle = (tool: Tool): tool is Single => tool !== "design" && tool !== "downloads";
 /** The tools that group others, each with its own, in a second row at the top of its panel. */
 type Group = Exclude<Tool, Single>;
-type SubTool = "margins" | "font" | "numbers";
+type SubTool = "margins" | "font" | "numbers" | "arrange" | "download";
 /**
- * What a tool's panel shows: one of *Design*'s tools, *Paper and binding* (*Publishing*'s
- * panel), *History* or *Export PDF* (`downloads`).
+ * What a tool's panel shows: one of *Design*'s tools (*Page*, *Font*, *Page numbers*),
+ * *History*, or one of *Export PDF*'s: *Arrange pages* and *Download*.
  */
-type Panel = SubTool | "paper" | "history" | "downloads";
+type Panel = SubTool | "history";
 const SUB_TOOLS: Record<Group, readonly SubTool[]> = {
   design: ["margins", "font", "numbers"],
+  downloads: ["arrange", "download"],
 };
-/** A single tool's panel: *Publishing* opens *Paper and binding*. */
-const panelOf = (tool: Single): Panel => (tool === "publishing" ? "paper" : tool);
+/** A single tool's panel. */
+const panelOf = (tool: Single): Panel => tool;
 
 const waiting = (status: string) => status === "queued" || status === "building";
 
@@ -142,9 +145,11 @@ export function BuildEditor({
   );
   const [tool, setTool] = useState<Tool>("design");
   // Each group's chosen tool, kept while another tool is open.
-  const [subTool, setSubTool] = useState<Record<Group, SubTool>>({ design: "margins" });
+  const [subTool, setSubTool] = useState<Record<Group, SubTool>>({
+    design: "margins",
+    downloads: "arrange",
+  });
   // The panel shown: *Design*'s chosen tool, *Paper and binding*, *History* or *Export PDF*.
-  const panel: Panel = isSingle(tool) ? panelOf(tool) : subTool[tool];
   // Under 72rem: the *Tools* menu, and the tool it opened in a modal.
   const [toolsOpen, setToolsOpen] = useState(false);
   // The preview's zoom: both pages across the pane, one page across it, or as printed.
@@ -191,9 +196,14 @@ export function BuildEditor({
   const [error, setError] = useState<string | null>(null);
 
   const checkpoint = shown ? checkpointFor(checkpoints, shown.settings) : undefined;
+  const built = checkpoint?.status === "done";
   // The built PDFs' sizes in bytes, for *Export PDF*.
   const [sizes, setSizes] = useState<Partial<Record<PdfName, number | null>>>({});
-  const building = checkpoint ? waiting(checkpoint.status) : false;
+  // The PDFs being made again with an arrangement (book-designer.md §6.6): the editor is
+  // covered, as for a build.
+  const remaking =
+    checkpoint?.arrangement.status === "queued" || checkpoint?.arrangement.status === "building";
+  const building = checkpoint ? waiting(checkpoint.status) || remaking : false;
   const previewWait =
     failed !== null
       ? "failed"
@@ -207,6 +217,15 @@ export function BuildEditor({
   const phase = phaseOf({ form, shown, preview: previewWait, building });
   const images = preview?.status === "done" ? preview.images : 0;
   const controls = controlsOf({ phase, checkpoint, boost, spread, first, images });
+  // *Download* waits for a build to be made: the first, or after the settings changed.
+  const downloadOff = !built || controls.buildOff || checkpoint?.needsBuild === true;
+  const panel: Panel = isSingle(tool)
+    ? panelOf(tool)
+    : tool === "downloads" && subTool.downloads === "download" && downloadOff
+      ? "arrange"
+      : subTool[tool];
+  // The arrangement fills the main column once the PDF is built, while the settings still match.
+  const showArrange = panel === "arrange" && built && !controls.buildOff;
 
   const reload = useCallback(async () => {
     const res = await fetch(api).catch(() => null);
@@ -317,6 +336,13 @@ export function BuildEditor({
     return () => clearTimeout(timer);
   }, [api, preview]);
 
+  // The PDFs being made again with an arrangement (book-designer.md §6.6): followed until done.
+  useEffect(() => {
+    if (!remaking) return;
+    const timer = setInterval(reload, 2000);
+    return () => clearInterval(timer);
+  }, [remaking, reload]);
+
   // The sizes of the PDFs, once the checkpoint's are built.
   const builtId = checkpoint?.status === "done" && checkpoint.ready ? checkpoint.id : null;
   useEffect(() => {
@@ -342,6 +368,63 @@ export function BuildEditor({
   }, [building, reload]);
 
   const setField = (change: Partial<SettingsForm>) => setForm((f) => ({ ...f, ...change }));
+  // The form's print fields are the shown checkpoint's own: kept in step with it, so a new
+  // checkpoint made from the form is bound as the shown one is.
+  const printKey = checkpoint ? JSON.stringify(checkpoint.print) : "";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when its print settings change.
+  useEffect(() => {
+    if (!checkpoint) return;
+    setForm((f) => ({ ...f, ...printFormOf(checkpoint.print) }));
+  }, [printKey]);
+  // Binding, paper thickness and booklets are saved on the checkpoint at once, with no new preview.
+  // A built book's arrangement or print settings changed: its PDFs are made again from the kept
+  // text. A binding that sets the text differently needs a whole build instead.
+  const needsBuild = !built || checkpoint?.needsBuild === true;
+  const needsMaking = built && !needsBuild && checkpoint?.ready === false && !remaking;
+  const makeFiles = async () => {
+    if (!checkpoint) return;
+    setError(null);
+    const res = await fetch(`${api}/checkpoints/${checkpoint.id}/arrange`, {
+      method: "POST",
+    }).catch(() => null);
+    if (!res?.ok) setError(res ? await errorCode(res) : "unavailable");
+    await reload();
+  };
+  const sheetsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const savePrint = async (change: Partial<SettingsForm>) => {
+    const next = { ...form, ...change };
+    // Perfect and case bindings set the inside margin by the page count (dynamic), the others
+    // don't (static): moving between them on a built book forces a new build.
+    const dynamic = (b: string) => b === "perfect" || b === "case";
+    if (
+      checkpoint?.status === "done" &&
+      !checkpoint.needsBuild &&
+      dynamic(checkpoint.print.binding) !== dynamic(next.binding) &&
+      !(await confirmDialog({
+        title: t("rebuildTitle"),
+        message: t("rebuildMessage"),
+        confirmLabel: t("rebuildContinue"),
+        cancelLabel: t("cancel"),
+      }))
+    )
+      return;
+    setField(change);
+    const s = checkpoint ? settingsOf(next) : null;
+    if (!checkpoint || !s) return;
+    const { binding, caliper, booklet } = s.format;
+    const res = await fetch(`${api}/checkpoints/${checkpoint.id}/print`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ binding, caliper, ...(booklet ? { booklet } : {}) }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setError(res ? await errorCode(res) : "unavailable");
+      await reload();
+      return;
+    }
+    setError(null);
+    await reload();
+  };
   // A saddle-stitched book's sheets are this paper until another is chosen.
   // A width and height in mm, in the account's preferred unit, for the sheet paper's words.
   const measured = (width: number, height: number) => ({
@@ -352,7 +435,9 @@ export function BuildEditor({
   const presetLabel = usePresetLabel(unit);
   const sheet = sheetOf(form, options.booklet.papers);
   // Typing in a booklet field keeps the paper shown, so it's sent with the settings.
-  const setSheet = (change: Partial<SettingsForm>) => setField({ ...sheet, ...change });
+  // `save`: a choice from a list is saved on the checkpoint at once, typed numbers when left.
+  const setSheet = (change: Partial<SettingsForm>, save = false) =>
+    save ? savePrint({ ...sheet, ...change }) : setField({ ...sheet, ...change });
   const sheetFits = paperFits(
     { width: Number(sheet.sheetWidth), height: Number(sheet.sheetHeight) },
     Number(form.width),
@@ -362,26 +447,46 @@ export function BuildEditor({
     name: keyof SettingsForm,
     label: string,
     limits?: string,
-    { readOnly = false, step = "any" }: { readOnly?: boolean; step?: string } = {},
+    {
+      readOnly = false,
+      step = "any",
+      help,
+      onCommit,
+    }: {
+      readOnly?: boolean;
+      step?: string;
+      help?: { label: string; text: string };
+      onCommit?: () => void;
+    } = {},
   ) => {
     const range = limits ? options.limits[limits] : undefined;
-    return (
+    const props = {
+      type: "number",
+      step,
+      min: range?.min,
+      max: range?.max,
+      value: String(form[name]),
+      disabled: controls.locked,
+      readOnly,
+      tabIndex: readOnly ? -1 : undefined,
+      onBlur: onCommit,
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+        setField({ [name]: e.currentTarget.value });
+      },
+    } as const;
+    // A help icon is a button, which a label can't hold: the label and the icon sit side by side.
+    return help ? (
+      <div className="field">
+        <span className="field-label">
+          <label htmlFor={`field-${name}`}>{label}</label>
+          <HelpTip label={help.label}>{help.text}</HelpTip>
+        </span>
+        <input {...props} id={`field-${name}`} />
+      </div>
+    ) : (
       <label>
         <span>{label}</span>
-        <input
-          type="number"
-          step={step}
-          min={range?.min}
-          max={range?.max}
-          value={String(form[name])}
-          disabled={controls.locked}
-          readOnly={readOnly}
-          tabIndex={readOnly ? -1 : undefined}
-          onChange={(e) => {
-            const v = e.currentTarget.value;
-            setField({ [name]: v });
-          }}
-        />
+        <input {...props} />
       </label>
     );
   };
@@ -475,12 +580,70 @@ export function BuildEditor({
     <>
       {p === "margins" ? (
         <>
-          {number("top", t("top"), "margin")}
-          {number("bottom", t("bottom"), "margin")}
-          {number("inner", t("inside"), "margin")}
-          {number("outer", t("outside"), "margin")}
-          {number("gutter", t("gutter"), "gutter")}
-          <small>{t("insideHelp")}</small>
+          <label>
+            <span>{t("commonSizes")}</span>
+            <select
+              value={size}
+              disabled={controls.locked}
+              onChange={(e) => {
+                const p = presets.find((x) => x.id === e.currentTarget.value);
+                setCustomSize(!p);
+                if (p) setField({ width: String(p.width), height: String(p.height) });
+              }}
+            >
+              {presets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {presetLabel(p)}
+                </option>
+              ))}
+              <option value="custom">{t("custom")}</option>
+            </select>
+          </label>
+          {/* Typed in only for a custom size; a common size fills them in. */}
+          <div className="field-pair">
+            {(["width", "height"] as const).map((k) => (
+              <MeasureInput
+                key={k}
+                label={t(k, { unit })}
+                mm={form[k]}
+                unit={unit}
+                onMm={(mm) => setField({ [k]: mm })}
+                min={options.limits[k]?.min}
+                max={options.limits[k]?.max}
+                readOnly={size !== "custom"}
+                disabled={controls.locked}
+              />
+            ))}
+          </div>
+          <h3 className="toolbox-subheading">
+            {t("marginsHeading")}
+            <HelpTip label={t("insideHelpLabel")}>{t("insideHelp")}</HelpTip>
+          </h3>
+          {/* Two columns, each half the width: top and bottom on the left, inside and outside on
+              the right; the space between the columns alone below, at the left. */}
+          <div className="field-pair margins-grid">
+            <div className="margin-column">
+              {number("top", t("top"), "margin")}
+              {number("bottom", t("bottom"), "margin")}
+            </div>
+            <div className="margin-column">
+              {number("inner", t("inside"), "margin")}
+              {number("outer", t("outside"), "margin")}
+            </div>
+          </div>
+          <div className="field-pair">{number("gutter", t("gutter"), "gutter")}</div>
+          <div className="help-row">
+            <label className="choice">
+              <input
+                type="checkbox"
+                checked={form.bleed}
+                disabled={controls.locked}
+                onChange={(e) => setField({ bleed: e.currentTarget.checked })}
+              />
+              <span>{t("bleed")}</span>
+            </label>
+            <HelpTip label={t("bleedHelpLabel")}>{t("bleedHelp")}</HelpTip>
+          </div>
         </>
       ) : null}
       {p === "font" ? (
@@ -544,50 +707,15 @@ export function BuildEditor({
           <small>{t("numbersHelp")}</small>
         </>
       ) : null}
-      {p === "paper" ? (
+      {p === "arrange" ? (
         <>
-          <label>
-            <span>{t("commonSizes")}</span>
-            <select
-              value={size}
-              disabled={controls.locked}
-              onChange={(e) => {
-                const p = presets.find((x) => x.id === e.currentTarget.value);
-                setCustomSize(!p);
-                if (p) setField({ width: String(p.width), height: String(p.height) });
-              }}
-            >
-              {presets.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {presetLabel(p)}
-                </option>
-              ))}
-              <option value="custom">{t("custom")}</option>
-            </select>
-          </label>
-          {/* Typed in only for a custom size; a common size fills them in. */}
-          <div className="field-pair">
-            {(["width", "height"] as const).map((k) => (
-              <MeasureInput
-                key={k}
-                label={t(k, { unit })}
-                mm={form[k]}
-                unit={unit}
-                onMm={(mm) => setField({ [k]: mm })}
-                min={options.limits[k]?.min}
-                max={options.limits[k]?.max}
-                readOnly={size !== "custom"}
-                disabled={controls.locked}
-              />
-            ))}
-          </div>
           <label>
             <span>{t("binding")}</span>
             <select
               value={form.binding}
               disabled={controls.locked}
               onChange={(e) =>
-                setSheet({ binding: e.currentTarget.value as SettingsForm["binding"] })
+                setSheet({ binding: e.currentTarget.value as SettingsForm["binding"] }, true)
               }
             >
               {options.bindings.map((b) => (
@@ -599,18 +727,39 @@ export function BuildEditor({
           </label>
           {form.binding === "saddle" ? (
             <>
-              <label>
-                <span>{t("bookletSheets")}</span>
-                <input
-                  type="number"
-                  step="1"
-                  min={options.booklet.sheets.min}
-                  max={options.booklet.sheets.max}
-                  value={form.sheets}
-                  disabled={controls.locked}
-                  onChange={(e) => setSheet({ sheets: e.currentTarget.value })}
-                />
-              </label>
+              <div className="field-pair">
+                <label>
+                  <span>{t("bookletSheets")}</span>
+                  <input
+                    type="number"
+                    step="1"
+                    min={options.booklet.sheets.min}
+                    max={options.booklet.sheets.max}
+                    value={form.sheets}
+                    disabled={controls.locked}
+                    onChange={(e) => {
+                      // Saved as it's changed (the arrows don't leave the field), after a pause.
+                      const sheets = e.currentTarget.value;
+                      setSheet({ sheets });
+                      if (sheetsTimer.current) clearTimeout(sheetsTimer.current);
+                      sheetsTimer.current = setTimeout(() => savePrint({ ...sheet, sheets }), 500);
+                    }}
+                    onBlur={() => savePrint({})}
+                  />
+                </label>
+                {/* A booklet's pages (4 to a sheet) times the paper's thickness a page. */}
+                <div className="field">
+                  <span className="field-label">{t("bookletThickness")}</span>
+                  <output className="field-output">
+                    {t("mm", {
+                      value:
+                        Math.round(
+                          (Number(form.sheets) || 0) * 4 * (Number(form.caliper) || 0) * 100,
+                        ) / 100,
+                    })}
+                  </output>
+                </div>
+              </div>
               <label>
                 <span>{t("bookletPaper")}</span>
                 <select
@@ -626,6 +775,7 @@ export function BuildEditor({
                             sheetHeight: String(p.height),
                           }
                         : { paper: "custom" },
+                      true,
                     );
                   }}
                 >
@@ -659,6 +809,7 @@ export function BuildEditor({
                         aria-invalid={sheetFits ? undefined : true}
                         aria-describedby={sheetFits ? undefined : "sheet-paper-error"}
                         onChange={(e) => setSheet({ [k]: e.currentTarget.value })}
+                        onBlur={() => savePrint({})}
                       />
                     </label>
                   );
@@ -669,44 +820,83 @@ export function BuildEditor({
                   {t("sheetPaperTooSmall", measured(2 * Number(form.width), Number(form.height)))}
                 </p>
               )}
-              <small>
-                {t("bookletHelp", {
-                  pages: (Number(form.sheets) || 0) * 4,
-                })}
-              </small>
             </>
           ) : null}
-          {number("caliper", t("caliper"), "caliper")}
-          <small>{t("caliperHelp")}</small>
-          <label className="choice">
-            <input
-              type="checkbox"
-              checked={form.color}
-              disabled={controls.locked}
-              onChange={(e) => setField({ color: e.currentTarget.checked })}
-            />
-            <span>{t("color")}</span>
-          </label>
-          <label className="choice">
-            <input
-              type="checkbox"
-              checked={form.bleed}
-              disabled={controls.locked}
-              onChange={(e) => setField({ bleed: e.currentTarget.checked })}
-            />
-            <span>{t("bleed")}</span>
-          </label>
-          <small>{t("bleedHelp")}</small>
+          <div className="field-pair">
+            {number("caliper", t("caliper"), "caliper", {
+              help: { label: t("caliperHelpLabel"), text: t("caliperHelp") },
+              onCommit: () => savePrint({}),
+            })}
+            {/* The whole book: its pages times the paper's thickness a page. */}
+            <div className="field">
+              {checkpoint?.pages ? (
+                <>
+                  <span className="field-label">{t("totalThickness")}</span>
+                  <output className="field-output">
+                    {t("mm", {
+                      value: Math.round(checkpoint.pages * (Number(form.caliper) || 0) * 10) / 10,
+                    })}
+                  </output>
+                </>
+              ) : null}
+            </div>
+          </div>
+          {form.binding === "saddle" ? (
+            <small>
+              {t("bookletHelp", {
+                pages: (Number(form.sheets) || 0) * 4,
+              })}
+            </small>
+          ) : null}
+          {/* The build: on whenever one has to be run, the first time or after a change. */}
+          <div className="build-actions">
+            {controls.buildFailed ? (
+              <p role="alert" className="error">
+                {t("buildFailed")}
+              </p>
+            ) : null}
+            {built && !checkpoint?.needsBuild ? null : (
+              <p>{t(checkpoint?.needsBuild ? "buildNeeded" : "buildIntro")}</p>
+            )}
+            <button
+              type="button"
+              className="action-button"
+              aria-haspopup="dialog"
+              disabled={controls.buildOff || !checkpoint || (!needsBuild && !needsMaking)}
+              onClick={needsBuild || !built ? () => setAsking("build") : () => void makeFiles()}
+            >
+              {t("buildPdf")}
+            </button>
+          </div>
         </>
       ) : null}
-      {p === "downloads" ? (
+      {p === "download" ? (
         <div className="build-actions">
-          {controls.buildFailed ? (
-            <p role="alert" className="error">
-              {t("buildFailed")}
-            </p>
-          ) : null}
-          {controls.hasPdf && checkpoint ? (
+          {checkpoint?.status === "done" && !checkpoint.ready ? (
+            <>
+              {remaking ? (
+                <p role="status">{t("arrangeMaking")}</p>
+              ) : checkpoint.arrangement.status === "failed" ? (
+                <p role="alert" className="error">
+                  {t("arrangeFailed")}
+                </p>
+              ) : (
+                <p>{t("arrangeOutdated")}</p>
+              )}
+              <button
+                type="button"
+                className="action-button"
+                disabled={remaking}
+                onClick={() => {
+                  setToolModal(null);
+                  setTool("downloads");
+                  setSubTool((s) => ({ ...s, downloads: "arrange" }));
+                }}
+              >
+                {t("tool.arrange")}
+              </button>
+            </>
+          ) : controls.hasPdf && checkpoint ? (
             <>
               <dl className="build-results" aria-label={t("results")}>
                 <dt>{t("resultPages")}</dt>
@@ -720,7 +910,7 @@ export function BuildEditor({
               </dl>
               {/* The three PDFs, each with its size and a download link; *Publish* under them. */}
               <ul className="pdf-files" aria-label={t("download")}>
-                {pdfFilesFor(checkpoint.settings.format.binding).map((f) => {
+                {pdfFilesFor(checkpoint.print.binding).map((f) => {
                   const bytes = sizes[f];
                   const name = t("downloadFile", { file: t(`files.${f}`) });
                   return (
@@ -775,20 +965,7 @@ export function BuildEditor({
                 {t("publish")}
               </button>
             </>
-          ) : (
-            <>
-              <p>{t("buildIntro")}</p>
-              <button
-                type="button"
-                className="action-button"
-                aria-haspopup="dialog"
-                disabled={controls.buildOff || !checkpoint}
-                onClick={() => setAsking("build")}
-              >
-                {t("buildPdf")}
-              </button>
-            </>
-          )}
+          ) : null}
         </div>
       ) : null}
       {p === "history" ? (
@@ -851,8 +1028,10 @@ export function BuildEditor({
                     className="tool-button"
                     aria-pressed={panel === k}
                     aria-label={t(`tool.${k}`)}
-                    title={t(`tool.${k}`)}
-                    disabled={controls.covered || !hydrated}
+                    title={
+                      k === "download" && downloadOff ? t("downloadBuildFirst") : t(`tool.${k}`)
+                    }
+                    disabled={controls.covered || !hydrated || (k === "download" && downloadOff)}
                     onClick={() => setSubTool((s) => ({ ...s, [tool]: k }))}
                   >
                     <ToolIcon tool={k} />
@@ -871,8 +1050,22 @@ export function BuildEditor({
         ) : null}
       </aside>
       <div className="edition-main">
+        {showArrange && checkpoint ? (
+          checkpoint.needsBuild ? (
+            // The text was set for another binding: the column stays here, saying so.
+            <section className="arrange" aria-label={t("tool.arrange")}>
+              <p role="status">{t("buildNeeded")}</p>
+            </section>
+          ) : (
+            <ArrangeView api={api} checkpoint={checkpoint} onChanged={reload} />
+          )
+        ) : null}
         {/* The preview pane: a header toolbar with the book, the page turns and the preview modes. */}
-        <section className="preview-pane" aria-label={t("preview")}>
+        <section
+          className="preview-pane"
+          aria-label={t("preview")}
+          hidden={showArrange && !!checkpoint}
+        >
           <div className="preview-bar">
             <div className="preview-book">
               {/* Under 72rem the tools are a menu here, each opening in a modal, in place of the
@@ -930,8 +1123,14 @@ export function BuildEditor({
                               type="button"
                               className="tools-menu-item"
                               aria-haspopup="dialog"
+                              disabled={sk === "download" && downloadOff}
                               onClick={() => {
                                 setToolsOpen(false);
+                                // *Arrange pages* also fills the main column, behind its modal.
+                                if (sk === "arrange") {
+                                  setTool(k);
+                                  setSubTool((s) => ({ ...s, [k]: sk }));
+                                }
                                 setToolModal(sk);
                               }}
                             >
@@ -1251,7 +1450,7 @@ export function BuildEditor({
       {building ? (
         <div role="status" className="build-wait cover">
           <span className="spinner" aria-hidden="true" />
-          <p>{t("building")}</p>
+          <p>{t(remaking ? "arrangeMaking" : "building")}</p>
         </div>
       ) : null}
       {asking === "build" ? (
@@ -1289,7 +1488,7 @@ export function BuildEditor({
           <div className="account-form toolbox-modal">
             {panelContent(toolModal)}
             {/* *Export PDF* has its own buttons; × closes it. */}
-            {toolModal === "downloads" ? null : (
+            {toolModal === "download" ? null : (
               <button
                 type="button"
                 className="action-button tool-done"
@@ -1423,7 +1622,7 @@ function CheckpointDetails({
   const mm = (value: number) => t("mm", { value });
   const groups: [string, [string, string][]][] = [
     [
-      t("tool.margins"),
+      t("marginsHeading"),
       [
         [t("top"), mm(f.margins.top)],
         [t("bottom"), mm(f.margins.bottom)],
@@ -1537,14 +1736,20 @@ function ToolIcon({ tool }: { tool: Tool | SubTool }) {
           <path d="M14 17h2" />
         </>
       ) : null}
-      {tool === "publishing" ? (
+      {tool === "arrange" ? (
+        <>
+          <rect x="3" y="4" width="8" height="16" rx="1" />
+          <rect x="13" y="4" width="8" height="16" rx="1" />
+        </>
+      ) : null}
+      {tool === "downloads" ? (
         <>
           <path d="M6 9V3h12v6" />
           <rect x="3" y="9" width="18" height="8" rx="1" />
           <path d="M7 14h10v7H7z" />
         </>
       ) : null}
-      {tool === "downloads" ? (
+      {tool === "download" ? (
         <>
           <path d="M12 3v12" />
           <path d="M7 10l5 5 5-5" />

@@ -4,6 +4,7 @@
  * `fonts`, so a build can take them as they are. Pure.
  */
 
+import type { Booklet } from "./book.ts";
 import {
   type Book,
   DEFAULT_HEAD,
@@ -118,6 +119,42 @@ export function boostCharacters(f: Format): number {
   return Math.ceil(2 * perLine * lines * 1.5);
 }
 
+/**
+ * What changes how a built book is printed, not its text or preview (book-designer.md §6.6): the
+ * binding, the paper's thickness and a saddle stitch's booklets. They belong to a checkpoint,
+ * apart from its settings, and are changed after it's built, so they don't make a new preview.
+ */
+export interface PrintSettings {
+  readonly binding: Format["binding"];
+  readonly caliper: number;
+  readonly booklet?: Booklet;
+}
+
+export const printOf = (f: Format): PrintSettings => ({
+  binding: f.binding,
+  caliper: f.caliper,
+  ...(f.booklet ? { booklet: f.booklet } : {}),
+});
+
+/** The format with these print settings: the booklets only for a saddle stitch. */
+export function withPrint(f: Format, p: PrintSettings): Format {
+  const { booklet: _booklet, ...rest } = f;
+  return {
+    ...rest,
+    binding: p.binding,
+    caliper: p.caliper,
+    ...(p.binding === "saddle" && p.booklet ? { booklet: p.booklet } : {}),
+  };
+}
+
+/**
+ * Whether a binding widens the inside margin with the page count (`innerExtra`): the text is set
+ * with it, so moving to or from one of these needs a new build; any other change of print
+ * settings is only arranging again.
+ */
+export const marginsWiden = (binding: Format["binding"]): boolean =>
+  binding === "perfect" || binding === "case";
+
 /** Settings as they were kept, with the default for any option added since. */
 export function layoutSettings(stored: {
   format?: Partial<Format>;
@@ -138,6 +175,18 @@ export function layoutSettings(stored: {
  * in: a checkpoint's identity within its release.
  */
 export function settingsKey(settings: LayoutSettings): string {
+  // The print settings (binding, paper thickness, booklets) aren't part of a checkpoint's
+  // identity: they don't change the preview, and are changed on the checkpoint (`PrintSettings`).
+  // Keyed as the defaults, so a checkpoint made before they were left out keeps its key.
+  const keyed = layoutSettings({
+    ...settings,
+    format: {
+      ...settings.format,
+      binding: DEFAULT_FORMAT.binding,
+      caliper: DEFAULT_FORMAT.caliper,
+    },
+  });
+  const { booklet: _booklet, ...keyedFormat } = keyed.format;
   const sorted = (v: unknown): unknown =>
     v && typeof v === "object" && !Array.isArray(v)
       ? Object.fromEntries(
@@ -146,7 +195,7 @@ export function settingsKey(settings: LayoutSettings): string {
             .map((k) => [k, sorted((v as Record<string, unknown>)[k])]),
         )
       : v;
-  const full = layoutSettings(settings);
+  const full = { ...keyed, format: keyedFormat };
   // The positions are left out at their defaults, so settings made before they existed keep
   // their key (their checkpoint).
   const { numbers, head, ...format } = full.format;

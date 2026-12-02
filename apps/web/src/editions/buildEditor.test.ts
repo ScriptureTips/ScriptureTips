@@ -51,6 +51,8 @@ const checkpoint = (over: Partial<Checkpoint> = {}): Checkpoint => ({
   downloaded: false,
   arrangement: { revision: 0, made: 0, status: "none", error: null },
   ready: true,
+  print: { binding: "perfect", caliper: 0.0399 },
+  needsBuild: false,
   ...over,
 });
 

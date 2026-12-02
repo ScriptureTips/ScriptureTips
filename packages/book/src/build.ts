@@ -10,6 +10,7 @@
  */
 
 import type { Arrangement } from "./arrangement.ts";
+import type { PrintSettings } from "./layout.ts";
 import type { PageSize } from "./paper.ts";
 
 /** The BullMQ queues, by the kind of job they hold. */
@@ -37,6 +38,8 @@ export interface ArrangeJob {
   readonly checkpointId: string;
   readonly revision: number;
   readonly arrangement: Arrangement;
+  /** How it's bound and printed now: over the format the text was described with. */
+  readonly print: PrintSettings;
   /** The mm the inner margin was widened by when the text was set (`innerExtra`). */
   readonly innerExtra: number;
 }

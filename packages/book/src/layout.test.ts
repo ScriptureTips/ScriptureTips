@@ -5,7 +5,10 @@ import {
   DEFAULT_LAYOUT,
   type LayoutSettings,
   layoutSettings,
+  marginsWiden,
+  printOf,
   settingsKey,
+  withPrint,
 } from "./layout.ts";
 
 const format = (changes: Partial<LayoutSettings["format"]>): LayoutSettings => ({
@@ -116,7 +119,7 @@ describe("book-designer.md §8: a checkpoint is its settings", () => {
       settingsKey(DEFAULT_LAYOUT),
       settingsKey(margins({ top: 17 })),
       settingsKey(format({ fontSize: 10 })),
-      settingsKey(format({ binding: "coil" })),
+      settingsKey(format({ numbers: "bottom-center" })),
       settingsKey(format({ color: true })),
     ]);
     expect(keys.size).toBe(5);
@@ -136,5 +139,42 @@ describe("book-designer.md §6.6: where the page number and running head go", ()
     const key = settingsKey(DEFAULT_LAYOUT);
     expect(settingsKey(format({ numbers: "top-outer", head: "top-center" }))).toBe(key);
     expect(settingsKey(format({ numbers: "bottom-outer" }))).not.toBe(key);
+  });
+});
+
+describe("book-designer §6.6: print settings are not part of a checkpoint's identity", () => {
+  it("keys the binding, paper thickness and booklets as the defaults", () => {
+    const base = settingsKey(DEFAULT_LAYOUT);
+    const saddle = {
+      ...DEFAULT_LAYOUT,
+      format: {
+        ...DEFAULT_LAYOUT.format,
+        binding: "saddle" as const,
+        caliper: 0.2,
+        booklet: { sheets: 3, paper: "a4" as const, width: 210, height: 297 },
+      },
+    };
+    expect(settingsKey(saddle)).toBe(base);
+    // A default layout's key is what it was before: the binding and thickness are in it.
+    expect(base).toContain(`"binding":"${DEFAULT_LAYOUT.format.binding}"`);
+    expect(base).not.toContain("booklet");
+  });
+
+  it("widens the inside margin only for a perfect or case binding", () => {
+    expect(["perfect", "case", "coil", "saddle"].map((b) => marginsWiden(b as never))).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("puts print settings on a format, the booklets only for a saddle stitch", () => {
+    const booklet = { sheets: 3, paper: "a4" as const, width: 210, height: 297 };
+    const saddle = withPrint(DEFAULT_LAYOUT.format, { binding: "saddle", caliper: 0.2, booklet });
+    expect(saddle).toMatchObject({ binding: "saddle", caliper: 0.2, booklet });
+    const coil = withPrint(saddle, { binding: "coil", caliper: 0.2, booklet });
+    expect(coil.booklet).toBeUndefined();
+    expect(printOf(saddle)).toEqual({ binding: "saddle", caliper: 0.2, booklet });
   });
 });

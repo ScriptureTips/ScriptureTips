@@ -19,8 +19,10 @@ import {
   describeCompilationJson,
   type LayoutSettings,
   layoutSettings,
+  type PrintSettings,
   type SourceBook,
   type SourceVerse,
+  withPrint,
 } from "@scripturetips/book";
 import {
   and,
@@ -49,7 +51,11 @@ export async function prepareBook(
   beat: () => Promise<void> = async () => {},
 ): Promise<void> {
   const [found] = await db
-    .select({ settings: releaseCheckpoint.settings, release: editionRelease })
+    .select({
+      settings: releaseCheckpoint.settings,
+      print: releaseCheckpoint.print,
+      release: editionRelease,
+    })
     .from(releaseCheckpoint)
     .innerJoin(editionRelease, eq(editionRelease.id, releaseCheckpoint.releaseId))
     .where(eq(releaseCheckpoint.id, checkpointId));
@@ -76,9 +82,12 @@ export async function prepareBook(
   // The pieces as bytes, outside the JavaScript heap: some 30 MB for a whole Bible.
   const pieces: Buffer[] = [];
   let size = 0;
+  // Its print settings, where it has its own, over the settings' (they're changed on the checkpoint).
+  const layout = layoutSettings(found.settings as LayoutSettings);
   const pieceOf = describeCompilationJson(
     {
-      ...layoutSettings(found.settings as LayoutSettings),
+      ...layout,
+      format: found.print ? withPrint(layout.format, found.print as PrintSettings) : layout.format,
       parts: "whole",
       title: content.title,
       subtitle: content.abbreviation,

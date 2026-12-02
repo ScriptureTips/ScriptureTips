@@ -158,6 +158,21 @@ export function sheetOf(
     : { paper: "custom", sheetWidth: "", sheetHeight: "" };
 }
 
+/** The form's print fields for a checkpoint's print settings. */
+export const printFormOf = (
+  p: NonNullable<Checkpoint["print"]>,
+): Pick<
+  SettingsForm,
+  "binding" | "caliper" | "sheets" | "paper" | "sheetWidth" | "sheetHeight"
+> => ({
+  binding: p.binding,
+  caliper: String(p.caliper),
+  sheets: String(p.booklet?.sheets ?? DEFAULT_SHEETS),
+  paper: p.booklet?.paper ?? "",
+  sheetWidth: p.booklet ? String(p.booklet.width) : "",
+  sheetHeight: p.booklet ? String(p.booklet.height) : "",
+});
+
 /** Settings as canonical JSON (keys sorted), to tell them apart as checkpoints are. */
 export function keyOf(s: LayoutSettings): string {
   const sorted = (v: unknown): unknown =>
@@ -168,7 +183,9 @@ export function keyOf(s: LayoutSettings): string {
             .map((k) => [k, sorted((v as Record<string, unknown>)[k])]),
         )
       : v;
-  return JSON.stringify(sorted(s));
+  // The print settings aren't part of a checkpoint's identity: they're changed on the checkpoint.
+  const { binding: _b, caliper: _c, booklet: _k, ...format } = s.format;
+  return JSON.stringify(sorted({ ...s, format }));
 }
 
 /** The form's settings are these. */

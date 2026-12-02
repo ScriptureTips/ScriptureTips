@@ -58,3 +58,20 @@ export const LayoutBody = z
       fonts,
     };
   });
+
+/** How a checkpoint is printed (packages/book `PrintSettings`); `checkLayout` checks the values. */
+export const PrintBody = z
+  .object({
+    binding: z.enum(BINDINGS),
+    caliper: Size,
+    booklet: z
+      .object({
+        sheets: Size,
+        paper: z.string().max(20) as z.ZodType<PaperId | "custom">,
+        width: Size,
+        height: Size,
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();

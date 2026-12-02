@@ -89,21 +89,21 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
     await expect(tools).toBeHidden();
     await page.getByRole("button", { name: "Tools", exact: true }).click();
     const menu = page.locator(".tools-menu-panel");
-    await expect(menu.getByRole("group")).toHaveCount(1);
+    await expect(menu.getByRole("group")).toHaveCount(2);
     await expect(menu.getByRole("button")).toHaveText([
-      "Margins",
+      "Page",
       "Font",
       "Page numbers",
-      "Publishing",
       "History",
-      "Export PDF",
+      "Arrange pages",
+      "Download",
     ]);
     await page.screenshot(shot("build-editor-tools-menu"));
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
   } else {
-    await expect(tools.getByRole("button")).toHaveCount(4);
-    // *Design* is open first, with its own tools: margins, font and page numbers.
+    await expect(tools.getByRole("button")).toHaveCount(3);
+    // *Design* is open first, with its own tools: page, font and page numbers.
     await expect(tools.getByRole("button", { name: "Design" })).toHaveAttribute(
       "aria-pressed",
       "true",
@@ -111,13 +111,13 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
     await expect(
       page.getByRole("toolbar", { name: "Design tools" }).getByRole("button"),
     ).toHaveCount(3);
-    await expect(page.getByRole("heading", { name: "Margins", level: 2 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Page", level: 2, exact: true })).toBeVisible();
   }
-  // The page size is at the top of *Paper and binding*: a common size fills in the width and
+  // The page size is at the top of *Page*: a common size fills in the width and
   // height; they're typed in only for a custom size.
-  let area = await openTool(page, null, "Publishing", "Paper and binding");
+  let area = await openTool(page, "Design", "Page");
   if (!narrow)
-    await expect(page.getByRole("heading", { name: "Paper and binding", level: 2 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Page", level: 2, exact: true })).toBeVisible();
   const sizes = area.getByRole("combobox", { name: "Page size" });
   const width = area.getByRole("spinbutton", { name: "Width (mm)" });
   await expect(sizes).toHaveValue("152x229");
@@ -363,20 +363,16 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await closeTool(area);
 
   // A change isn't applied by itself: *Regenerate preview* saves it as a checkpoint.
-  area = await openTool(page, "Design", "Margins");
+  area = await openTool(page, "Design", "Page");
   await area.getByRole("spinbutton", { name: "Top (mm)" }).fill("20");
   await closeTool(area);
   const regenerate = page.getByRole("button", { name: "Regenerate preview" });
   await expect(regenerate).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Quick", exact: true })).toBeDisabled();
   await page.screenshot(shot("build-editor-stale"));
-  // *Publishing* opens *Paper and binding*, with no second row; *Export PDF*, a tool of its own
-  // after *History*, has *Build PDF*, which waits meanwhile.
-  if (!narrow) {
-    await tools.getByRole("button", { name: "Publishing" }).click();
-    await expect(page.getByRole("toolbar", { name: "Publishing tools" })).toHaveCount(0);
-  }
-  area = await openTool(page, null, "Export PDF");
+  // *Export PDF*, a tool of its own after *History*, has *Arrange pages* with *Build PDF*, which
+  // waits meanwhile.
+  area = await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
   await expect(area.getByRole("button", { name: "Build PDF" })).toBeDisabled();
   await expect(
     area.getByText("Building the PDF of the whole book takes a few minutes."),
@@ -408,7 +404,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   if (!builds) return;
 
   // *Build PDF* asks first, then the editor waits for the whole book.
-  await openTool(page, null, "Export PDF");
+  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
   await page.getByRole("button", { name: "Build PDF" }).click();
   const ask = page.getByRole("dialog", { name: "Build PDF" });
   await expect(ask).toContainText("several minutes");
@@ -419,7 +415,8 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // It carries on when the page is left.
   await page.goto(editor);
-  await openTool(page, null, "Export PDF");
+  // Built: *Export PDF* has *Arrange pages* and *Download*, which holds the PDFs.
+  await openTool(page, "Export PDF", "Download", "Download", "Export tools");
   const results = page.locator(".build-results dd").first();
   await expect(page.locator(".build-results")).toBeVisible({ timeout: 600_000 });
   await expect(results).toHaveText(/^\d+$/);
@@ -520,8 +517,10 @@ async function openTool(
   page: Page,
   group: string | null,
   name: string,
-  /** The panel's title, when it isn't the tool's name (*Publishing*: *Paper and binding*). */
+  /** The panel's title, when it isn't the tool's name. */
   title = name,
+  /** The group's second row, when it isn't named `{group} tools`. */
+  toolbar = `${group} tools`,
 ): Promise<Locator> {
   if (test.info().project.name === "phone") {
     await page.getByRole("button", { name: "Tools", exact: true }).click();
@@ -534,7 +533,7 @@ async function openTool(
   await tools.getByRole("button", { name: group ?? name, exact: true }).click();
   if (group)
     await page
-      .getByRole("toolbar", { name: `${group} tools` })
+      .getByRole("toolbar", { name: toolbar })
       .getByRole("button", { name, exact: true })
       .click();
   return page.locator(".toolbox");
@@ -548,7 +547,7 @@ async function closeTool(area: Locator): Promise<void> {
   if (test.info().project.name !== "phone") return;
   const downloads =
     (await area.getAttribute("aria-label")) === "Export PDF" ||
-    (await area.getByRole("heading", { name: "Export PDF" }).count()) > 0;
+    (await area.getByRole("heading", { name: "Download", exact: true }).count()) > 0;
   if (downloads) {
     await expect(area.getByRole("button", { name: "Done" })).toHaveCount(0);
     await area.getByRole("button", { name: "Close" }).click();

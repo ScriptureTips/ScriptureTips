@@ -933,6 +933,14 @@ export const releaseCheckpoint = pgTable(
     arrangement: jsonb("arrangement"),
     arrangementRevision: integer("arrangement_revision").notNull().default(0),
     arrangedRevision: integer("arranged_revision").notNull().default(0),
+    /**
+     * How it's printed (packages/book `PrintSettings`): its binding, paper thickness and booklets
+     * when they're not the settings' own (null). Apart from `settings`, so changing them makes no
+     * new checkpoint.
+     */
+    print: jsonb("print"),
+    /** The binding its text was set with: a build is queued with the print settings' binding. */
+    textBinding: text("text_binding"),
     /** Making its PDFs again with the arrangement: `none` until it's asked for. */
     arrangeStatus: text("arrange_status", {
       enum: ["none", "queued", "building", "done", "failed"],

@@ -10,6 +10,8 @@ import {
   DEFAULT_LAYOUT,
   type LayoutSettings,
   layoutSettings,
+  type PrintSettings,
+  withPrint,
 } from "@scripturetips/book";
 import {
   and,
@@ -212,7 +214,11 @@ export class ReleasesService {
   private async view(e: EditionRow, r: ReleaseRow): Promise<ReleaseView> {
     // The card shows the settings it was published with, or a draft's latest.
     const [shown] = await this.db
-      .select({ settings: releaseCheckpoint.settings, pages: releaseCheckpoint.pages })
+      .select({
+        settings: releaseCheckpoint.settings,
+        print: releaseCheckpoint.print,
+        pages: releaseCheckpoint.pages,
+      })
       .from(releaseCheckpoint)
       .where(
         r.checkpointId
@@ -221,7 +227,9 @@ export class ReleasesService {
       )
       .orderBy(desc(releaseCheckpoint.createdAt))
       .limit(1);
-    const format = shown ? layoutSettings(shown.settings as LayoutSettings).format : null;
+    const own = shown ? layoutSettings(shown.settings as LayoutSettings).format : null;
+    // As it's bound now: its print settings, where it has its own.
+    const format = own && shown?.print ? withPrint(own, shown.print as PrintSettings) : own;
     return {
       id: r.id,
       edition: { id: e.id, title: e.title, slug: e.slug },

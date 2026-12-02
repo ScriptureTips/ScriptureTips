@@ -13,6 +13,7 @@ import {
   type PreviewJob,
   previewImage,
   previewPrefix,
+  printOf,
 } from "@scripturetips/book";
 import { memoryStore } from "@scripturetips/storage";
 import { describe, expect, it } from "vitest";
@@ -292,6 +293,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
       {
         checkpointId: "arranged",
         revision: 3,
+        print: printOf(DEFAULT_FORMAT),
         innerExtra: 0,
         arrangement: {
           fixed: {},
@@ -316,6 +318,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     const job = {
       checkpointId: "old",
       revision: 1,
+      print: printOf(DEFAULT_FORMAT),
       innerExtra: 0,
       arrangement: { fixed: {}, inserts: [] },
     };

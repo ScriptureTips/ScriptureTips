@@ -21,9 +21,11 @@ import {
   innerExtra,
   type PageVerses,
   type Plan,
+  type PrintSettings,
   planBook,
   TEMPLATES,
   templatePath,
+  withPrint,
 } from "@scripturetips/book";
 
 const run = promisify(execFile);
@@ -323,8 +325,13 @@ export async function renderArranged(
   settings: RenderSettings,
   arrangement: Arrangement,
   extra: number,
+  print: PrintSettings,
 ): Promise<Arranged> {
-  const book = JSON.parse(bookJson) as Book;
+  // The print settings now, over the format the text was described with: they change the sheets
+  // and the cover (cover.typ reads book.json), not the text.
+  const described = JSON.parse(bookJson) as Book;
+  const book: Book = { ...described, format: withPrint(described.format, print) };
+  bookJson = JSON.stringify(book);
   return inDirectory(bookJson, settings, async (dir, typst) => {
     await writeFile(join(dir, "text.pdf"), text.text);
     await writeFile(join(dir, "text-read.pdf"), text.textRead);

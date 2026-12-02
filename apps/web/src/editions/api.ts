@@ -193,6 +193,14 @@ export interface Checkpoint {
   };
   /** Its PDFs are made, with its arrangement: they may be downloaded. */
   ready: boolean;
+  /** How it's printed now: its binding, paper thickness and booklets (not part of its settings' identity). */
+  print: {
+    binding: LayoutSettings["format"]["binding"];
+    caliper: number;
+    booklet?: NonNullable<LayoutSettings["format"]["booklet"]>;
+  };
+  /** Its binding changed what the text is set with: it needs a new build. */
+  needsBuild: boolean;
 }
 
 export interface ReleaseState {

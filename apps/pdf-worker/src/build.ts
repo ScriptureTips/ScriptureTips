@@ -82,12 +82,15 @@ export async function buildArranged(
     settings,
     job.arrangement,
     job.innerExtra,
+    job.print,
   );
   await store.put(`${prefix}print.pdf`, out.print, BUILD_FILES["print.pdf"]);
   await store.put(`${prefix}cover.pdf`, out.cover, BUILD_FILES["cover.pdf"]);
   await store.put(`${prefix}read.pdf`, out.read, BUILD_FILES["read.pdf"]);
+  // Another binding has no sheets: the ones made before would still be downloadable.
   if (out.booklets)
     await store.put(`${prefix}booklets.pdf`, out.booklets, BUILD_FILES["booklets.pdf"]);
+  else await store.removeAll(`${prefix}booklets.pdf`);
   return { revision: job.revision, pages: out.pages, spine: out.spine };
 }
 

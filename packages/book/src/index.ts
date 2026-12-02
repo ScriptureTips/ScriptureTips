@@ -113,7 +113,11 @@ export {
   MIN_COLUMN_EMS,
   MIN_COLUMN_WIDTH,
   MIN_TEXT_HEIGHT,
+  marginsWiden,
+  type PrintSettings,
+  printOf,
   settingsKey,
+  withPrint,
 } from "./layout.ts";
 export {
   gatherPageSizes,

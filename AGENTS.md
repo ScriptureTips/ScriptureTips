@@ -78,6 +78,10 @@ Markdown isn't formatted by Biome yet (it's excluded in `biome.json`), and cspel
 - **Code, CSS, comments, docs and commit messages:** US English (`color`, `organize`).
 - **"Additional writings"** is the only name for the third section of books, those outside the user's canon (vision.md §3.4), beside the Old and New Testaments: in the interface, docs, comments and wireframes. Never call it "Other scriptures", "Other writings" or "Other"; by the owner's decision the website plugin's book picker keeps *Other* as it is. Mentioning the **Apocrypha** to show what the section holds is good guidance: keep it (domain-model.md, *CanonBook*). (vision.md's "Other scriptures" decision is about something else: other traditions' scriptures.)
 
+## Destructive actions
+
+**Every destructive action asks first.** Deleting, removing, discarding or overwriting anything the user made (a card, a leaf, a checkpoint, a collection, a file, a setting that can't be got back) goes through `confirmDialog({ …, danger: true })` (modals skill), with the consequence in the message. Never build one that acts on a single click, even when it looks small or can be re-added. Changes that force the user's work to be redone (a rebuild) ask too.
+
 ## Git
 
 - The project owner runs the git workflow. Agents stage, unstage or commit only when the owner says to, and never push (that needs credentials: give the command instead).

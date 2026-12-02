@@ -22,17 +22,21 @@ import {
   INNER_STEP,
   type LayoutSettings,
   layoutSettings,
+  marginsWiden,
   type PageVerses,
   PDF_FILES,
   type PdfFile,
   type Plan,
   type PreviewJob,
+  type PrintSettings,
   planBook,
   previewImage,
   previewJobId,
   previewPrefix,
+  printOf,
   type SourceVerse,
   settingsKey,
+  withPrint,
 } from "@scripturetips/book";
 import {
   and,
@@ -126,6 +130,16 @@ export interface CheckpointView {
   };
   /** Its PDFs are made, with its arrangement: they may be downloaded. */
   readonly ready: boolean;
+  /**
+   * How it's printed now (packages/book `PrintSettings`): its own, or the settings' (the
+   * checkpoint's settings keep the ones it was made with, which aren't part of its identity).
+   */
+  readonly print: PrintSettings;
+  /**
+   * Its binding changed what the text is set with (the inside margin widens for some): it needs
+   * a new build, not only arranging again.
+   */
+  readonly needsBuild: boolean;
 }
 
 /** A built checkpoint's arrangement, the plan it makes, and the text's page map. */
@@ -158,9 +172,26 @@ export interface PreviewRequest {
 
 const pending = (status: string) => status === "queued" || status === "building";
 
+/** How a checkpoint is printed: its own print settings, or its settings'. */
+const printOfRow = (r: CheckpointRow): PrintSettings =>
+  (r.print as PrintSettings | null) ?? printOf(layoutSettings(r.settings as LayoutSettings).format);
+
+/** The checkpoint's format as it's printed. */
+const formatOfRow = (r: CheckpointRow) =>
+  withPrint(layoutSettings(r.settings as LayoutSettings).format, printOfRow(r));
+
+/** A binding that widens the inside margin was moved to or from since its text was set. */
+const needsBuild = (r: CheckpointRow): boolean =>
+  r.status === "done" &&
+  r.textBinding !== null &&
+  marginsWiden(r.textBinding as PrintSettings["binding"]) !== marginsWiden(printOfRow(r).binding);
+
 /** Its PDFs are made, with the arrangement saved last, and nothing is making them again. */
 const ready = (r: CheckpointRow) =>
-  r.status === "done" && !pending(r.arrangeStatus) && r.arrangedRevision === r.arrangementRevision;
+  r.status === "done" &&
+  !needsBuild(r) &&
+  !pending(r.arrangeStatus) &&
+  r.arrangedRevision === r.arrangementRevision;
 
 const EMPTY: Arrangement = { fixed: {}, inserts: [] };
 
@@ -182,6 +213,8 @@ const checkpointView = (r: CheckpointRow): CheckpointView => ({
     error: r.arrangeError,
   },
   ready: ready(r),
+  print: printOfRow(r),
+  needsBuild: needsBuild(r),
 });
 
 const previewView = (r: PreviewRow): PreviewView => ({
@@ -344,7 +377,12 @@ export class CheckpointsService {
     if (pending(row.status)) throw new ConflictException({ code: "build-in-progress" });
     if (pending(row.arrangeStatus)) throw new ConflictException({ code: "build-in-progress" });
     // A build from before the text was kept (book-designer.md §6.6) may be made again, to arrange.
-    if (row.status === "done" && (await this.hasFiles(row.id)) && (await this.hasText(row.id)))
+    if (
+      row.status === "done" &&
+      !needsBuild(row) &&
+      (await this.hasFiles(row.id)) &&
+      (await this.hasText(row.id))
+    )
       throw new ConflictException({ code: "file-exists" });
     await this.mayBuild(owner);
     // Answered at once: the book's description is written apart from the API, one Bible book at
@@ -370,11 +408,51 @@ export class CheckpointsService {
         arrangedRevision: 0,
         arrangeStatus: "none",
         arrangeError: null,
+        // Set with this binding: its print settings are baked into book.json when it's prepared.
+        textBinding: printOfRow(row).binding,
       })
       .where(eq(releaseCheckpoint.id, row.id))
       .returning();
     if (!queued) throw new NotFoundException({ code: "unknown-checkpoint" });
     return checkpointView(queued);
+  }
+
+  /**
+   * Saves how a checkpoint is printed (book-designer.md §6.6): its binding, paper thickness and
+   * booklets, checked as part of its layout. They make no new checkpoint or preview. Built, its
+   * PDFs are out of date until made again (and its binding may need a new build:
+   * `needsBuild`); not while it's being built or made again.
+   */
+  async savePrint(
+    owner: User,
+    releaseId: string,
+    id: string,
+    print: PrintSettings,
+  ): Promise<CheckpointView> {
+    const { release } = await this.draft(owner, releaseId);
+    const [row] = await this.refresh([await this.row(release.id, id)]);
+    if (!row) throw new NotFoundException({ code: "unknown-checkpoint" });
+    if (pending(row.status)) throw new ConflictException({ code: "build-in-progress" });
+    if (pending(row.arrangeStatus)) throw new ConflictException({ code: "arrange-in-progress" });
+    const layout = layoutSettings(row.settings as LayoutSettings);
+    const problem = checkLayout({ ...layout, format: withPrint(layout.format, print) });
+    if (problem) throw new BadRequestException({ code: problem });
+    const [saved] = await this.db
+      .update(releaseCheckpoint)
+      .set({
+        print,
+        // Built: its PDFs are made again, and downloaded again before it's published.
+        ...(row.status === "done"
+          ? {
+              arrangementRevision: sql`${releaseCheckpoint.arrangementRevision} + 1`,
+              downloadedAt: null,
+            }
+          : {}),
+      })
+      .where(eq(releaseCheckpoint.id, row.id))
+      .returning();
+    if (!saved) throw new NotFoundException({ code: "unknown-checkpoint" });
+    return checkpointView(saved);
   }
 
   /**
@@ -411,7 +489,7 @@ export class CheckpointsService {
     if (!row) throw new NotFoundException({ code: "unknown-checkpoint" });
     if (pending(row.arrangeStatus)) throw new ConflictException({ code: "arrange-in-progress" });
     const map = await this.pageMap(row);
-    const format = layoutSettings(row.settings as LayoutSettings).format;
+    const format = formatOfRow(row);
     const checked = checkArrangement(body, {
       textLeaves: Math.ceil(map.length / 2),
       sheets: format.binding === "saddle" ? (bookletOf(format)?.sheets ?? 0) : 0,
@@ -735,7 +813,7 @@ export class CheckpointsService {
 
   /** The plan an arrangement makes of a checkpoint's text. */
   private plan(row: CheckpointRow, map: readonly PageVerses[], arrangement: Arrangement): Plan {
-    const format = layoutSettings(row.settings as LayoutSettings).format;
+    const format = formatOfRow(row);
     const saddle = format.binding === "saddle";
     return planBook({
       binding: format.binding,
@@ -756,6 +834,7 @@ export class CheckpointsService {
     const job = {
       checkpointId: row.id,
       revision: row.arrangementRevision,
+      print: printOfRow(row),
       arrangement: (row.arrangement as Arrangement | null) ?? EMPTY,
       innerExtra: Math.max(0, Math.round(widened / INNER_STEP) * INNER_STEP),
     };

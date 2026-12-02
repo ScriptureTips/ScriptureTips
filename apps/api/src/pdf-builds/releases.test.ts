@@ -9,6 +9,7 @@ import {
   previewImage,
   previewJobId,
   previewPrefix,
+  printOf,
   settingsKey,
 } from "@scripturetips/book";
 import {
@@ -789,6 +790,7 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
       job: {
         checkpointId: checkpoint,
         revision: 1,
+        print: printOf(DEFAULT_LAYOUT.format),
         arrangement: { fixed: {}, inserts: [{ ...leaf("a", 2), anchor: "Joel 2:20" }] },
         innerExtra: Math.round((19.5 - inner) / 0.5) * 0.5,
       },
@@ -844,5 +846,31 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
     expect(builds.queues.arrange.added.at(-1)?.id).toBe(
       arrangeJobId({ checkpointId: id, revision: 1 }),
     );
+  });
+});
+
+describe("book-designer.md §6.6: print settings are saved on a built checkpoint", () => {
+  it("keeps the preview, makes the PDFs out of date, and needs a build only when the margins widen", async () => {
+    const release = await newRelease();
+    const id = await builtCheckpoint(release);
+    const put = (body: object) =>
+      call("PUT", `/api/releases/${release}/checkpoints/${id}/print`, body);
+    const base = DEFAULT_LAYOUT.format;
+    // To a binding that doesn't widen the inside margin: the text was set with it widened.
+    const coil = await put({ binding: "coil", caliper: 0.05 });
+    expect(coil.statusCode).toBe(200);
+    expect(coil.json().checkpoint).toMatchObject({
+      print: { binding: "coil", caliper: 0.05 },
+      ready: false,
+      needsBuild: true,
+      downloaded: false,
+    });
+    // Back to the first: only its PDFs are to be made again.
+    const back = await put({ binding: base.binding, caliper: base.caliper });
+    expect(back.json().checkpoint).toMatchObject({ ready: false, needsBuild: false });
+    // The same checkpoint: no new one was made for the print settings.
+    const state = await call("GET", `/api/releases/${release}`);
+    expect(state.json().checkpoints).toHaveLength(1);
+    expect((await put({ binding: "nonsense", caliper: 1 })).statusCode).toBe(400);
   });
 });
