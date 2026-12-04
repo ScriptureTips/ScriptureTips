@@ -19,6 +19,8 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 - Deleting a compilation keeps its editions and their releases, which hold their own copy of its text.
 - Translator's notes in a printed Bible run on one after another under each column, wrapping like a paragraph, instead of taking a line each, which leaves far less white space. They sit at the foot of the page, on a book's last page too, with any spare room above them, and a book's last page now has its two columns balanced when it has notes too (unless it has fewer than ten lines). A full PDF build takes one layout pass fewer, so it's quicker, and a whole Bible no longer fails to settle. Remote PDF workers need updating to take full builds.
 
+- The build editor's page number and running head are chosen in the *Page* tool, under the margins, instead of a *Page numbers* tool of their own.
+
 ### Fixed
 
 - The build editor's page margins and the space between columns are shown in inches when your account prefers inches, as the page size already was.

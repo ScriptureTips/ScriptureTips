@@ -89,16 +89,16 @@ const isSingle = (tool: Tool): tool is Single =>
   tool !== "content" && tool !== "design" && tool !== "downloads";
 /** The tools that group others, each with its own, in a second row at the top of its panel. */
 type Group = Exclude<Tool, Single>;
-type SubTool = ContentPanel | "margins" | "font" | "numbers" | "arrange" | "image" | "download";
+type SubTool = ContentPanel | "margins" | "font" | "arrange" | "image" | "download";
 /**
  * What a tool's panel shows: one of *Content*'s tools (*Books*, *Annotations*, *Translator's
- * notes*), one of *Design*'s (*Page*, *Font*, *Page numbers*), *History*, or one of *Export
+ * notes*), one of *Design*'s (*Page*, with the page numbers, and *Font*), *History*, or one of *Export
  * PDF*'s: *Arrange pages* and *Download*.
  */
 type Panel = SubTool | "history";
 const SUB_TOOLS: Record<Group, readonly SubTool[]> = {
   content: ["books", "annotations", "notes"],
-  design: ["margins", "font", "numbers"],
+  design: ["margins", "font"],
   downloads: ["arrange", "image", "download"],
 };
 /** A single tool's panel. */
@@ -729,30 +729,8 @@ export function BuildEditor({
             </label>
             <HelpTip label={t("bleedHelpLabel")}>{t("bleedHelp")}</HelpTip>
           </div>
-        </>
-      ) : null}
-      {p === "font" ? (
-        <>
-          <label>
-            <span>{t("font")}</span>
-            <select
-              value={form.font}
-              disabled={controls.locked}
-              onChange={(e) => setField({ font: e.currentTarget.value })}
-            >
-              {options.fonts.body.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-            </select>
-          </label>
-          {number("fontSize", t("fontSize"), "fontSize", { step: "0.1" })}
-          {number("leading", t("leading"), "leading", { step: "0.1" })}
-        </>
-      ) : null}
-      {p === "numbers" ? (
-        <>
+          {/* The page numbers and the running head, under the margins they sit in. */}
+          <h3 className="toolbox-subheading">{t("tool.numbers")}</h3>
           <label>
             <span>{t("numbersAt")}</span>
             <select
@@ -790,6 +768,26 @@ export function BuildEditor({
             </select>
           </label>
           <small>{t("numbersHelp")}</small>
+        </>
+      ) : null}
+      {p === "font" ? (
+        <>
+          <label>
+            <span>{t("font")}</span>
+            <select
+              value={form.font}
+              disabled={controls.locked}
+              onChange={(e) => setField({ font: e.currentTarget.value })}
+            >
+              {options.fonts.body.map((f) => (
+                <option key={f} value={f}>
+                  {f}
+                </option>
+              ))}
+            </select>
+          </label>
+          {number("fontSize", t("fontSize"), "fontSize", { step: "0.1" })}
+          {number("leading", t("leading"), "leading", { step: "0.1" })}
         </>
       ) : null}
       {p === "arrange" ? (
@@ -1861,13 +1859,6 @@ function ToolIcon({ tool }: { tool: Tool | SubTool }) {
         <>
           <path d="M5 20L12 4l7 16" />
           <path d="M8 14h8" />
-        </>
-      ) : null}
-      {tool === "numbers" ? (
-        <>
-          <rect x="5" y="3" width="14" height="18" />
-          <path d="M9 8h6" />
-          <path d="M14 17h2" />
         </>
       ) : null}
       {tool === "arrange" ? (

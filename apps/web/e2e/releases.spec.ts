@@ -92,7 +92,6 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
       "Translator's notes",
       "Page",
       "Font",
-      "Page numbers",
       "History",
       "Arrange pages",
       "Image",
@@ -353,7 +352,9 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
 
   // book-designer.md §6.6: the page number goes in one of four places, the running head in one of
   // two, never the same: putting the number at the top centre moves the head to the outer corner.
-  area = await openTool(page, "Design", "Page numbers");
+  // They're in *Page*, under the margins; *Page numbers* is no tool of its own.
+  area = await openTool(page, "Design", "Page");
+  await expect(area.getByRole("heading", { name: "Page numbers" })).toBeVisible();
   const numbersAt = area.getByRole("combobox", { name: "Page number" });
   const headAt = area.getByRole("combobox", { name: "Running head" });
   await expect(numbersAt.getByRole("option")).toHaveText([
