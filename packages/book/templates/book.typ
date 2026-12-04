@@ -275,8 +275,8 @@
 // layout to read), and kept from then on (<balance>): measuring the layout with the float in it
 // never settles. A line to spare keeps the text on the page; should the book still run onto
 // another page, the float is dropped and the page left as it was (only when a float was placed: the
-// page the check reads comes from the pass before, and can differ). A last page with footnotes isn't
-// balanced at all (see below).
+// page the check reads comes from the pass before, and can differ). A last page with notes counts
+// the room they keep in its columns.
 #let balance-columns(name) = context {
   let pos = here().position()
   let opening = query(<book-start>).find(m => m.value == name)
@@ -292,17 +292,30 @@
     // In the second column past the text area's middle (odd pages have the inner margin at the left).
     let left = b + if calc.odd(pos.page) { inner } else { outer }
     let second = pos.x > left + (W - inner - outer) / 2
-    let text-height = if second { full + used } else { used }
+    // The room the page's notes keep in each column (their rooms, the separator and its
+    // clearance), known from the notes alone, as `foot-notes` finds them.
+    let x0 = b + if calc.even(pos.page) { outer } else { inner }
+    let separator = 0.5 * f.fontSize * 1pt + rule-gap + first-line
+    let (rooms, most) = ((0pt, 0pt), 0pt)
+    for n in query(<foot-note>).filter(n => n.location().page() == pos.page) {
+      let c = if n.location().position().x > x0 + col-width + gutter / 2 { 1 } else { 0 }
+      if rooms.at(c) == 0pt { rooms.at(c) = separator }
+      rooms.at(c) += n.value.room
+      most = calc.max(most, n.value.room)
+    }
+    // The first column is full, its notes' room with it; the second holds the text so far and its
+    // own notes' room.
+    let text-height = if second { full + used + rooms.at(1) } else { used + rooms.at(0) }
     // A line and a paragraph's spacing to spare: the halves split where a line and its spacing
-    // don't both fit.
+    // don't both fit. With notes, also a second separator (the notes can fall in both columns
+    // once balanced) and a line (a note's room can move its verse's line on).
+    let notes = rooms.at(0) + rooms.at(1) > 0pt
     let spare = f.leading * 1pt + (f.leading - f.fontSize) * 1pt + 0.2 * f.fontSize * 1pt
-    let gap = full - (text-height / 2 + spare)
-    // Footnotes at the columns' foot take room the float doesn't know of: the text would spill onto
-    // another page, and undoing that moves every later page, which a whole Bible's layout never
-    // settles. A last page with footnotes is left as it is. A footnote whose line moved to the next
-    // page keeps the page it was first set on, so the page before counts too.
-    let notes = query(footnote).any(n => n.location().page() >= pos.page - 1)
-    (book: name, measured: true, span: pos.page - start, gap: if gap > 1pt and not notes { gap } else { 0pt }, failed: false)
+    let spare = spare + if notes { separator / 2 + f.leading * 1pt } else { 0pt }
+    // A note's room doesn't split: a column must hold the largest beside its verse's line.
+    let half = calc.max(text-height / 2, if notes { separator + most + f.leading * 1pt } else { 0pt })
+    let gap = full - (half + spare)
+    (book: name, measured: true, span: pos.page - start, gap: if gap > 1pt { gap } else { 0pt }, failed: false)
   } else if prev.value.gap > 0pt and not prev.value.failed and pos.page - start > prev.value.span {
     (..prev.value, gap: 0pt, failed: true)
   } else {

@@ -300,7 +300,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     expect(left).toBeLessThan(format.height - format.margins.bottom - 10);
   }, 60_000);
 
-  it("runs each column's notes on in one paragraph at the page's foot, the last page's too (book-designer.md §5.3)", async () => {
+  it("runs each column's notes on in one paragraph at the page's foot, the last page's too, its columns balanced (book-designer.md §5.3)", async () => {
     // Four chapters of Ruth with a short note on every verse: more notes to a column than lines
     // for them, over several pages.
     const book = describeCompilation({
@@ -358,13 +358,26 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
         const notes = words.filter((w) => w.top >= top && inLeft(w) === (i === 0));
         expect(Math.abs(Math.max(...notes.map((w) => w.bottom)) - foot)).toBeLessThan(1.5);
       }
+      if (page === last) {
+        // Balanced with its notes: text in both columns, and the first column's ends a line or more
+        // above its notes, where unbalanced it would run down to them.
+        // A column's text is what's above its notes (its first note's line, less a little).
+        const [left, right] = columns.map((column, i) => {
+          const notesTop = Math.min(...column.map((w) => w.top)) - 0.5;
+          return words.filter((w) => inLeft(w) === (i === 0) && w.bottom < notesTop);
+        });
+        expect(right?.length).toBeGreaterThan(0);
+        const notesTop = Math.min(...(columns[0] ?? []).map((w) => w.top));
+        const line = (format.leading * 25.4) / 72;
+        expect(notesTop - Math.max(...(left ?? []).map((w) => w.bottom))).toBeGreaterThan(line);
+      }
     }
   }, 60_000);
 
-  it("settles the layout of a Bible's worth of books, balanced or not: the footnotes on a last page are left alone", async () => {
-    // Several books on a small page: some end with a footnote at the columns' foot, some without.
-    // Balancing those the float can't know the room of used to spill a page, and undoing that
-    // moved every page after it, which five passes of the layout never settled.
+  it("settles the layout of a Bible's worth of books, each last page balanced with its notes counted", async () => {
+    // Several books on a small page: some end with a note at the columns' foot, some without.
+    // Balancing a last page with room the float didn't know of used to spill a page, and undoing
+    // that moved every page after it, which five passes of the layout never settled.
     const verses = (chapter: number, count: number, note: boolean) =>
       Array.from({ length: count }, (_, i) => ({
         chapter,
