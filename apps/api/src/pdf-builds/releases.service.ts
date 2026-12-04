@@ -16,6 +16,7 @@ import {
 import {
   and,
   asc,
+  compilation,
   desc,
   edition,
   editionRelease,
@@ -32,8 +33,15 @@ import {
   type ContentVerse,
   type EditionContent,
   EditionContentService,
+  type EditionSource,
 } from "./edition-content.service.ts";
-import { type EditionRow, EditionsService } from "./editions.service.ts";
+import {
+  type EditionRow,
+  EditionsService,
+  type EditionView,
+  mayPrint,
+} from "./editions.service.ts";
+import type { ReleaseNoteSource } from "./release-content.ts";
 
 /** What a release keeps beside its chapters' text. */
 export type ReleaseContent = Omit<EditionContent, "books"> & {
@@ -41,6 +49,8 @@ export type ReleaseContent = Omit<EditionContent, "books"> & {
   readonly collections: ContentCollection[];
   /** The books it holds, in order, with their chapter counts. */
   readonly contents: readonly { readonly osis: string; readonly chapters: number }[];
+  /** The translations whose notes it has, by book, once worked out (`noteSources`). */
+  readonly notes?: readonly ReleaseNoteSource[];
 };
 
 /** A paper size, in mm. */
@@ -51,6 +61,21 @@ export interface PageSize {
 
 /** Rows written at a time. */
 const CHAPTERS_AT_ONCE = 100;
+
+/** A chapter as a release keeps it. */
+interface ChapterRow {
+  readonly book: string;
+  readonly chapter: number;
+  readonly verses: ContentVerse[];
+}
+
+type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
+
+/** A 400 when the paper size can't hold a book. */
+function checkPage(page: PageSize): void {
+  const problem = checkLayout({ ...DEFAULT_LAYOUT, format: { ...DEFAULT_LAYOUT.format, ...page } });
+  if (problem) throw new BadRequestException({ code: problem });
+}
 
 /** What a release's card shows of the settings it was last previewed, or published, with. */
 export interface ReleaseCard {
@@ -65,7 +90,8 @@ export interface ReleaseCard {
 
 export interface ReleaseView {
   readonly id: string;
-  readonly edition: { readonly id: string; readonly title: string; readonly slug: string };
+  /** Its edition, and the slug of the compilation it was made from (null once that's deleted). */
+  readonly edition: { readonly id: string; readonly title: string; readonly slug: string | null };
   /** Its release version; null while it's a draft. */
   readonly version: number | null;
   /** The publication name, given when it was published; null while it's a draft. */
@@ -108,63 +134,191 @@ export class ReleasesService {
   }
 
   /**
-   * A new draft release, named and with its paper size: a copy of the edition's content now.
-   * Refused when the edition has a release of that name, the size can't hold a book, a license
-   * doesn't let the text be used or changed at all, or there's no text.
+   * A new edition of one of the user's compilations, with its first release (book-designer.md
+   * §8): a copy of the compilation's text now, with the translator's notes of the translations
+   * it's from where their licenses let them in, on the paper size chosen. Neither is made if the
+   * release is refused: the size can't hold a book, a license doesn't let the text be used or
+   * changed at all, or there's no text. Collections and other translations' notes are imported
+   * into it later (the *Content* tool).
    */
-  async create(
+  async createEdition(
     owner: User,
-    editionId: string,
-    { name, page }: { name: string; page: PageSize },
-  ): Promise<ReleaseView> {
-    const e = await this.editions.own(owner, editionId);
-    const problem = checkLayout({
-      ...DEFAULT_LAYOUT,
-      format: { ...DEFAULT_LAYOUT.format, ...page },
+    { compilation: slug, title, page }: { compilation: string; title: string; page: PageSize },
+  ): Promise<{ edition: EditionView; release: ReleaseView }> {
+    mayPrint(owner);
+    const [c] = await this.db
+      .select()
+      .from(compilation)
+      .where(and(eq(compilation.ownerId, owner.id), eq(compilation.slug, slug.toLowerCase())));
+    if (!c) throw new NotFoundException({ code: "unknown-compilation" });
+    checkPage(page);
+    const taken = await this.snapshot(owner, { compilationId: c.id, slug: c.slug });
+    const made = await this.db.transaction(async (tx) => {
+      const [e] = await tx
+        .insert(edition)
+        .values({ compilationId: c.id, ownerId: owner.id, title })
+        .returning();
+      if (!e) throw new Error("no edition");
+      return this.write(tx, e.id, taken, { label: null, page });
     });
-    if (problem) throw new BadRequestException({ code: problem });
-    const taken = () => new ConflictException({ code: "release-name-taken" });
-    // Asked before the content is gathered, which takes a while; the index settles a race.
+    return {
+      edition: await this.editions.get(owner, made.editionId),
+      release: await this.get(owner, made.id),
+    };
+  }
+
+  /**
+   * A copy of a release, published or not (book-designer.md §8, *Make a copy*): a new draft in
+   * the same edition, named, with its content and every checkpoint's settings and print settings.
+   * Not its PDFs, previews or arrangements: the copy is built again. Refused when the edition has
+   * a release of that name.
+   */
+  async copy(owner: User, releaseId: string, name: string): Promise<ReleaseView> {
+    const { release, edition: e } = await this.own(owner, releaseId);
+    await this.nameFree(e.id, name);
+    const write = this.db.transaction(async (tx) => {
+      const [made] = await tx
+        .insert(editionRelease)
+        .values({ editionId: e.id, content: release.content, label: name, page: release.page })
+        .returning();
+      if (!made) throw new Error("no release");
+      await tx.execute(sql`
+        insert into ${editionReleaseChapter} (release_id, position, book, chapter, verses)
+          select ${made.id}, position, book, chapter, verses from ${editionReleaseChapter}
+            where release_id = ${release.id}`);
+      await tx.execute(sql`
+        insert into ${releaseCheckpoint} (release_id, settings, key, print, created_at)
+          select ${made.id}, settings, key, print, created_at from ${releaseCheckpoint}
+            where release_id = ${release.id}`);
+      return made;
+    });
+    const row = await write.catch((error: unknown) => {
+      throw isUniqueViolation(error)
+        ? new ConflictException({ code: "release-name-taken" })
+        : error;
+    });
+    return this.view(e, row);
+  }
+
+  /**
+   * Renames a release (its `name`, unlike any other of the edition's; null for none) or its
+   * edition (`title`, which all its releases share): the only place either is renamed.
+   */
+  async rename(
+    owner: User,
+    releaseId: string,
+    to: { title?: string | undefined; name?: string | null | undefined },
+  ): Promise<ReleaseView> {
+    const { release, edition: e } = await this.own(owner, releaseId);
+    // A published release is locked; its edition's name, which all its releases share, isn't.
+    if (to.name !== undefined && release.publishedAt)
+      throw new ConflictException({ code: "release-published" });
+    if (to.title !== undefined)
+      await this.db
+        .update(edition)
+        .set({ title: to.title, updatedAt: new Date() })
+        .where(eq(edition.id, e.id));
+    if (to.name !== undefined) {
+      if (to.name !== null && to.name.toLowerCase() !== release.label?.toLowerCase())
+        await this.nameFree(e.id, to.name);
+      await this.db
+        .update(editionRelease)
+        .set({ label: to.name, updatedAt: new Date() })
+        .where(eq(editionRelease.id, release.id))
+        .catch((error: unknown) => {
+          throw isUniqueViolation(error)
+            ? new ConflictException({ code: "release-name-taken" })
+            : error;
+        });
+    }
+    return this.get(owner, release.id);
+  }
+
+  /** Every release of the user's editions: by edition, oldest first, then as `list` orders them. */
+  async all(owner: User): Promise<ReleaseView[]> {
+    mayPrint(owner);
+    const rows = await this.db
+      .select({ release: editionRelease })
+      .from(editionRelease)
+      .innerJoin(edition, eq(edition.id, editionRelease.editionId))
+      .where(eq(edition.ownerId, owner.id))
+      .orderBy(
+        asc(edition.createdAt),
+        asc(edition.id),
+        sql`${editionRelease.version} desc nulls last`,
+        desc(editionRelease.createdAt),
+      );
+    const editions = new Map<string, EditionRow>();
+    const out: ReleaseView[] = [];
+    for (const { release } of rows) {
+      let e = editions.get(release.editionId);
+      if (!e) {
+        e = await this.editions.own(owner, release.editionId);
+        editions.set(e.id, e);
+      }
+      out.push(await this.view(e, release));
+    }
+    return out;
+  }
+
+  /** A 409 when the edition has a release of that name, whatever its capitals. */
+  private async nameFree(editionId: string, name: string): Promise<void> {
     const [same] = await this.db
       .select({ id: editionRelease.id })
       .from(editionRelease)
       .where(
         and(
-          eq(editionRelease.editionId, e.id),
+          eq(editionRelease.editionId, editionId),
           sql`lower(${editionRelease.label}) = lower(${name})`,
         ),
       );
-    if (same) throw taken();
-    const { books, ...rest } = await this.editionContent.gather(owner, e);
+    if (same) throw new ConflictException({ code: "release-name-taken" });
+  }
+
+  /**
+   * What a first release keeps of its compilation: refused if there's no text. Collections are
+   * imported into it later.
+   */
+  private async snapshot(
+    owner: User,
+    from: EditionSource,
+  ): Promise<{ content: ReleaseContent; chapters: ChapterRow[] }> {
+    const { books, ...rest } = await this.editionContent.gather(owner, from);
     const chapters = books.flatMap((b) =>
       b.chapters.map((ch) => ({ book: b.osis, chapter: ch.chapter, verses: ch.verses })),
     );
     if (chapters.length === 0) throw new BadRequestException({ code: "nothing-to-build" });
-    const content: ReleaseContent = {
-      ...rest,
-      collections: await this.editionContent.collections(e.id),
-      contents: books.map((b) => ({ osis: b.osis, chapters: b.chapters.length })),
+    return {
+      content: {
+        ...rest,
+        collections: [],
+        contents: books.map((b) => ({ osis: b.osis, chapters: b.chapters.length })),
+      },
+      chapters,
     };
-    const write = this.db.transaction(async (tx) => {
-      const [made] = await tx
-        .insert(editionRelease)
-        .values({ editionId: e.id, content, label: name, page })
-        .returning();
-      if (!made) throw new Error("no release");
-      for (let i = 0; i < chapters.length; i += CHAPTERS_AT_ONCE)
-        await tx
-          .insert(editionReleaseChapter)
-          .values(
-            chapters
-              .slice(i, i + CHAPTERS_AT_ONCE)
-              .map((ch, j) => ({ ...ch, releaseId: made.id, position: i + j })),
-          );
-      return made;
-    });
-    const row = await write.catch((error: unknown) => {
-      throw isUniqueViolation(error) ? taken() : error;
-    });
-    return this.view(e, row);
+  }
+
+  /** Writes a release of the edition with its chapters, in the transaction given. */
+  private async write(
+    tx: Tx,
+    editionId: string,
+    { content, chapters }: { content: ReleaseContent; chapters: ChapterRow[] },
+    { label, page }: { label: string | null; page: PageSize },
+  ): Promise<ReleaseRow> {
+    const [made] = await tx
+      .insert(editionRelease)
+      .values({ editionId, content, label, page })
+      .returning();
+    if (!made) throw new Error("no release");
+    for (let i = 0; i < chapters.length; i += CHAPTERS_AT_ONCE)
+      await tx
+        .insert(editionReleaseChapter)
+        .values(
+          chapters
+            .slice(i, i + CHAPTERS_AT_ONCE)
+            .map((ch, j) => ({ ...ch, releaseId: made.id, position: i + j })),
+        );
+    return made;
   }
 
   async get(owner: User, id: string): Promise<ReleaseView> {

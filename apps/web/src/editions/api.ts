@@ -24,10 +24,9 @@ async function get<T>(path: string): Promise<T | null> {
 export interface Edition {
   id: string;
   title: string;
-  /** The user's own note of what it's for. */
-  description: string | null;
-  compilation: { slug: string; title: string };
-  /** How many releases it has. */
+  /** The compilation it was made from; null once that's deleted (its releases keep their copy). */
+  compilation: { slug: string; title: string } | null;
+  /** How many releases it has: always one at least, since it goes with its last. */
   releases: number;
   createdAt: string;
 }
@@ -44,51 +43,6 @@ export interface CompilationChoice {
   title: string;
   base: { id: string; abbreviation: string; name: string };
   sections: { ot: SectionSize | null; nt: SectionSize | null; additional: SectionSize | null };
-}
-
-/** One of the user's collections, and whether the edition prints it. */
-export interface CollectionChoice {
-  id: string;
-  title: string;
-  links: number;
-  annotations: number;
-  words: number;
-  /** How many chapters its items are in. */
-  chapters: number;
-  included: boolean;
-}
-
-/** A translation with translator's notes, and what an edition does with them. */
-export interface NoteSource {
-  /** Its catalog ID. */
-  id: string;
-  abbreviation: string;
-  name: string;
-  /** The compilation takes text from it. */
-  source: boolean;
-  /** Its license lets its notes go into an edition. */
-  allowed: boolean;
-  included: boolean;
-  /** How many it has on the passage asked about. */
-  count: number | null;
-  notes: number;
-  words: number;
-  /** How many chapters its notes are in. */
-  chapters: number;
-}
-
-/** A link or an annotation an edition prints on a passage (apps/api `EditionNote`). */
-export interface EditionNote {
-  kind: "link" | "annotation";
-  id: string;
-  quote: string | null;
-  passage: { osis: string; label: string };
-  target: { osis: string; label: string } | null;
-  /** An annotation's text, or a link's note. */
-  text: string | null;
-  collections: string[];
-  /** Which end is in the passage asked about. */
-  end: "source" | "target";
 }
 
 /** An edition build's print settings (packages/book `LayoutSettings`). */
@@ -114,6 +68,42 @@ export interface LayoutSettings {
     head?: HeadPosition;
   };
   fonts: { body: string; hebrew: string };
+  /** What of the release is left out (the *Content* tool); none when nothing is. */
+  content?: ContentChoice;
+}
+
+/**
+ * What of a release is left out of its print (packages/book `ContentChoice`): books by OSIS ID,
+ * translator's notes by translation (`own`: the compilation's) and book, annotations by
+ * collection and item. Lists sorted, empty ones left out.
+ */
+export interface ContentChoice {
+  books?: string[];
+  notes?: Record<string, string[]>;
+  annotations?: Record<string, string[]>;
+}
+
+/** apps/api `ContentView`: what a release holds, for the *Content* tool. */
+export interface ReleaseContentView {
+  books: { osis: string; chapters: number }[];
+  notes: { id: string; abbreviation: string; name: string; books: string[] }[];
+  collections: {
+    key: string;
+    title: string;
+    items: {
+      id: string;
+      kind: "link" | "annotation";
+      source: { start: string; end: string };
+      target: { start: string; end: string } | null;
+      text: string | null;
+    }[];
+  }[];
+}
+
+/** apps/api `ImportChoices`: what can be imported into a release. */
+export interface ImportChoices {
+  collections: { id: string; title: string; items: number }[];
+  translations: { id: string; abbreviation: string; name: string; allowed: boolean }[];
 }
 
 export type { HeadPosition, NumberPosition } from "./positions.ts";
@@ -146,7 +136,7 @@ export interface LayoutOptions {
 
 export interface Release {
   id: string;
-  edition: { id: string; title: string; slug: string };
+  edition: { id: string; title: string; slug: string | null };
   /** Null while it's a draft. */
   version: number | null;
   /** The publication name, given when it was published. */
@@ -223,27 +213,11 @@ export const compilationChoices = async (): Promise<CompilationChoice[] | null> 
   (await get<{ compilations: CompilationChoice[] }>("/editions/compilations"))?.compilations ??
   null;
 
-/** The user's collections, and how many chapters the chosen ones are in together. */
-export const editionCollections = cache(
-  (id: string): Promise<{ collections: CollectionChoice[]; chapters: number } | null> =>
-    get(`/editions/${encodeURIComponent(id)}/collections`),
-);
+/** Every release of the user's editions, by edition (oldest first), published ones first. */
+export const myReleases = async (): Promise<Release[] | null> =>
+  (await get<{ releases: Release[] }>("/releases"))?.releases ?? null;
 
-/** The translations with notes, and how many chapters the chosen ones are in together. */
-export const editionNoteSources = cache(
-  (id: string): Promise<{ translations: NoteSource[]; chapters: number } | null> =>
-    get(`/editions/${encodeURIComponent(id)}/translator-notes`),
-);
-
-/** What the edition's collections hold on a canonical passage. */
-export async function editionNotes(id: string, ref: string): Promise<EditionNote[] | null> {
-  const query = new URLSearchParams({ ref });
-  return (
-    (await get<{ notes: EditionNote[] }>(`/editions/${encodeURIComponent(id)}/notes?${query}`))
-      ?.notes ?? null
-  );
-}
-
+/** The edition's releases: published ones by version, newest first, then drafts. */
 export const editionReleases = async (id: string): Promise<Release[] | null> =>
   (await get<{ releases: Release[] }>(`/editions/${encodeURIComponent(id)}/releases`))?.releases ??
   null;

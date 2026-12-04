@@ -1,89 +1,117 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useState } from "react";
-import { Modal } from "../annotations/Modal.tsx";
+import { type ReactNode, useId, useState } from "react";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
 import { useHydrated } from "../hydrated.ts";
 import { HelpTip } from "../ui/HelpTip.tsx";
 import type { LayoutOptions } from "./api.ts";
 import { presetOf } from "./buildEditor.ts";
+import { releaseHref } from "./hrefs.ts";
 import { MeasureInput, type MeasureUnit, usePresetLabel } from "./measure.tsx";
 
-/**
- * *New release* (book-designer.md §8): a **+** card, like *Bible printing*'s new edition card,
- * that opens a modal which names it, with a name no other release of the
- * edition has, and chooses its paper size. *Create* copies the edition, saying so while it does,
- * then opens the build editor; a refusal (the name's taken, or a license doesn't allow a text) is
- * said in the modal.
- */
-export function NewReleaseButton({
-  edition,
-  back,
-  options,
-  unit,
-}: {
-  edition: string;
-  /** *Releases*, under which the build editor is. */
-  back: string;
-  options: LayoutOptions;
-  /** The account's preferred unit, for the paper size. */
-  unit: MeasureUnit;
-}) {
-  const t = useTranslations("printing");
-  const hydrated = useHydrated();
-  const [open, setOpen] = useState(false);
-  return (
-    <>
-      <button
-        type="button"
-        className="edition-card edition-card-new"
-        aria-haspopup="dialog"
-        aria-label={t("newRelease")}
-        title={t("newRelease")}
-        disabled={!hydrated}
-        onClick={() => setOpen(true)}
-      >
-        +
-      </button>
-      {open ? (
-        <Modal title={t("newRelease")} closeLabel={t("close")} onClose={() => setOpen(false)}>
-          <ReleaseForm
-            edition={edition}
-            back={back}
-            options={options}
-            unit={unit}
-            cancel={() => setOpen(false)}
-          />
-        </Modal>
-      ) : null}
-    </>
-  );
-}
+type PageSize = { width: string; height: string };
 
-function ReleaseForm({
-  edition,
-  back,
+/**
+ * *New edition* (book-designer.md §8), from a compilation card's *Select*: its name and paper
+ * size. *Create* makes the edition with its first release, a copy of the compilation now, saying
+ * so while it copies, then opens the build editor; a refusal (a license doesn't allow a text, the
+ * size can't hold a book) is said in the modal, and nothing is made.
+ */
+export function NewEditionForm({
+  compilation,
+  title,
   options,
   unit,
   cancel,
 }: {
-  edition: string;
-  back: string;
+  /** The compilation's slug. */
+  compilation: string;
+  /** Its title. */
+  title: string;
   options: LayoutOptions;
   unit: MeasureUnit;
   cancel: () => void;
 }) {
+  const t = useTranslations("printing");
+  const [size, setSize] = useState<PageSize>(() => sizeOf(options));
+  return (
+    <PageForm
+      intro={t("newEditionOf", { title })}
+      size={size}
+      setSize={setSize}
+      options={options}
+      unit={unit}
+      submitLabel={t("create")}
+      cancel={cancel}
+      send={(form) =>
+        fetch("/api/editions", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            compilation,
+            title: String(form.get("title") ?? "").trim(),
+            page: pageOf(size),
+          }),
+        })
+      }
+      done={async (res) => {
+        const { edition, release } = (await res.json()) as {
+          edition: { id: string };
+          release: { id: string };
+        };
+        window.location.assign(releaseHref(edition.id, release.id));
+      }}
+    >
+      <label>
+        <span>{t("editionName")}</span>
+        <input name="title" required maxLength={80} />
+      </label>
+    </PageForm>
+  );
+}
+
+const sizeOf = (options: LayoutOptions): PageSize => ({
+  width: String(options.defaults.format.width),
+  height: String(options.defaults.format.height),
+});
+
+const pageOf = (size: PageSize) => ({ width: Number(size.width), height: Number(size.height) });
+
+/**
+ * A form that makes an edition's first release on a paper size: its own fields (`children`)
+ * first, then the paper size (a common one, or a custom width and height), the wait while the
+ * text is copied, and the refusal if it isn't made.
+ */
+function PageForm({
+  intro,
+  size,
+  setSize,
+  options,
+  unit,
+  submitLabel,
+  send,
+  done,
+  cancel,
+  children,
+}: {
+  intro: string;
+  size: PageSize;
+  setSize: (next: PageSize | ((s: PageSize) => PageSize)) => void;
+  options: LayoutOptions;
+  unit: MeasureUnit;
+  submitLabel: string;
+  send: (form: FormData) => Promise<Response>;
+  done: (res: Response) => Promise<void>;
+  cancel: () => void;
+  children?: ReactNode;
+}) {
   const presetLabel = usePresetLabel(unit);
   const t = useTranslations("printing");
   const text = useErrorText();
-  const nameId = useId();
+  const hydrated = useHydrated();
   const sizeId = useId();
-  const { presets, limits, defaults } = options;
-  const [size, setSize] = useState({
-    width: String(defaults.format.width),
-    height: String(defaults.format.height),
-  });
+  const { presets, limits } = options;
   const [custom, setCustom] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,32 +134,16 @@ function ReleaseForm({
       className="account-form"
       onSubmit={async (e) => {
         e.preventDefault();
-        const name = String(new FormData(e.currentTarget).get("name") ?? "").trim();
         setBusy(true);
         setError(null);
-        const res = await fetch(`/api/editions/${edition}/releases`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            name,
-            page: { width: Number(size.width), height: Number(size.height) },
-          }),
-        }).catch(() => null);
-        if (res?.ok) {
-          const { release } = (await res.json()) as { release: { id: string } };
-          return window.location.assign(`${back}/${release.id}`);
-        }
+        const res = await send(new FormData(e.currentTarget)).catch(() => null);
+        if (res?.ok) return done(res);
         setError(text(res ? await errorCode(res) : "unavailable"));
         setBusy(false);
       }}
     >
-      <div className="field">
-        <span className="field-label">
-          <label htmlFor={nameId}>{t("releaseName")}</label>
-          <HelpTip label={t("releaseNameHelpLabel")}>{t("releaseNameHelp")}</HelpTip>
-        </span>
-        <input id={nameId} name="name" required maxLength={80} />
-      </div>
+      <p className="modal-intro">{intro}</p>
+      {children}
       <div className="field">
         <span className="field-label">
           <label htmlFor={sizeId}>{t("paperSize")}</label>
@@ -140,6 +152,7 @@ function ReleaseForm({
         <select
           id={sizeId}
           value={preset}
+          disabled={!hydrated}
           onChange={(e) => {
             const p = presets.find((x) => x.id === e.currentTarget.value);
             setCustom(!p);
@@ -158,7 +171,7 @@ function ReleaseForm({
         {dimension("width")}
         {dimension("height")}
       </div>
-      <p>{t("newReleaseText")}</p>
+      <p>{t("newEditionText")}</p>
       {error ? (
         <p role="alert" className="error">
           {error}
@@ -174,8 +187,8 @@ function ReleaseForm({
         <button type="button" className="action-button secondary" disabled={busy} onClick={cancel}>
           {t("cancel")}
         </button>
-        <button type="submit" className="action-button" disabled={busy}>
-          {t("create")}
+        <button type="submit" className="action-button" disabled={busy || !hydrated}>
+          {submitLabel}
         </button>
       </div>
     </form>

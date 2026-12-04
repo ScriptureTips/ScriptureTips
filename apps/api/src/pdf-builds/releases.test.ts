@@ -45,15 +45,17 @@ let owner: string;
 let ownerId: string;
 let other: string;
 let edition: string;
+/** The edition's first release, made with it: `newRelease` copies it. */
+let first: string;
 const DAILY = 30;
 const builds = testBuilds(DAILY);
 
-/** Joel 1–5 in two translations, each verse with a translator's note; Amos 1 in one. */
-/** What a new release asks for; its name is its own unless one is given. */
-const aRelease = (name: string = crypto.randomUUID()) => ({
-  name,
-  page: { width: 152, height: 229 },
-});
+/** The paper size editions are made with here. */
+const PAGE = { width: 152, height: 229 };
+
+/** Makes an edition of a compilation, with its first release. */
+const newEdition = (title: string, compilation = "mine", page: object = PAGE) =>
+  call("POST", "/api/editions", { compilation, title, page });
 
 beforeAll(async () => {
   let url: string;
@@ -119,8 +121,9 @@ beforeAll(async () => {
   const [u] = await db.select().from(user).where(eq(user.email, "ed@example.com"));
   ownerId = u?.id ?? "";
   await call("POST", "/api/compilations", { title: "My Bible", abbreviation: "Mine", base: "kjv" });
-  edition = (await call("POST", "/api/editions", { compilation: "mine", title: "Family" })).json()
-    .edition.id;
+  const made = (await newEdition("Family")).json();
+  edition = made.edition.id;
+  first = made.release.id;
   other = await signIn(app, accounts.sent, "other@example.com");
   await call("PUT", "/api/account", { handle: "other2", name: "Someone Else" }, other);
 });
@@ -143,8 +146,9 @@ const settings = (format: Partial<LayoutSettings["format"]> = {}): LayoutSetting
   format: { ...DEFAULT_LAYOUT.format, ...format },
 });
 
-const newRelease = async (e = edition) => {
-  const res = await call("POST", `/api/editions/${e}/releases`, aRelease());
+/** A new draft of the edition: a copy of its first release, named as no other is. */
+const newRelease = async (of = first) => {
+  const res = await call("POST", `/api/releases/${of}/copy`, { name: crypto.randomUUID() });
   expect(res.statusCode).toBe(201);
   return res.json().release.id as string;
 };
@@ -221,24 +225,20 @@ const publish = (release: string, checkpoint: string, name = "Christmas", cookie
     cookie,
   );
 
-describe("a release keeps a copy of its edition (book-designer.md §8)", () => {
+describe("an edition comes with its first release (book-designer.md §8)", () => {
   const license = (catalogId: string, licenseKey: string) =>
     db.update(translation).set({ licenseKey }).where(eq(translation.catalogId, catalogId));
-  let frozen: string;
+  const chaptersOf = (release: string) =>
+    db.select().from(editionReleaseChapter).where(eq(editionReleaseChapter.releaseId, release));
 
-  it("copies the text, notes and collections the edition has when it's made", async () => {
-    const collection = (await call("POST", "/api/collections", { title: "Sermons" })).json().id;
-    await call("POST", "/api/annotations", {
-      source: "Joel.1.1",
-      body: "As it was",
-      collections: [collection],
-    });
-    await call("PUT", `/api/editions/${edition}/collections/${collection}`, { included: true });
-    frozen = await newRelease();
-    const view = (await call("GET", `/api/releases/${frozen}`)).json();
+  it("copies the compilation's text, with its translations' notes, when it's made", async () => {
+    const view = (await call("GET", `/api/releases/${first}`)).json();
     expect(view.release).toMatchObject({
+      edition: { id: edition, title: "Family" },
       version: null,
       name: null,
+      label: null,
+      page: PAGE,
       publishedAt: null,
       books: [
         { osis: "Joel", chapters: 5 },
@@ -248,20 +248,16 @@ describe("a release keeps a copy of its edition (book-designer.md §8)", () => {
     });
     expect(view.checkpoints).toEqual([]);
     expect(view.declaration).toBe(DECLARATION_VERSION);
-    const [row] = await db.select().from(editionRelease).where(eq(editionRelease.id, frozen));
-    expect(row?.content).toMatchObject({
-      title: "My Bible",
-      collections: [{ title: "Sermons", annotations: [{ body: "As it was" }] }],
-    });
-    const chapters = await db
-      .select()
-      .from(editionReleaseChapter)
-      .where(eq(editionReleaseChapter.releaseId, frozen));
+    const [row] = await db.select().from(editionRelease).where(eq(editionRelease.id, first));
+    // Collections are imported into it later (the Content tool).
+    expect(row?.content).toMatchObject({ title: "My Bible", collections: [] });
+    const chapters = await chaptersOf(first);
     expect(chapters).toHaveLength(6);
     expect(JSON.stringify(chapters)).toContain("KJV note");
   });
 
-  it("prints the copy, whatever has changed since", async () => {
+  it("prints its copy, whatever has changed since; its copies have the same", async () => {
+    const frozen = await newRelease();
     await call("PUT", "/api/compilations/mine/books/Joel/source", { source: "alt" });
     await call("PATCH", "/api/compilations/mine", { title: "Renamed" });
     const id = await builtCheckpoint(frozen);
@@ -269,75 +265,148 @@ describe("a release keeps a copy of its edition (book-designer.md §8)", () => {
     expect(book.title).toBe("My Bible");
     expect(JSON.stringify(book.body)).toContain("KJV Joel 1:1.");
     expect(JSON.stringify(book.body)).not.toContain("ALT");
-    // A later release has the changes.
-    const later = await newRelease();
-    const rows = await db
-      .select()
-      .from(editionReleaseChapter)
-      .where(eq(editionReleaseChapter.releaseId, later));
-    expect(JSON.stringify(rows)).toContain("ALT Joel 1:1.");
-    await call("DELETE", `/api/releases/${later}`);
+    // A copy is of the release, not the compilation.
+    const later = await newRelease(frozen);
+    expect(JSON.stringify(await chaptersOf(later))).not.toContain("ALT Joel 1:1.");
+    // A new edition has the changes.
+    const fresh = (await newEdition("Later")).json().release.id;
+    expect(JSON.stringify(await chaptersOf(fresh))).toContain("ALT Joel 1:1.");
+    for (const r of [later, fresh, frozen]) await call("DELETE", `/api/releases/${r}`);
   });
 
   it("isn't made when a license forbids the text, and nothing is saved", async () => {
     await license("alt", "not-recorded");
-    const before = (await db.select().from(editionRelease)).length;
-    const res = await call("POST", `/api/editions/${edition}/releases`, aRelease());
+    const before = [
+      (await db.select().from(editionRelease)).length,
+      (await call("GET", "/api/editions")).json().editions.length,
+    ];
+    const res = await newEdition("Forbidden");
     expect([res.statusCode, res.json().code]).toEqual([400, "build-not-allowed"]);
-    expect(await db.select().from(editionRelease)).toHaveLength(before);
+    expect([
+      (await db.select().from(editionRelease)).length,
+      (await call("GET", "/api/editions")).json().editions.length,
+    ]).toEqual(before);
     await license("alt", "public-domain");
   });
 
   it("isn't checked against the licenses again when it's printed: it was when it was made", async () => {
+    // A copy: the first release stays as it was made, for the others to copy.
+    const printed = await newRelease();
     await license("kjv", "not-recorded");
-    const res = await preview(frozen, { layout: settings({ width: 140 }) });
+    const res = await preview(printed, { layout: settings({ width: 140 }) });
     expect(res.statusCode).toBe(201);
     const checkpointId = res.json().checkpoint.id;
     await finishPreview({ checkpointId, book: "Joel", boost: true, first: "right" });
     await license("kjv", "public-domain");
+    await call("DELETE", `/api/releases/${printed}`);
   });
 
-  it("has a name no other release of the edition has, and its paper size", async () => {
-    const make = (body: object) => call("POST", `/api/editions/${edition}/releases`, body);
-    const first = await make({ name: "  Pew copy ", page: { width: 148, height: 210 } });
-    expect(first.json().release).toMatchObject({
+  it("is made on the paper size chosen, and its copies are named as no other release is", async () => {
+    const made = await newEdition("Sizes", "mine", { width: 148, height: 210 });
+    expect(made.statusCode).toBe(201);
+    expect(made.json().release).toMatchObject({
+      label: null,
+      page: { width: 148, height: 210 },
+      edition: { title: "Sizes" },
+    });
+    const original = made.json().release.id;
+    const copy = (name: string) => call("POST", `/api/releases/${original}/copy`, { name });
+    const pew = await copy("  Pew copy ");
+    expect(pew.json().release).toMatchObject({
       label: "Pew copy",
       page: { width: 148, height: 210 },
     });
-    const again = await make(aRelease("PEW COPY"));
+    const again = await copy("PEW COPY");
     expect([again.statusCode, again.json().code]).toEqual([409, "release-name-taken"]);
-    expect((await make(aRelease("  "))).statusCode).toBe(400);
-    const tiny = await make({ name: "Tiny", page: { width: 10, height: 210 } });
+    expect((await copy("  ")).statusCode).toBe(400);
+    const tiny = await newEdition("Tiny", "mine", { width: 10, height: 210 });
     expect([tiny.statusCode, tiny.json().code]).toEqual([400, "width-out-of-range"]);
-    await call("DELETE", `/api/releases/${first.json().release.id}`);
+    await call("DELETE", `/api/releases/${pew.json().release.id}`);
     // Its name is free again.
-    const reused = await make(aRelease("Pew copy"));
+    const reused = await copy("Pew copy");
     expect(reused.statusCode).toBe(201);
-    await call("DELETE", `/api/releases/${reused.json().release.id}`);
+    for (const r of [reused.json().release.id, original])
+      await call("DELETE", `/api/releases/${r}`);
+  });
+
+  it("is renamed in the release, as its edition is, which all its releases share", async () => {
+    const made = (await newEdition("Gifts")).json();
+    const one = made.release.id;
+    const two = await newRelease(one);
+    const res = await call("PATCH", `/api/releases/${one}`, { title: "Gift Bibles", name: "Red" });
+    expect(res.json().release).toMatchObject({ label: "Red", edition: { title: "Gift Bibles" } });
+    expect((await call("GET", `/api/releases/${two}`)).json().release.edition.title).toBe(
+      "Gift Bibles",
+    );
+    const taken = await call("PATCH", `/api/releases/${two}`, { name: "red" });
+    expect([taken.statusCode, taken.json().code]).toEqual([409, "release-name-taken"]);
+    const none = await call("PATCH", `/api/releases/${one}`, { name: null });
+    expect(none.json().release.label).toBeNull();
+    for (const r of [one, two]) await call("DELETE", `/api/releases/${r}`);
   });
 
   it("is its owner's alone", async () => {
-    for (const [method, url] of [
-      ["GET", `/api/releases/${frozen}`],
-      ["DELETE", `/api/releases/${frozen}`],
-      ["GET", `/api/editions/${edition}/releases`],
-      ["POST", `/api/editions/${edition}/releases`],
+    for (const [method, url, body] of [
+      ["GET", `/api/releases/${first}`, undefined],
+      ["DELETE", `/api/releases/${first}`, undefined],
+      ["PATCH", `/api/releases/${first}`, { name: "Mine" }],
+      ["POST", `/api/releases/${first}/copy`, { name: "Mine" }],
+      ["GET", `/api/editions/${edition}/releases`, undefined],
+      ["POST", `/api/editions/${edition}/releases`, { page: PAGE }],
     ] as const)
-      expect(
-        (await call(method, url, method === "POST" ? aRelease() : undefined, other)).statusCode,
-      ).toBe(404);
-    expect((await preview(frozen, {}, other)).statusCode).toBe(404);
+      expect((await call(method, url, body, other)).statusCode).toBe(404);
+    expect((await preview(first, {}, other)).statusCode).toBe(404);
+    expect((await call("GET", "/api/releases", undefined, other)).json().releases).toEqual([]);
   });
 
-  it("is deleted, while a draft, with its checkpoints and their files", async () => {
+  it("is deleted with its checkpoints and their files; the edition with its last", async () => {
     const doomed = await newRelease();
     const id = await builtCheckpoint(doomed, settings({ width: 130 }));
     expect(await builds.store.list(checkpointPrefix(id))).not.toEqual([]);
     expect((await call("DELETE", `/api/releases/${doomed}`)).statusCode).toBe(204);
     expect(await builds.store.list(checkpointPrefix(id))).toEqual([]);
     expect((await call("GET", `/api/releases/${doomed}`)).statusCode).toBe(404);
+    expect((await call("GET", `/api/editions/${edition}`)).statusCode).toBe(200);
+    const alone = (await newEdition("Alone")).json();
+    await call("DELETE", `/api/releases/${alone.release.id}`);
+    expect((await call("GET", `/api/editions/${alone.edition.id}`)).statusCode).toBe(404);
+  });
+
+  it("are listed by edition, for Bible printing", async () => {
+    const listed = (await call("GET", "/api/releases")).json().releases;
+    expect(listed.some((r: { id: string }) => r.id === first)).toBe(true);
+    expect(new Set(listed.map((r: { edition: { id: string } }) => r.edition.id))).toContain(
+      edition,
+    );
   });
 });
+
+describe("Make a copy (book-designer.md §8)", () => {
+  it("copies the content and every checkpoint's settings, not their PDFs or previews", async () => {
+    const original = await newRelease();
+    const id = await builtCheckpoint(original, settings({ width: 133 }));
+    const res = await call("POST", `/api/releases/${original}/copy`, { name: "Pocket" });
+    expect(res.statusCode).toBe(201);
+    const copy = res.json().release;
+    expect(copy).toMatchObject({ version: null, label: "Pocket", edition: { id: edition } });
+    const { checkpoints } = (await call("GET", `/api/releases/${copy.id}`)).json();
+    expect(checkpoints).toHaveLength(1);
+    expect(checkpoints[0]).toMatchObject({ status: "none", ready: false });
+    expect(checkpoints[0].id).not.toBe(id);
+    expect(checkpoints[0].settings.format.width).toBe(133);
+    expect(await builds.store.list(checkpointPrefix(checkpoints[0].id))).toEqual([]);
+    expect(await chapterCount(copy.id)).toBe(await chapterCount(original));
+    for (const r of [copy.id, original]) await call("DELETE", `/api/releases/${r}`);
+  });
+});
+
+const chapterCount = async (release: string) =>
+  (
+    await db
+      .select()
+      .from(editionReleaseChapter)
+      .where(eq(editionReleaseChapter.releaseId, release))
+  ).length;
 
 describe("previews and checkpoints (book-designer.md §8, the build editor)", () => {
   let release: string;
@@ -687,15 +756,22 @@ describe("publishing a release (book-designer.md §8, Publish)", () => {
     ).toEqual([]);
   });
 
-  it("is locked: no previews, builds, deletions or second publishing", async () => {
+  it("is locked: no previews, builds, checkpoints deleted or second publishing", async () => {
     for (const res of [
       await preview(release),
       await call("POST", `/api/releases/${release}/checkpoints/${chosen}/build`),
       await call("DELETE", `/api/releases/${release}/checkpoints/${dropped}`),
-      await call("DELETE", `/api/releases/${release}`),
+      await call("PATCH", `/api/releases/${release}`, { name: "Renamed" }),
       await publish(release, chosen),
     ])
       expect([res.statusCode, res.json().code]).toEqual([409, "release-published"]);
+  });
+
+  it("can be copied, to a draft with its settings", async () => {
+    const res = await call("POST", `/api/releases/${release}/copy`, { name: "After Christmas" });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().release).toMatchObject({ version: null, name: null, publishedAt: null });
+    await call("DELETE", `/api/releases/${res.json().release.id}`);
   });
 
   it("downloads its PDFs under its version", async () => {
@@ -981,5 +1057,147 @@ describe("book-designer.md §6.6: print settings are saved on a built checkpoint
     const state = await call("GET", `/api/releases/${release}`);
     expect(state.json().checkpoints).toHaveLength(1);
     expect((await put({ binding: "nonsense", caliper: 1 })).statusCode).toBe(400);
+  });
+});
+
+describe("book-designer.md §8: the build editor's Content tool", () => {
+  let release: string;
+
+  /** Previews Joel with what's left out, and plays the worker's part; its book.json as text. */
+  async function previewed(content?: LayoutSettings["content"]) {
+    const layout = content ? { ...settings(), content } : settings();
+    const res = await preview(release, { layout });
+    expect(res.statusCode).toBe(201);
+    const { checkpoint } = res.json();
+    const job = { checkpointId: checkpoint.id, book: "Joel", boost: true, first: "right" as const };
+    const json = new TextDecoder().decode(
+      (await builds.store.get(`${previewPrefix(job)}book.json`))?.body,
+    );
+    await finishPreview(job);
+    return { id: checkpoint.id as string, json };
+  }
+
+  beforeAll(async () => {
+    // A compilation of its own: the KJV throughout, whatever the others' tests changed.
+    await call("POST", "/api/compilations", { title: "Plain", abbreviation: "Plain", base: "kjv" });
+    release = (await newEdition("Content", "plain")).json().release.id;
+  });
+
+  it("shows the release's books, the translations whose notes it has, by book, and its collections", async () => {
+    const res = await call("GET", `/api/releases/${release}/content`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      books: [
+        { osis: "Joel", chapters: 5 },
+        { osis: "Amos", chapters: 1 },
+      ],
+      notes: [
+        { id: "kjv", abbreviation: "KJV", name: "The KJV translation", books: ["Joel", "Amos"] },
+      ],
+      collections: [],
+    });
+    expect(
+      (await call("GET", `/api/releases/${release}/content`, undefined, other)).statusCode,
+    ).toBe(404);
+  });
+
+  it("prints only what's ticked, and keeps what's left out with the checkpoint", async () => {
+    const all = await previewed();
+    expect(all.json).toContain("KJV note");
+    const without = await previewed({ notes: { kjv: ["Joel"] } });
+    expect(without.json).not.toContain("KJV note");
+    expect(without.id).not.toBe(all.id);
+    // Ids the release doesn't have are dropped: these are the first settings again.
+    expect((await previewed({ books: ["Ruth"], notes: { kjv: [] } })).id).toBe(all.id);
+    const left = await preview(release, {
+      layout: { ...settings(), content: { books: ["Joel"] } },
+    });
+    expect(left.statusCode).toBe(400);
+    expect(left.json().code).toBe("book-left-out");
+  });
+
+  it("imports another translation's notes, left out of the checkpoints made before", async () => {
+    const choices = (await call("GET", `/api/releases/${release}/content/imports`)).json();
+    expect(choices.translations).toEqual([
+      { id: "alt", abbreviation: "ALT", name: "The ALT translation", allowed: true },
+    ]);
+    const before = await db
+      .select()
+      .from(releaseCheckpoint)
+      .where(eq(releaseCheckpoint.releaseId, release));
+    const res = await call("POST", `/api/releases/${release}/content/translator-notes`, {
+      translation: "alt",
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().notes).toContainEqual({
+      id: "alt",
+      abbreviation: "ALT",
+      name: "The ALT translation",
+      books: ["Joel"],
+    });
+    for (const c of before) {
+      const [now] = await db.select().from(releaseCheckpoint).where(eq(releaseCheckpoint.id, c.id));
+      expect((now?.settings as LayoutSettings | undefined)?.content?.notes?.["alt"]).toEqual([
+        "Joel",
+      ]);
+      expect(now?.key).toBe(settingsKey(now?.settings as LayoutSettings));
+    }
+    // New settings print them, credited.
+    const fresh = await previewed();
+    expect(fresh.json).toContain("ALT note");
+    expect(before.some((c) => c.id === fresh.id)).toBe(false);
+    const again = await call("POST", `/api/releases/${release}/content/translator-notes`, {
+      translation: "alt",
+    });
+    expect(again.statusCode).toBe(409);
+    expect(again.json().code).toBe("notes-already-imported");
+  });
+
+  it("imports one of the user's collections, as its items read now", async () => {
+    const collection = (await call("POST", "/api/collections", { title: "Studies" })).json().id;
+    const made = await call("POST", "/api/annotations", {
+      source: "Joel.2.1",
+      body: "A trumpet",
+      collections: [collection],
+    });
+    const choices = (await call("GET", `/api/releases/${release}/content/imports`)).json();
+    expect(choices.collections).toContainEqual({ id: collection, title: "Studies", items: 1 });
+    const res = await call("POST", `/api/releases/${release}/content/collections`, { collection });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().collections).toContainEqual({
+      key: collection,
+      title: "Studies",
+      items: [
+        {
+          id: made.json().id,
+          kind: "annotation",
+          source: { start: "Joel.2.1", end: "Joel.2.1" },
+          target: null,
+          text: "A trumpet",
+        },
+      ],
+    });
+    const again = await call("POST", `/api/releases/${release}/content/collections`, {
+      collection,
+    });
+    expect(again.json().code).toBe("collection-already-imported");
+    const theirs = await call(
+      "POST",
+      `/api/releases/${release}/content/collections`,
+      { collection },
+      other,
+    );
+    expect(theirs.statusCode).toBe(404);
+  });
+
+  it("builds the whole book with only what's ticked", async () => {
+    const id = await builtCheckpoint(release, {
+      ...settings({ fontSize: 9.5 }),
+      content: { books: ["Amos"], notes: { alt: ["Joel"] } },
+    });
+    const book = JSON.stringify(await bookJson(`${checkpointPrefix(id)}book.json`));
+    expect(book).not.toContain("ALT note");
+    expect(book).not.toContain("Amos");
+    expect(book).toContain("KJV note");
   });
 });

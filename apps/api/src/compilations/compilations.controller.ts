@@ -18,7 +18,6 @@ import type { Auth } from "../auth/auth.ts";
 import { signedInUser, type User } from "../auth/session.ts";
 import { AUTH, type FastifyReplyLike } from "../auth/tokens.ts";
 import { DATABASE, type Database } from "../database.ts";
-import { CheckpointsService } from "../pdf-builds/checkpoints.service.ts";
 import { ZodPipe } from "../zod-pipe.ts";
 import { MAX_TEXT } from "./authorship.service.ts";
 import {
@@ -180,7 +179,6 @@ export class CompilationsController {
     @Inject(AUTH) private readonly auth: Auth,
     @Inject(DATABASE) private readonly db: Database,
     @Inject(CompilationsService) private readonly compilations: CompilationsService,
-    @Inject(CheckpointsService) private readonly builds: CheckpointsService,
   ) {}
 
   @Get()
@@ -275,10 +273,8 @@ export class CompilationsController {
     @Headers() headers: Record<string, string>,
     @Param("slug", new ZodPipe(Slug)) slug: string,
   ): Promise<void> {
-    const user = await this.user(headers);
-    // Its editions' rows go with it; their PDFs are in the file store, so they're deleted first.
-    await this.builds.removeCompilationFiles(user, slug);
-    await this.compilations.remove(user, slug);
+    // Its editions stay: their releases keep their own copy of its text (book-designer.md §8).
+    await this.compilations.remove(await this.user(headers), slug);
   }
 
   @Post(":slug/rules")

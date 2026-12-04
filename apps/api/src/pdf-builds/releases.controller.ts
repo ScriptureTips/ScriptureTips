@@ -7,6 +7,7 @@ import {
   HttpCode,
   Inject,
   Param,
+  Patch,
   Post,
   Put,
   StreamableFile,
@@ -26,6 +27,11 @@ import {
   type PreviewView,
 } from "./checkpoints.service.ts";
 import { LayoutBody, PrintBody } from "./layout-body.ts";
+import {
+  type ContentView,
+  type ImportChoices,
+  ReleaseContentService,
+} from "./release-content.service.ts";
 import { ReleasesService, type ReleaseView } from "./releases.service.ts";
 
 const Id = z.uuid();
@@ -38,6 +44,12 @@ const FileName = z.enum(PDF_FILES);
 const PreviewBody = z
   .object({ settings: LayoutBody, book: Book, boost: z.boolean(), first: First })
   .strict();
+const Name = z.string().trim().min(1).max(80);
+const CopyBody = z.object({ name: Name }).strict();
+/** A new name for the release (null: none), or for its edition. */
+const RenameBody = z.object({ title: Name.optional(), name: Name.nullable().optional() }).strict();
+const CollectionBody = z.object({ collection: Id }).strict();
+const NotesBody = z.object({ translation: z.string().min(1).max(100) }).strict();
 const PublishBody = z
   .object({
     checkpoint: Id,
@@ -60,7 +72,74 @@ export class ReleasesController {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(ReleasesService) private readonly releases: ReleasesService,
     @Inject(CheckpointsService) private readonly checkpoints: CheckpointsService,
+    @Inject(ReleaseContentService) private readonly content: ReleaseContentService,
   ) {}
+
+  /** What the release holds, for the build editor's *Content* tool. */
+  @Get(":id/content")
+  async contentOf(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+  ): Promise<ContentView> {
+    return this.content.view(await this.user(headers), id);
+  }
+
+  /** The user's collections, and the translations with notes, that the release hasn't. */
+  @Get(":id/content/imports")
+  async importable(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+  ): Promise<ImportChoices> {
+    return this.content.importable(await this.user(headers), id);
+  }
+
+  /** Copies one of the user's collections into a draft. */
+  @Post(":id/content/collections")
+  @HttpCode(200)
+  async importCollection(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(CollectionBody)) body: z.infer<typeof CollectionBody>,
+  ): Promise<ContentView> {
+    return this.content.importCollection(await this.user(headers), id, body.collection);
+  }
+
+  /** Adds another translation's notes to a draft. */
+  @Post(":id/content/translator-notes")
+  @HttpCode(200)
+  async importNotes(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(NotesBody)) body: z.infer<typeof NotesBody>,
+  ): Promise<ContentView> {
+    return this.content.importNotes(await this.user(headers), id, body.translation);
+  }
+
+  /** Every release of the user's editions, by edition (*Bible printing*). */
+  @Get()
+  async all(@Headers() headers: Record<string, string>): Promise<{ releases: ReleaseView[] }> {
+    return { releases: await this.releases.all(await this.user(headers)) };
+  }
+
+  /** Renames the release, or its edition. */
+  @Patch(":id")
+  async rename(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(RenameBody)) body: z.infer<typeof RenameBody>,
+  ): Promise<{ release: ReleaseView }> {
+    return { release: await this.releases.rename(await this.user(headers), id, body) };
+  }
+
+  /** A copy of the release, published or not, named: a new draft (*Make a copy*). */
+  @Post(":id/copy")
+  async copy(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(CopyBody)) body: z.infer<typeof CopyBody>,
+  ): Promise<{ release: ReleaseView }> {
+    return { release: await this.releases.copy(await this.user(headers), id, body.name) };
+  }
 
   /** The release, its checkpoints (newest first), and the declaration's current version. */
   @Get(":id")
@@ -76,7 +155,10 @@ export class ReleasesController {
     };
   }
 
-  /** Deletes a draft with its checkpoints and files. */
+  /**
+   * Deletes the release, published or not, with its checkpoints and files; its edition goes with
+   * its last release.
+   */
   @Delete(":id")
   @HttpCode(204)
   async remove(

@@ -39,15 +39,16 @@ import {
   previewJobId,
   previewPrefix,
   printOf,
+  printsBook,
   type SourceVerse,
   settingsKey,
+  withinRelease,
   withPrint,
 } from "@scripturetips/book";
 import {
   and,
   asc,
   checkpointPreview,
-  compilation,
   desc,
   document as documentTable,
   edition,
@@ -65,7 +66,13 @@ import {
 import type { User } from "../auth/session.ts";
 import { DATABASE, type Database } from "../database.ts";
 import { type EditionContent, EditionContentService } from "./edition-content.service.ts";
-import { EditionsService } from "./editions.service.ts";
+import {
+  chosenBooks,
+  contentIndex,
+  credited,
+  type HeldContent,
+  noteSources,
+} from "./release-content.ts";
 import { type ReleaseRow, ReleasesService } from "./releases.service.ts";
 import type { BuildSettings } from "./settings.ts";
 import { BUILD_SETTINGS } from "./tokens.ts";
@@ -262,7 +269,6 @@ export class CheckpointsService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(BUILD_SETTINGS) private readonly settings: BuildSettings,
-    @Inject(EditionsService) private readonly editions: EditionsService,
     @Inject(ReleasesService) private readonly releases: ReleasesService,
   ) {}
 
@@ -288,12 +294,19 @@ export class CheckpointsService {
     input: PreviewRequest,
   ): Promise<{ checkpoint: CheckpointView; preview: PreviewView }> {
     const { release } = await this.draft(owner, releaseId);
-    const settings = layoutSettings(input.settings);
+    const held = release.content as HeldContent;
+    const notes = await noteSources(this.db, release);
+    // Kept to what the release holds: ids it doesn't have would make another checkpoint.
+    const settings = layoutSettings({
+      ...input.settings,
+      content: withinRelease(input.settings.content, contentIndex(held, notes)),
+    });
     const problem = checkLayout(settings);
     if (problem) throw new BadRequestException({ code: problem });
-    const content = release.content as { contents: { osis: string }[] };
-    if (!content.contents.some((b) => b.osis === input.book))
+    if (!held.contents.some((b) => b.osis === input.book))
       throw new NotFoundException({ code: "unknown-book" });
+    if (!printsBook(settings.content, input.book))
+      throw new BadRequestException({ code: "book-left-out" });
     const checkpoint = await this.checkpoint(release, settings);
     const key = {
       checkpointId: checkpoint.id,
@@ -310,7 +323,13 @@ export class CheckpointsService {
       return { checkpoint: checkpointView(checkpoint), preview: previewView(current) };
     await this.onePreviewAtATime(owner);
     // Only the book, and in quick mode only enough of its first chapters to fill two pages.
-    const chosen = await this.releases.content(release, input.book);
+    const read = await this.releases.content(release, input.book);
+    // What the checkpoint prints of it: the notes left out taken away (book-designer.md §8).
+    const chosen = {
+      ...read,
+      books: chosenBooks(read.books, held, settings.content),
+      attributions: credited(read.attributions, notes, settings.content),
+    };
     if (input.boost)
       for (const b of chosen.books)
         b.chapters.splice(boostChapters(b.chapters, boostCharacters(settings.format)));
@@ -428,6 +447,9 @@ export class CheckpointsService {
     if (!row) throw new NotFoundException({ code: "unknown-checkpoint" });
     if (pending(row.status)) throw new ConflictException({ code: "build-in-progress" });
     if (pending(row.arrangeStatus)) throw new ConflictException({ code: "build-in-progress" });
+    const choice = layoutSettings(row.settings as LayoutSettings).content;
+    if ((release.content as HeldContent).contents.every((b) => !printsBook(choice, b.osis)))
+      throw new BadRequestException({ code: "nothing-to-build" });
     // A build from before the text was kept (book-designer.md §6.6) may be made again, to arrange.
     if (
       row.status === "done" &&
@@ -600,7 +622,7 @@ export class CheckpointsService {
         .update(releaseCheckpoint)
         .set({ downloadedAt: new Date() })
         .where(eq(releaseCheckpoint.id, row.id));
-    return { ...file, name: `${e.slug}-draft-${name}` };
+    return { ...file, name: `${e.slug ?? "edition"}-draft-${name}` };
   }
 
   /** The sizes of a draft checkpoint's PDFs in bytes, for *Export PDF* (null: not there). */
@@ -628,7 +650,7 @@ export class CheckpointsService {
       throw new NotFoundException({ code: "file-not-ready" });
     const file = await this.settings.store.get(`${checkpointPrefix(release.checkpointId)}${name}`);
     if (!file) throw new NotFoundException({ code: "file-not-ready" });
-    return { ...file, name: `${e.slug}-v${release.version}-${name}` };
+    return { ...file, name: `${e.slug ?? "edition"}-v${release.version}-${name}` };
   }
 
   /**
@@ -702,33 +724,25 @@ export class CheckpointsService {
     return this.releases.get(owner, published.id);
   }
 
-  /** Deletes a draft release, with its checkpoints and files. Not while one is being built. */
-  async removeRelease(owner: User, releaseId: string): Promise<void> {
-    const { release } = await this.draft(owner, releaseId);
+  /**
+   * Deletes a release, published or not, with its checkpoints and files; the edition goes with
+   * its last release (book-designer.md §8: an edition has no life of its own). Not while one of
+   * its PDFs is being made. Says whether the edition went too.
+   */
+  async removeRelease(owner: User, releaseId: string): Promise<{ edition: boolean }> {
+    const { release } = await this.releases.own(owner, releaseId);
     await this.removeFiles([release.id]);
-    await this.db.delete(editionRelease).where(eq(editionRelease.id, release.id));
-  }
-
-  /** Deletes an edition with all its releases, published ones included, and their files. */
-  async removeEdition(owner: User, editionId: string): Promise<void> {
-    const e = await this.editions.own(owner, editionId);
-    const releases = await this.db
-      .select({ id: editionRelease.id })
-      .from(editionRelease)
-      .where(eq(editionRelease.editionId, e.id));
-    await this.removeFiles(releases.map((r) => r.id));
-    await this.db.delete(edition).where(eq(edition.id, e.id));
-  }
-
-  /** Deletes the files of every edition of a compilation, before the compilation goes. */
-  async removeCompilationFiles(owner: User, slug: string): Promise<void> {
-    const releases = await this.db
-      .select({ id: editionRelease.id })
-      .from(editionRelease)
-      .innerJoin(edition, eq(edition.id, editionRelease.editionId))
-      .innerJoin(compilation, eq(compilation.id, edition.compilationId))
-      .where(and(eq(compilation.ownerId, owner.id), eq(compilation.slug, slug.toLowerCase())));
-    await this.removeFiles(releases.map((r) => r.id));
+    return this.db.transaction(async (tx) => {
+      await tx.delete(editionRelease).where(eq(editionRelease.id, release.id));
+      const [left] = await tx
+        .select({ id: editionRelease.id })
+        .from(editionRelease)
+        .where(eq(editionRelease.editionId, release.editionId))
+        .limit(1);
+      if (left) return { edition: false };
+      await tx.delete(edition).where(eq(edition.id, release.editionId));
+      return { edition: true };
+    });
   }
 
   /** Removes the releases' checkpoints' files, once none of them is being made. */
@@ -764,6 +778,21 @@ export class CheckpointsService {
       previews.some((p) => pending(p.status))
     )
       throw new ConflictException({ code: "build-in-progress" });
+  }
+
+  /**
+   * The user's draft release, while none of its checkpoints' builds or previews is being made:
+   * its content may be changed then (book-designer.md §8, the Content tool's imports).
+   */
+  async idleDraft(owner: User, releaseId: string) {
+    const found = await this.draft(owner, releaseId);
+    await this.notBusy(
+      await this.db
+        .select()
+        .from(releaseCheckpoint)
+        .where(eq(releaseCheckpoint.releaseId, found.release.id)),
+    );
+    return found;
   }
 
   /** The user's draft release, or a 409 for a published one. */

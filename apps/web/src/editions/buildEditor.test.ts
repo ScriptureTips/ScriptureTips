@@ -3,6 +3,7 @@ import type { Checkpoint, LayoutSettings } from "./api.ts";
 import {
   BLEED_MM,
   checkpointFor,
+  contentChoice,
   controlsOf,
   DEFAULT_VIEW,
   formIs,
@@ -11,6 +12,7 @@ import {
   keepSpread,
   keyOf,
   lastSpread,
+  leftOut,
   paperFits,
   phaseOf,
   presetOf,
@@ -20,6 +22,8 @@ import {
   sheetOf,
   sizeText,
   spreadOf,
+  tickOf,
+  withLeftOut,
 } from "./buildEditor.ts";
 
 const SETTINGS: LayoutSettings = {
@@ -84,6 +88,35 @@ describe("book-designer.md §8, build editor: the settings form", () => {
     const presets = [{ id: "a5", width: 148, height: 210 }];
     expect(presetOf({ width: "148", height: "210" }, presets)).toBe("a5");
     expect(presetOf({ width: "149", height: "210" }, presets)).toBe("custom");
+  });
+});
+
+describe("book-designer.md §8, build editor: the Content tool's ticks", () => {
+  it("keeps what's left out with the settings, in one order, and nothing when nothing is", () => {
+    const form = { ...formOf(SETTINGS), content: { books: ["Ruth", "Jude"], notes: { kjv: [] } } };
+    expect(settingsOf(form)?.content).toEqual({ books: ["Jude", "Ruth"] });
+    expect(settingsOf({ ...formOf(SETTINGS), content: { notes: { kjv: [] } } })).toEqual(SETTINGS);
+    expect(formIs(form, { ...SETTINGS, content: { books: ["Jude", "Ruth"] } })).toBe(true);
+    expect(contentChoice({ annotations: { c: ["b", "a", "b"] } })).toEqual({
+      annotations: { c: ["a", "b"] },
+    });
+  });
+
+  it("ticks a heading's items all at once, and says whether all, some or none are ticked", () => {
+    expect(leftOut(["Gen"], ["Ruth", "Jude"], true)).toEqual(["Gen", "Ruth", "Jude"]);
+    expect(leftOut(["Gen", "Ruth"], ["Ruth", "Jude"], false)).toEqual(["Gen"]);
+    expect(tickOf(["Ruth", "Jude"], undefined)).toBe("all");
+    expect(tickOf(["Ruth", "Jude"], ["Ruth"])).toBe("some");
+    expect(tickOf(["Ruth", "Jude"], ["Jude", "Ruth", "Gen"])).toBe("none");
+  });
+
+  it("leaves an import out of settings made before it, as the API does their checkpoints", () => {
+    const before = { ...SETTINGS, content: { books: ["Ruth"] } };
+    expect(withLeftOut(before, { notes: { net: ["Gen"] } }).content).toEqual({
+      books: ["Ruth"],
+      notes: { net: ["Gen"] },
+    });
+    expect(withLeftOut(SETTINGS, {})).toEqual(SETTINGS);
   });
 });
 

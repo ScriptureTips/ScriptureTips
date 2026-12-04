@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -17,7 +18,14 @@ import { LocalDateTime } from "../dates.tsx";
 import { useHydrated } from "../hydrated.ts";
 import { HelpTip } from "../ui/HelpTip.tsx";
 import { ArrangeView } from "./ArrangeView.tsx";
-import type { Checkpoint, LayoutOptions, LayoutSettings, ReleaseState } from "./api.ts";
+import type {
+  Checkpoint,
+  LayoutOptions,
+  LayoutSettings,
+  ReleaseContentView,
+  ReleaseState,
+} from "./api.ts";
+import type { BookChoice } from "./buildEditor.ts";
 import {
   boostKey,
   CALIBRATION_RANGE,
@@ -46,9 +54,11 @@ import {
   UNITS,
   type Unit,
   viewKey,
+  withLeftOut,
   ZOOMS,
   type Zoom,
 } from "./buildEditor.ts";
+import { type ContentPanel, ContentTool } from "./ContentTool.tsx";
 import { PDF_FILES, type PdfName, pdfFilesFor } from "./DownloadButton.tsx";
 import type { PictureSelection } from "./FlipView.tsx";
 import { MeasureInput, usePresetLabel } from "./measure.tsx";
@@ -58,13 +68,6 @@ import {
   NUMBER_POSITIONS,
   type NumberPosition,
 } from "./positions.ts";
-
-/** A section of the release's books, for the book menu. */
-export interface BookChoice {
-  id: string;
-  label: string;
-  books: { osis: string; name: string }[];
-}
 
 /** apps/api `PreviewView`. */
 interface Preview {
@@ -78,20 +81,23 @@ interface Preview {
   error: string | null;
 }
 
-type Tool = "design" | "history" | "downloads";
-const TOOLS: readonly Tool[] = ["design", "history", "downloads"];
+type Tool = "content" | "design" | "history" | "downloads";
+const TOOLS: readonly Tool[] = ["content", "design", "history", "downloads"];
 /** The tools that are a panel of their own, with no second row. */
 type Single = "history";
-const isSingle = (tool: Tool): tool is Single => tool !== "design" && tool !== "downloads";
+const isSingle = (tool: Tool): tool is Single =>
+  tool !== "content" && tool !== "design" && tool !== "downloads";
 /** The tools that group others, each with its own, in a second row at the top of its panel. */
 type Group = Exclude<Tool, Single>;
-type SubTool = "margins" | "font" | "numbers" | "arrange" | "image" | "download";
+type SubTool = ContentPanel | "margins" | "font" | "numbers" | "arrange" | "image" | "download";
 /**
- * What a tool's panel shows: one of *Design*'s tools (*Page*, *Font*, *Page numbers*),
- * *History*, or one of *Export PDF*'s: *Arrange pages* and *Download*.
+ * What a tool's panel shows: one of *Content*'s tools (*Books*, *Annotations*, *Translator's
+ * notes*), one of *Design*'s (*Page*, *Font*, *Page numbers*), *History*, or one of *Export
+ * PDF*'s: *Arrange pages* and *Download*.
  */
 type Panel = SubTool | "history";
 const SUB_TOOLS: Record<Group, readonly SubTool[]> = {
+  content: ["books", "annotations", "notes"],
   design: ["margins", "font", "numbers"],
   downloads: ["arrange", "image", "download"],
 };
@@ -125,7 +131,7 @@ export function BuildEditor({
   handle: string;
   /** The account's preferred unit: the guides' and ruler's until one is picked on this device. */
   unit: "mm" | "in";
-  /** *Releases*. */
+  /** Where publishing goes: the release, now locked. */
   back: string;
 }) {
   const paperNames = useTranslations("documents");
@@ -134,7 +140,7 @@ export function BuildEditor({
   const hydrated = useHydrated();
   const release = state.release.id;
   const api = `/api/releases/${release}`;
-  const books = sections.flatMap((s) => s.books);
+  const books = useMemo(() => sections.flatMap((s) => s.books), [sections]);
   const [checkpoints, setCheckpoints] = useState<Checkpoint[]>(state.checkpoints);
   const [form, setForm] = useState<SettingsForm>(() =>
     formOf(
@@ -147,6 +153,7 @@ export function BuildEditor({
   const [tool, setTool] = useState<Tool>("design");
   // Each group's chosen tool, kept while another tool is open.
   const [subTool, setSubTool] = useState<Record<Group, SubTool>>({
+    content: "books",
     design: "margins",
     downloads: "arrange",
   });
@@ -203,6 +210,20 @@ export function BuildEditor({
   const [asking, setAsking] = useState<"build" | "publish" | null>(null);
   const [viewing, setViewing] = useState<Checkpoint | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // What the release holds, for *Content* (book-designer.md §8).
+  const [held, setHeld] = useState<ReleaseContentView | null>(null);
+  useEffect(() => {
+    let gone = false;
+    fetch(`${api}/content`)
+      .then(async (res) => (res.ok ? ((await res.json()) as ReleaseContentView) : null))
+      .catch(() => null)
+      .then((v) => {
+        if (!gone && v) setHeld(v);
+      });
+    return () => {
+      gone = true;
+    };
+  }, [api]);
 
   const checkpoint = shown ? checkpointFor(checkpoints, shown.settings) : undefined;
   const built = checkpoint?.status === "done";
@@ -256,7 +277,21 @@ export function BuildEditor({
         setFailed("invalid-layout");
         return;
       }
-      const next: Shown = { settings, book, boost, first, ...change };
+      // Only a ticked book is previewed: the first that is, if this one isn't.
+      const ticked = books.filter((b) => !settings.content?.books?.includes(b.osis));
+      const asked = change.book ?? book;
+      const fallback = ticked[0]?.osis;
+      if (!fallback) {
+        setFailed("nothing-ticked");
+        return;
+      }
+      const next: Shown = {
+        settings,
+        boost,
+        first,
+        ...change,
+        book: ticked.some((b) => b.osis === asked) ? asked : fallback,
+      };
       setMenuOpen(false);
       setError(null);
       setFailed(null);
@@ -289,7 +324,7 @@ export function BuildEditor({
       setGeneration((g) => g + 1);
       await reload();
     },
-    [api, book, boost, first, reload],
+    [api, book, books, boost, first, reload],
   );
 
   // The preview at first: the latest checkpoint's settings (made at once if stored), quick mode
@@ -593,6 +628,25 @@ export function BuildEditor({
   /** A tool's fields and actions: in the left column's toolbox, or in a modal under 72rem. */
   const panelContent = (p: Panel) => (
     <>
+      {p === "books" || p === "annotations" || p === "notes" ? (
+        <ContentTool
+          panel={p}
+          api={api}
+          sections={sections}
+          view={held}
+          value={form.content}
+          onChange={(content) => setField({ content })}
+          onImported={(view, added) => {
+            setHeld(view);
+            // The API left the import out of the checkpoints made before it: the settings shown
+            // are one of them.
+            setShown((s) => (s ? { ...s, settings: withLeftOut(s.settings, added) } : s));
+            reload();
+          }}
+          disabled={controls.locked}
+          draft={state.release.publishedAt === null}
+        />
+      ) : null}
       {p === "margins" ? (
         <>
           <label>
@@ -1219,7 +1273,8 @@ export function BuildEditor({
                   <div role="tabpanel">
                     {sections
                       .find((s) => s.id === section)
-                      ?.books.map((b) => (
+                      ?.books.filter((b) => !form.content.books?.includes(b.osis))
+                      .map((b) => (
                         <button
                           key={b.osis}
                           type="button"
@@ -1747,6 +1802,32 @@ function ToolIcon({ tool }: { tool: Tool | SubTool }) {
       stroke="currentColor"
       strokeWidth="2"
     >
+      {tool === "content" ? (
+        <>
+          <path d="M5 4h11l3 3v13H5z" />
+          <path d="M8 10h8M8 14h8M8 18h5" />
+        </>
+      ) : null}
+      {tool === "books" ? (
+        <>
+          <path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z" />
+          <path d="M20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z" />
+        </>
+      ) : null}
+      {tool === "annotations" ? (
+        <>
+          <path d="M4 4h16v12H9l-5 4z" />
+          <path d="M8 9h8M8 12h5" />
+        </>
+      ) : null}
+      {tool === "notes" ? (
+        <>
+          <path d="M6 3h12v18H6z" />
+          <path d="M9 8h6M9 12h6" />
+          <path d="M9 17h2" />
+          <circle cx="15" cy="17" r="0.5" />
+        </>
+      ) : null}
       {tool === "design" ? (
         <>
           <path d="M3 21l3.5-1 11-11-2.5-2.5-11 11z" />

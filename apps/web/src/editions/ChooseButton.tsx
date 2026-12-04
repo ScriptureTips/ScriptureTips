@@ -4,13 +4,25 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Modal } from "../annotations/Modal.tsx";
 import { useHydrated } from "../hydrated.ts";
-import { NameForm } from "./EditionSettings.tsx";
+import type { LayoutOptions } from "./api.ts";
+import { NewEditionForm } from "./EditionForm.tsx";
+import type { MeasureUnit } from "./measure.tsx";
 
 /**
- * A compilation card's *Select* on *Choose compilation*: the new edition modal, which names it
- * and opens its editor (at *Annotations*, as a new edition opens).
+ * A compilation card's *Select* on *Choose compilation*: the new edition modal, which names it,
+ * chooses its paper size, and opens its first release's build editor.
  */
-export function ChooseButton({ slug, title }: { slug: string; title: string }) {
+export function ChooseButton({
+  slug,
+  title,
+  options,
+  unit,
+}: {
+  slug: string;
+  title: string;
+  options: LayoutOptions;
+  unit: MeasureUnit;
+}) {
   const t = useTranslations("printing");
   const hydrated = useHydrated();
   const [open, setOpen] = useState(false);
@@ -27,21 +39,11 @@ export function ChooseButton({ slug, title }: { slug: string; title: string }) {
       </button>
       {open ? (
         <Modal title={t("newEdition")} closeLabel={t("close")} onClose={() => setOpen(false)}>
-          <NameForm
-            intro={t("newEditionOf", { title })}
-            initial=""
-            submitLabel={t("create")}
-            send={(name) =>
-              fetch("/api/editions", {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({ compilation: slug, title: name }),
-              })
-            }
-            done={async (res) => {
-              const { edition } = (await res.json()) as { edition: { id: string } };
-              window.location.assign(`/bible-printing/${edition.id}/annotations`);
-            }}
+          <NewEditionForm
+            compilation={slug}
+            title={title}
+            options={options}
+            unit={unit}
             cancel={() => setOpen(false)}
           />
         </Modal>

@@ -795,28 +795,25 @@ export const publishRequest = pgTable(
 );
 
 /**
- * An edition (domain-model §8, book-designer.md §8): the content of a printed book, drawn from one
- * compilation (never replaced by another) and always editable. What it prints beside the text is
- * in `edition_collection` and `edition_translator_notes`; how it's printed belongs to its
- * releases' checkpoints. Private. Deleted with its compilation or its owner.
+ * An edition (domain-model §8, book-designer.md §8): a printed book's name, made from one
+ * compilation (never replaced by another), which its releases copied when they were made. It has
+ * no life of its own: it's made with its first release, and deleted with its last (or its owner).
+ * Its releases keep their copy when the compilation is deleted (`compilation_id` null then).
+ * Private.
  */
 export const edition = pgTable(
   "edition",
   {
     id: id(),
-    compilationId: uuid("compilation_id")
-      .notNull()
-      .references(() => compilation.id, { onDelete: "cascade" }),
+    /** The compilation it was made from; null once that's deleted. */
+    compilationId: uuid("compilation_id").references(() => compilation.id, {
+      onDelete: "set null",
+    }),
     ownerId: uuid("owner_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     /** Its name, as the user gave it; not unique. */
     title: text("title").notNull(),
-    /**
-     * The user's own note of what the edition is for (at most 500 characters, null when there's
-     * none). Never printed or shown to anyone else.
-     */
-    description: text("description"),
     /** The highest release version given: versions aren't used again. */
     publishedCount: integer("published_count").notNull().default(0),
     ...timestamps,
@@ -1384,47 +1381,6 @@ export const annotationCollectionItem = pgTable(
       sql`(${t.linkId} IS NULL) <> (${t.annotationId} IS NULL)`,
     ),
   ],
-);
-
-/**
- * A collection chosen for an edition (domain-model §8, `NoteStream`; book-designer.md §5): the
- * links and annotations it prints. Part of the edition's content. Deleting the edition or the
- * collection deletes the row. Order, placement and numbering come with note streams.
- */
-export const editionCollection = pgTable(
-  "edition_collection",
-  {
-    editionId: uuid("edition_id")
-      .notNull()
-      .references(() => edition.id, { onDelete: "cascade" }),
-    collectionId: uuid("collection_id")
-      .notNull()
-      .references(() => annotationCollection.id, { onDelete: "cascade" }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    primaryKey({ columns: [t.editionId, t.collectionId] }),
-    index("edition_collection_collection_idx").on(t.collectionId),
-  ],
-);
-
-/**
- * Whether an edition has a translation's translator's notes (domain-model §2.6, §8), where its
- * owner chose otherwise than the default: the notes of translations its compilation takes text
- * from, and no others. Part of the edition's content. The license is checked again on every use.
- */
-export const editionTranslatorNotes = pgTable(
-  "edition_translator_notes",
-  {
-    editionId: uuid("edition_id")
-      .notNull()
-      .references(() => edition.id, { onDelete: "cascade" }),
-    translationId: uuid("translation_id")
-      .notNull()
-      .references(() => translation.id, { onDelete: "cascade" }),
-    included: boolean("included").notNull(),
-  },
-  (t) => [primaryKey({ columns: [t.editionId, t.translationId] })],
 );
 
 /**

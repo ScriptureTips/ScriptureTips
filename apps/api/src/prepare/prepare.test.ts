@@ -160,6 +160,25 @@ describe("preparing a full build (book-designer.md §9)", () => {
     expect(await prepareNext(db, store, quiet)).toBe("idle");
   });
 
+  it("describes only the books the checkpoint prints (book-designer.md §8, Content)", async () => {
+    const [cp] = await db
+      .insert(releaseCheckpoint)
+      .values({
+        releaseId,
+        settings: { width: 144, content: { books: ["Jonah"] } },
+        key: crypto.randomUUID(),
+      })
+      .returning();
+    if (!cp) throw new Error("no checkpoint");
+    await pgJobQueue(db).add(cp.id, { checkpointId: cp.id });
+    expect(await prepareNext(db, store, quiet)).toBe("prepared");
+    const text = new TextDecoder().decode(
+      (await store.get(`${checkpointPrefix(cp.id)}book.json`))?.body,
+    );
+    expect(text).toContain("In the days");
+    expect(text).not.toContain("Now the word");
+  });
+
   it("fails a job it can't prepare, with the reason, and doesn't try it again", async () => {
     const id = await asked(141);
     const failing: FileStore = {

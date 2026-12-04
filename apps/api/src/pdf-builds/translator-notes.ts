@@ -81,6 +81,55 @@ export function withEditionNotes<V extends NoteVerse>(
   });
 }
 
+/**
+ * The verses with `others` added, as `withEditionNotes` adds them, keeping every note they have:
+ * a release's notes imported from another translation (book-designer.md §8, the Content tool).
+ * Each verse's added notes are numbered past those it has. Says how many were added.
+ */
+export function addNotes<V extends NoteVerse>(
+  verses: readonly V[],
+  others: readonly OtherNote[],
+): { verses: V[]; added: number } {
+  const first = new Map<string, number>();
+  verses.forEach((v, i) => {
+    for (const c of v.canonical) if (!first.has(c)) first.set(c, i);
+  });
+  const onto = new Map<number, OtherNote[]>();
+  for (const note of others) {
+    const at = note.canonical.map((c) => first.get(c)).find((i) => i !== undefined);
+    if (at !== undefined) onto.set(at, [...(onto.get(at) ?? []), note]);
+  }
+  let added = 0;
+  const out = verses.map((v, i) => {
+    const notes = onto.get(i);
+    if (!notes) return v;
+    let position = Math.max(
+      ADDED,
+      ...v.notes.map((n) => ((n as { position?: number }).position ?? 0) + 1),
+    );
+    const extra = notes.map((n) => ({
+      position: position++,
+      kind: n.kind,
+      caller: "+",
+      category: n.category,
+      span: null,
+      body: n.body,
+      from: n.from,
+    }));
+    added += extra.length;
+    const content = v.content as readonly unknown[];
+    let end = content.length;
+    while (end > 0 && isBreak(content[end - 1])) end--;
+    const marks = extra.map((n) => ({ type: "note", position: n.position }));
+    return {
+      ...v,
+      notes: [...v.notes, ...extra],
+      content: [...content.slice(0, end), ...marks, ...content.slice(end)],
+    };
+  });
+  return { verses: out, added };
+}
+
 /** `all` cut back into runs as long as each of `like`, in order. */
 export function regroup<T>(all: readonly T[], like: readonly { readonly length: number }[]): T[][] {
   let next = 0;

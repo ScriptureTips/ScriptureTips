@@ -5,44 +5,30 @@ import { myCompilation } from "../compilations/api.ts";
 import { CompositionChart } from "../compilations/Composition.tsx";
 import { compositionChoices } from "../compilations/reading.ts";
 import { Breadcrumbs } from "../ui/Breadcrumbs.tsx";
-import { type Edition, editionCollections, editionNoteSources } from "./api.ts";
-
-export type EditionPage = "reader" | "annotations" | "notes" | "releases" | "settings";
-
-const PAGES: readonly EditionPage[] = ["releases", "reader", "annotations", "notes", "settings"];
-
-/** Where each of the edition editor's pages is. */
-export const editionHref = (id: string, page: EditionPage | "") =>
-  `/bible-printing/${encodeURIComponent(id)}${page ? `/${page}` : ""}`;
+import type { Edition, Release } from "./api.ts";
+import { ReleaseActions } from "./ReleaseActions.tsx";
 
 /**
- * The edition editor (book-designer.md §8): on the left the edition's name and the composition
- * figure, then the editor's menu (with what the edition prints of annotations and translator's
- * notes); on the right the breadcrumbs and the page. The build editor lays both
- * columns out itself (`layout`), with its tools in place of the menu.
+ * A release's editor (book-designer.md §8): on the left the edition's name, the release's own
+ * under it, what can be done to the release (`ReleaseActions`) and the composition figure of the
+ * compilation it was made from, while that's there; on the right the breadcrumbs and the page.
+ * The build editor lays both columns out itself (`layout`), with its tools under the name.
  */
 export async function EditionFrame({
   edition,
-  page,
-  trail,
-  subtitle,
+  release,
   layout,
   children,
 }: {
   edition: Edition;
-  /** The menu's page shown; none in the build editor. */
-  page?: EditionPage;
-  /** The breadcrumbs after the edition's name. */
-  trail: { label: string; href?: string }[];
-  /** Small, under the edition's name: the release's name in the build editor. */
-  subtitle?: string | null | undefined;
+  release: Release;
   /** Lays out the columns, given the name and figure (`head`) and the breadcrumbs. */
   layout?: (parts: { head: ReactNode; crumbs: ReactNode }) => ReactNode;
   children?: ReactNode;
 }) {
   const [t, c] = await Promise.all([
     getTranslations("printing"),
-    myCompilation(edition.compilation.slug),
+    edition.compilation ? myCompilation(edition.compilation.slug) : null,
   ]);
   const head = (
     <>
@@ -50,7 +36,15 @@ export async function EditionFrame({
         <Image src="/brand/logo-128.png" width={128} height={128} alt="" className="heading-logo" />
         {edition.title}
       </h1>
-      {subtitle ? <p className="edition-subtitle">{subtitle}</p> : null}
+      {release.label ? <p className="edition-subtitle">{release.label}</p> : null}
+      <ReleaseActions
+        id={release.id}
+        edition={edition.id}
+        title={edition.title}
+        label={release.label}
+        published={release.publishedAt !== null}
+        last={edition.releases <= 1}
+      />
       {c ? (
         <CompositionChart slug={c.slug} base={c.base.id} choices={compositionChoices(c)} />
       ) : null}
@@ -60,8 +54,7 @@ export async function EditionFrame({
     <Breadcrumbs
       trail={[
         { label: t("title"), href: "/bible-printing" },
-        { label: edition.title, href: editionHref(edition.id, "") },
-        ...trail,
+        { label: release.label ? `${edition.title} · ${release.label}` : edition.title },
       ]}
     />
   );
@@ -69,56 +62,8 @@ export async function EditionFrame({
   return (
     <div className="edition-editor">
       {crumbs}
-      <aside className="edition-aside">
-        {head}
-        <nav className="edition-menu" aria-label={t("editorMenu")}>
-          {PAGES.map((p) => (
-            <a
-              key={p}
-              href={editionHref(edition.id, p)}
-              aria-current={p === page ? "page" : undefined}
-            >
-              <span>{t(`pages.${p}`)}</span>
-              <MenuCount id={edition.id} page={p} />
-            </a>
-          ))}
-        </nav>
-      </aside>
+      <aside className="edition-aside">{head}</aside>
       <div className="edition-main">{children}</div>
     </div>
-  );
-}
-
-/** What the edition prints of annotations or translator's notes, when it prints any. */
-async function MenuCount({ id, page }: { id: string; page: EditionPage }) {
-  const t = await getTranslations("printing");
-  // The chapters are the API's: a chapter in more than one is counted once.
-  const listed =
-    page === "annotations"
-      ? await editionCollections(id).then(
-          (r) =>
-            r && {
-              chapters: r.chapters,
-              each: r.collections
-                .filter((c) => c.included)
-                .map((c) => ({ notes: c.links + c.annotations, words: c.words })),
-            },
-        )
-      : page === "notes"
-        ? await editionNoteSources(id).then(
-            (r) =>
-              r && {
-                chapters: r.chapters,
-                each: r.translations.filter((s) => s.included),
-              },
-          )
-        : undefined;
-  if (!listed || listed.each.length === 0) return null;
-  const notes = listed.each.reduce((n, s) => n + s.notes, 0);
-  const words = listed.each.reduce((n, s) => n + s.words, 0);
-  return (
-    <span className="edition-menu-count">
-      {t("noteWords", { notes, chapters: listed.chapters, words })}
-    </span>
   );
 }

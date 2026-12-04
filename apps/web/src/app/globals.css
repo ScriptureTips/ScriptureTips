@@ -2547,20 +2547,6 @@ input[aria-invalid="true"] {
   gap: 0.75rem;
 }
 
-/* Under an edition's text: its notes on the chapter, then the choice of collections. */
-.edition-notes ol {
-  list-style: none;
-  padding: 0;
-}
-
-.edition-notes li {
-  margin-bottom: 0.35rem;
-}
-
-.edition-notes .user-note-body {
-  white-space: pre-line;
-}
-
 /*
  * Under the composition chart: what the edition prints beside its text, as labels each with a ×,
  * then a + that drops a menu of what can be added.
@@ -2570,12 +2556,6 @@ input[aria-invalid="true"] {
   color: var(--muted);
   background: none;
   cursor: default;
-}
-
-/* Under an edition's selection: how much of it is on the chapter shown. */
-.edition-counts {
-  margin: 0.5rem 0 0;
-  color: var(--muted);
 }
 
 /* On the Bible printing pages: the compilation an edition is based on. */
@@ -5096,7 +5076,6 @@ body.annotation-dragging {
 
 .edition-cards,
 .choose-cards,
-.include-cards,
 .release-cards {
   display: flex;
   flex-wrap: wrap;
@@ -5153,23 +5132,22 @@ button.edition-card:disabled {
 }
 
 /* Cards in a modal: centered in a normal one; two side by side in a wide one, one on a phone. */
-.modal :is(.edition-cards, .choose-cards, .include-cards, .release-cards) {
+.modal :is(.edition-cards, .choose-cards, .release-cards) {
   justify-content: center;
 }
 
-.modal-wide :is(.choose-cards, .include-cards, .release-cards) {
+.modal-wide :is(.choose-cards, .release-cards) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, var(--card-width)));
 }
 
 @media (max-width: 48rem) {
-  .modal-wide :is(.choose-cards, .include-cards, .release-cards) {
+  .modal-wide :is(.choose-cards, .release-cards) {
     grid-template-columns: minmax(0, var(--card-width));
   }
 }
 
 .choose-card,
-.include-card,
 .release-card {
   width: var(--card-width);
   max-width: 100%;
@@ -5189,8 +5167,7 @@ button.edition-card:disabled {
   overflow-wrap: anywhere;
 }
 
-.choose-card h3,
-.include-card h2 {
+.choose-card h3 {
   margin: 0;
   font-size: 1.2rem;
 }
@@ -5253,10 +5230,6 @@ button.edition-card:disabled {
   justify-content: center;
   padding-top: 0.75rem;
   border-top: 1px solid var(--rule);
-}
-
-.include-card.excluded {
-  opacity: 0.55;
 }
 
 /*
@@ -5345,6 +5318,27 @@ button.edition-card:disabled {
 
 .release-title {
   font-weight: 600;
+}
+
+/* *Bible printing*: each edition's name, then its releases' cards. */
+.edition-releases h2 {
+  margin: 1.5rem 0 0;
+}
+
+/* Under the edition's name in a release's editor: *Rename*, *Make a copy* and *Delete*. */
+.release-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0 1rem;
+}
+
+/* A published release's editor: what it was published as, and its PDFs. */
+.published-release {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
 }
 
 .release-open {
@@ -5442,99 +5436,6 @@ button.edition-card:disabled {
   overflow-wrap: anywhere;
 }
 
-/* A menu: one bordered panel, a ruled row for each page, the current one filled. */
-.edition-menu {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: #fff;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgb(0 30 60 / 0.12);
-}
-
-.edition-menu a {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  padding: 0.7rem 2.25rem 0.7rem 1rem;
-  color: var(--ink);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.edition-menu a + a {
-  border-top: 1px solid var(--rule);
-}
-
-.edition-menu a::after {
-  content: "›" / "";
-  position: absolute;
-  top: 50%;
-  right: 1rem;
-  transform: translateY(-50%);
-  font-size: 1.3rem;
-  line-height: 1;
-  color: var(--deep);
-}
-
-.edition-menu a:hover,
-.edition-menu a:focus-visible {
-  background: var(--pale);
-}
-
-.edition-menu a:focus-visible {
-  outline: 2px solid var(--deep);
-  outline-offset: -4px;
-}
-
-.edition-menu a[aria-current="page"] {
-  background: var(--deep);
-  color: #fff;
-}
-
-.edition-menu a[aria-current="page"]::after {
-  color: #fff;
-}
-
-.edition-menu a[aria-current="page"]:focus-visible {
-  outline-color: #fff;
-}
-
-.edition-menu-count {
-  font-size: 0.85rem;
-  font-weight: 400;
-  opacity: 0.8;
-}
-
-/* The edition's *Settings* page: its form, then under a rule *Advanced settings*, with *Delete*. */
-.edition-settings {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  max-width: 26rem;
-}
-
-.edition-settings summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--deep);
-}
-
-.edition-settings details .danger {
-  display: block;
-  margin: 1rem 0 0 auto;
-}
-
-.edition-settings .account-form {
-  padding-bottom: 1.5rem;
-  border-bottom: 1px solid var(--rule);
-}
-
-.edition-reader .edition-counts {
-  margin: 0.75rem 0;
-}
-
 .page-view {
   display: flex;
   gap: 0.5rem;
@@ -5622,6 +5523,123 @@ button.edition-card:disabled {
   padding-bottom: 0.5rem;
   border-bottom: 1px solid var(--rule);
   font-size: 1.1rem;
+}
+
+/*
+ * The build editor's *Content* tool (book-designer.md §8): a heading for each group (a section of
+ * books, a collection, a translation's notes) with a round check for all of it, opening to its
+ * items, each with its own.
+ */
+.content-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.content-group {
+  border-bottom: 1px solid var(--rule);
+}
+
+.content-group-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.account-form .content-group-name {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.content-group-count {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.content-group-fold {
+  color: var(--muted);
+}
+
+.content-items {
+  margin: 0 0 0.5rem;
+  padding: 0 0 0 1.75rem;
+  list-style: none;
+}
+
+.content-items li {
+  padding: 0.2rem 0;
+}
+
+.account-form .content-tick {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+/* The checkbox sits under its icon, unseen; the icon shows its state. */
+.account-form .content-tick input {
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.content-tick-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 2px solid var(--rule);
+  border-radius: 50%;
+  background: #fff;
+  color: transparent;
+}
+
+.content-tick input:checked + .content-tick-icon,
+.content-tick input:indeterminate + .content-tick-icon {
+  border-color: var(--deep);
+  background: var(--deep);
+  color: #fff;
+}
+
+.content-tick input:focus-visible + .content-tick-icon {
+  outline: 2px solid var(--deep);
+  outline-offset: 2px;
+}
+
+.content-tick input:disabled + .content-tick-icon {
+  opacity: 0.5;
+}
+
+.content-item {
+  font-size: 0.95rem;
+  line-height: 1.35;
+}
+
+.content-import {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 
 .checkpoints {
@@ -6621,28 +6639,6 @@ button.edition-card:disabled {
     grid-row: 3;
   }
 
-  /* The menu across the page: its items side by side, wrapping, without the arrows. */
-  .edition-menu {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-
-  .edition-menu a {
-    flex: 1 1 auto;
-    align-items: center;
-    padding: 0.6rem 1rem;
-    text-align: center;
-  }
-
-  .edition-menu a + a {
-    border-top: 0;
-    border-left: 1px solid var(--rule);
-  }
-
-  .edition-menu a::after {
-    content: none;
-  }
-
   /* The build editor's tools: a menu in the preview's header, not a toolbox in the column. */
   .build-editor .toolbox-frame {
     display: none;
@@ -6652,8 +6648,8 @@ button.edition-card:disabled {
     display: block;
   }
 
-  /* The Annotations, Translator's Notes and Releases cards, one to a row, the page's width. */
-  .edition-main :is(.include-card, .release-card) {
+  /* A published release's facts, the page's width. */
+  .edition-main .published-release {
     width: 100%;
   }
 }

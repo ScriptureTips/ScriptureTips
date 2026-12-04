@@ -97,6 +97,16 @@ export {
   REQUIRED_PDF_FILES,
 } from "./build.ts";
 export {
+  type ContentChoice,
+  type ContentIndex,
+  chosenBook,
+  contentChoice,
+  noteFrom,
+  OWN_NOTES,
+  printsBook,
+  withinRelease,
+} from "./content.ts";
+export {
   type Attribution,
   type CompilationInput,
   chapterOf,

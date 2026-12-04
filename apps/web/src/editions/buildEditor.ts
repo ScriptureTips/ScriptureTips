@@ -1,6 +1,7 @@
 import type {
   Binding,
   Checkpoint,
+  ContentChoice,
   HeadPosition,
   LayoutSettings,
   NumberPosition,
@@ -12,6 +13,13 @@ import type {
  * settings as the form holds them, which pages face each other, and what the editor allows in
  * each state.
  */
+
+/** A section of the release's books, for the book menu. */
+export interface BookChoice {
+  id: string;
+  label: string;
+  books: { osis: string; name: string }[];
+}
 
 /** The bleed the form's box adds, in mm. */
 export const BLEED_MM = 3;
@@ -66,6 +74,8 @@ export interface SettingsForm {
   head: HeadPosition;
   /** Not on the form: kept as it was. */
   hebrew: string;
+  /** What's left out of the print (the *Content* tool). */
+  content: ContentChoice;
 }
 
 export const formOf = (s: LayoutSettings): SettingsForm => ({
@@ -90,6 +100,7 @@ export const formOf = (s: LayoutSettings): SettingsForm => ({
   numbers: s.format.numbers ?? "top-outer",
   head: s.format.head ?? "top-center",
   hebrew: s.fonts.hebrew,
+  content: s.content ?? {},
 });
 
 const NUMBERS = [
@@ -119,6 +130,7 @@ export function settingsOf(f: SettingsForm): LayoutSettings | null {
   if (saddle && !Number.isFinite(sheets)) return null;
   if (saddle && f.paper && !(Number.isFinite(sheetWidth) && Number.isFinite(sheetHeight)))
     return null;
+  const content = contentChoice(f.content);
   return {
     format: {
       width: n.width,
@@ -140,7 +152,59 @@ export function settingsOf(f: SettingsForm): LayoutSettings | null {
       ...(f.head !== "top-center" ? { head: f.head } : {}),
     },
     fonts: { body: f.font, hebrew: f.hebrew },
+    ...(content ? { content } : {}),
   };
+}
+
+const sortedIds = (ids: readonly string[] | undefined): string[] => [...new Set(ids ?? [])].sort();
+
+function byKey(map: Readonly<Record<string, readonly string[]>> | undefined) {
+  const entries = Object.keys(map ?? {})
+    .sort()
+    .map((k) => [k, sortedIds(map?.[k])] as const)
+    .filter(([, ids]) => ids.length > 0);
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
+/**
+ * The choice in one form whatever order it was ticked in, as the API keeps it (packages/book
+ * `contentChoice`): lists sorted, without what leaves nothing out; undefined when nothing is.
+ */
+export function contentChoice(c: ContentChoice | undefined): ContentChoice | undefined {
+  const books = sortedIds(c?.books);
+  const notes = byKey(c?.notes);
+  const annotations = byKey(c?.annotations);
+  const out: ContentChoice = {
+    ...(books.length > 0 ? { books } : {}),
+    ...(notes ? { notes } : {}),
+    ...(annotations ? { annotations } : {}),
+  };
+  return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/** `ids` left out of a list, or put back in. */
+export const leftOut = (
+  list: readonly string[] | undefined,
+  ids: readonly string[],
+  out: boolean,
+): string[] =>
+  out ? [...new Set([...(list ?? []), ...ids])] : (list ?? []).filter((id) => !ids.includes(id));
+
+/** How many of `ids` are ticked: all, some or none. */
+export function tickOf(ids: readonly string[], out: readonly string[] | undefined) {
+  const left = ids.filter((id) => out?.includes(id)).length;
+  return left === 0 ? "all" : left === ids.length ? "none" : "some";
+}
+
+/** Settings with more left out: what an import leaves out of the checkpoints made before it. */
+export function withLeftOut(s: LayoutSettings, out: ContentChoice): LayoutSettings {
+  const content = contentChoice({
+    ...s.content,
+    notes: { ...s.content?.notes, ...out.notes },
+    annotations: { ...s.content?.annotations, ...out.annotations },
+  });
+  const { content: _old, ...rest } = s;
+  return content ? { ...rest, content } : rest;
 }
 
 /**

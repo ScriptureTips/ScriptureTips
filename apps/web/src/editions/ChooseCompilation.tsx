@@ -1,8 +1,9 @@
 import Image from "next/image";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { CompositionChart } from "../compilations/Composition.tsx";
-import type { CompilationChoice } from "./api.ts";
+import type { CompilationChoice, LayoutOptions } from "./api.ts";
 import { ChooseButton } from "./ChooseButton.tsx";
+import type { MeasureUnit } from "./measure.tsx";
 
 const SECTIONS = ["ot", "nt", "additional"] as const;
 
@@ -10,9 +11,18 @@ const SECTIONS = ["ot", "nt", "additional"] as const;
  * *Choose compilation*'s content (book-designer.md §8), in its modal (`ChooseModal`): the one way
  * to make an edition. Each of the user's compilations as a card: what it's based on, where its
  * text comes from, and its books, chapters and words by section; *Select* asks for the new
- * edition's name.
+ * edition's name and paper size.
  */
-export async function ChooseCompilation({ choices }: { choices: CompilationChoice[] | null }) {
+export async function ChooseCompilation({
+  choices,
+  options,
+  unit,
+}: {
+  choices: CompilationChoice[] | null;
+  options: LayoutOptions | null;
+  /** The account's preferred unit, for the paper size. */
+  unit: MeasureUnit;
+}) {
   const [t, tr, format] = await Promise.all([
     getTranslations("printing"),
     getTranslations("reader"),
@@ -21,7 +31,7 @@ export async function ChooseCompilation({ choices }: { choices: CompilationChoic
   return (
     <>
       <p className="modal-intro">{t("chooseIntro")}</p>
-      {!choices ? (
+      {!choices || !options ? (
         <p className="error">{t("unavailable")}</p>
       ) : choices.length === 0 ? (
         <p>
@@ -76,7 +86,7 @@ export async function ChooseCompilation({ choices }: { choices: CompilationChoic
                 </table>
               </div>
               <div className="choose-card-foot">
-                <ChooseButton slug={c.slug} title={c.title} />
+                <ChooseButton slug={c.slug} title={c.title} options={options} unit={unit} />
               </div>
             </article>
           ))}

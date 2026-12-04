@@ -1,26 +1,30 @@
 import { english } from "@scripturetips/reference";
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { printingAccount } from "../../../../../editions/access.ts";
 import { layoutOptions, myEdition, releaseState } from "../../../../../editions/api.ts";
-import { type BookChoice, BuildEditor } from "../../../../../editions/BuildEditor.tsx";
-import { EditionFrame, editionHref } from "../../../../../editions/EditionFrame.tsx";
+import { BuildEditor } from "../../../../../editions/BuildEditor.tsx";
+import type { BookChoice } from "../../../../../editions/buildEditor.ts";
+import { EditionFrame } from "../../../../../editions/EditionFrame.tsx";
+import { releaseHref } from "../../../../../editions/hrefs.ts";
+import { PublishedRelease } from "../../../../../editions/PublishedRelease.tsx";
 import { arrangeBooks } from "../../../../../reader/books.ts";
 
 interface Props {
   params: Promise<{ id: string; release: string }>;
 }
 
-export async function generateMetadata(): Promise<Metadata> {
-  return { title: (await getTranslations("printing"))("buildEditor") };
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const e = await myEdition((await params).id);
+  return e ? { title: e.title } : {};
 }
 
 /**
- * A draft release's build editor (book-designer.md §8). A published release isn't opened:
- * viewing its settings is deferred, so it goes back to *Releases*.
+ * A release's editor (book-designer.md §8): what *Bible printing*'s cards open. A draft's is the
+ * build editor; a published release's is locked, with its PDFs to download and *Make a copy*.
  */
-export default async function BuildEditorPage({ params }: Props) {
+export default async function ReleaseEditorPage({ params }: Props) {
   const account = await printingAccount();
   const { id, release } = await params;
   const [e, state, options, t, tr] = await Promise.all([
@@ -31,8 +35,12 @@ export default async function BuildEditorPage({ params }: Props) {
     getTranslations("reader"),
   ]);
   if (!e || !state || state.release.edition.id !== e.id) notFound();
-  const back = editionHref(e.id, "releases");
-  if (state.release.publishedAt) redirect(back);
+  if (state.release.publishedAt)
+    return (
+      <EditionFrame edition={e} release={state.release}>
+        <PublishedRelease release={state.release} />
+      </EditionFrame>
+    );
   const sections: BookChoice[] = arrangeBooks(
     state.release.books.map((b) => ({
       osis: b.osis,
@@ -48,8 +56,7 @@ export default async function BuildEditorPage({ params }: Props) {
   return (
     <EditionFrame
       edition={e}
-      trail={[{ label: t("pages.releases"), href: back }, { label: t("buildEditor") }]}
-      subtitle={state.release.label}
+      release={state.release}
       layout={({ head, crumbs }) => (
         <BuildEditor
           head={head}
@@ -59,7 +66,7 @@ export default async function BuildEditorPage({ params }: Props) {
           sections={sections}
           handle={account.handle}
           unit={account.unit}
-          back={back}
+          back={releaseHref(e.id, state.release.id)}
         />
       )}
     />

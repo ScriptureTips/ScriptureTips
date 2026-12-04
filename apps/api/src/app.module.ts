@@ -25,11 +25,11 @@ import { LinksService } from "./links/links.service.ts";
 import { CheckpointsService } from "./pdf-builds/checkpoints.service.ts";
 import { CompilationSizesService } from "./pdf-builds/compilation-sizes.service.ts";
 import { EditionContentService } from "./pdf-builds/edition-content.service.ts";
-import { EditionNotesService } from "./pdf-builds/edition-notes.service.ts";
 import { EditionTranslatorNotesService } from "./pdf-builds/edition-translator-notes.service.ts";
 import { EditionsController } from "./pdf-builds/editions.controller.ts";
 import { EditionsService } from "./pdf-builds/editions.service.ts";
 import { LayoutOptionsController } from "./pdf-builds/layout-options.controller.ts";
+import { ReleaseContentService } from "./pdf-builds/release-content.service.ts";
 import { ReleasesController } from "./pdf-builds/releases.controller.ts";
 import { ReleasesService } from "./pdf-builds/releases.service.ts";
 import { type BuildSettings, buildSettingsFromEnv } from "./pdf-builds/settings.ts";
@@ -76,10 +76,10 @@ import { WorkerController } from "./workers/worker.controller.ts";
     EditionsService,
     CompilationSizesService,
     CheckpointsService,
-    EditionNotesService,
     EditionTranslatorNotesService,
     EditionContentService,
     ReleasesService,
+    ReleaseContentService,
     StudyService,
     SearchService,
     LinksService,

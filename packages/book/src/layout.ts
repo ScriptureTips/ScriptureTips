@@ -14,11 +14,16 @@ import {
   NUMBER_POSITIONS,
 } from "./book.ts";
 import { BOOKLET_SHEETS, paperFits, SHEET_PAPER } from "./booklet.ts";
+import { type ContentChoice, contentChoice, type LooseChoice } from "./content.ts";
 import { DEFAULT_FONTS, DEFAULT_FORMAT } from "./describe.ts";
 import { innerExtra, LIMITS } from "./edition.ts";
 import { PAPER_SIZES } from "./paper.ts";
 
-export type LayoutSettings = Pick<Book, "format" | "fonts">;
+/**
+ * How a release is printed, and what of its content (`ContentChoice`: left out when nothing is,
+ * as settings made before it were kept).
+ */
+export type LayoutSettings = Pick<Book, "format" | "fonts"> & { readonly content?: ContentChoice };
 
 /** The fonts the PDF worker has (infra/docker/pdf-worker), by what they set. */
 export const FONTS = { body: ["Gentium"], hebrew: ["Ezra SIL"] } as const;
@@ -159,7 +164,9 @@ export const marginsWiden = (binding: Format["binding"]): boolean =>
 export function layoutSettings(stored: {
   format?: Partial<Format>;
   fonts?: Partial<LayoutSettings["fonts"]>;
+  content?: LooseChoice | undefined;
 }): LayoutSettings {
+  const content = contentChoice(stored.content);
   return {
     format: {
       ...DEFAULT_LAYOUT.format,
@@ -167,6 +174,7 @@ export function layoutSettings(stored: {
       margins: { ...DEFAULT_LAYOUT.format.margins, ...stored.format?.margins },
     },
     fonts: { ...DEFAULT_LAYOUT.fonts, ...stored.fonts },
+    ...(content ? { content } : {}),
   };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withEditionNotes } from "./translator-notes.ts";
+import { addNotes, withEditionNotes } from "./translator-notes.ts";
 
 const verse = (canonical: string, source: string | undefined, notes: object[] = []) => ({
   ...(source ? { source } : {}),
@@ -48,5 +48,28 @@ describe("domain-model §2.6: the translator's notes an edition has", () => {
       { type: "note", position },
       { type: "block", marker: "p" },
     ]);
+  });
+});
+
+describe("book-designer.md §8: notes imported into a release from another translation", () => {
+  it("are added to the first verse they're on, numbered past the notes it has, which stay", () => {
+    const verses = [
+      verse("Gen.1.1", "leb", [theirs, own, { position: 1_000_000, from: "NET", body: ["Net."] }]),
+      verse("Gen.1.2", "leb"),
+    ];
+    const { verses: out, added } = addNotes(verses, [
+      other("Gen.1.1", "First."),
+      other("Gen.1.3", "Not here."),
+    ]);
+    expect(added).toBe(1);
+    expect(out[0]?.notes).toHaveLength(4);
+    expect(out[0]?.notes[3]).toMatchObject({ position: 1_000_001, from: "BSB", body: ["First."] });
+    // Marked at the end of the verse's words, before the paragraph that ends it.
+    expect(out[0]?.content).toEqual([
+      "Words.",
+      { type: "note", position: 1_000_001 },
+      { type: "block", marker: "p" },
+    ]);
+    expect(out[1]).toBe(verses[1]);
   });
 });

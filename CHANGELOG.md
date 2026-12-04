@@ -6,6 +6,17 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+### Added
+
+- *Content* in the build editor: tick the books, annotations and translator's notes a release prints, under the Old Testament, New Testament and Additional writings, each collection, and each translation, book by book. A heading's tick takes all of its own. The ticks are saved with the print settings, so they show after *Regenerate preview*, and a Bible can leave out books or notes in one release and keep them in another. Import one of your annotation collections, or another translation's notes where its license allows, into a draft release. Annotations aren't printed yet.
+- *Make a copy* in a release's editor: a new release of the same edition, named, with the same text and every saved setting, to print it another way (smaller, with fewer notes) while the original stays as it is. A published release can be copied too.
+
+### Changed
+
+- Bible printing lists your releases under each edition's name, and a release opens straight into its editor. A new edition asks for its paper size and is made with its first release, a copy of your compilation at that moment, which opens in the build editor. The edition's own pages (Reader, Annotations, Translator's Notes, Releases and Settings) and its description are gone: rename the edition and the release, or delete the release, from the release's editor. Deleting an edition's last release deletes the edition.
+- A published release opens in a locked editor, with its PDFs to download and *Make a copy*, and can be deleted, with its PDFs, after a warning.
+- Deleting a compilation keeps its editions and their releases, which hold their own copy of its text.
+
 ## [1.7.0] - 2026-12-03
 
 ### Added

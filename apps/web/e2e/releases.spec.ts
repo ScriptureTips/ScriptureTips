@@ -2,7 +2,6 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   arriveFromOwnAddress,
-  expectCardWidths,
   expectEditionLayout,
   openNewCompilation,
   shot,
@@ -11,8 +10,8 @@ import {
 
 arriveFromOwnAddress();
 
-/** A compilation and an edition of it, made through the API; the edition's address. */
-async function edition(page: Page): Promise<string> {
+/** A compilation and an edition of it, made through the API; its first release's editor. */
+async function firstRelease(page: Page): Promise<string> {
   await page.goto("/compilations");
   await openNewCompilation(page);
   await page.getByRole("textbox", { name: "Title" }).fill("Printed Words");
@@ -21,10 +20,11 @@ async function edition(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/compilations\/print$/, { timeout: 15_000 });
   const added = await page.request.post("/api/editions", {
-    data: { compilation: "print", title: "Family Bible" },
+    data: { compilation: "print", title: "Family Bible", page: { width: 152, height: 229 } },
   });
   expect(added.ok()).toBe(true);
-  return `/bible-printing/${(await added.json()).edition.id}`;
+  const { edition, release } = await added.json();
+  return `/bible-printing/${edition.id}/releases/${release.id}`;
 }
 
 /** The preview's page images, once the preview is made. */
@@ -40,57 +40,26 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   const narrow = test.info().project.name === "phone";
   test.setTimeout(builds ? 720_000 : 300_000);
   await signUp(page);
-  const base = await edition(page);
+  const editor = await firstRelease(page);
 
-  // *Releases* has nothing yet but its button for a new release.
-  await page.goto(`${base}/releases`);
+  // A new edition's first release, in its build editor.
+  await page.goto(editor);
   const trail = page.getByRole("navigation", { name: "Breadcrumbs" }).getByRole("listitem");
-  await expect(trail).toHaveText(["Home", "Bible printing", "Family Bible", "Releases"]);
-  await expect(
-    page.getByText("An edition can be printed with different print sizes"),
-  ).toBeVisible();
-  await expect(page.getByText("Select + to create the first release.")).toBeVisible();
+  await expect(trail).toHaveText(["Home", "Bible printing", "Family Bible"]);
   await expectEditionLayout(page);
-  await expect(page.locator(".release-card")).toHaveCount(0);
-  // *New release* asks for its name and paper size.
-  await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "New release" }).click();
-  const asked = page.getByRole("dialog", { name: "New release" });
-  await expect(asked.getByRole("combobox", { name: "Paper size" })).toHaveValue("152x229");
-  await asked.getByRole("button", { name: "About the paper size" }).hover();
-  await expect(asked.getByRole("tooltip", { name: /printed book's pages/ })).toBeVisible();
-  // A common size's width is read-only, and out of the tab order.
-  const askedWidth = asked.getByRole("spinbutton", { name: "Width (mm)" });
-  await expect(askedWidth).not.toBeEditable();
-  await expect(askedWidth).toHaveAttribute("tabindex", "-1");
-  // The name's help icon says it's only for telling releases apart.
-  await asked.getByRole("button", { name: "About the release name" }).hover();
-  await expect(asked.getByRole("tooltip", { name: /tell your releases apart/ })).toBeVisible();
-  await asked.getByRole("textbox", { name: "Release name" }).fill("First try");
-  await page.screenshot(shot("new-release"));
-  await asked.getByRole("button", { name: "Create" }).click();
-
-  // Copying, then the build editor.
-  await expect(page).toHaveURL(/\/releases\/[0-9a-f-]{36}$/, { timeout: 60_000 });
-  const editor = page.url();
-  await expect(trail).toHaveText([
-    "Home",
-    "Bible printing",
-    "Family Bible",
-    "Releases",
-    "Build editor",
-  ]);
-  await expectEditionLayout(page);
-  // The release's name, small under the edition's.
-  await expect(page.locator(".edition-subtitle")).toHaveText("First try");
+  // It has no name of its own yet.
+  await expect(page.locator(".edition-subtitle")).toHaveCount(0);
   const tools = page.getByRole("toolbar", { name: "Tools", exact: true });
   if (narrow) {
     // Under 72rem the tools are a burger menu in the preview's header, two levels deep.
     await expect(tools).toBeHidden();
     await page.getByRole("button", { name: "Tools", exact: true }).click();
     const menu = page.locator(".tools-menu-panel");
-    await expect(menu.getByRole("group")).toHaveCount(2);
+    await expect(menu.getByRole("group")).toHaveCount(3);
     await expect(menu.getByRole("button")).toHaveText([
+      "Books",
+      "Annotations",
+      "Translator's notes",
       "Page",
       "Font",
       "Page numbers",
@@ -103,7 +72,8 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
   } else {
-    await expect(tools.getByRole("button")).toHaveCount(3);
+    // *Content* first, then *Design*, *History* and *Export PDF*.
+    await expect(tools.getByRole("button")).toHaveCount(4);
     // *Design* is open first, with its own tools: page, font and page numbers.
     await expect(tools.getByRole("button", { name: "Design" })).toHaveAttribute(
       "aria-pressed",
@@ -371,6 +341,29 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await headAt.selectOption({ label: "Top, centre" });
   await closeTool(area);
 
+  // *Content* (book-designer.md §8): the books under their sections, each ticked, with a tick
+  // for all of a section beside its name, which opens to its books. Ticks are settings: they show
+  // after *Regenerate preview*.
+  area = await openTool(page, "Content", "Books");
+  const ot = area.getByRole("checkbox", { name: "All of Old Testament" });
+  await expect(ot).toBeChecked();
+  await area.getByRole("button", { name: "Show Old Testament" }).click();
+  const genesis = area.getByRole("checkbox", { name: "Genesis" });
+  await expect(genesis).toBeChecked();
+  await genesis.uncheck();
+  await expect(ot).not.toBeChecked();
+  await expect(page.getByRole("button", { name: "Regenerate preview" })).toBeVisible();
+  await page.screenshot(shot("build-editor-content-books"));
+  await genesis.check();
+  await expect(ot).toBeChecked();
+  await expect(page.getByRole("button", { name: "Regenerate preview" })).toBeHidden();
+  await closeTool(area);
+  // *Translator's notes*: each translation's, by book.
+  area = await openTool(page, "Content", "Translator's notes");
+  await expect(area.getByText(/Ticked items are printed/)).toBeVisible();
+  await page.screenshot(shot("build-editor-content-notes"));
+  await closeTool(area);
+
   // A change isn't applied by itself: *Regenerate preview* saves it as a checkpoint.
   area = await openTool(page, "Design", "Page");
   await area.getByRole("spinbutton", { name: "Top (mm)" }).fill("20");
@@ -461,15 +454,16 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await page.screenshot(shot("build-editor-publish"));
   await go.click();
 
-  // Published: on *Releases*, with its version and name, its PDFs to download.
-  await expect(page).toHaveURL(new RegExp(`${base}/releases$`));
-  const card = page.locator(".release-card");
-  await expect(card).toHaveCount(1);
-  await expect(card).toContainText("#1 · Christmas 2026");
-  await expectCardWidths(page, card);
-  await expect(card).toContainText(/\d+ pages/);
-  await page.screenshot(shot("publications"));
-  await card.getByRole("button", { name: "Download PDF" }).click();
+  // Published: its editor is locked, with its version and name, and its PDFs to download.
+  await expect(page).toHaveURL(new RegExp(`${editor}$`));
+  const published = page.locator(".published-release");
+  await expect(published.getByRole("heading", { level: 2 })).toHaveText("#1 · Christmas 2026");
+  await expect(published).toContainText(/\d+ pages/);
+  await expect(tools).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Rename" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Make a copy" })).toBeVisible();
+  await page.screenshot(shot("published-release"));
+  await published.getByRole("button", { name: "Download PDF" }).click();
   await expect(page.getByRole("dialog", { name: "Download PDF" }).getByRole("link")).toHaveText([
     "Cover",
     "Print",
@@ -479,43 +473,19 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
     .getByRole("dialog", { name: "Download PDF" })
     .getByRole("button", { name: "Close" })
     .click();
-  // A published release isn't opened again: its editor goes back here.
-  await page.goto(editor);
-  await expect(page).toHaveURL(new RegExp(`${base}/releases$`));
-});
+  // Its card on *Bible printing* says so.
+  await page.goto("/bible-printing");
+  await expect(page.locator(".release-card")).toContainText("#1 · Christmas 2026");
 
-test("book-designer.md §8: a draft release is listed, and deleted after asking", async ({
-  page,
-}) => {
-  test.setTimeout(180_000);
-  await signUp(page);
-  const base = await edition(page);
-  const releases = `/api/editions/${base.split("/").at(-1)}/releases`;
-  const data = { name: "First try", page: { width: 152, height: 229 } };
-  const made = await page.request.post(releases, { data });
-  expect(made.ok()).toBe(true);
-  // An edition with a release opens at *Releases*.
-  await page.goto(base);
-  await expect(page).toHaveURL(new RegExp(`${base}/releases$`));
-  await expect(page.getByRole("heading", { name: "Draft releases" })).toBeVisible();
-  const card = page.locator(".release-card");
-  await expect(card).toHaveCount(1);
-  await expect(card).toContainText("Created");
-  await expectCardWidths(page, card);
-  await expect(card.getByRole("heading", { level: 3 })).toHaveText("First try");
-  // No other release of the edition may have the name.
-  expect((await page.request.post(releases, { data })).status()).toBe(409);
-  await expect(
-    card.getByRole("link", { name: "Open the draft release First try" }),
-  ).toHaveAttribute("href", new RegExp(`${base}/releases/[0-9a-f-]{36}$`));
-  await page.screenshot(shot("publications-drafts"));
+  // A published release is deleted with its PDFs, after saying so; the edition goes with it.
+  await page.goto(editor);
   await page.waitForLoadState("networkidle");
-  await card.getByRole("button", { name: "Delete release" }).click();
-  const sure = page.getByRole("alertdialog", { name: "Delete this release?" });
-  await expect(sure).toContainText("can't be undone");
-  await page.screenshot(shot("publications-delete"));
-  await sure.getByRole("button", { name: "Delete" }).click();
-  await expect(card).toHaveCount(0);
+  await page.getByRole("button", { name: "Delete release" }).click();
+  const deleting = page.getByRole("alertdialog", { name: "Delete this release?" });
+  await expect(deleting).toContainText("It's published: its PDFs will be deleted too");
+  await expect(deleting).toContainText("the edition goes with it");
+  await page.screenshot(shot("published-release-delete"));
+  await deleting.getByRole("button", { name: "Cancel" }).click();
 });
 
 /**

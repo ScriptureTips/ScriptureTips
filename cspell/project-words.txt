@@ -257,3 +257,6 @@ bbox
 pdfimages
 pdftoppm
 singlefile
+hrefs
+unticked
+unticking

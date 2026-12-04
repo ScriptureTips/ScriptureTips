@@ -3,7 +3,6 @@ import { DEFAULT_LAYOUT } from "@scripturetips/book";
 import {
   compilation,
   type Database,
-  edition,
   editionRelease,
   translation,
   translationBook,
@@ -24,13 +23,10 @@ let other: string;
 let noHandle: string;
 const builds = testBuilds(20);
 
-/** Joel 1:1–2 and 2:1, Matthew 1:1 and Tobit 1:1, in one translation. */
-/** What a new release asks for; its name is its own unless one is given. */
-const aRelease = (name: string = crypto.randomUUID()) => ({
-  name,
-  page: { width: 152, height: 229 },
-});
+/** The paper size editions are made with here. */
+const PAGE = { width: 152, height: 229 };
 
+/** Joel 1:1–2 and 2:1, Matthew 1:1 and Tobit 1:1, in one translation. */
 beforeAll(async () => {
   let url: string;
   ({ db, url, drop } = await testDatabase());
@@ -114,8 +110,9 @@ const call = (
   app.inject({ method, url, headers: cookie ? { cookie } : {}, ...(payload ? { payload } : {}) });
 const editions = async (cookie = owner) =>
   (await call("GET", "/api/editions", undefined, cookie)).json().editions;
-const create = (compilationSlug: string, title: string, cookie = owner) =>
-  call("POST", "/api/editions", { compilation: compilationSlug, title }, cookie);
+/** Makes an edition of the compilation, with its first release. */
+const create = (compilationSlug: string, title: string, cookie = owner, page: object = PAGE) =>
+  call("POST", "/api/editions", { compilation: compilationSlug, title, page }, cookie);
 
 describe("wordsOf: a verse's words, wherever its text is nested", () => {
   it("counts the text runs, not the markup", () => {
@@ -135,7 +132,7 @@ describe("Bible printing needs a handle (book-designer.md §8)", () => {
       const res = await call(
         method,
         url,
-        method === "POST" ? { compilation: "x1", title: "A" } : undefined,
+        method === "POST" ? { compilation: "x1", title: "A", page: PAGE } : undefined,
         noHandle,
       );
       expect([res.statusCode, res.json().code]).toEqual([403, "handle-required"]);
@@ -144,7 +141,7 @@ describe("Bible printing needs a handle (book-designer.md §8)", () => {
           await call(
             method,
             url,
-            method === "POST" ? { compilation: "x1", title: "A" } : undefined,
+            method === "POST" ? { compilation: "x1", title: "A", page: PAGE } : undefined,
             "",
           )
         ).statusCode,
@@ -187,7 +184,7 @@ describe("Choose compilation (book-designer.md §8)", () => {
 describe("editions (book-designer.md §8)", () => {
   let id: string;
 
-  it("are none until one is made from a compilation and named", async () => {
+  it("are none until one is made from a compilation, named, with its first release", async () => {
     expect(await editions()).toEqual([]);
     const res = await create("mine", "Family Bible");
     expect(res.statusCode).toBe(201);
@@ -195,10 +192,15 @@ describe("editions (book-designer.md §8)", () => {
     expect(res.json().edition).toEqual({
       id,
       title: "Family Bible",
-      description: null,
       compilation: { slug: "mine", title: "My Bible" },
-      releases: 0,
+      releases: 1,
       createdAt: expect.any(String),
+    });
+    expect(res.json().release).toMatchObject({
+      edition: { id, title: "Family Bible", slug: "mine" },
+      label: null,
+      page: PAGE,
+      version: null,
     });
   });
 
@@ -209,57 +211,30 @@ describe("editions (book-designer.md §8)", () => {
     ).toEqual(["mine", "two"]);
   });
 
-  it("refuse an empty name and a compilation that isn't the user's", async () => {
+  it("refuse an empty name, a paper size out of range and a compilation that isn't the user's", async () => {
+    const before = (await editions()).length;
     expect((await create("mine", "  ")).statusCode).toBe(400);
+    const tiny = await create("mine", "Tiny", owner, { width: 10, height: 210 });
+    expect([tiny.statusCode, tiny.json().code]).toEqual([400, "width-out-of-range"]);
     const res = await create("mine", "Theirs", other);
     expect([res.statusCode, res.json().code]).toEqual([404, "unknown-compilation"]);
-  });
-
-  it("can be renamed", async () => {
-    const res = await call("PATCH", `/api/editions/${id}`, { title: "Pew Bible" });
-    expect([res.statusCode, res.json().edition.title]).toEqual([200, "Pew Bible"]);
-    expect((await call("GET", `/api/editions/${id}`)).json().edition.title).toBe("Pew Bible");
-  });
-
-  it("keep their owner's description, of at most 500 characters", async () => {
-    const change = (description?: string) =>
-      call("PATCH", `/api/editions/${id}`, { title: "Pew Bible", description });
-    const described = async () =>
-      (await call("GET", `/api/editions/${id}`)).json().edition.description;
-    expect((await change("  For the pews.\r\nLarge type.  ")).statusCode).toBe(200);
-    expect(await described()).toBe("For the pews.\nLarge type.");
-    expect((await change("a".repeat(501))).statusCode).toBe(400);
-    // A rename alone keeps it; an empty one removes it.
-    await change();
-    expect(await described()).toBe("For the pews.\nLarge type.");
-    expect((await change("a".repeat(500))).statusCode).toBe(200);
-    await change("  ");
-    expect(await described()).toBeNull();
+    expect((await editions()).length).toBe(before);
   });
 
   it("are their owner's alone", async () => {
-    for (const [method, payload] of [
-      ["GET", undefined],
-      ["PATCH", { title: "Mine now" }],
-      ["DELETE", undefined],
-    ] as const) {
-      const res = await call(method, `/api/editions/${id}`, payload, other);
+    for (const url of [`/api/editions/${id}`, `/api/editions/${id}/releases`]) {
+      const res = await call("GET", url, undefined, other);
       expect([res.statusCode, res.json().code]).toEqual([404, "unknown-edition"]);
     }
     expect(await editions(other)).toEqual([]);
   });
-
-  it("count their releases, which the editor opens at once there's one", async () => {
-    expect((await call("POST", `/api/editions/${id}/releases`, aRelease())).statusCode).toBe(201);
-    expect((await call("GET", `/api/editions/${id}`)).json().edition.releases).toBe(1);
-  });
 });
 
-describe("deleting editions (book-designer.md §8)", () => {
-  /** A release of the edition, previewed and built, with its files in the store. */
-  const built = async (editionId: string) => {
-    const release = (await call("POST", `/api/editions/${editionId}/releases`, aRelease())).json()
-      .release.id;
+describe("an edition's releases are deleted one by one (book-designer.md §8)", () => {
+  /** A release of a new edition, previewed and built, with its files in the store. */
+  const built = async (compilationSlug: string, title: string) => {
+    const made = (await create(compilationSlug, title)).json();
+    const release = made.release.id;
     const previewed = await call("POST", `/api/releases/${release}/previews`, {
       settings: DEFAULT_LAYOUT,
       book: "Joel",
@@ -286,13 +261,12 @@ describe("deleting editions (book-designer.md §8)", () => {
       innerMargin: 19,
     });
     await call("GET", `/api/releases/${release}`);
-    return release;
+    return { edition: made.edition.id as string, release: release as string };
   };
 
-  it("waits while one of its builds is being made", async () => {
-    const e = (await create("mine", "Busy")).json().edition.id;
-    const release = (await call("POST", `/api/editions/${e}/releases`, aRelease())).json().release
-      .id;
+  it("wait while one of their builds is being made", async () => {
+    const made = (await create("mine", "Busy")).json();
+    const release = made.release.id;
     const { checkpoint } = (
       await call("POST", `/api/releases/${release}/previews`, {
         settings: DEFAULT_LAYOUT,
@@ -301,28 +275,42 @@ describe("deleting editions (book-designer.md §8)", () => {
         first: "right",
       })
     ).json();
-    const res = await call("DELETE", `/api/editions/${e}`);
+    const res = await call("DELETE", `/api/releases/${release}`);
     expect([res.statusCode, res.json().code]).toEqual([409, "build-in-progress"]);
     builds.queues.preview.fail(`${checkpoint.id}.Joel.full.right`, "stopped");
-    expect((await call("DELETE", `/api/editions/${e}`)).statusCode).toBe(204);
+    expect((await call("DELETE", `/api/releases/${release}`)).statusCode).toBe(204);
+    expect((await call("GET", `/api/editions/${made.edition.id}`)).statusCode).toBe(404);
   });
 
-  it("removes every release, published or not, and their files", async () => {
-    const e = (await create("mine", "Doomed")).json().edition.id;
-    await built(e);
+  it("with their files; the edition goes with its last", async () => {
+    const { edition: e, release } = await built("mine", "Doomed");
+    const copy = (await call("POST", `/api/releases/${release}/copy`, { name: "Smaller" })).json()
+      .release.id;
     expect(await builds.store.list("pdf-builds/")).not.toEqual([]);
-    expect((await call("DELETE", `/api/editions/${e}`)).statusCode).toBe(204);
-    expect((await call("GET", `/api/editions/${e}`)).statusCode).toBe(404);
+    expect((await call("DELETE", `/api/releases/${release}`)).statusCode).toBe(204);
     expect(await builds.store.list("pdf-builds/")).toEqual([]);
+    expect((await call("GET", `/api/editions/${e}`)).json().edition.releases).toBe(1);
+    expect((await call("DELETE", `/api/releases/${copy}`)).statusCode).toBe(204);
+    expect((await call("GET", `/api/editions/${e}`)).statusCode).toBe(404);
   });
 
-  it("go with their compilation, files and all", async () => {
-    const e = (await create("two", "Gone")).json().edition.id;
-    await built(e);
+  it("but stay, with their files, when their compilation is deleted", async () => {
+    const { edition: e, release } = await built("two", "Kept");
+    const files = await builds.store.list("pdf-builds/");
+    expect(files).not.toEqual([]);
     expect((await call("DELETE", "/api/compilations/two")).statusCode).toBe(204);
-    expect((await db.select().from(edition)).map((r) => r.title)).not.toContain("Gone");
     expect((await db.select().from(compilation)).map((r) => r.slug)).toEqual(["mine"]);
-    expect(await builds.store.list("pdf-builds/")).toEqual([]);
-    expect((await db.select().from(editionRelease)).every((r) => r.editionId !== e)).toBe(true);
+    expect((await call("GET", `/api/editions/${e}`)).json().edition).toMatchObject({
+      title: "Kept",
+      compilation: null,
+      releases: 1,
+    });
+    expect((await call("GET", `/api/releases/${release}`)).json().release.edition.slug).toBeNull();
+    expect(await builds.store.list("pdf-builds/")).toEqual(files);
+    // A copy is of the release, so it needs no compilation.
+    const copy = await call("POST", `/api/releases/${release}/copy`, { name: "Again" });
+    expect(copy.statusCode).toBe(201);
+    expect((await db.select().from(editionRelease)).some((r) => r.editionId === e)).toBe(true);
+    for (const r of [copy.json().release.id, release]) await call("DELETE", `/api/releases/${r}`);
   });
 });

@@ -20,6 +20,7 @@ import {
   type LayoutSettings,
   layoutSettings,
   type PrintSettings,
+  printsBook,
   type SourceBook,
   type SourceVerse,
   withPrint,
@@ -35,6 +36,7 @@ import {
   sql,
 } from "@scripturetips/db";
 import type { FileStore } from "@scripturetips/storage";
+import { chosenBooks, credited, noteSources } from "../pdf-builds/release-content.ts";
 import type { ReleaseContent } from "../pdf-builds/releases.service.ts";
 
 /** How long a job being prepared may go without a sign of life before it's failed. */
@@ -62,8 +64,13 @@ export async function prepareBook(
   if (!found) throw new Error("unknown-checkpoint");
   const content = found.release.content as ReleaseContent;
   const releaseId = found.release.id;
+  // Its print settings, where it has its own, over the settings' (they're changed on the checkpoint).
+  const layout = layoutSettings(found.settings as LayoutSettings);
+  // What it prints of the release (book-designer.md §8, the Content tool): as its previews do.
+  const notes = await noteSources(db, found.release);
   async function* books(): AsyncGenerator<SourceBook> {
     for (const { osis } of content.contents) {
+      if (!printsBook(layout.content, osis)) continue;
       const rows = await db
         .select({ chapter: editionReleaseChapter.chapter, verses: editionReleaseChapter.verses })
         .from(editionReleaseChapter)
@@ -72,18 +79,23 @@ export async function prepareBook(
         )
         .orderBy(asc(editionReleaseChapter.position));
       if (rows.length === 0) continue;
-      yield {
-        osis,
-        chapters: rows.map((r) => ({ chapter: r.chapter, verses: r.verses as SourceVerse[] })),
-      };
+      const [book] = chosenBooks(
+        [
+          {
+            osis,
+            chapters: rows.map((r) => ({ chapter: r.chapter, verses: r.verses as SourceVerse[] })),
+          },
+        ],
+        content,
+        layout.content,
+      );
+      if (book) yield book;
       await beat();
     }
   }
   // The pieces as bytes, outside the JavaScript heap: some 30 MB for a whole Bible.
   const pieces: Buffer[] = [];
   let size = 0;
-  // Its print settings, where it has its own, over the settings' (they're changed on the checkpoint).
-  const layout = layoutSettings(found.settings as LayoutSettings);
   const pieceOf = describeCompilationJson(
     {
       ...layout,
@@ -91,7 +103,7 @@ export async function prepareBook(
       parts: "whole",
       title: content.title,
       subtitle: content.abbreviation,
-      attributions: content.attributions,
+      attributions: credited(content.attributions, notes, layout.content),
     },
     books(),
   );

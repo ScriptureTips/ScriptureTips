@@ -124,6 +124,24 @@ describe("book-designer.md §8: a checkpoint is its settings", () => {
     ]);
     expect(keys.size).toBe(5);
   });
+
+  it("keys what's left out of the content (the Content tool), in whatever order it was ticked", () => {
+    const base = settingsKey(DEFAULT_LAYOUT);
+    // Nothing left out is no choice: settings made before there was one keep their key.
+    expect(settingsKey({ ...DEFAULT_LAYOUT, content: { books: [], notes: { kjv: [] } } })).toBe(
+      base,
+    );
+    const one = settingsKey({
+      ...DEFAULT_LAYOUT,
+      content: { books: ["Jude", "Ruth"], notes: { net: ["John", "Gen"] } },
+    });
+    const other = settingsKey({
+      ...DEFAULT_LAYOUT,
+      content: { notes: { net: ["Gen", "John", "Gen"] }, books: ["Ruth", "Jude"] },
+    });
+    expect(one).toBe(other);
+    expect(one).not.toBe(base);
+  });
 });
 
 describe("book-designer.md §6.6: where the page number and running head go", () => {
