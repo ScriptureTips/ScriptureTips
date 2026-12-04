@@ -11,6 +11,7 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 - *Content* in the build editor: tick the books, annotations and translator's notes a release prints, under the Old Testament, New Testament and Additional writings, each collection, and each translation, book by book. A heading's tick takes all of its own. The ticks are saved with the print settings, so they show after *Regenerate preview*, and a Bible can leave out books or notes in one release and keep them in another. Import one of your annotation collections, or another translation's notes where its license allows, into a draft release. Annotations aren't printed yet.
 - Sort the books a release prints: in *Content*, drag a book by its handle into the order you want within its section (Old Testament, New Testament or Additional writings). The full PDF prints them in that order.
 - *Make a copy* in a release's editor: a new release of the same edition, named, with the same text and every saved setting, to print it another way (smaller, with fewer notes) while the original stays as it is. A published release can be copied too.
+- A printed Bible prints the annotations and links ticked in *Content*, with the translator's notes at the foot of the page and lettered with them: each after the words it was made on, or at the end of its verse. A link prints the passage it links to, then its note.
 
 ### Changed
 

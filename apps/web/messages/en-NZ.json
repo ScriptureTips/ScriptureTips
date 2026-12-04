@@ -702,7 +702,7 @@
       "open": "Show {name}",
       "noAnnotations": "This release has no annotations yet. Import a collection to add some.",
       "noNotes": "This release has no translator's notes yet.",
-      "annotationsLater": "Annotations aren't printed yet: what you tick is kept for when they are.",
+      "annotationsPrinted": "Ticked items are printed with the translator's notes, at the foot of the page and lettered with them: each after the words it's on, or at the end of its verse. A link prints the passage it links to, then its note.",
       "importCollection": "Import a collection",
       "importNotes": "Import notes from another translation",
       "collection": "Collection",

@@ -17,6 +17,7 @@ import {
   printsBook,
 } from "@scripturetips/book";
 import { type Database, editionRelease, eq, inArray, sql, translation } from "@scripturetips/db";
+import { printedItems, withItems } from "./annotation-notes.ts";
 import type { ContentCollection } from "./edition-content.service.ts";
 
 /** A translation whose notes a release has, and the books they're in, in the release's order. */
@@ -169,12 +170,20 @@ export function credited(
   return attributions.filter((a) => !silent.has(a.source));
 }
 
-/** The books printed with a choice, each with the notes left out taken from it. */
+/**
+ * The books printed with a choice, each with the notes left out taken from it, and the
+ * annotations and links it prints added to its verses as notes (`withItems`).
+ */
 export const chosenBooks = <
   B extends {
     readonly osis: string;
     readonly chapters: readonly {
-      readonly verses: readonly { readonly source?: string; readonly notes: readonly unknown[] }[];
+      readonly verses: readonly {
+        readonly source?: string;
+        readonly canonical?: readonly string[];
+        readonly content: unknown;
+        readonly notes: readonly unknown[];
+      }[];
     }[];
   },
 >(
@@ -183,7 +192,8 @@ export const chosenBooks = <
   choice: ContentChoice | undefined,
 ): B[] => {
   const byAbbreviation = abbreviations(content);
+  const items = printedItems(content.collections, choice, collectionKey);
   return books
     .filter((b) => printsBook(choice, b.osis))
-    .map((b) => chosenBook(b, choice, byAbbreviation));
+    .map((b) => withItems(chosenBook(b, choice, byAbbreviation), items));
 };

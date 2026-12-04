@@ -149,7 +149,7 @@ export function ContentTool({
     );
   return (
     <div className="content-tool">
-      <small>{t("content.annotationsLater")}</small>
+      <small>{t("content.annotationsPrinted")}</small>
       {view.collections.length === 0 ? <p className="muted">{t("content.noAnnotations")}</p> : null}
       {view.collections.map((c) => {
         const items = new Map(c.items.map((i) => [i.id, i]));
