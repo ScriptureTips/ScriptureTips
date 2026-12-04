@@ -2395,6 +2395,9 @@ function RulerMenu({
       aria-label={t("movableRuler")}
       className="ruler-menu"
       style={{ left: place.left, top: place.top }}
+      // Its presses are its own: the pages' drag, around it, would take the pointer (and the click
+      // with it) while the pages are wider than the pane.
+      onPointerDown={(e) => e.stopPropagation()}
     >
       <SliderField
         label={t("rotate")}
