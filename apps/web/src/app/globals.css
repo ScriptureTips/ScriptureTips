@@ -5605,6 +5605,8 @@ button.edition-card:disabled {
 .account-form .content-tick {
   position: relative;
   display: flex;
+  /* A row, not a field's label over its field. */
+  flex-direction: row;
   align-items: flex-start;
   gap: 0.5rem;
   cursor: pointer;
@@ -5652,6 +5654,27 @@ button.edition-card:disabled {
 .content-item {
   font-size: 0.95rem;
   line-height: 1.35;
+}
+
+/* A book's row, as in a table of contents: its name, a dotted leader on the baseline, its check at the right. */
+.account-form .content-toc {
+  align-items: baseline;
+}
+
+.account-form .content-toc input {
+  right: 0;
+}
+
+.content-toc .content-tick-icon {
+  order: 2;
+  align-self: center;
+}
+
+.content-leader {
+  order: 1;
+  flex: 1 1 auto;
+  min-width: 1rem;
+  border-bottom: 2px dotted color-mix(in srgb, var(--muted) 55%, transparent);
 }
 
 .content-import {

@@ -77,6 +77,7 @@ export function ContentTool({
               disabled={disabled}
               onTick={(ids, out) => onChange({ ...value, books: leftOut(value.books, ids, out) })}
               item={(osis) => bookName(osis)}
+              toc
             />
           ))}
       </div>
@@ -101,6 +102,7 @@ export function ContentTool({
               })
             }
             item={(osis) => bookName(osis)}
+            toc
           />
         ))}
         {draft ? (
@@ -178,7 +180,7 @@ export function ContentTool({
 
 /**
  * A heading with its items, folded until opened: a tick for all of them beside its name, and one
- * for each.
+ * for each (books as a table of contents: the name, a dotted leader, and the tick at the right).
  */
 function Group({
   name,
@@ -187,6 +189,7 @@ function Group({
   disabled,
   onTick,
   item,
+  toc = false,
 }: {
   name: string;
   ids: readonly string[];
@@ -195,6 +198,8 @@ function Group({
   /** `ids` left out (`out`) or put back. */
   onTick: (ids: readonly string[], out: boolean) => void;
   item: (id: string) => ReactNode;
+  /** Its items are books, laid out as a table of contents. */
+  toc?: boolean;
 }) {
   const t = useTranslations("printing");
   const [open, setOpen] = useState(false);
@@ -237,6 +242,7 @@ function Group({
                 checked={!out?.includes(id)}
                 disabled={disabled}
                 onChange={(on) => onTick([id], !on)}
+                toc={toc}
               >
                 <span className="content-item">{item(id)}</span>
               </Tick>
@@ -248,13 +254,17 @@ function Group({
   );
 }
 
-/** A round check, ticked, unticked or (`mixed`) some of a heading's items ticked. */
+/**
+ * A round check, ticked, unticked or (`mixed`) some of a heading's items ticked: before its text,
+ * or (`toc`) after it, at the right, a dotted leader between them.
+ */
 function Tick({
   checked,
   mixed = false,
   label,
   disabled,
   onChange,
+  toc = false,
   children,
 }: {
   checked: boolean;
@@ -263,6 +273,7 @@ function Tick({
   label?: string;
   disabled: boolean;
   onChange: (on: boolean) => void;
+  toc?: boolean;
   children?: ReactNode;
 }) {
   const ref = useRef<HTMLInputElement>(null);
@@ -270,7 +281,7 @@ function Tick({
     if (ref.current) ref.current.indeterminate = mixed;
   }, [mixed]);
   return (
-    <label className="content-tick">
+    <label className={toc ? "content-tick content-toc" : "content-tick"}>
       <input
         ref={ref}
         type="checkbox"
@@ -292,6 +303,8 @@ function Tick({
           {mixed ? <path d="M6 12h12" /> : <path d="M5 12.5l4.5 4.5L19 7.5" />}
         </svg>
       </span>
+      {/* Shown after the text and before the check, which `.content-toc` moves to the right. */}
+      {toc ? <span className="content-leader" aria-hidden="true" /> : null}
       {children}
     </label>
   );
