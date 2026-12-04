@@ -692,6 +692,12 @@
     "loadingContent": "Reading the release's content…",
     "content": {
       "help": "Ticked items are printed. Changes show after Regenerate preview.",
+      "sortHelp": "Drag a book by its handle (⠿) to change where it's printed in its section.",
+      "move": "Move {name}",
+      "sortPicked": "Picked up {name}.",
+      "sortOver": "{name} is at {over}'s place.",
+      "sortDropped": "{name} was put at {over}'s place.",
+      "sortCancelled": "{name} was put back.",
       "all": "All of {name}",
       "open": "Show {name}",
       "noAnnotations": "This release has no annotations yet. Import a collection to add some.",

@@ -15,6 +15,7 @@
 import { Readable } from "node:stream";
 import {
   BUILD_FILES,
+  bookOrder,
   checkpointPrefix,
   describeCompilationJson,
   type LayoutSettings,
@@ -66,10 +67,14 @@ export async function prepareBook(
   const releaseId = found.release.id;
   // Its print settings, where it has its own, over the settings' (they're changed on the checkpoint).
   const layout = layoutSettings(found.settings as LayoutSettings);
-  // What it prints of the release (book-designer.md §8, the Content tool): as its previews do.
+  // What it prints of the release (book-designer.md §8, the Content tool): as its previews do,
+  // in the order chosen.
   const notes = await noteSources(db, found.release);
   async function* books(): AsyncGenerator<SourceBook> {
-    for (const { osis } of content.contents) {
+    for (const osis of bookOrder(
+      layout.content,
+      content.contents.map((b) => b.osis),
+    )) {
       if (!printsBook(layout.content, osis)) continue;
       const rows = await db
         .select({ chapter: editionReleaseChapter.chapter, verses: editionReleaseChapter.verses })

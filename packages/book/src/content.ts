@@ -1,14 +1,19 @@
 /**
  * What a release prints of its content (book-designer.md §8, the build editor's *Content* tool):
- * its books, each translation's translator's notes by book, and its annotations, all of them
- * unless left out. A checkpoint keeps what's left out with its settings, so settings made before
- * there was a choice keep their key. Pure.
+ * its books, in the release's order unless sorted, each translation's translator's notes by book,
+ * and its annotations, all of them unless left out. A checkpoint keeps what's left out, and the
+ * order, with its settings, so settings made before there was a choice keep their key. Pure.
  */
 
-/** What's left out, by id; nothing is when it's undefined. */
+/** What's left out, by id, and the books' order; nothing is changed when it's undefined. */
 export interface ContentChoice {
   /** Books left out, by OSIS ID. */
   readonly books?: readonly string[];
+  /**
+   * The books in the order they're printed, by OSIS ID, when it isn't the release's: those it
+   * doesn't name follow, in the release's order (`bookOrder`).
+   */
+  readonly order?: readonly string[];
   /**
    * Translator's notes left out: by translation (its catalog ID, or `OWN_NOTES` for the
    * compilation's own), the books whose notes are.
@@ -37,15 +42,17 @@ function byKey(
 }
 
 /**
- * The choice in one form whatever order it came in: its lists sorted, without repeats, and
- * without what leaves nothing out; undefined when nothing is left out.
+ * The choice in one form whatever order it came in: its lists sorted (the order of books kept as
+ * it is), without repeats, and without what leaves nothing out; undefined when nothing is.
  */
 export function contentChoice(c: LooseChoice | undefined): ContentChoice | undefined {
   const books = list(c?.books);
+  const order = [...new Set(c?.order ?? [])];
   const notes = byKey(c?.notes);
   const annotations = byKey(c?.annotations);
   const out: ContentChoice = {
     ...(books.length > 0 ? { books } : {}),
+    ...(order.length > 0 ? { order } : {}),
     ...(notes ? { notes } : {}),
     ...(annotations ? { annotations } : {}),
   };
@@ -54,6 +61,7 @@ export function contentChoice(c: LooseChoice | undefined): ContentChoice | undef
 
 /** What a release holds, for `withinRelease`. */
 export interface ContentIndex {
+  /** In the release's order. */
   readonly books: readonly string[];
   /** Each translation with notes in it, by key, and the books they're in. */
   readonly notes: Readonly<Record<string, readonly string[]>>;
@@ -61,7 +69,10 @@ export interface ContentIndex {
   readonly annotations: Readonly<Record<string, readonly string[]>>;
 }
 
-/** The choice with only what the release holds: ids it doesn't have would make another key. */
+/**
+ * The choice with only what the release holds: ids it doesn't have would make another key. The
+ * order is kept only when it isn't the release's own.
+ */
 export function withinRelease(
   c: ContentChoice | undefined,
   held: ContentIndex,
@@ -72,8 +83,10 @@ export function withinRelease(
     map: Readonly<Record<string, readonly string[]>> | undefined,
     of: Readonly<Record<string, readonly string[]>>,
   ) => Object.fromEntries(Object.entries(map ?? {}).map(([k, ids]) => [k, keep(ids, of[k])]));
+  const order = bookOrder(c, held.books);
   return contentChoice({
     books: keep(c?.books, held.books),
+    order: order.every((osis, i) => osis === held.books[i]) ? [] : order,
     notes: within(c?.notes, held.notes),
     annotations: within(c?.annotations, held.annotations),
   });
@@ -82,6 +95,15 @@ export function withinRelease(
 /** Whether a book is printed. */
 export const printsBook = (c: ContentChoice | undefined, osis: string): boolean =>
   !c?.books?.includes(osis);
+
+/**
+ * The release's books (`books`, in its order) in the order they're printed: those the choice's
+ * order names first, as it has them, then the rest in the release's order.
+ */
+export function bookOrder(c: ContentChoice | undefined, books: readonly string[]): string[] {
+  const named = (c?.order ?? []).filter((osis) => books.includes(osis));
+  return [...new Set([...named, ...books])];
+}
 
 /** A verse as a release keeps it, as far as its notes go. */
 interface NotedVerse {

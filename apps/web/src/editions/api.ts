@@ -75,10 +75,12 @@ export interface LayoutSettings {
 /**
  * What of a release is left out of its print (packages/book `ContentChoice`): books by OSIS ID,
  * translator's notes by translation (`own`: the compilation's) and book, annotations by
- * collection and item. Lists sorted, empty ones left out.
+ * collection and item. Lists sorted, empty ones left out. `order`: the books in the order
+ * they're printed, when it isn't the release's.
  */
 export interface ContentChoice {
   books?: string[];
+  order?: string[];
   notes?: Record<string, string[]>;
   annotations?: Record<string, string[]>;
 }

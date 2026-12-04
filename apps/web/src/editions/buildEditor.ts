@@ -168,18 +168,49 @@ function byKey(map: Readonly<Record<string, readonly string[]>> | undefined) {
 
 /**
  * The choice in one form whatever order it was ticked in, as the API keeps it (packages/book
- * `contentChoice`): lists sorted, without what leaves nothing out; undefined when nothing is.
+ * `contentChoice`): lists sorted (the books' order kept as it is), without what leaves nothing
+ * out; undefined when nothing is.
  */
 export function contentChoice(c: ContentChoice | undefined): ContentChoice | undefined {
   const books = sortedIds(c?.books);
+  const order = [...new Set(c?.order ?? [])];
   const notes = byKey(c?.notes);
   const annotations = byKey(c?.annotations);
   const out: ContentChoice = {
     ...(books.length > 0 ? { books } : {}),
+    ...(order.length > 0 ? { order } : {}),
     ...(notes ? { notes } : {}),
     ...(annotations ? { annotations } : {}),
   };
   return Object.keys(out).length > 0 ? out : undefined;
+}
+
+/**
+ * The release's books (`books`, in its order) in the order they're printed (packages/book
+ * `bookOrder`): those the choice's order names first, then the rest in the release's order.
+ */
+export function bookOrder(c: ContentChoice | undefined, books: readonly string[]): string[] {
+  const named = (c?.order ?? []).filter((osis) => books.includes(osis));
+  return [...new Set([...named, ...books])];
+}
+
+/**
+ * The choice with a section's books (`section`) sorted into `sorted`: they take the section's
+ * places in the whole order. No order is kept when it's the release's own (`books`), as the API
+ * keeps it (`withinRelease`), so the settings match their checkpoint's.
+ */
+export function sortedInto(
+  c: ContentChoice,
+  books: readonly string[],
+  section: readonly string[],
+  sorted: readonly string[],
+): ContentChoice {
+  const queue = [...sorted];
+  const order = bookOrder(c, books).map((osis) =>
+    section.includes(osis) ? (queue.shift() ?? osis) : osis,
+  );
+  const { order: _old, ...rest } = c;
+  return order.every((osis, i) => osis === books[i]) ? rest : { ...rest, order };
 }
 
 /** `ids` left out of a list, or put back in. */

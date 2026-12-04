@@ -15,11 +15,16 @@ const Ids = z.array(z.string().max(100)).max(20_000);
 const ById = z.record(z.string().max(100), Ids);
 
 /**
- * What of the release is left out (packages/book `ContentChoice`): kept to the ids the release
- * has by the API (`withinRelease`).
+ * What of the release is left out, and the books' order (packages/book `ContentChoice`): kept to
+ * the ids the release has by the API (`withinRelease`).
  */
 const ContentBody = z
-  .object({ books: Ids.optional(), notes: ById.optional(), annotations: ById.optional() })
+  .object({
+    books: Ids.optional(),
+    order: Ids.optional(),
+    notes: ById.optional(),
+    annotations: ById.optional(),
+  })
   .strict();
 
 /** An edition build's layout settings as a request sends them, whole. */

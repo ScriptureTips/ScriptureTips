@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Checkpoint, LayoutSettings } from "./api.ts";
 import {
   BLEED_MM,
+  bookOrder,
   checkpointFor,
   contentChoice,
   controlsOf,
@@ -21,6 +22,7 @@ import {
   settingsOf,
   sheetOf,
   sizeText,
+  sortedInto,
   spreadOf,
   tickOf,
   withLeftOut,
@@ -108,6 +110,19 @@ describe("book-designer.md §8, build editor: the Content tool's ticks", () => {
     expect(tickOf(["Ruth", "Jude"], undefined)).toBe("all");
     expect(tickOf(["Ruth", "Jude"], ["Ruth"])).toBe("some");
     expect(tickOf(["Ruth", "Jude"], ["Jude", "Ruth", "Gen"])).toBe("none");
+  });
+
+  it("sorts a section's books into its places in the order, kept only when it isn't the release's", () => {
+    // Genesis and Ruth are one section, Jonah another, between them in the release.
+    const books = ["Gen", "Jonah", "Ruth"];
+    const sorted = sortedInto({ books: ["Jonah"] }, books, ["Gen", "Ruth"], ["Ruth", "Gen"]);
+    expect(sorted).toEqual({ books: ["Jonah"], order: ["Ruth", "Jonah", "Gen"] });
+    expect(bookOrder(sorted, books)).toEqual(["Ruth", "Jonah", "Gen"]);
+    expect(sortedInto(sorted, books, ["Gen", "Ruth"], ["Gen", "Ruth"])).toEqual({
+      books: ["Jonah"],
+    });
+    const form = { ...formOf(SETTINGS), content: { order: ["Ruth", "Gen", "Ruth"] } };
+    expect(settingsOf(form)?.content).toEqual({ order: ["Ruth", "Gen"] });
   });
 
   it("leaves an import out of settings made before it, as the API does their checkpoints", () => {

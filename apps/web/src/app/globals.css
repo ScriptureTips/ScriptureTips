@@ -5677,6 +5677,51 @@ button.edition-card:disabled {
   border-bottom: 2px dotted color-mix(in srgb, var(--muted) 55%, transparent);
 }
 
+/* A sortable book's row: its handle (⠿) at the left, where the indent was, then its tick's row. */
+.content-items.sortable {
+  padding-left: 0;
+}
+
+.content-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #fff;
+}
+
+.content-row > .content-tick {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.content-row.dragging {
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+}
+
+.content-handle {
+  flex: none;
+  width: 1.25rem;
+  padding: 0;
+  font: inherit;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: grab;
+  /* So a finger drags the row instead of scrolling the panel. */
+  touch-action: none;
+}
+
+.content-handle:hover:not(:disabled) {
+  color: var(--deep);
+}
+
+.content-handle:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .content-import {
   display: flex;
   flex-direction: column;

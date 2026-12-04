@@ -1,12 +1,30 @@
 "use client";
 
+import {
+  type Announcements,
+  closestCenter,
+  DndContext,
+  type DragEndEvent,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { parseOsisRef } from "@scripturetips/passage";
 import { formatPassage } from "@scripturetips/reference";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
 import type { ContentChoice, ImportChoices, ReleaseContentView } from "./api.ts";
-import { type BookChoice, leftOut, tickOf } from "./buildEditor.ts";
+import { type BookChoice, bookOrder, leftOut, sortedInto, tickOf } from "./buildEditor.ts";
 
 /** The *Content* tool's own tools. */
 export type ContentPanel = "books" | "annotations" | "notes";
@@ -28,8 +46,9 @@ const label = (start: string, end: string) => {
 /**
  * The build editor's *Content* tool (book-designer.md §8): what of the release is printed, ticked
  * under each heading (the Old Testament, the New Testament and the Additional writings; each
- * collection; each translation's notes), each heading ticking or unticking all of its own. The
- * ticks are settings: they show after *Regenerate preview*. A draft can import a collection, or
+ * collection; each translation's notes), each heading ticking or unticking all of its own. Books
+ * are sorted within their section by a handle, into the order they're printed. The ticks and the
+ * order are settings: they show after *Regenerate preview*. A draft can import a collection, or
  * another translation's notes.
  */
 export function ContentTool({
@@ -61,23 +80,33 @@ export function ContentTool({
   const bookName = (osis: string) => names.get(osis) ?? osis;
   if (!view) return <p className="muted">{t("loadingContent")}</p>;
   if (panel === "books") {
-    const held = new Set(view.books.map((b) => b.osis));
+    const held = view.books.map((b) => b.osis);
+    // Each section's books in the order they're printed.
+    const order = bookOrder(value, held);
     return (
       <div className="content-tool">
         <small>{t("content.help")}</small>
+        <small>{t("content.sortHelp")}</small>
         {sections
-          .map((s) => ({ ...s, books: s.books.filter((b) => held.has(b.osis)) }))
-          .filter((s) => s.books.length > 0)
+          .map((s) => {
+            const own = new Set(s.books.map((b) => b.osis));
+            return { ...s, ids: order.filter((osis) => own.has(osis)) };
+          })
+          .filter((s) => s.ids.length > 0)
           .map((s) => (
             <Group
               key={s.id}
               name={s.label}
-              ids={s.books.map((b) => b.osis)}
+              ids={s.ids}
               out={value.books}
               disabled={disabled}
               onTick={(ids, out) => onChange({ ...value, books: leftOut(value.books, ids, out) })}
               item={(osis) => bookName(osis)}
               toc
+              sort={{
+                label: bookName,
+                onSort: (sorted) => onChange(sortedInto(value, held, s.ids, sorted)),
+              }}
             />
           ))}
       </div>
@@ -180,7 +209,8 @@ export function ContentTool({
 
 /**
  * A heading with its items, folded until opened: a tick for all of them beside its name, and one
- * for each (books as a table of contents: the name, a dotted leader, and the tick at the right).
+ * for each (books as a table of contents: the name, a dotted leader, and the tick at the right),
+ * and (`sort`) a handle at the left to sort them by.
  */
 function Group({
   name,
@@ -190,6 +220,7 @@ function Group({
   onTick,
   item,
   toc = false,
+  sort,
 }: {
   name: string;
   ids: readonly string[];
@@ -200,10 +231,22 @@ function Group({
   item: (id: string) => ReactNode;
   /** Its items are books, laid out as a table of contents. */
   toc?: boolean;
+  /** Its items are sorted by a handle: each one's name, for the handle's, and the new order. */
+  sort?: { label: (id: string) => string; onSort: (ids: string[]) => void };
 }) {
   const t = useTranslations("printing");
   const [open, setOpen] = useState(false);
   const state = tickOf(ids, out);
+  const row = (id: string) => (
+    <Tick
+      checked={!out?.includes(id)}
+      disabled={disabled}
+      onChange={(on) => onTick([id], !on)}
+      toc={toc}
+    >
+      <span className="content-item">{item(id)}</span>
+    </Tick>
+  );
   return (
     <div className="content-group">
       <div className="content-group-head">
@@ -234,23 +277,122 @@ function Group({
           </span>
         </button>
       </div>
-      {open ? (
+      {open && sort ? (
+        <SortableItems ids={ids} disabled={disabled} label={sort.label} onSort={sort.onSort}>
+          {row}
+        </SortableItems>
+      ) : open ? (
         <ul className="content-items">
           {ids.map((id) => (
-            <li key={id}>
-              <Tick
-                checked={!out?.includes(id)}
-                disabled={disabled}
-                onChange={(on) => onTick([id], !on)}
-                toc={toc}
-              >
-                <span className="content-item">{item(id)}</span>
-              </Tick>
-            </li>
+            <li key={id}>{row(id)}</li>
           ))}
         </ul>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * Items sorted by a handle at the left of each (as the account's favorite translations are):
+ * dragged with a mouse or a finger, or with the keyboard (Space picks it up, the arrows move it,
+ * Space drops it).
+ */
+function SortableItems({
+  ids,
+  disabled,
+  label,
+  onSort,
+  children,
+}: {
+  ids: readonly string[];
+  disabled: boolean;
+  label: (id: string) => string;
+  onSort: (ids: string[]) => void;
+  children: (id: string) => ReactNode;
+}) {
+  const t = useTranslations("printing");
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const end = (e: DragEndEvent) => {
+    const from = ids.indexOf(String(e.active.id));
+    const to = e.over ? ids.indexOf(String(e.over.id)) : -1;
+    if (from >= 0 && to >= 0 && from !== to) onSort(arrayMove([...ids], from, to));
+  };
+  // Said to screen readers by the items' names, not their IDs.
+  const name = (id: string | number) => label(String(id));
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => t("content.sortPicked", { name: name(active.id) }),
+    onDragOver: ({ active, over }) =>
+      over ? t("content.sortOver", { name: name(active.id), over: name(over.id) }) : undefined,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? t("content.sortDropped", { name: name(active.id), over: name(over.id) })
+        : t("content.sortCancelled", { name: name(active.id) }),
+    onDragCancel: ({ active }) => t("content.sortCancelled", { name: name(active.id) }),
+  };
+  return (
+    <DndContext
+      id={useId()}
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragEnd={end}
+      accessibility={{ announcements }}
+    >
+      <SortableContext items={[...ids]} strategy={verticalListSortingStrategy}>
+        <ul className="content-items sortable">
+          {ids.map((id) => (
+            <SortableRow key={id} id={id} label={label(id)} disabled={disabled}>
+              {children(id)}
+            </SortableRow>
+          ))}
+        </ul>
+      </SortableContext>
+    </DndContext>
+  );
+}
+
+function SortableRow({
+  id,
+  label,
+  disabled,
+  children,
+}: {
+  id: string;
+  label: string;
+  disabled: boolean;
+  children: ReactNode;
+}) {
+  const t = useTranslations("printing");
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id, disabled });
+  return (
+    <li
+      ref={setNodeRef}
+      className={`content-row${isDragging ? " dragging" : ""}`}
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+    >
+      <button
+        type="button"
+        ref={setActivatorNodeRef}
+        className="content-handle"
+        aria-label={t("content.move", { name: label })}
+        disabled={disabled}
+        {...attributes}
+        {...listeners}
+      >
+        <span aria-hidden="true">⠿</span>
+      </button>
+      {children}
+    </li>
   );
 }
 

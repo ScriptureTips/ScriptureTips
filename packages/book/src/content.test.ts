@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bookOrder,
   chosenBook,
   contentChoice,
   noteFrom,
@@ -38,6 +39,24 @@ describe("book-designer.md §8: the Content tool's choice", () => {
         held,
       ),
     ).toEqual({ books: ["Ruth"], notes: { kjv: ["Gen"] }, annotations: { c1: ["b"] } });
+  });
+
+  it("keeps the books' order as sorted, without repeats, and only when it isn't the release's", () => {
+    expect(contentChoice({ order: ["Ruth", "Gen", "Ruth"] })).toEqual({ order: ["Ruth", "Gen"] });
+    const held = { books: ["Gen", "Ruth", "Jonah"], notes: {}, annotations: {} };
+    expect(withinRelease({ order: ["Jonah", "Jude", "Gen", "Ruth"] }, held)).toEqual({
+      order: ["Jonah", "Gen", "Ruth"],
+    });
+    // Those it doesn't name follow in the release's order; its own order is no order.
+    expect(withinRelease({ order: ["Ruth"] }, held)).toEqual({ order: ["Ruth", "Gen", "Jonah"] });
+    expect(withinRelease({ order: ["Gen", "Ruth", "Jonah"] }, held)).toBeUndefined();
+  });
+
+  it("prints the books in the order chosen, or the release's", () => {
+    const books = ["Gen", "Ruth", "Jonah"];
+    expect(bookOrder(undefined, books)).toEqual(books);
+    expect(bookOrder({ order: ["Jonah", "Gen"] }, books)).toEqual(["Jonah", "Gen", "Ruth"]);
+    expect(bookOrder({ order: ["Jude", "Ruth"] }, books)).toEqual(["Ruth", "Gen", "Jonah"]);
   });
 
   it("leaves a book out", () => {

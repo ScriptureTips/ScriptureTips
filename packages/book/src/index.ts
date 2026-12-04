@@ -97,6 +97,7 @@ export {
   REQUIRED_PDF_FILES,
 } from "./build.ts";
 export {
+  bookOrder,
   type ContentChoice,
   type ContentIndex,
   chosenBook,
