@@ -5105,9 +5105,11 @@ body.annotation-dragging {
   font-size: 1.1rem;
 }
 
+/* A clickable card's hover (apps/web/AGENTS.md, UI conventions), as the compilations list's. */
 .edition-card:hover,
 .edition-card:focus-visible {
-  border-color: var(--deep);
+  border-color: var(--sky-mid);
+  box-shadow: 0 0.15rem 0.6rem rgb(0 30 60 / 0.12);
 }
 
 .edition-card-new {
@@ -5348,6 +5350,23 @@ button.edition-card:disabled {
   flex: 1 1 auto;
   color: var(--ink);
   text-decoration: none;
+}
+
+/* The link covers the card, so a click anywhere on it opens the release; it lifts on hover, as the compilations list's cards do. */
+.release-card {
+  position: relative;
+}
+
+.release-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.release-card:hover,
+.release-card:focus-within {
+  border-color: var(--sky-mid);
+  box-shadow: 0 0.15rem 0.6rem rgb(0 30 60 / 0.12);
 }
 
 .release-card-head > :last-child {
