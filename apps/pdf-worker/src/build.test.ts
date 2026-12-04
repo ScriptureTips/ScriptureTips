@@ -340,11 +340,25 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     const full = map.findIndex((p) => p.last !== null) + 2;
     const last = map.findIndex((p) => p.last === "Ruth 4:22") + 1;
     expect(last).toBeGreaterThan(full);
+    // Each chapter's notes lettered from "a", in order: the 22nd is "v", and chapter 2's second is "b"
+    // (a count through the book would make it "x"). (The letters are the
+    // template's own, not Typst's footnote counter's.)
+    // pdftotext gives a note's letter as a word of its own, just before its verse ("d", "1:4").
+    const lettered = new Set<string>();
+    for (let page = 1; page <= last; page++) {
+      const words = (await wordBoxes(text, page)).map((w) => w.text);
+      for (const [i, w] of words.entries()) {
+        const next = words[i + 1] ?? "";
+        if (/^[a-z]+$/.test(w) && /^\d+:\d+$/.test(next)) lettered.add(w + next);
+      }
+    }
+    // (A column's first note can come out apart from its letter, so these are later ones.)
+    for (const ref of ["b1:2", "v1:22", "b2:2", "c3:3", "v4:22"]) expect(lettered).toContain(ref);
     for (const page of [full, last]) {
       const words = (await wordBoxes(text, page)).filter(
         (w) => w.top > format.margins.top + format.bleed,
       );
-      // A note opens with its letter and its verse ("d1:4"); the verses have no references.
+      // A note opens with its letter and its verse ("d", "1:4"); the verses have no references.
       const refs = words.filter((w) => /\d+:\d+$/.test(w.text));
       const columns = [refs.filter(inLeft), refs.filter((w) => !inLeft(w))];
       expect(columns[0]?.length).toBeGreaterThan(2);

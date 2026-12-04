@@ -65,7 +65,8 @@
   // The letter measured as two, so the room doesn't wait on the count.
   let wide = measure(text(size: note-size)[#super[mm]#it.note.body#note-space]).width
   let room = calc.min(wide / (col-width * fill) * pitch(), most-room)
-  [#metadata((mark: it.note.location(), body: it.note.body, room: room))<foot-note>]
+  let letter = numbering(it.note.numbering, 1)
+  [#metadata((mark: it.note.location(), letter: letter, body: it.note.body, room: room))<foot-note>]
   block(width: 100%, height: room, breakable: false)
 }
 // The page's notes: each column's under a short rule, the last line on the text area's foot. A
@@ -92,8 +93,7 @@
     let pos = n.location().position()
     if pos.page == p {
       let col = if pos.x > x0 + col-width + gutter / 2 { 1 } else { 0 }
-      let letter = numbering(note-numbering, ..counter(footnote).at(n.value.mark))
-      cols.at(col).push((body: [#super(letter)#n.value.body], room: n.value.room))
+      cols.at(col).push((body: [#super(n.value.letter)#n.value.body], room: n.value.room))
       if debug { [#metadata((page: p, mark: n.value.mark.page(), col: col, room: n.value.room.pt()))<fn-entry>] }
     }
     i += 1
@@ -123,17 +123,24 @@
 // verse from every page instead is quadratic, and a whole Bible never finishes.
 #let current = state("verse", none)
 #let verse-name(v) = if v == none { none } else { v.book + " " + v.cv }
+// The first and last verse of a page, from `current` at its head (`top`) and at its foot (`end`,
+// none when the page has no foot marker yet).
+#let verses-on(top, end) = {
+  let last = current.at(if end != none { end } else { top })
+  if last == none { return (first: none, last: none) }
+  let first = current.at(top)
+  // A page that opens a book starts at its first verse, not the last of the book before.
+  if first == none or first.book != last.book { first = (book: last.book, cv: last.cv.split(":").first() + ":1") }
+  (first: first, last: last)
+}
 #let running-head() = context {
   let p = here().page()
   let end = query(<page-end>).find(e => e.value == p)
-  let last = if end != none { current.at(end.location()) } else { current.get() }
-  if last == none {
-    [#metadata((first: none, last: none))<page-verses>]
-    return
-  }
-  let first = current.get()
-  // A page that opens a book starts at its first verse, not the last of the book before.
-  if first == none or first.book != last.book { first = (book: last.book, cv: last.cv.split(":").first() + ":1") }
+  let (first, last) = verses-on(here(), if end != none { end.location() })
+  // Marks the page as having a head, where the pages map reads its verses. Only the page: a
+  // value read from the pass before would keep the map a pass behind.
+  [#metadata(p)<page-verses>]
+  if last == none { return }
   let range = if first.cv == last.cv {
     first.book + " " + first.cv
   } else if first.cv.split(":").first() == last.cv.split(":").first() {
@@ -141,7 +148,6 @@
   } else {
     first.book + " " + first.cv + "–" + last.cv
   }
-  [#metadata((first: verse-name(first), last: verse-name(last)))<page-verses>]
   // A book's opening page has its name in large type: no running head over it.
   let opens = query(<book-start>).any(m => m.location().page() == p)
   page-line(p, true, number: if stamp { none } else { str(p) }, head: if opens { none } else { range })
@@ -176,6 +182,22 @@
 // `tagged: false` sets italic and bold as plain font styles, not `emph` and `strong`: those are
 // elements Typst keeps track of (for tagged PDFs), and in the notes, drawn on the page's foreground
 // a pass later, they took the whole book another pass of the layout.
+// A chapter's notes numbered in order (`n`, from 1), for their letters.
+#let number-notes(runs, n) = {
+  let out = ()
+  for r in runs {
+    if r.t == "note" {
+      n += 1
+      out.push((..r, n: n))
+    } else if r.t == "style" or r.t == "idiom" {
+      let (inner, m) = number-notes(r.runs, n)
+      n = m
+      out.push((..r, runs: inner))
+    } else { out.push(r) }
+  }
+  (out, n)
+}
+
 #let render(runs, name, notes, words: false, tagged: true) = for r in runs {
   if r.t == "text" {
     // With `words`, one element per word and space, so a paragraph can be cut between words (the
@@ -207,7 +229,12 @@
     h(0.08em, weak: true)
   } else if r.t == "note" {
     if notes == "foot" {
-      footnote[#text(weight: "bold", r.cv) #render(r.body, name, "none", tagged: false)]
+      // Its letter from its place in the chapter (`number-notes`), not Typst's footnote counter,
+      // which the layout only knows from the pass before: the first pass would set the marks at
+      // other widths, its lines would break elsewhere, and the last page's balancing, measured
+      // from that pass, would spill.
+      let letter = numbering(note-numbering, r.n)
+      footnote(numbering: _ => letter)[#text(weight: "bold", r.cv) #render(r.body, name, "none", tagged: false)]
     } else if notes == "center" {
       [#metadata((ref: r.cv, text: plain(r.body)))<cnote>#super(size: 0.6em, sym.dagger)]
     }
@@ -276,7 +303,7 @@
 // never settles. A line to spare keeps the text on the page; should the book still run onto
 // another page, the float is dropped and the page left as it was (only when a float was placed: the
 // page the check reads comes from the pass before, and can differ). A last page with notes counts
-// the room they keep in its columns.
+// the room they keep in its columns. A last page of fewer than ten lines is left as it is.
 #let balance-columns(name) = context {
   let pos = here().position()
   let opening = query(<book-start>).find(m => m.value == name)
@@ -315,7 +342,10 @@
     // A note's room doesn't split: a column must hold the largest beside its verse's line.
     let half = calc.max(text-height / 2, if notes { separator + most + f.leading * 1pt } else { 0pt })
     let gap = full - (half + spare)
-    (book: name, measured: true, span: pos.page - start, gap: if gap > 1pt { gap } else { 0pt }, failed: false)
+    // Fewer than ten lines, all in the first column: too few to be worth balancing (the owner's
+    // rule, 2026-12-05).
+    let few = not second and used < 10 * f.leading * 1pt
+    (book: name, measured: true, span: pos.page - start, gap: if gap > 1pt and not few { gap } else { 0pt }, failed: false)
   } else if prev.value.gap > 0pt and not prev.value.failed and pos.page - start > prev.value.span {
     (..prev.value, gap: 0pt, failed: true)
   } else {
@@ -335,8 +365,17 @@
   // Where the columns start below the title, for balancing the last page's.
   [#metadata(el.name)<column-top>]
   for c in el.chapters {
-    counter(footnote).update(0)
+    let n = 0
+    let blocks = ()
     for blk in c.blocks {
+      if "runs" in blk {
+        let (runs, m) = number-notes(blk.runs, n)
+        n = m
+        blk.runs = runs
+      }
+      blocks.push(blk)
+    }
+    for blk in blocks {
       if blk.kind == "heading" {
         block(above: 0.9em, below: 0.4em, sticky: true, align(center, text(style: "italic", render(blk.runs, el.headName, el.notes))))
       } else if blk.kind == "break" {
@@ -383,9 +422,17 @@
 // numbered when stamped); and the books each page opens, for the reading PDF's bookmarks.
 #if stamp {
   context {
-    // By page, in one pass each: finding each page's markers among all of them is quadratic.
+    // By page, in one pass each: finding each page's markers among all of them is quadratic. The
+    // verses are read from `current` here, as the head reads them: the value the head left is from
+    // the pass before, and waiting for it took a full build a layout pass more than a preview.
+    let ends = (:)
+    for m in query(<page-end>) { ends.insert(str(m.value), m.location()) }
     let heads = (:)
-    for m in query(<page-verses>) { heads.insert(str(m.location().page()), m.value) }
+    for m in query(<page-verses>) {
+      let p = m.location().page()
+      let v = verses-on(m.location(), ends.at(str(p), default: none))
+      heads.insert(str(p), (first: verse-name(v.first), last: verse-name(v.last)))
+    }
     let starts = (:)
     for m in query(<book-start>) {
       let k = str(m.location().page())
