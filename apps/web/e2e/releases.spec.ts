@@ -30,6 +30,36 @@ async function firstRelease(page: Page): Promise<string> {
 /** The preview's page images, once the preview is made. */
 const pageImage = (page: Page, n: number) => page.getByRole("img", { name: `Page ${n}` });
 
+test("book-designer.md §8: an account in inches sees the page's margins in inches", async ({
+  page,
+}) => {
+  await signUp(page);
+  await page.goto("/account");
+  await page
+    .getByRole("group", { name: "Unit of measurement" })
+    .getByRole("radio", { name: "Inches (in)" })
+    .check();
+  const saved = page.waitForResponse(
+    (r) => r.url().endsWith("/api/account") && r.request().method() === "PUT",
+  );
+  await page.getByRole("button", { name: "Save" }).click();
+  expect((await saved).ok()).toBe(true);
+  await page.goto(await firstRelease(page));
+  const area = await openTool(page, "Design", "Page");
+  // The margins and the space between columns in inches, as the page's size is: a margin of
+  // a few millimeters is a fraction of an inch.
+  for (const name of ["Top", "Bottom", "Inside", "Outside", "Space between columns"]) {
+    const field = area.getByRole("spinbutton", { name: `${name} (in)` });
+    await expect(field).toBeVisible();
+    const inches = Number(await field.inputValue());
+    expect(inches).toBeGreaterThan(0);
+    expect(inches).toBeLessThan(2);
+  }
+  await expect(area.getByRole("spinbutton", { name: "Top (mm)" })).toHaveCount(0);
+  await page.screenshot(shot("build-editor-margins-inches"));
+  await closeTool(area);
+});
+
 test("book-designer.md §8: a release is previewed, built, downloaded and published", async ({
   page,
 }) => {

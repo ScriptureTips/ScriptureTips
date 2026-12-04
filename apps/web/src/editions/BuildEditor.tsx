@@ -540,6 +540,22 @@ export function BuildEditor({
       </label>
     );
   };
+  // A margin or the space between columns, in the account's unit (the form holds mm).
+  const length = (
+    name: "top" | "bottom" | "inner" | "outer" | "gutter",
+    label: "top" | "bottom" | "inside" | "outside" | "gutter",
+    limits = "margin",
+  ) => (
+    <MeasureInput
+      label={t(label, { unit })}
+      mm={String(form[name])}
+      unit={unit}
+      onMm={(mm) => setField({ [name]: mm })}
+      min={options.limits[limits]?.min}
+      max={options.limits[limits]?.max}
+      disabled={controls.locked}
+    />
+  );
 
   const restore = async (c: Checkpoint) => {
     const current = settingsOf(form);
@@ -692,15 +708,15 @@ export function BuildEditor({
               the right; the space between the columns alone below, at the left. */}
           <div className="field-pair margins-grid">
             <div className="margin-column">
-              {number("top", t("top"), "margin")}
-              {number("bottom", t("bottom"), "margin")}
+              {length("top", "top")}
+              {length("bottom", "bottom")}
             </div>
             <div className="margin-column">
-              {number("inner", t("inside"), "margin")}
-              {number("outer", t("outside"), "margin")}
+              {length("inner", "inside")}
+              {length("outer", "outside")}
             </div>
           </div>
-          <div className="field-pair">{number("gutter", t("gutter"), "gutter")}</div>
+          <div className="field-pair">{length("gutter", "gutter", "gutter")}</div>
           <div className="help-row">
             <label className="choice">
               <input
@@ -1716,11 +1732,11 @@ function CheckpointDetails({
     [
       t("marginsHeading"),
       [
-        [t("top"), mm(f.margins.top)],
-        [t("bottom"), mm(f.margins.bottom)],
-        [t("inside"), mm(f.margins.inner)],
-        [t("outside"), mm(f.margins.outer)],
-        [t("gutter"), mm(f.gutter)],
+        [t("top", { unit: "mm" }), mm(f.margins.top)],
+        [t("bottom", { unit: "mm" }), mm(f.margins.bottom)],
+        [t("inside", { unit: "mm" }), mm(f.margins.inner)],
+        [t("outside", { unit: "mm" }), mm(f.margins.outer)],
+        [t("gutter", { unit: "mm" }), mm(f.gutter)],
       ],
     ],
     [
