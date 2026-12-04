@@ -77,7 +77,7 @@ function imageSize(png: Uint8Array): { width: number; height: number } {
 async function wordBoxes(
   bytes: Uint8Array,
   page: number,
-): Promise<{ left: number; right: number; top: number; bottom: number }[]> {
+): Promise<{ text: string; left: number; right: number; top: number; bottom: number }[]> {
   const dir = await mkdtemp(join(tmpdir(), "pdf-words-"));
   try {
     await writeFile(join(dir, "x.pdf"), bytes);
@@ -91,8 +91,11 @@ async function wordBoxes(
       "-",
     ]);
     return [
-      ...stdout.matchAll(/<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)"/g),
+      ...stdout.matchAll(
+        /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g,
+      ),
     ].map((m) => ({
+      text: m[5] ?? "",
       left: Number(m[1]) / PT,
       top: Number(m[2]) / PT,
       right: Number(m[3]) / PT,
@@ -295,6 +298,67 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     expect(right).toBeGreaterThan(0);
     expect(Math.abs(left - right)).toBeLessThan(12);
     expect(left).toBeLessThan(format.height - format.margins.bottom - 10);
+  }, 60_000);
+
+  it("runs each column's notes on in one paragraph at the page's foot, the last page's too (book-designer.md §5.3)", async () => {
+    // Four chapters of Ruth with a short note on every verse: more notes to a column than lines
+    // for them, over several pages.
+    const book = describeCompilation({
+      ...ruthInput,
+      books: [
+        {
+          osis: "Ruth",
+          chapters: [1, 2, 3, 4].map((chapter) => ({
+            chapter,
+            verses: Array.from({ length: 22 }, (_, i) => ({
+              chapter,
+              verse: i + 1,
+              to: null,
+              published: null,
+              headings: [],
+              content: [
+                "In the days when the judges ruled there was a famine in the land, and a man went to sojourn in the country of Moab. ",
+              ],
+              notes: [{ position: 0, body: ["Or “sojourned”"] }],
+              source: "leb",
+            })),
+          })),
+        },
+      ],
+    });
+    const { store } = await made("run-in", book);
+    const prefix = checkpointPrefix("run-in");
+    const text = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
+    const map = JSON.parse(
+      new TextDecoder().decode((await store.get(`${prefix}pages.json`))?.body),
+    ) as { last: string | null }[];
+    const { format } = book;
+    const mid = (format.width + 2 * format.bleed) / 2;
+    const foot = format.height + format.bleed - format.margins.bottom;
+    const inLeft = (w: { left: number; right: number }) => (w.left + w.right) / 2 < mid;
+    // The page after Ruth's opening page, and its last page, short of text.
+    const full = map.findIndex((p) => p.last !== null) + 2;
+    const last = map.findIndex((p) => p.last === "Ruth 4:22") + 1;
+    expect(last).toBeGreaterThan(full);
+    for (const page of [full, last]) {
+      const words = (await wordBoxes(text, page)).filter(
+        (w) => w.top > format.margins.top + format.bleed,
+      );
+      // A note opens with its letter and its verse ("d1:4"); the verses have no references.
+      const refs = words.filter((w) => /\d+:\d+$/.test(w.text));
+      const columns = [refs.filter(inLeft), refs.filter((w) => !inLeft(w))];
+      expect(columns[0]?.length).toBeGreaterThan(2);
+      for (const [i, column] of columns.entries()) {
+        if (column.length === 0) continue;
+        // More notes than lines of them: they run on, several to a line.
+        expect(column.length).toBeGreaterThan(new Set(column.map((w) => Math.round(w.top))).size);
+        // The paragraph's last line on the text area's foot (its descenders just below it), any
+        // room to spare left above the notes.
+        const top = Math.min(...column.map((w) => w.top)) - 0.5;
+        const notes = words.filter((w) => w.top >= top && inLeft(w) === (i === 0));
+        expect(Math.abs(Math.max(...notes.map((w) => w.bottom)) - foot)).toBeLessThan(1.5);
+      }
+    }
   }, 60_000);
 
   it("settles the layout of a Bible's worth of books, balanced or not: the footnotes on a last page are left alone", async () => {

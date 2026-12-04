@@ -20,7 +20,7 @@ One neutral book description (`tools/pdf-trial/src/book.ts`: JSON, in mm, no eng
 | Chapter drop caps | **No native drop cap.** The sample uses a large numeral; text wrapping around it needs custom code or a third-party package (`droplet`) | `lettrine`: proper two-line drop caps, proven |
 | Justification quality | Good; no font expansion, so narrow columns show some loose lines | Very good with `microtype` (protrusion and expansion): 333 overfull lines without it, **0 with it** |
 | Running heads ("Genesis 1:1–2:3") | **No built-in marks.** The obvious approach (query every verse from every page) never finished on a whole Bible (killed after 9 minutes). Reworked with `state`, it costs ~27 s on a whole Bible | Native marks (first and last on the page). `\markboth` broke under babel; a dedicated mark class works |
-| Footnotes in two columns | Each column's notes at its foot; letters a…z, aa… | The same (`alphalph` for past z) |
+| Footnotes in two columns | Each column's notes at its foot; letters a…z, aa… (since 2026-12-05 run on as one paragraph: book-designer.md §5.3) | The same (`alphalph` for past z) |
 | Center-column notes | Works in one pass: positions queried, notes placed in the page foreground, pushed down so none overlap | Works, but needed custom Lua: the first pass records each mark's position at shipout, the second places the notes |
 | Hebrew, right to left | Correct after one fix (line edges set to the glyph bounds, or glosses overlap the vowels) | Correct (babel, `bidi=basic`) |
 | Ezra SIL shaping | Correct (OSHB text kept unnormalized) | Correct |

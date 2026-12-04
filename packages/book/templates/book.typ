@@ -7,21 +7,116 @@
 // before it); `stamp=true` for a full build, whose page numbers are stamped later, on the
 // arranged print (stamp.typ, book-designer.md §6.6): their place is left empty, and the text
 // page's verses (`pages.json`: the first and last verse on each page, whether it's numbered, and
-// the books it opens) are attached to the PDF for the arranging.
+// the books it opens) are attached to the PDF for the arranging; `debug=notes` to check the notes
+// at the pages' foot with `typst query`: each note drawn (`<fn-entry>`: its page and column, its
+// mark's page and its room) and each column's paragraph (`<fn-drawn>`: the room it had, its
+// height, and whether it had to be set closer).
 
 #import "page.typ": *
 #let gutter = f.gutter * 1mm
 #let center-width = 12mm
 #let stamp = sys.inputs.at("stamp", default: "false") == "true"
+#let debug = sys.inputs.at("debug", default: "") == "notes"
 
 #set document(title: book.title)
 #set page(..page-setup)
 #set text(font: book.fonts.body, size: f.fontSize * 1pt, lang: "en", hyphenate: true)
 #set par(justify: true, leading: (f.leading - f.fontSize) * 1pt + 0.2em, spacing: (f.leading - f.fontSize) * 1pt + 0.2em)
-#set footnote(numbering: "a")
-#set footnote.entry(separator: line(length: 25%, stroke: 0.4pt), gap: 0.3em, indent: 0em)
-#show footnote.entry: set text(size: 0.78em)
-#show footnote.entry: set par(leading: 0.3em, justify: false)
+// Translator's notes at the foot of the page (book-designer.md §5.3): each column's notes run on
+// as one paragraph under a short rule, its last line on the text area's foot, and any room to
+// spare is left above them, at the foot of the text. Typst's footnotes keep a note in its verse's
+// column (the verse's line moves on with a note that doesn't fit), but set each note as a block of
+// its own. So a note's entry is only room kept, its share of the paragraph from its width on one
+// line, and the page's foreground draws the paragraph over it (`foot-notes`). The room depends on
+// the note alone, never on where anything fell: a layout read from positions never settles on a
+// whole Bible.
+#let col-width = (W - inner - outer - gutter) / 2
+#let note-size = f.fontSize * 0.78pt
+#let note-numbering = "a"
+// Between the rule and the notes under it.
+#let rule-gap = 0.5 * note-size
+// The paragraph's lines are taken as at least this full (they're justified and hyphenated), so the
+// room kept is never too little.
+#let fill = 0.9
+// No note keeps more room than this, so its verse's line still fits in a column beside it.
+#let most-room = 0.8 * (H - (f.margins.top + f.margins.bottom) * 1mm)
+// The top edge of a line of notes, in ems: Gentium's cap height, where Typst puts it by default,
+// but fixed, so a paragraph's first line is known to be this tall without measuring it.
+#let note-top = 0.62
+#let first-line = note-top * note-size
+#let note-par(body, size: note-size, leading: 0.3em) = block(width: col-width, {
+  set text(size: size, hyphenate: true, top-edge: note-top * 1em)
+  set par(justify: true, leading: leading, first-line-indent: 0pt, hanging-indent: 0pt, spacing: 0pt)
+  body
+})
+// Between two notes: a space a little wider than a word's, where the line can break.
+#let note-space = text(spacing: 160%)[ ]
+// What each line of a paragraph adds to its height.
+#let pitch() = measure(note-par[x \ x]).height - measure(note-par[x]).height
+
+#set footnote(numbering: note-numbering)
+// Room for the rule and the paragraph's first line, once in each column that has notes.
+#set footnote.entry(gap: 0pt, indent: 0pt, clearance: 0.5 * f.fontSize * 1pt, separator: block(height: rule-gap + first-line))
+// Each note's room, marked with what the drawing needs: its mark, its text and its room. None of
+// them is read from the layout, so the notes add no step of their own to its settling: they're
+// drawn where each room fell in the pass before. (`emph` and `strong` in what's drawn did add one:
+// see `render`.)
+#show footnote.entry: it => context {
+  // The letter measured as two, so the room doesn't wait on the count.
+  let wide = measure(text(size: note-size)[#super[mm]#it.note.body#note-space]).width
+  let room = calc.min(wide / (col-width * fill) * pitch(), most-room)
+  [#metadata((mark: it.note.location(), body: it.note.body, room: room))<foot-note>]
+  block(width: 100%, height: room, breakable: false)
+}
+// The page's notes: each column's under a short rule, the last line on the text area's foot. A
+// paragraph its room can't hold (its lines came out shorter than `fill`, or a note longer than
+// `most-room`) is set closer, then smaller, so it never runs into the text.
+#let foot-notes() = context {
+  let p = here().page()
+  // The page's notes are those whose room is on it. The notes come in the order of their marks,
+  // and Typst can set a note a page from its mark (the mark's line moved on after the note was
+  // set, or the second note on a line didn't fit): so from the first marked two pages before,
+  // found by halving, to the last marked two pages after. Reading every note from every page
+  // would never finish on a whole Bible.
+  let all = query(<foot-note>)
+  let (lo, hi) = (0, all.len())
+  while lo < hi {
+    let mid = calc.quo(lo + hi, 2)
+    if all.at(mid).value.mark.page() < p - 2 { lo = mid + 1 } else { hi = mid }
+  }
+  let x0 = b + if calc.even(p) { outer } else { inner }
+  let cols = ((), ())
+  let i = lo
+  while i < all.len() and all.at(i).value.mark.page() <= p + 2 {
+    let n = all.at(i)
+    let pos = n.location().position()
+    if pos.page == p {
+      let col = if pos.x > x0 + col-width + gutter / 2 { 1 } else { 0 }
+      let letter = numbering(note-numbering, ..counter(footnote).at(n.value.mark))
+      cols.at(col).push((body: [#super(letter)#n.value.body], room: n.value.room))
+      if debug { [#metadata((page: p, mark: n.value.mark.page(), col: col, room: n.value.room.pt()))<fn-entry>] }
+    }
+    i += 1
+  }
+  let bottom = H + b - f.margins.bottom * 1mm
+  let tries = ((1, 0.3em), (1, 0.15em), (0.95, 0.15em), (0.9, 0.15em), (0.85, 0.15em), (0.8, 0.1em), (0.7, 0.1em), (0.6, 0.1em))
+  for (c, notes) in cols.enumerate() {
+    if notes.len() == 0 { continue }
+    let room = first-line + notes.map(n => n.room).sum()
+    let body = notes.map(n => n.body).join(note-space)
+    let (tried, drawn, h) = (0, none, 0pt)
+    for (j, (scale, leading)) in tries.enumerate() {
+      drawn = note-par(body, size: scale * note-size, leading: leading)
+      h = measure(drawn).height
+      tried = j
+      if h <= room { break }
+    }
+    let x = x0 + c * (col-width + gutter)
+    place(top + left, dx: x, dy: bottom - h, drawn)
+    place(top + left, dx: x, dy: bottom - h - rule-gap, line(length: 0.25 * col-width, stroke: 0.4pt))
+    if debug { [#metadata((page: p, col: c, count: notes.len(), room: room.pt(), h: h.pt(), tries: tried))<fn-drawn>] }
+  }
+}
 
 // The verse range of the page: "Genesis 1:1–2:3". Each verse updates `current`; the head reads
 // it at the top of the page and at the page's foot (a marker the footer leaves). Querying every
@@ -78,7 +173,10 @@
   if r.t == "text" { r.text } else if r.t == "style" { plain(r.runs) } else if r.t == "idiom" { plain(r.runs) } else { "" }
 }
 
-#let render(runs, name, notes, words: false) = for r in runs {
+// `tagged: false` sets italic and bold as plain font styles, not `emph` and `strong`: those are
+// elements Typst keeps track of (for tagged PDFs), and in the notes, drawn on the page's foreground
+// a pass later, they took the whole book another pass of the layout.
+#let render(runs, name, notes, words: false, tagged: true) = for r in runs {
   if r.t == "text" {
     // With `words`, one element per word and space, so a paragraph can be cut between words (the
     // drop cap); otherwise the text as it is, which is much cheaper to lay out.
@@ -89,10 +187,12 @@
       }
     } else { r.text }
   } else if r.t == "style" {
-    let styled = render(r.runs, name, notes, words: words)
-    if r.style == "italic" { emph(styled) } else if r.style == "bold" { strong(styled) } else { smallcaps(styled) }
+    let styled = render(r.runs, name, notes, words: words, tagged: tagged)
+    if r.style == "smallcaps" { smallcaps(styled) } else if not tagged {
+      if r.style == "italic" { text(style: "italic", styled) } else { text(weight: "bold", styled) }
+    } else if r.style == "italic" { emph(styled) } else { strong(styled) }
   } else if r.t == "idiom" {
-    [⸤#render(r.runs, name, notes, words: words)⸥]
+    [⸤#render(r.runs, name, notes, words: words, tagged: tagged)⸥]
   } else if r.t == "chapter" {
     current.update((book: name, cv: str(r.number) + ":1"))
     // A large numeral two lines tall. Typst has no drop cap that text wraps around yet
@@ -107,7 +207,7 @@
     h(0.08em, weak: true)
   } else if r.t == "note" {
     if notes == "foot" {
-      footnote[*#r.cv* #render(r.body, name, "none")]
+      footnote[#text(weight: "bold", r.cv) #render(r.body, name, "none", tagged: false)]
     } else if notes == "center" {
       [#metadata((ref: r.cv, text: plain(r.body)))<cnote>#super(size: 0.6em, sym.dagger)]
     }
@@ -213,7 +313,7 @@
 }
 
 #let scripture(el) = {
-  set page(columns: 2, header: running-head(), footer: page-foot(), foreground: if el.notes == "center" { center-notes() })
+  set page(columns: 2, header: running-head(), footer: page-foot(), foreground: if el.notes == "center" { center-notes() } else if el.notes == "foot" { foot-notes() })
   set columns(gutter: if el.notes == "center" { center-width + 2 * gutter } else { gutter })
   // The book's name, as a bookmark in the PDF's outline only.
   place(hide(heading(outlined: false, bookmarked: true, el.name)))
