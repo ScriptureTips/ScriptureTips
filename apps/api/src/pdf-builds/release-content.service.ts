@@ -121,7 +121,16 @@ export class ReleaseContentService {
       .selectDistinct({ id: verseText.translationId })
       .from(translatorNote)
       .innerJoin(verseText, eq(verseText.id, translatorNote.verseTextId));
-    const has = new Set(notes.map((n) => n.id));
+    // A translation whose notes it has is offered only when they came with its text alone and the
+    // release has text from other translations, whose verses could have its notes too.
+    const textSources = held.sources
+      .map((s) => s.catalogId)
+      .filter((id) => !notes.some((n) => n.id === id && !n.text));
+    const has = new Set(
+      notes
+        .filter((n) => !n.text || n.imported || textSources.every((id) => id === n.id))
+        .map((n) => n.id),
+    );
     const translations = (
       noted.length
         ? await this.db
@@ -174,7 +183,10 @@ export class ReleaseContentService {
     const { release } = await this.checkpoints.idleDraft(owner, releaseId);
     const held = release.content as ReleaseContent;
     const notes = await noteSources(this.db, release);
-    if (notes.some((n) => n.id === catalogId))
+    // Its notes may be in already with its text, on the books it's the text of: they're added to
+    // the others (`importable`).
+    const had = notes.find((n) => n.id === catalogId);
+    if (had && (!had.text || had.imported))
       throw new ConflictException({ code: "notes-already-imported" });
     const [t] = await this.db
       .select()
@@ -186,6 +198,9 @@ export class ReleaseContentService {
       const books: string[] = [];
       // A Bible book at a time: a whole Bible's chapters take too much memory at once.
       for (const { osis } of held.contents) {
+        // A book that has its notes already (with its text) is left as it is, so the checkpoints
+        // made before print it as they did.
+        if (had?.books.includes(osis)) continue;
         const rows = await tx
           .select({
             position: editionReleaseChapter.position,
@@ -201,7 +216,13 @@ export class ReleaseContentService {
           .orderBy(asc(editionReleaseChapter.position));
         const chapters = rows.map((r) => r.verses as ContentVerse[]);
         const verses = chapters.flat();
-        const others = await this.translatorNotes.notes([t], verses);
+        // Not onto its own text's verses, which have its notes (a verse it's left with none).
+        const own = new Set(
+          verses.filter((v) => v.source === t.catalogId).flatMap((v) => v.canonical),
+        );
+        const others = (await this.translatorNotes.notes([t], verses)).filter(
+          (n) => !n.canonical.some((c) => own.has(c)),
+        );
         if (others.length === 0) continue;
         const { verses: noted, added } = addNotes(verses, others);
         if (added === 0) continue;
@@ -226,10 +247,29 @@ export class ReleaseContentService {
       const a = attributionFor(t.licenseKey);
       const content: ReleaseContent = {
         ...held,
-        notes: [
-          ...notes,
-          { id: t.catalogId, abbreviation: t.abbreviation, name: t.name, text, books },
-        ],
+        notes: had
+          ? notes.map((n) =>
+              n.id === catalogId
+                ? {
+                    ...n,
+                    imported: true,
+                    books: held.contents
+                      .map((b) => b.osis)
+                      .filter((b) => n.books.includes(b) || books.includes(b)),
+                  }
+                : n,
+            )
+          : [
+              ...notes,
+              {
+                id: t.catalogId,
+                abbreviation: t.abbreviation,
+                name: t.name,
+                text,
+                books,
+                imported: true,
+              },
+            ],
         sources: text
           ? held.sources
           : [...held.sources, { catalogId: t.catalogId, abbreviation: t.abbreviation }],
@@ -304,14 +344,27 @@ async function leaveOut(tx: Tx, releaseId: string, out: ContentChoice): Promise<
     .select({ id: releaseCheckpoint.id, settings: releaseCheckpoint.settings })
     .from(releaseCheckpoint)
     .where(eq(releaseCheckpoint.releaseId, releaseId));
+  // Added to what each leaves out already: a translation imported onto more books may have some
+  // of its books left out, and two checkpoints that differed only there would come out the same.
+  const joined = (
+    had: Readonly<Record<string, readonly string[]>> | undefined,
+    more: Readonly<Record<string, readonly string[]>> | undefined,
+  ) => {
+    const all: Record<string, string[]> = Object.fromEntries(
+      Object.entries(had ?? {}).map(([k, ids]) => [k, [...ids]]),
+    );
+    for (const [k, ids] of Object.entries(more ?? {}))
+      all[k] = [...new Set([...(all[k] ?? []), ...ids])];
+    return all;
+  };
   for (const r of rows) {
     const s = layoutSettings(r.settings as LayoutSettings);
     const settings = layoutSettings({
       ...s,
       content: {
         ...s.content,
-        notes: { ...s.content?.notes, ...out.notes },
-        annotations: { ...s.content?.annotations, ...out.annotations },
+        notes: joined(s.content?.notes, out.notes),
+        annotations: joined(s.content?.annotations, out.annotations),
       },
     });
     await tx

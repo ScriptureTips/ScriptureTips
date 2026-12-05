@@ -15,6 +15,7 @@ import {
   settingsKey,
 } from "@scripturetips/book";
 import {
+  and,
   checkpointPreview,
   type Database,
   document as documentTable,
@@ -1199,5 +1200,63 @@ describe("book-designer.md §8: the build editor's Content tool", () => {
     expect(book).not.toContain("ALT note");
     expect(book).not.toContain("Amos");
     expect(book).toContain("KJV note");
+  });
+});
+
+describe("book-designer.md §8: importing the notes of a translation the text is partly from", () => {
+  it("adds them to the books it isn't the text of, once", async () => {
+    // The KJV throughout but Joel, which is the ALT's: the KJV's notes come with Amos alone.
+    await call("POST", "/api/compilations", { title: "Mixed", abbreviation: "Mix", base: "kjv" });
+    await call("PUT", "/api/compilations/mix/books/Joel/source", { source: "alt" });
+    const release = (await newEdition("Mixed", "mix")).json().release.id;
+    const kjv = { id: "kjv", abbreviation: "KJV", name: "The KJV translation" };
+    const view = (await call("GET", `/api/releases/${release}/content`)).json();
+    expect(view.notes).toContainEqual({ ...kjv, books: ["Amos"] });
+    // Two checkpoints made before, the second with the KJV's notes on Amos left out.
+    const made: string[] = [];
+    for (const content of [undefined, { notes: { kjv: ["Amos"] } }]) {
+      const res = await preview(release, {
+        layout: content ? { ...settings(), content } : settings(),
+      });
+      expect(res.statusCode).toBe(201);
+      const id = res.json().checkpoint.id as string;
+      made.push(id);
+      await finishPreview({ checkpointId: id, book: "Joel", boost: true, first: "right" });
+    }
+    const imports = `/api/releases/${release}/content/imports`;
+    expect((await call("GET", imports)).json().translations).toContainEqual({
+      ...kjv,
+      allowed: true,
+    });
+    const res = await call("POST", `/api/releases/${release}/content/translator-notes`, {
+      translation: "kjv",
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().notes).toContainEqual({ ...kjv, books: ["Joel", "Amos"] });
+    // On the ALT's verses of Joel, after the ALT's own.
+    const joel = await db
+      .select()
+      .from(editionReleaseChapter)
+      .where(
+        and(eq(editionReleaseChapter.releaseId, release), eq(editionReleaseChapter.book, "Joel")),
+      );
+    const text = JSON.stringify(joel.map((c) => c.verses));
+    expect(text).toContain("ALT note");
+    expect(text).toContain("KJV note");
+    // Each checkpoint leaves Joel's new notes out, and keeps what it left out before.
+    const left = [];
+    for (const id of made) {
+      const [c] = await db.select().from(releaseCheckpoint).where(eq(releaseCheckpoint.id, id));
+      left.push((c?.settings as LayoutSettings | undefined)?.content?.notes?.["kjv"]);
+    }
+    expect(left).toEqual([["Joel"], ["Amos", "Joel"]]);
+    // It isn't offered, or taken, again.
+    expect(
+      (await call("GET", imports)).json().translations.map((t: { id: string }) => t.id),
+    ).not.toContain("kjv");
+    const again = await call("POST", `/api/releases/${release}/content/translator-notes`, {
+      translation: "kjv",
+    });
+    expect(again.statusCode).toBe(409);
   });
 });

@@ -24,6 +24,7 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ### Fixed
 
+- Importing a translation's notes into a release whose text is partly from that translation (LEB in Genesis only, say) adds its notes to the other books, instead of leaving them on the books it's the text of.
 - The build editor's page margins and the space between columns are shown in inches when your account prefers inches, as the page size already was.
 
 ## [1.7.0] - 2026-12-03

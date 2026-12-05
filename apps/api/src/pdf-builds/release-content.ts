@@ -29,6 +29,11 @@ export interface ReleaseNoteSource {
   /** Its text is printed too: it's credited for that, whatever notes are left out. */
   readonly text: boolean;
   readonly books: readonly string[];
+  /**
+   * Its notes were imported (the Content tool), onto the books whose verses aren't all its own
+   * text: they aren't offered again.
+   */
+  readonly imported?: boolean;
 }
 
 /** What a release's `content` holds that this reads (apps/api `ReleaseContent`). */
