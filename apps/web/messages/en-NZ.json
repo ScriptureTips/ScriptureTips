@@ -687,7 +687,7 @@
       "arrange": "Arrange pages",
       "image": "Image",
       "download": "Download",
-      "build": "Build PDF"
+      "build": "Generate pages"
     },
     "marginsHeading": "Margins",
     "loadingContent": "Reading the release's content…",
@@ -858,11 +858,13 @@
       "matt": "Matt",
       "uncoated": "Uncoated"
     },
-    "buildPdf": "Build PDF",
-    "buildIntro": "Building the PDF of the whole book takes a few minutes. You won't be able to change this release until it has finished.",
-    "buildWarning": "A full build typically takes several minutes to process. The editor will be unavailable during that time, so be sure that you are happy with all your changes.",
-    "buildFailed": "The PDF couldn't be built.",
-    "building": "Building your PDF. The editor is unavailable until it finishes. You can leave this page and come back.",
+    "buildPdf": "Generate pages",
+    "buildHelpLabel": "About generating pages",
+    "buildHelp": "The preview sets one book at a time. Generating pages sets the whole release at once, so its page count is known: that sets the inside margin, the page numbers, and how the pages can be arranged into booklets with pictures. After that, arrange the pages, then download the PDFs and publish.",
+    "buildIntro": "Generating the pages of the whole book takes a few minutes. You won't be able to change this release until it has finished.",
+    "buildWarning": "Generating the pages typically takes several minutes. The editor will be unavailable during that time, so be sure that you are happy with all your changes.",
+    "buildFailed": "The pages couldn't be generated.",
+    "building": "Generating your pages. The editor is unavailable until it finishes. You can leave this page and come back.",
     "results": "Build results",
     "resultPages": "Pages",
     "resultSpine": "Spine",

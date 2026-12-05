@@ -109,7 +109,7 @@ const waiting = (status: string) => status === "queued" || status === "building"
 
 /**
  * A draft release's build editor (book-designer.md §8): the print settings in tools on the left,
- * with quick mode, *Build PDF* and, once it's built, its results, *Download PDF* and *Publish*;
+ * with quick mode, *Generate pages* and, once it's built, its results, *Download PDF* and *Publish*;
  * on the right a book's preview, two facing pages at a time. Settings aren't applied by
  * themselves: *Regenerate preview* builds them, saving a checkpoint (*History*). The rules are
  * in `buildEditor.ts`.
@@ -970,15 +970,19 @@ export function BuildEditor({
             {built && !checkpoint?.needsBuild ? null : (
               <p>{t(checkpoint?.needsBuild ? "buildNeeded" : "buildIntro")}</p>
             )}
-            <button
-              type="button"
-              className="action-button"
-              aria-haspopup="dialog"
-              disabled={controls.buildOff || !checkpoint || (!needsBuild && !needsMaking)}
-              onClick={needsBuild || !built ? () => setAsking("build") : () => void makeFiles()}
-            >
-              {t("buildPdf")}
-            </button>
+            {/* Not the last step: its help says what comes after (the owner, 2026-12-05). */}
+            <div className="build-button">
+              <button
+                type="button"
+                className="action-button"
+                aria-haspopup="dialog"
+                disabled={controls.buildOff || !checkpoint || (!needsBuild && !needsMaking)}
+                onClick={needsBuild || !built ? () => setAsking("build") : () => void makeFiles()}
+              >
+                {t("buildPdf")}
+              </button>
+              <HelpTip label={t("buildHelpLabel")}>{t("buildHelp")}</HelpTip>
+            </div>
           </div>
         </>
       ) : null}

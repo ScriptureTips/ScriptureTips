@@ -5763,6 +5763,14 @@ button.edition-card:disabled {
   gap: 0.75rem;
 }
 
+/* *Generate pages*: its own width, centered, with its help icon just after it. */
+.build-button {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 /* A size field filled in by a common size: shown, but not typed in, as the account's are. */
 /* Quick mode's checkbox, with its help icon just after it. */
 .boost-field {

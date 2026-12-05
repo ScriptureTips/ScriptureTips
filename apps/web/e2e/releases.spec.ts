@@ -90,6 +90,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
       "Books",
       "Annotations",
       "Translator's notes",
+      "Notes on this page",
       "Page",
       "Font",
       "History",
@@ -103,14 +104,14 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   } else {
     // *Content* first, then *Design*, *History* and *Export PDF*.
     await expect(tools.getByRole("button")).toHaveCount(4);
-    // *Design* is open first, with its own tools: page, font and page numbers.
+    // *Design* is open first, with its own tools: page (with the page numbers) and font.
     await expect(tools.getByRole("button", { name: "Design" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     await expect(
       page.getByRole("toolbar", { name: "Design tools" }).getByRole("button"),
-    ).toHaveCount(3);
+    ).toHaveCount(2);
     await expect(page.getByRole("heading", { name: "Page", level: 2, exact: true })).toBeVisible();
   }
   // The page size is at the top of *Page*: a common size fills in the width and
@@ -403,12 +404,12 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(regenerate).toBeVisible();
   await expect(page.getByRole("checkbox", { name: "Quick", exact: true })).toBeDisabled();
   await page.screenshot(shot("build-editor-stale"));
-  // *Export PDF*, a tool of its own after *History*, has *Arrange pages* with *Build PDF*, which
+  // *Export PDF*, a tool of its own after *History*, has *Arrange pages* with *Generate pages*, which
   // waits meanwhile.
   area = await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
-  await expect(area.getByRole("button", { name: "Build PDF" })).toBeDisabled();
+  await expect(area.getByRole("button", { name: "Generate pages" })).toBeDisabled();
   await expect(
-    area.getByText("Building the PDF of the whole book takes a few minutes."),
+    area.getByText("Generating the pages of the whole book takes a few minutes."),
   ).toBeVisible();
   await closeTool(area);
   await regenerate.click();
@@ -436,14 +437,14 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await closeTool(area);
   if (!builds) return;
 
-  // *Build PDF* asks first, then the editor waits for the whole book.
+  // *Generate pages* asks first, then the editor waits for the whole book.
   await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
-  await page.getByRole("button", { name: "Build PDF" }).click();
-  const ask = page.getByRole("dialog", { name: "Build PDF" });
+  await page.getByRole("button", { name: "Generate pages" }).click();
+  const ask = page.getByRole("dialog", { name: "Generate pages" });
   await expect(ask).toContainText("several minutes");
   await page.screenshot(shot("build-editor-build"));
-  await ask.getByRole("button", { name: "Build PDF" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Building your PDF" })).toBeVisible();
+  await ask.getByRole("button", { name: "Generate pages" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Generating your pages" })).toBeVisible();
   // No modal is left over the waiting spinner.
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // It carries on when the page is left.

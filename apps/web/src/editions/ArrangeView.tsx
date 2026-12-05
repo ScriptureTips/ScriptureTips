@@ -40,7 +40,7 @@ import { FlipView, type PictureSelection } from "./FlipView.tsx";
  * Arranging a built print (book-designer.md §6.6), in the build editor's main column: the
  * booklets, and the leaves of pictures inserted between the text's pages, each with its paper.
  * Each change is saved at once (the server works out the plan); *Make the PDFs* then makes the
- * print again with it (the toolbox's *Build PDF*).
+ * print again with it (the toolbox's *Generate pages*).
  */
 export function ArrangeView({
   api,

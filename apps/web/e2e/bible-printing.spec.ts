@@ -19,7 +19,7 @@ async function makeCompilation(page: Page): Promise<void> {
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/compilations\/print$/, { timeout: 15_000 });
   // The compilation page doesn't build PDFs.
-  await expect(page.getByRole("button", { name: "Build PDF" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Generate pages" })).toHaveCount(0);
 }
 
 const trail = (page: Page) =>
@@ -188,6 +188,13 @@ test("book-designer.md §8: a release is renamed, copied and deleted in its edit
     await page.getByRole("link", { name: `Open ${name}` }).click();
     await expect(page.locator(".edition-subtitle")).toHaveText(name);
     await page.waitForLoadState("networkidle");
+    // The editor previews the first book as it opens, and a release isn't deleted while it's
+    // made. The last editor's preview may still be running (one at a time): try again till then.
+    const tryAgain = page.getByRole("button", { name: "Try again" });
+    await expect(async () => {
+      if (await tryAgain.isVisible()) await tryAgain.click();
+      await expect(page.getByRole("img", { name: "Page 1" })).toBeVisible({ timeout: 5_000 });
+    }).toPass({ timeout: 120_000 });
     await page.getByRole("button", { name: "Delete release" }).click();
     return page.getByRole("alertdialog", { name: "Delete this release?" });
   };
