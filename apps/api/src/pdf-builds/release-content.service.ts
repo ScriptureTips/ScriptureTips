@@ -7,8 +7,11 @@ import {
 } from "@nestjs/common";
 import {
   type ContentChoice,
+  type Inline,
   type LayoutSettings,
   layoutSettings,
+  noteEntry,
+  noteFrom,
   settingsKey,
 } from "@scripturetips/book";
 import {
@@ -28,11 +31,18 @@ import {
 } from "@scripturetips/db";
 import { attributionFor, canIncludeNotes } from "@scripturetips/licenses";
 import type { User } from "../auth/session.ts";
+import { plainText } from "../compilations/wording.ts";
 import { DATABASE, type Database } from "../database.ts";
 import { CheckpointsService } from "./checkpoints.service.ts";
 import { type ContentVerse, EditionContentService } from "./edition-content.service.ts";
 import { EditionTranslatorNotesService } from "./edition-translator-notes.service.ts";
-import { collectionKey, itemsOf, noteSources, type ReleaseNoteSource } from "./release-content.ts";
+import {
+  abbreviations,
+  collectionKey,
+  itemsOf,
+  noteSources,
+  type ReleaseNoteSource,
+} from "./release-content.ts";
 import { type ReleaseContent, type ReleaseRow, ReleasesService } from "./releases.service.ts";
 import { addNotes, regroup } from "./translator-notes.ts";
 
@@ -60,6 +70,23 @@ export interface ContentView {
       readonly target: Span | null;
       /** An annotation's text, or a link's note. */
       readonly text: string | null;
+    }[];
+  }[];
+}
+
+/** A book's translator's notes in some of its chapters, for the *Notes on this page* tool. */
+export interface PageNotes {
+  /** By translation (`own`: the compilation's), in the order they're first found. */
+  readonly sources: readonly {
+    readonly id: string;
+    readonly abbreviation: string;
+    readonly name: string;
+    readonly notes: readonly {
+      /** Its ID in the book (`noteEntry`), what `ContentChoice.entries` leaves out. */
+      readonly entry: string;
+      /** Its verse, "3:16". */
+      readonly ref: string;
+      readonly text: string;
     }[];
   }[];
 }
@@ -95,6 +122,61 @@ export class ReleaseContentService {
   async view(owner: User, releaseId: string): Promise<ContentView> {
     const { release } = await this.releases.own(owner, releaseId);
     return this.viewOf(release);
+  }
+
+  /**
+   * The translator's notes on a book's chapters `from` to `to`, by translation, each with its
+   * verse and text (the *Notes on this page* tool, book-designer.md §8).
+   */
+  async pageNotes(
+    owner: User,
+    releaseId: string,
+    book: string,
+    from: number,
+    to: number,
+  ): Promise<PageNotes> {
+    const { release } = await this.releases.own(owner, releaseId);
+    const held = release.content as ReleaseContent;
+    const rows = await this.db
+      .select({ chapter: editionReleaseChapter.chapter, verses: editionReleaseChapter.verses })
+      .from(editionReleaseChapter)
+      .where(
+        and(
+          eq(editionReleaseChapter.releaseId, release.id),
+          eq(editionReleaseChapter.book, book),
+          sql`${editionReleaseChapter.chapter} between ${from} and ${to}`,
+        ),
+      )
+      .orderBy(asc(editionReleaseChapter.position));
+    const named = new Map((await noteSources(this.db, release)).map((n) => [n.id, n]));
+    const byAbbreviation = abbreviations(held);
+    const sources = new Map<string, { entry: string; ref: string; text: string }[]>();
+    for (const r of rows)
+      for (const v of r.verses as (ContentVerse & { chapter?: number; verse?: number })[]) {
+        const chapter = v.chapter ?? r.chapter;
+        const verse = v.verse ?? 0;
+        for (const n of v.notes as { position?: number; body?: Inline[] }[]) {
+          const id = noteFrom(v, n, byAbbreviation);
+          const list = sources.get(id) ?? [];
+          list.push({
+            entry: noteEntry(chapter, verse, n.position ?? -1),
+            ref: `${chapter}:${verse}`,
+            // Without the note's own reference ("3:16 "), which the verse says already.
+            text: plainText((n.body ?? []).filter((x) => !isRef(x)))
+              .replace(/\s+/g, " ")
+              .trim(),
+          });
+          sources.set(id, list);
+        }
+      }
+    return {
+      sources: [...sources].map(([id, notes]) => ({
+        id,
+        abbreviation: named.get(id)?.abbreviation ?? id,
+        name: named.get(id)?.name ?? id,
+        notes,
+      })),
+    };
   }
 
   /** The user's collections and the translations with notes that the release hasn't. */
@@ -373,3 +455,6 @@ async function leaveOut(tx: Tx, releaseId: string, out: ContentChoice): Promise<
       .where(eq(releaseCheckpoint.id, r.id));
   }
 }
+
+/** A note's reference to its verse (USFM `fr`). */
+const isRef = (n: Inline) => typeof n !== "string" && n.type === "char" && n.marker === "fr";

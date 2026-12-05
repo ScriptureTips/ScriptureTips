@@ -7,6 +7,7 @@ import {
   flipImage,
   flipJobId,
   type LayoutSettings,
+  PREVIEW_CHAPTERS,
   type PreviewJob,
   previewImage,
   previewJobId,
@@ -1258,5 +1259,44 @@ describe("book-designer.md §8: importing the notes of a translation the text is
       translation: "kjv",
     });
     expect(again.statusCode).toBe(409);
+  });
+
+  it("lists a book's notes on some chapters, by translation, for *Notes on this page*", async () => {
+    const release = (await newEdition("Paged", "mix")).json().release.id;
+    const res = await call("GET", `/api/releases/${release}/content/notes/Amos?from=1&to=1`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      sources: [
+        {
+          id: "kjv",
+          abbreviation: "KJV",
+          name: "The KJV translation",
+          notes: [{ entry: "1:1:0", ref: "1:1", text: "KJV note" }],
+        },
+      ],
+    });
+    const none = await call("GET", `/api/releases/${release}/content/notes/Amos?from=2&to=3`);
+    expect(none.json()).toEqual({ sources: [] });
+  });
+
+  it("gives a preview's chapters on each page, once the worker has kept them", async () => {
+    const release = (await newEdition("Chaptered", "mix")).json().release.id;
+    const res = await preview(release);
+    const id = res.json().checkpoint.id as string;
+    const job = { checkpointId: id, book: "Joel", boost: true, first: "right" as const };
+    const url = `/api/releases/${release}/checkpoints/${id}/previews/Joel/boost/right/chapters`;
+    await finishPreview(job);
+    expect((await call("GET", url)).json()).toEqual({ chapters: null });
+    await builds.store.put(
+      `${previewPrefix(job)}${PREVIEW_CHAPTERS}`,
+      "[[1,1],[1,2]]",
+      "application/json",
+    );
+    expect((await call("GET", url)).json()).toEqual({
+      chapters: [
+        [1, 1],
+        [1, 2],
+      ],
+    });
   });
 });

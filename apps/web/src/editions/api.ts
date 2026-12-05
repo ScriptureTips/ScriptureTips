@@ -83,7 +83,22 @@ export interface ContentChoice {
   order?: string[];
   notes?: Record<string, string[]>;
   annotations?: Record<string, string[]>;
+  /** Translator's notes left out one by one: by book, `chapter:verse:position`. */
+  entries?: Record<string, string[]>;
 }
+
+/** apps/api `PageNotes`: a book's translator's notes on some chapters, by translation. */
+export interface PageNotes {
+  sources: {
+    id: string;
+    abbreviation: string;
+    name: string;
+    notes: { entry: string; ref: string; text: string }[];
+  }[];
+}
+
+/** packages/book `PreviewChapters`: the chapters on each preview image, or null for none. */
+export type PreviewChapters = ([number, number] | null)[];
 
 /** apps/api `ContentView`: what a release holds, for the *Content* tool. */
 export interface ReleaseContentView {

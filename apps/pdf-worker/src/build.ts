@@ -20,6 +20,7 @@ import {
   type FullJob,
   type FullResult,
   flipImage,
+  PREVIEW_CHAPTERS,
   type PreviewJob,
   type PreviewResult,
   previewImage,
@@ -128,6 +129,7 @@ export async function buildPreview(
   await store.removeAll(`${prefix}page-`);
   for (const [i, image] of out.images.entries())
     await store.put(`${prefix}${previewImage(i + 1)}`, image, "image/png");
+  await store.put(`${prefix}${PREVIEW_CHAPTERS}`, JSON.stringify(out.chapters), "application/json");
   return { pages: out.pages, images: out.images.length };
 }
 

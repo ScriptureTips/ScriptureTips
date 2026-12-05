@@ -32,6 +32,8 @@ import {
   PDF_FILES,
   type PdfFile,
   type Plan,
+  PREVIEW_CHAPTERS,
+  type PreviewChapters,
   type PreviewJob,
   type PrintSettings,
   planBook,
@@ -378,6 +380,22 @@ export class CheckpointsService {
     const row = await this.previewRow(owner, releaseId, key);
     const [current] = await this.refreshPreviews([row]);
     return previewView(current ?? row);
+  }
+
+  /**
+   * The chapters on each of a preview's page images (`PreviewChapters`); null for a preview made
+   * before they were kept, or not done.
+   */
+  async previewChapters(
+    owner: User,
+    releaseId: string,
+    key: PreviewJob,
+  ): Promise<PreviewChapters | null> {
+    const [row] = await this.refreshPreviews([await this.previewRow(owner, releaseId, key)]);
+    if (row?.status !== "done") return null;
+    const file = await this.settings.store.get(`${previewPrefix(jobOf(row))}${PREVIEW_CHAPTERS}`);
+    if (!file) return null;
+    return JSON.parse(new TextDecoder().decode(file.body)) as PreviewChapters;
   }
 
   /** A preview's page image `n` (from 1). */

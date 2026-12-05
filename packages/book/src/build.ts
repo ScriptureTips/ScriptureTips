@@ -128,6 +128,15 @@ export interface FullResult {
 }
 
 /** What the worker reports for a finished preview. */
+/**
+ * The chapters each of a preview's images shows, in part or whole, by image from the first:
+ * `[first, last]`, or null for a page without verses (`chapters.json` beside the images).
+ */
+export type PreviewChapters = readonly (readonly [number, number] | null)[];
+
+/** Where a preview keeps its images' chapters. */
+export const PREVIEW_CHAPTERS = "chapters.json";
+
 export interface PreviewResult {
   /** The book's page count; null in quick mode, which sets only the beginning. */
   readonly pages: number | null;

@@ -24,6 +24,8 @@ const ContentBody = z
     order: Ids.optional(),
     notes: ById.optional(),
     annotations: ById.optional(),
+    // Translator's notes left out one by one: by book, `chapter:verse:position` (`noteEntry`).
+    entries: z.record(z.string().max(20), z.array(z.string().max(30)).max(20_000)).optional(),
   })
   .strict();
 

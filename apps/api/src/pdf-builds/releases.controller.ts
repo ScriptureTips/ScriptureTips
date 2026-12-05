@@ -10,9 +10,16 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   StreamableFile,
 } from "@nestjs/common";
-import { PDF_FILES, type PdfFile, type PreviewJob, type PrintSettings } from "@scripturetips/book";
+import {
+  PDF_FILES,
+  type PdfFile,
+  type PreviewChapters,
+  type PreviewJob,
+  type PrintSettings,
+} from "@scripturetips/book";
 import { z } from "zod";
 import type { Auth } from "../auth/auth.ts";
 import { signedInUser, type User } from "../auth/session.ts";
@@ -30,6 +37,7 @@ import { LayoutBody, PrintBody } from "./layout-body.ts";
 import {
   type ContentView,
   type ImportChoices,
+  type PageNotes,
   ReleaseContentService,
 } from "./release-content.service.ts";
 import { ReleasesService, type ReleaseView } from "./releases.service.ts";
@@ -40,6 +48,7 @@ const Mode = z.enum(["boost", "full"]);
 const First = z.enum(["left", "right"]);
 const Page = z.coerce.number().int().min(1).max(5000);
 const Block = z.coerce.number().int().min(0).max(1000);
+const Chapter = z.coerce.number().int().min(0).max(200);
 const FileName = z.enum(PDF_FILES);
 const PreviewBody = z
   .object({ settings: LayoutBody, book: Book, boost: z.boolean(), first: First })
@@ -82,6 +91,18 @@ export class ReleasesController {
     @Param("id", new ZodPipe(Id)) id: string,
   ): Promise<ContentView> {
     return this.content.view(await this.user(headers), id);
+  }
+
+  /** A book's translator's notes in chapters `from` to `to`, for *Notes on this page*. */
+  @Get(":id/content/notes/:book")
+  async pageNotes(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("book", new ZodPipe(Book)) book: string,
+    @Query("from", new ZodPipe(Chapter)) from: number,
+    @Query("to", new ZodPipe(Chapter)) to: number,
+  ): Promise<PageNotes> {
+    return this.content.pageNotes(await this.user(headers), id, book, from, to);
   }
 
   /** The user's collections, and the translations with notes, that the release hasn't. */
@@ -189,6 +210,22 @@ export class ReleasesController {
   ): Promise<{ preview: PreviewView }> {
     const key: PreviewJob = { checkpointId: checkpoint, book, boost: mode === "boost", first };
     return { preview: await this.checkpoints.previewState(await this.user(headers), id, key) };
+  }
+
+  /** The chapters on each of a preview's page images: null when it hasn't them. */
+  @Get(":id/checkpoints/:checkpoint/previews/:book/:mode/:first/chapters")
+  async previewChapters(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+    @Param("book", new ZodPipe(Book)) book: string,
+    @Param("mode", new ZodPipe(Mode)) mode: "boost" | "full",
+    @Param("first", new ZodPipe(First)) first: "left" | "right",
+  ): Promise<{ chapters: PreviewChapters | null }> {
+    const key: PreviewJob = { checkpointId: checkpoint, book, boost: mode === "boost", first };
+    return {
+      chapters: await this.checkpoints.previewChapters(await this.user(headers), id, key),
+    };
   }
 
   /** A preview's page image, from 1. */

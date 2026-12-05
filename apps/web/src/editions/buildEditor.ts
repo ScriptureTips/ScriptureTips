@@ -176,11 +176,13 @@ export function contentChoice(c: ContentChoice | undefined): ContentChoice | und
   const order = [...new Set(c?.order ?? [])];
   const notes = byKey(c?.notes);
   const annotations = byKey(c?.annotations);
+  const entries = byKey(c?.entries);
   const out: ContentChoice = {
     ...(books.length > 0 ? { books } : {}),
     ...(order.length > 0 ? { order } : {}),
     ...(notes ? { notes } : {}),
     ...(annotations ? { annotations } : {}),
+    ...(entries ? { entries } : {}),
   };
   return Object.keys(out).length > 0 ? out : undefined;
 }
@@ -227,12 +229,25 @@ export function tickOf(ids: readonly string[], out: readonly string[] | undefine
   return left === 0 ? "all" : left === ids.length ? "none" : "some";
 }
 
-/** Settings with more left out: what an import leaves out of the checkpoints made before it. */
+/**
+ * Settings with more left out: what an import leaves out of the checkpoints made before it, added
+ * to what they left out already (as the API does).
+ */
 export function withLeftOut(s: LayoutSettings, out: ContentChoice): LayoutSettings {
+  const joined = (
+    had: Readonly<Record<string, readonly string[]>> | undefined,
+    more: Readonly<Record<string, readonly string[]>> | undefined,
+  ) => {
+    const all: Record<string, string[]> = Object.fromEntries(
+      Object.entries(had ?? {}).map(([k, ids]) => [k, [...ids]]),
+    );
+    for (const [k, ids] of Object.entries(more ?? {})) all[k] = leftOut(all[k], ids, true);
+    return all;
+  };
   const content = contentChoice({
     ...s.content,
-    notes: { ...s.content?.notes, ...out.notes },
-    annotations: { ...s.content?.annotations, ...out.annotations },
+    notes: joined(s.content?.notes, out.notes),
+    annotations: joined(s.content?.annotations, out.annotations),
   });
   const { content: _old, ...rest } = s;
   return content ? { ...rest, content } : rest;

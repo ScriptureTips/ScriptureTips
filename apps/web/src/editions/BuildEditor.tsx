@@ -22,6 +22,7 @@ import type {
   Checkpoint,
   LayoutOptions,
   LayoutSettings,
+  PreviewChapters,
   ReleaseContentView,
   ReleaseState,
 } from "./api.ts";
@@ -58,7 +59,7 @@ import {
   ZOOMS,
   type Zoom,
 } from "./buildEditor.ts";
-import { type ContentPanel, ContentTool } from "./ContentTool.tsx";
+import { type ContentPanel, ContentTool, type ShownPages } from "./ContentTool.tsx";
 import { PDF_FILES, type PdfName, pdfFilesFor } from "./DownloadButton.tsx";
 import type { PictureSelection } from "./FlipView.tsx";
 import { MeasureInput, usePresetLabel } from "./measure.tsx";
@@ -97,7 +98,7 @@ type SubTool = ContentPanel | "margins" | "font" | "arrange" | "image" | "downlo
  */
 type Panel = SubTool | "history";
 const SUB_TOOLS: Record<Group, readonly SubTool[]> = {
-  content: ["books", "annotations", "notes"],
+  content: ["books", "annotations", "notes", "page"],
   design: ["margins", "font"],
   downloads: ["arrange", "image", "download"],
 };
@@ -610,6 +611,33 @@ export function BuildEditor({
   };
 
   const pages = spreadOf(spread, first, images);
+  // The chapters on each of the preview's pages, for *Notes on this page*: null for a preview made
+  // before they were kept.
+  const [chapters, setChapters] = useState<PreviewChapters | null | undefined>(undefined);
+  const previewKey =
+    preview?.status === "done"
+      ? `${preview.checkpointId}/previews/${preview.book}/${preview.boost ? "boost" : "full"}/${preview.first}`
+      : null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again for each preview made
+  useEffect(() => {
+    setChapters(undefined);
+    if (!previewKey) return;
+    let live = true;
+    fetch(`${api}/checkpoints/${previewKey}/chapters?g=${generation}`)
+      .then((res) =>
+        res.ok ? (res.json() as Promise<{ chapters: PreviewChapters | null }>) : null,
+      )
+      .then((r) => {
+        if (live) setChapters(r ? r.chapters : null);
+      })
+      .catch(() => {
+        if (live) setChapters(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, [api, previewKey, generation]);
+  const shownPages = pagesShown(preview, chapters, pages);
   // Zoomed in, a new spread starts at its first page (its right one when the left is blank).
   const leftBlank = pages.left === null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the spread or zoom changes
@@ -644,7 +672,7 @@ export function BuildEditor({
   /** A tool's fields and actions: in the left column's toolbox, or in a modal under 72rem. */
   const panelContent = (p: Panel) => (
     <>
-      {p === "books" || p === "annotations" || p === "notes" ? (
+      {p === "books" || p === "annotations" || p === "notes" || p === "page" ? (
         <ContentTool
           panel={p}
           api={api}
@@ -661,6 +689,7 @@ export function BuildEditor({
           }}
           disabled={controls.locked}
           draft={state.release.publishedAt === null}
+          pages={shownPages}
         />
       ) : null}
       {p === "margins" ? (
@@ -1842,6 +1871,14 @@ function ToolIcon({ tool }: { tool: Tool | SubTool }) {
           <circle cx="15" cy="17" r="0.5" />
         </>
       ) : null}
+      {tool === "page" ? (
+        <>
+          <rect x="5" y="3" width="14" height="18" />
+          <path d="M8 7h8M8 10h8" />
+          <path d="M8 16h3M8 18.5h5" />
+          <path d="M5 14h14" strokeDasharray="1.5 1.5" />
+        </>
+      ) : null}
       {tool === "design" ? (
         <>
           <path d="M3 21l3.5-1 11-11-2.5-2.5-11 11z" />
@@ -2636,4 +2673,27 @@ function RulerIcon() {
       <path d="M6 8v3M10 8v4.5M14 8v3M18 8v4.5" />
     </svg>
   );
+}
+
+/**
+ * What the preview's spread shows, for *Notes on this page*: its book and the chapters on its two
+ * pages, from the first to the last.
+ */
+function pagesShown(
+  preview: Preview | null,
+  chapters: PreviewChapters | null | undefined,
+  pages: { left: number | null; right: number | null },
+): ShownPages {
+  if (!preview || preview.status !== "done" || chapters === undefined) return { state: "waiting" };
+  if (chapters === null) return { state: "old" };
+  const on = [pages.left, pages.right]
+    .map((n) => (n === null ? null : (chapters[n - 1] ?? null)))
+    .filter((c): c is [number, number] => c !== null);
+  if (on.length === 0) return { state: "none" };
+  return {
+    state: "ready",
+    book: preview.book,
+    from: Math.min(...on.map((c) => c[0])),
+    to: Math.max(...on.map((c) => c[1])),
+  };
 }

@@ -21,7 +21,18 @@ export interface ContentChoice {
   readonly notes?: Readonly<Record<string, readonly string[]>>;
   /** Annotations left out: by collection (its key in the release), the items that are. */
   readonly annotations?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Translator's notes left out one by one (the *Notes on this page* tool): by book (OSIS), each
+   * as its verse and its place among the verse's notes, `chapter:verse:position` (`noteEntry`).
+   */
+  readonly entries?: Readonly<Record<string, readonly string[]>>;
 }
+
+/** A translator's note's ID in its book, for `ContentChoice.entries`. */
+export const noteEntry = (chapter: number, verse: number, position: number): string =>
+  `${chapter}:${verse}:${position}`;
+
+const ENTRY = /^\d+:\d+:\d+$/;
 
 /** A choice as a request may send it, any part of it undefined. */
 export type LooseChoice = { readonly [K in keyof ContentChoice]?: ContentChoice[K] | undefined };
@@ -50,11 +61,17 @@ export function contentChoice(c: LooseChoice | undefined): ContentChoice | undef
   const order = [...new Set(c?.order ?? [])];
   const notes = byKey(c?.notes);
   const annotations = byKey(c?.annotations);
+  const entries = byKey(
+    Object.fromEntries(
+      Object.entries(c?.entries ?? {}).map(([k, ids]) => [k, ids.filter((id) => ENTRY.test(id))]),
+    ),
+  );
   const out: ContentChoice = {
     ...(books.length > 0 ? { books } : {}),
     ...(order.length > 0 ? { order } : {}),
     ...(notes ? { notes } : {}),
     ...(annotations ? { annotations } : {}),
+    ...(entries ? { entries } : {}),
   };
   return Object.keys(out).length > 0 ? out : undefined;
 }
@@ -89,6 +106,10 @@ export function withinRelease(
     order: order.every((osis, i) => osis === held.books[i]) ? [] : order,
     notes: within(c?.notes, held.notes),
     annotations: within(c?.annotations, held.annotations),
+    // Too many to check one by one against a whole Bible's notes: only the book is.
+    entries: Object.fromEntries(
+      Object.entries(c?.entries ?? {}).filter(([osis]) => held.books.includes(osis)),
+    ),
   });
 }
 
@@ -109,6 +130,8 @@ export function bookOrder(c: ContentChoice | undefined, books: readonly string[]
 interface NotedVerse {
   /** The catalog ID of the translation its words are from. */
   readonly source?: string;
+  readonly chapter?: number;
+  readonly verse?: number;
   readonly notes: readonly unknown[];
 }
 
@@ -144,15 +167,19 @@ export function chosenBook<
       .filter(([, books]) => books.includes(book.osis))
       .map(([from]) => from),
   );
-  if (out.size === 0) return book;
+  // And those left out one by one.
+  const entries = new Set(c?.entries?.[book.osis] ?? []);
+  if (out.size === 0 && entries.size === 0) return book;
+  const left = (v: V, n: unknown) =>
+    out.has(noteFrom(v, n, byAbbreviation)) ||
+    entries.has(
+      noteEntry(v.chapter ?? 0, v.verse ?? 0, (n as { position?: number }).position ?? -1),
+    );
   return {
     ...book,
     chapters: book.chapters.map((ch) => ({
       ...ch,
-      verses: ch.verses.map((v) => ({
-        ...v,
-        notes: v.notes.filter((n) => !out.has(noteFrom(v, n, byAbbreviation))),
-      })),
+      verses: ch.verses.map((v) => ({ ...v, notes: v.notes.filter((n) => !left(v, n)) })),
     })),
   } as B;
 }

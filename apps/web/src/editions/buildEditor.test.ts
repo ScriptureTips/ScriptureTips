@@ -132,6 +132,15 @@ describe("book-designer.md §8, build editor: the Content tool's ticks", () => {
       notes: { net: ["Gen"] },
     });
     expect(withLeftOut(SETTINGS, {})).toEqual(SETTINGS);
+    // Added to what they left out already, and keeping the notes left out one by one.
+    const some = {
+      ...SETTINGS,
+      content: { notes: { leb: ["Exod"] }, entries: { Gen: ["1:1:0"] } },
+    };
+    expect(withLeftOut(some, { notes: { leb: ["Gen"] } }).content).toEqual({
+      notes: { leb: ["Exod", "Gen"] },
+      entries: { Gen: ["1:1:0"] },
+    });
   });
 });
 

@@ -23,11 +23,19 @@ import { formatPassage } from "@scripturetips/reference";
 import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
-import type { ContentChoice, ImportChoices, ReleaseContentView } from "./api.ts";
+import type { ContentChoice, ImportChoices, PageNotes, ReleaseContentView } from "./api.ts";
 import { type BookChoice, bookOrder, leftOut, sortedInto, tickOf } from "./buildEditor.ts";
 
 /** The *Content* tool's own tools. */
-export type ContentPanel = "books" | "annotations" | "notes";
+export type ContentPanel = "books" | "annotations" | "notes" | "page";
+
+/**
+ * The pages the preview shows, for *Notes on this page*: its book and the chapters on them, or
+ * why there are none (`waiting`: no preview yet; `old`: made before previews kept them).
+ */
+export type ShownPages =
+  | { readonly state: "ready"; readonly book: string; readonly from: number; readonly to: number }
+  | { readonly state: "waiting" | "old" | "none" };
 
 /** What an import adds, to leave out of the settings shown (`withLeftOut`). */
 export type Imported = Pick<ContentChoice, "notes" | "annotations">;
@@ -61,6 +69,7 @@ export function ContentTool({
   onImported,
   disabled,
   draft,
+  pages = { state: "waiting" },
 }: {
   panel: ContentPanel;
   /** The release's API path. */
@@ -74,11 +83,25 @@ export function ContentTool({
   disabled: boolean;
   /** Its content can be imported into. */
   draft: boolean;
+  /** What the preview shows, for *Notes on this page*. */
+  pages?: ShownPages;
 }) {
   const t = useTranslations("printing");
   const names = new Map(sections.flatMap((s) => s.books.map((b) => [b.osis, b.name] as const)));
   const bookName = (osis: string) => names.get(osis) ?? osis;
   if (!view) return <p className="muted">{t("loadingContent")}</p>;
+  if (panel === "page")
+    return (
+      <OnThesePages
+        api={api}
+        view={view}
+        pages={pages}
+        value={value}
+        onChange={onChange}
+        disabled={disabled}
+        bookName={bookName}
+      />
+    );
   if (panel === "books") {
     const held = view.books.map((b) => b.osis);
     // Each section's books in the order they're printed.
@@ -207,6 +230,174 @@ export function ContentTool({
   );
 }
 
+/** A verse "Gen.3.16" as its chapter and verse; null if it can't be read. */
+const chapterVerse = (osis: string) => {
+  const m = /^[^.]+\.(\d+)\.(\d+)/.exec(osis);
+  return m ? { book: osis.split(".")[0] ?? "", chapter: Number(m[1]) } : null;
+};
+
+/**
+ * *Notes on this page* (the *Content* tool): the translator's notes, by translation, and the
+ * annotations and links, by collection, on the chapters the preview's pages show, each ticked to
+ * print it. Read again as the preview turns its pages. A note is left out one by one
+ * (`ContentChoice.entries`); an item in several collections, from all of them, since it prints
+ * once. A translation's notes left out for the whole book can't be ticked here.
+ */
+function OnThesePages({
+  api,
+  view,
+  pages,
+  value,
+  onChange,
+  disabled,
+  bookName,
+}: {
+  api: string;
+  view: ReleaseContentView;
+  pages: ShownPages;
+  value: ContentChoice;
+  onChange: (next: ContentChoice) => void;
+  disabled: boolean;
+  bookName: (osis: string) => string;
+}) {
+  const t = useTranslations("printing");
+  const [notes, setNotes] = useState<PageNotes | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const errorText = useErrorText();
+  // Read again when the pages show other chapters.
+  const url =
+    pages.state === "ready"
+      ? `${api}/content/notes/${pages.book}?from=${pages.from}&to=${pages.to}`
+      : null;
+  useEffect(() => {
+    if (!url) return;
+    let live = true;
+    setError(null);
+    fetch(url)
+      .then(async (res) => {
+        if (!res.ok) throw new Error(await errorCode(res));
+        return (await res.json()) as PageNotes;
+      })
+      .then((n) => {
+        if (live) setNotes(n);
+      })
+      .catch((e: Error) => {
+        if (live) setError(e.message);
+      });
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  if (pages.state !== "ready")
+    return (
+      <div className="content-tool">
+        <p className="muted">
+          {t(pages.state === "old" ? "content.pageOld" : "content.pageWaiting")}
+        </p>
+      </div>
+    );
+  const { book, from, to } = pages;
+  const on = (osis: string) => {
+    const v = chapterVerse(osis);
+    return v !== null && v.book === book && v.chapter >= from && v.chapter <= to;
+  };
+  const collections = view.collections
+    .map((c) => ({ ...c, items: c.items.filter((i) => on(i.source.start)) }))
+    .filter((c) => c.items.length > 0);
+  const entries = value.entries?.[book];
+  const sources = notes?.sources ?? [];
+  return (
+    <div className="content-tool">
+      <small>{t("content.pageHelp")}</small>
+      <strong>
+        {t("content.pageChapters", {
+          book: bookName(book),
+          chapters: from === to ? String(from) : `${from}–${to}`,
+        })}
+      </strong>
+      {error ? (
+        <p role="alert" className="error">
+          {errorText(error)}
+        </p>
+      ) : null}
+      {notes && sources.length === 0 && collections.length === 0 ? (
+        <p className="muted">{t("content.pageNone")}</p>
+      ) : null}
+      {collections.map((c) => {
+        const items = new Map(c.items.map((i) => [i.id, i]));
+        return (
+          <Group
+            key={c.key}
+            name={c.title}
+            ids={c.items.map((i) => i.id)}
+            out={value.annotations?.[c.key]}
+            disabled={disabled}
+            open
+            headTick={false}
+            toc
+            onTick={(ids, out) => {
+              // Every collection holding them: an item prints once, from any that has it ticked.
+              const annotations = { ...value.annotations };
+              for (const d of view.collections) {
+                const mine = ids.filter((id) => d.items.some((i) => i.id === id));
+                if (mine.length > 0) annotations[d.key] = leftOut(annotations[d.key], mine, out);
+              }
+              onChange({ ...value, annotations });
+            }}
+            item={(id) => {
+              const i = items.get(id);
+              if (!i) return id;
+              const text =
+                i.kind === "link" && i.target
+                  ? (i.text ?? t("content.link", { target: label(i.target.start, i.target.end) }))
+                  : i.text;
+              return (
+                <>
+                  <strong>{label(i.source.start, i.source.end)}</strong> {text}
+                </>
+              );
+            }}
+          />
+        );
+      })}
+      {sources.map((s) => {
+        const name = s.id === "own" ? t("content.own") : `${s.abbreviation} · ${s.name}`;
+        const byEntry = new Map(s.notes.map((n) => [n.entry, n]));
+        // Left out for the whole book (*Translator's notes*): nothing to tick here.
+        const bookOut = value.notes?.[s.id]?.includes(book) ?? false;
+        return (
+          <Group
+            key={s.id}
+            name={bookOut ? t("content.bookLeftOut", { name }) : name}
+            ids={s.notes.map((n) => n.entry)}
+            out={bookOut ? s.notes.map((n) => n.entry) : entries}
+            disabled={disabled || bookOut}
+            open
+            headTick={false}
+            toc
+            onTick={(ids, out) =>
+              onChange({
+                ...value,
+                entries: { ...value.entries, [book]: leftOut(entries, ids, out) },
+              })
+            }
+            item={(entry) => {
+              const n = byEntry.get(entry);
+              return n ? (
+                <>
+                  <strong>{n.ref}</strong> {n.text}
+                </>
+              ) : (
+                entry
+              );
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * A heading with its items, folded until opened: a tick for all of them beside its name, and one
  * for each (books as a table of contents: the name, a dotted leader, and the tick at the right),
@@ -221,6 +412,8 @@ function Group({
   item,
   toc = false,
   sort,
+  open: opened = false,
+  headTick = true,
 }: {
   name: string;
   ids: readonly string[];
@@ -233,9 +426,14 @@ function Group({
   toc?: boolean;
   /** Its items are sorted by a handle: each one's name, for the handle's, and the new order. */
   sort?: { label: (id: string) => string; onSort: (ids: string[]) => void };
+  /** Open to begin with. */
+  open?: boolean;
+  /** A tick beside its name for all its items (*Notes on this page* has none: they're ticked in
+   * *Annotations* and *Translator's notes*). */
+  headTick?: boolean;
 }) {
   const t = useTranslations("printing");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(opened);
   const state = tickOf(ids, out);
   const row = (id: string) => (
     <Tick
@@ -250,13 +448,15 @@ function Group({
   return (
     <div className="content-group">
       <div className="content-group-head">
-        <Tick
-          checked={state !== "none"}
-          mixed={state === "some"}
-          label={t("content.all", { name })}
-          disabled={disabled || ids.length === 0}
-          onChange={(on) => onTick(ids, !on)}
-        />
+        {headTick ? (
+          <Tick
+            checked={state !== "none"}
+            mixed={state === "some"}
+            label={t("content.all", { name })}
+            disabled={disabled || ids.length === 0}
+            onChange={(on) => onTick(ids, !on)}
+          />
+        ) : null}
         <button
           type="button"
           className="content-group-name"

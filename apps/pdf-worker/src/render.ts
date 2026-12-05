@@ -21,6 +21,7 @@ import {
   innerExtra,
   type PageVerses,
   type Plan,
+  type PreviewChapters,
   type PrintSettings,
   planBook,
   TEMPLATES,
@@ -93,6 +94,45 @@ export interface Preview {
   readonly images: Uint8Array[];
   /** The book's page count; null in quick mode. */
   readonly pages: number | null;
+  /** The chapters each image shows, in part or whole (`PreviewChapters`). */
+  readonly chapters: PreviewChapters;
+}
+
+/**
+ * Each page's verse at its head and at its foot, as the running head reads them (book.typ
+ * `current`, `<page-verses>`, `<page-end>`): `[page, head, foot]`, a verse `{book, cv}` or none.
+ */
+const PAGE_VERSES = `{
+  let v = state("verse", none)
+  let ends = (:)
+  for m in query(<page-end>) { ends.insert(str(m.value), m.location()) }
+  query(<page-verses>).map(m => {
+    let p = m.location().page()
+    let e = ends.at(str(p), default: none)
+    (p, v.at(m.location()), if e != none { v.at(e) })
+  })
+}`;
+
+type Verse = { readonly cv: string } | null;
+const chapterOf = (v: Verse) => (v ? Number(v.cv.split(":")[0]) : null);
+
+/**
+ * The chapters on each image: from the one whose verse runs onto the page (the page's first, when
+ * none does) to the one at its foot. Images are numbered from 1, the book's first page whichever
+ * side it's on.
+ */
+export function chaptersOn(
+  pages: readonly (readonly [number, Verse, Verse])[],
+  images: number,
+  offset: number,
+): PreviewChapters {
+  const byPage = new Map(pages.map(([p, head, foot]) => [p, [head, foot] as const]));
+  return Array.from({ length: images }, (_, i) => {
+    const [head, foot] = byPage.get(i + 1 + offset) ?? [null, null];
+    const last = chapterOf(foot ?? head);
+    if (last === null) return null;
+    return [chapterOf(head) ?? 1, last] as const;
+  });
 }
 
 /** Runs `work` in a fresh directory holding `book.json` and the templates. */
@@ -406,20 +446,48 @@ export async function renderPreview(
   return inDirectory(bookJson, settings, async (dir, typst) => {
     const offset = options.first === "left" ? 1 : 0;
     const range = options.boost ? `${1 + offset}-${2 + offset}` : `${1 + offset}-`;
-    await typst([
-      "--input",
-      `first=${options.first}`,
-      "--format",
-      "png",
-      "--ppi",
-      String(PREVIEW_PPI),
-      "--pages",
-      range,
-      "book.typ",
-      "page-{0p}.png",
+    // The chapters on each page, read from a second layout beside the images' (the images can't
+    // carry them): a Psalms takes some 3 s against 5 s for its images.
+    const [, verses] = await Promise.all([
+      typst([
+        "--input",
+        `first=${options.first}`,
+        "--format",
+        "png",
+        "--ppi",
+        String(PREVIEW_PPI),
+        "--pages",
+        range,
+        "book.typ",
+        "page-{0p}.png",
+      ]),
+      run(
+        "typst",
+        [
+          "eval",
+          ...typstArgs(settings).slice(1),
+          "--input",
+          `first=${options.first}`,
+          "--in",
+          "book.typ",
+          PAGE_VERSES,
+        ],
+        {
+          cwd: dir,
+          maxBuffer: 1 << 24,
+          timeout: settings.timeout ?? 0,
+          killSignal: "SIGKILL",
+          ...(settings.signal ? { signal: settings.signal } : {}),
+        },
+      ),
     ]);
     const names = (await readdir(dir)).filter((n) => /^page-\d+\.png$/.test(n)).sort();
     const images = await Promise.all(names.map((n) => readFile(join(dir, n))));
-    return { images, pages: options.boost ? null : images.length };
+    const pages = JSON.parse(verses.stdout) as [number, Verse, Verse][];
+    return {
+      images,
+      pages: options.boost ? null : images.length,
+      chapters: chaptersOn(pages, images.length, offset),
+    };
   });
 }

@@ -12,6 +12,7 @@ import {
   type Format,
   flipImage,
   innerExtra,
+  PREVIEW_CHAPTERS,
   type PreviewJob,
   previewImage,
   previewPrefix,
@@ -795,6 +796,24 @@ describe("a preview of one book (book-designer.md §8)", () => {
     expect(size.width).toBeGreaterThan(640);
     expect(size.width).toBeLessThan(680);
     expect(size.height / size.width).toBeCloseTo(229 / 152, 1);
+  }, 60_000);
+
+  it("keeps the chapters each image shows, a chapter running over a page on both", async () => {
+    for (const first of ["right", "left"] as const) {
+      const { store, prefix, result } = await previewed(ruthOnly, { boost: false, first });
+      const chapters = JSON.parse(
+        new TextDecoder().decode((await store.get(`${prefix}${PREVIEW_CHAPTERS}`))?.body),
+      ) as [number, number][];
+      expect(chapters).toHaveLength(result.images);
+      // The first image opens chapter 1, the last ends chapter 6, and each picks up where the one
+      // before left off, all six chapters in order.
+      expect(chapters[0]?.[0]).toBe(1);
+      expect(chapters.at(-1)?.[1]).toBe(6);
+      for (const [i, c] of chapters.entries()) {
+        expect(c[0]).toBeLessThanOrEqual(c[1]);
+        if (i > 0) expect(c[0]).toBe(chapters[i - 1]?.[1]);
+      }
+    }
   }, 60_000);
 
   it("keeps only the first two pages in quick mode, and can't count the book's", async () => {

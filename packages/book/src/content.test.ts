@@ -3,6 +3,7 @@ import {
   bookOrder,
   chosenBook,
   contentChoice,
+  noteEntry,
   noteFrom,
   OWN_NOTES,
   printsBook,
@@ -85,5 +86,35 @@ describe("book-designer.md §8: the Content tool's choice", () => {
       { position: 2, origin: "own" },
     ]);
     expect(chosenBook(book("Gen"), choice, byAbbreviation)).toEqual(book("Gen"));
+  });
+
+  it("leaves out the notes left out one by one, by book, verse and place", () => {
+    const v = (chapter: number, n: number, positions: number[]) => ({
+      ...verse(positions.map((position) => ({ position }))),
+      chapter,
+      verse: n,
+    });
+    const book = {
+      osis: "Ruth",
+      chapters: [{ chapter: 1, verses: [v(1, 1, [0, 1]), v(1, 2, [0])] }],
+    };
+    const choice = { entries: { Ruth: [noteEntry(1, 1, 1)], Gen: [noteEntry(1, 1, 0)] } };
+    const done = chosenBook(book, choice, byAbbreviation);
+    expect(done.chapters[0]?.verses.map((x) => x.notes)).toEqual([
+      [{ position: 0 }],
+      [{ position: 0 }],
+    ]);
+  });
+
+  it("keeps notes left out one by one in its key, ignoring malformed ones and other books", () => {
+    expect(contentChoice({ entries: { Ruth: ["1:1:0", "x", "1:1:0"], Gen: [] } })).toEqual({
+      entries: { Ruth: ["1:1:0"] },
+    });
+    expect(
+      withinRelease(
+        { entries: { Ruth: ["1:1:0"], Gen: ["1:1:0"] } },
+        { books: ["Ruth"], notes: {}, annotations: {} },
+      ),
+    ).toEqual({ entries: { Ruth: ["1:1:0"] } });
   });
 });
