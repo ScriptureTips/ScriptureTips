@@ -36,6 +36,8 @@ import { type BuildSettings, buildSettingsFromEnv } from "./pdf-builds/settings.
 import { BUILD_SETTINGS } from "./pdf-builds/tokens.ts";
 import { PublicationsController } from "./publications/publications.controller.ts";
 import { PublicationsService } from "./publications/publications.service.ts";
+import { SavedPagesController } from "./saved-pages/saved-pages.controller.ts";
+import { SavedPagesService } from "./saved-pages/saved-pages.service.ts";
 import { SearchController } from "./search/search.controller.ts";
 import { SearchService } from "./search/search.service.ts";
 import { StudyController } from "./study/study.controller.ts";
@@ -65,6 +67,7 @@ import { WorkerController } from "./workers/worker.controller.ts";
     CollectionsController,
     DocumentCollectionsController,
     DocumentsController,
+    SavedPagesController,
     WidgetController,
     WorkerController,
   ],
@@ -86,6 +89,7 @@ import { WorkerController } from "./workers/worker.controller.ts";
     AnnotationsService,
     CollectionsService,
     DocumentsService,
+    SavedPagesService,
     WidgetService,
   ],
 })

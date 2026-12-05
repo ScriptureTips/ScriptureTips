@@ -16,3 +16,4 @@ The PDF worker (book-designer.md §8, §9), rendering with Typst (packages/book 
 - Fonts come only from `FONT_PATH` (`--ignore-system-fonts`).
 - A job is tried once; a failure is reported with Typst's message. A full build's result carries the renderer and version (`typst --version`), and a spine of 0 for a coil or saddle-stitched binding.
 - **Tests:** `remote.test.ts` runs the remote mode against a fake app (claim, download, build, upload in chunks, ack; a chunk sent again after a network error; a lost job; a failed build; a tampered asset; a URL off the app's origin). `build.test.ts` render a real book with Typst (and check the PDFs' real page sizes with `pdfinfo`) and the fonts the toolbox image carries. Run: `./toolbox pnpm --filter @scripturetips/pdf-worker test`
+- **Picture pages:** a design in `stamp.json` is either `{file, page, fit, area, caption}` (one document, as before elements) or `{elements}`, drawn back to front (book-designer.md §3.3).

@@ -6931,6 +6931,282 @@ button.edition-card:disabled {
   font-size: 0.9rem;
 }
 
+/* A picture page being designed (book-designer.md §3.3), in place of the arrangement's cards. */
+.arrange-body[hidden] {
+  display: none;
+}
+
+.page-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+/* The trimmed page: as wide as there's room for, its height within the screen's. */
+.page-canvas {
+  position: relative;
+  align-self: center;
+  width: min(100%, 36rem, calc(75vh * var(--page-ratio)));
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--rule),
+    0 1px 6px rgb(0 30 60 / 0.2);
+  /* Room for the corners at the page's edges. */
+  margin: 0.75rem 0;
+}
+
+/* Text on a page is sized against the page's width (`cqw`). */
+.page-art-container {
+  container-type: inline-size;
+}
+
+/* A page's elements, cut off at the trim as printed. */
+.page-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.page-element {
+  position: absolute;
+}
+
+.page-paper {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.page-element-pick {
+  /* A button centers its content: text starts at the top of its box, as printed. */
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: stretch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: move;
+  /* A finger drags the element rather than scrolling. */
+  touch-action: none;
+  user-select: none;
+}
+
+/* An outline that shows where an element is, on the paper and over a picture. */
+.page-element-pick:hover,
+.page-element-pick:focus-visible {
+  outline: 2px dashed var(--deep);
+  outline-offset: -2px;
+}
+
+/*
+ * Text on a designed page, set as stamp.typ sets it: lines 1.2 of its size apart, the first
+ * baseline 0.9 of it below the box's top (the overrides give any of these fonts those metrics),
+ * the book's font where the device has it.
+ */
+@font-face {
+  font-family: "Page Text";
+  font-style: normal;
+  font-weight: 400;
+  src:
+    local("Gentium"), local("Gentium Plus"), local("Georgia"), local("Times New Roman"),
+    local("Liberation Serif"), local("Noto Serif"), local("DejaVu Serif");
+  ascent-override: 90%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Page Text";
+  font-style: normal;
+  font-weight: 700;
+  src:
+    local("Gentium Bold"), local("Gentium Plus Bold"), local("Georgia Bold"),
+    local("Times New Roman Bold"), local("Liberation Serif Bold"), local("Noto Serif Bold"),
+    local("DejaVu Serif Bold");
+  ascent-override: 90%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Page Text";
+  font-style: italic;
+  font-weight: 400;
+  src:
+    local("Gentium Italic"), local("Gentium Plus Italic"), local("Georgia Italic"),
+    local("Times New Roman Italic"), local("Liberation Serif Italic"), local("Noto Serif Italic"),
+    local("DejaVu Serif Italic");
+  ascent-override: 90%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Page Text";
+  font-style: italic;
+  font-weight: 700;
+  src:
+    local("Gentium Bold Italic"), local("Gentium Plus Bold Italic"), local("Georgia Bold Italic"),
+    local("Times New Roman Bold Italic"), local("Liberation Serif Bold Italic"),
+    local("Noto Serif Bold Italic"), local("DejaVu Serif Bold Italic");
+  ascent-override: 90%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+.page-text {
+  display: block;
+  width: 100%;
+  font-family: "Page Text", var(--serif);
+  line-height: 1.2;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  hyphens: none;
+}
+
+/* Preserved spaces can't stretch: justified text keeps its line breaks only. */
+.page-text[data-justify] {
+  white-space: pre-line;
+}
+
+.page-frame {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.page-frame-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border: 1px dashed #9aa5b1;
+  background: #eef2f7;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.page-selection {
+  position: absolute;
+  border: 2px solid var(--deep);
+  pointer-events: none;
+}
+
+/* A corner to resize by: a finger's width to press, a small square to see. */
+.page-handle {
+  position: absolute;
+  z-index: 1;
+  width: 2rem;
+  height: 2rem;
+  transform: translate(-50%, -50%);
+  touch-action: none;
+}
+
+.page-handle::after {
+  content: "";
+  position: absolute;
+  inset: 0.6rem;
+  border: 2px solid var(--deep);
+  background: #fff;
+}
+
+.page-handle[data-corner="nw"],
+.page-handle[data-corner="se"] {
+  cursor: nwse-resize;
+}
+
+.page-handle[data-corner="ne"],
+.page-handle[data-corner="sw"] {
+  cursor: nesw-resize;
+}
+
+.page-group,
+.page-element-list,
+.page-properties,
+.page-saved {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* A button of its own in the controls is centered, as a form's one button is. */
+.account-form .page-single {
+  align-self: center;
+}
+
+/* A swatch, not a text box. */
+.account-form input[type="color"] {
+  width: 100%;
+  height: 2.5rem;
+  padding: 0.2rem;
+}
+
+.page-element-list,
+.page-properties,
+.page-saved {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.page-element-list {
+  gap: 0.35rem;
+}
+
+.page-element-item {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.page-element-item[aria-pressed="true"] {
+  border-color: var(--deep);
+  box-shadow: inset 0 0 0 1px var(--deep);
+}
+
+.page-box-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.account-form .page-box-fields input {
+  width: 100%;
+  min-width: 0;
+}
+
+.page-saved ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-saved li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
 /* Choosing a document: a list of buttons with their thumbnails. */
 .document-pick {
   display: grid;
@@ -6997,7 +7273,7 @@ button.edition-card:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: var(--page-shape, 2 / 3);
   background: #fff;
   border: 1px solid var(--rule);
   font-size: 0.9rem;

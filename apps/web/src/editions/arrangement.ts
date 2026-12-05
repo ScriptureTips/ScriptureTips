@@ -1,3 +1,4 @@
+import type { ElementsDesign } from "@scripturetips/book/page";
 import type { Checkpoint } from "./api.ts";
 
 /**
@@ -10,14 +11,14 @@ export type PicturePaperKind = (typeof PICTURE_PAPERS)[number];
 export const PAPER_GSM = { min: 60, max: 400 } as const;
 export const DEFAULT_PICTURE_PAPER = { kind: "gloss", gsm: 170 } as const;
 
-export const PAGE_FITS = ["fill", "fit"] as const;
-export type PageFit = (typeof PAGE_FITS)[number];
-export const PAGE_AREAS = ["bleed", "margins"] as const;
-export type PageArea = (typeof PAGE_AREAS)[number];
-export const CAPTION_MAX = 300;
+export type PageFit = "fill" | "fit";
+export type PageArea = "bleed" | "margins";
 
-/** How a picture page is laid out: its document, how it fits, where, and its caption. */
-export interface PageDesign {
+/**
+ * A picture page with one document, as pages were designed before elements: still printed as it
+ * is, and turned into elements by the page editor when it's changed (pageDesign.ts).
+ */
+export interface SingleDesign {
   document: string | null;
   documentPage: number;
   fit: PageFit;
@@ -25,13 +26,14 @@ export interface PageDesign {
   caption: string;
 }
 
-export const DEFAULT_PAGE_DESIGN: PageDesign = {
-  document: null,
-  documentPage: 1,
-  fit: "fit",
-  area: "margins",
-  caption: "",
-};
+/** How a picture page is laid out: elements (`@scripturetips/book/page`), or the single document. */
+export type PageDesign = SingleDesign | ElementsDesign;
+
+export const isElementsDesign = (d: PageDesign): d is ElementsDesign => "elements" in d;
+
+/** Whether a design puts anything on its page. */
+export const isDesigned = (d: PageDesign | undefined): boolean =>
+  d !== undefined && (isElementsDesign(d) ? d.elements.length > 0 : d.document !== null);
 
 export interface LeafInsert {
   /** The design of each page, by its place in the insert (from 0). */
@@ -153,23 +155,6 @@ export function insertPageNumbers(plan: Plan, insert: string): { page: number; a
   return plan.pages.flatMap((p, i) =>
     p.kind === "picture" && p.insert === insert ? [{ page: p.page, at: i + 1 }] : [],
   );
-}
-
-/**
- * The resolution a document prints at on a page, in dpi: its pixels over the inches it covers,
- * fitted whole (`fit`) or covering the area (`fill`) in a box of `box` mm. Null for a PDF, which
- * has no pixels of its own (book-designer.md §6.2: at least 300 dpi, a warning below).
- */
-export function printedDpi(
-  image: { width: number; height: number },
-  box: { width: number; height: number },
-  fit: PageFit,
-): number {
-  const scale =
-    fit === "fill"
-      ? Math.max(box.width / image.width, box.height / image.height)
-      : Math.min(box.width / image.width, box.height / image.height);
-  return Math.round(25.4 / scale);
 }
 
 /** The lowest resolution that prints well (book-designer.md §6.2). */

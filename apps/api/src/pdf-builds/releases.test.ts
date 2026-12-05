@@ -968,6 +968,63 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
     });
   });
 
+  it("places the owner's documents from element designs too (book-designer.md §3.3, §6.6)", async () => {
+    release = await newRelease();
+    checkpoint = await builtCheckpoint(release);
+    /** A document of someone's, with its own stored file. */
+    const add = async (holder: string, name: string, type: "pdf" | "png", pages: number) => {
+      const [file] = await db
+        .insert(storedFile)
+        .values({
+          ownerId: holder,
+          key: `documents/test/${name}`,
+          sha256: name.padEnd(64, "0"),
+          type,
+          size: 10,
+          fileName: `${name}.${type}`,
+          status: "ready",
+          pages,
+        })
+        .returning();
+      const [made] = await db
+        .insert(documentTable)
+        .values({ ownerId: holder, fileId: file?.id ?? "" })
+        .returning();
+      return made?.id ?? "";
+    };
+    const picture = await add(ownerId, "picture", "png", 1);
+    const plates = await add(ownerId, "plates", "pdf", 3);
+    const [them] = await db.select().from(user).where(eq(user.email, "other@example.com"));
+    const theirs = await add(them?.id ?? "", "theirs", "png", 1);
+    const image = (id: string, document: string | null, documentPage = 1) => ({
+      kind: "image",
+      id,
+      box: { x: 0.1, y: 0.1, w: 0.5, h: 0.3 },
+      document,
+      documentPage,
+      fit: "fill",
+      zoom: 1,
+      focus: { x: 0.5, y: 0.5 },
+    });
+    const put = (...elements: object[]) =>
+      call("PUT", `${path()}/arrangement`, {
+        fixed: {},
+        inserts: [{ ...leaf("a", 2), designs: { "0": { elements } } }],
+      });
+    // Every element's document is checked, not only the first.
+    const refused = await put(image("a", picture), image("b", theirs));
+    expect([refused.statusCode, refused.json().code]).toEqual([400, "design-document-missing"]);
+    const past = await put(image("a", plates), image("b", plates, 4));
+    expect([past.statusCode, past.json().code]).toEqual([400, "design-page-missing"]);
+    const saved = await put(image("a", picture), image("b", plates, 3), image("empty", null));
+    expect(saved.statusCode).toBe(200);
+    expect((await call("POST", `${path()}/arrange`)).statusCode).toBe(201);
+    expect(builds.queues.arrange.added.at(-1)?.job.documents).toEqual({
+      [picture]: { key: "documents/test/picture", type: "png", pages: 1 },
+      [plates]: { key: "documents/test/plates", type: "pdf", pages: 3 },
+    });
+  });
+
   it("keeps a built checkpoint's PDFs when the same print settings are saved again", async () => {
     release = await newRelease();
     checkpoint = await builtCheckpoint(release);

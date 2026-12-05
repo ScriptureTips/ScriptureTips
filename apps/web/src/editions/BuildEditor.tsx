@@ -1193,6 +1193,8 @@ export function BuildEditor({
               designSlot={designSlot}
               selected={picture}
               onSelect={choosePicture}
+              designing={panel === "image"}
+              unit={unit}
             />
           )
         ) : null}

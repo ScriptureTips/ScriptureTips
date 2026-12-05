@@ -12,8 +12,11 @@
 // page's `design` is none (blank) or `{file, page, fit, area, caption}`: `file` the document in
 // this directory (none where it's gone), `page` its PDF page, `fit` "fill" (covers the area,
 // cropped) or "fit" (whole inside it), `area` "bleed" (out to the bleed edge, the trim edge in the
-// reading PDF) or "margins" (inside the page's margins), `caption` printed under it. All read as
-// data: no user text is ever Typst source.
+// reading PDF) or "margins" (inside the page's margins), `caption` printed under it. Or the design
+// is `{elements}` (packages/book page.ts), drawn back to front, each with its `box` in fractions of
+// the trimmed page: `{kind: "image", box, file, page, fit, zoom, focus}` (nothing drawn where
+// `file` is none) and `{kind: "text", box, text, size, align, bold, italic, color}` (`size` in pt,
+// lines 1.2 of it apart). All read as data: no user text is ever Typst source.
 
 #import "page.typ": *
 #let plan = json("stamp.json")
@@ -34,14 +37,77 @@
   none
 }
 
+// A picture element: its frame, carried out to the bleed edge on each side its box reaches the
+// page's edge (the reading PDF has no bleed), the picture drawn in it as page.ts `drawnPicture`
+// does, and cropped to it.
+#let picture-element(e) = context {
+  let r = e.box
+  // Sums of fractions fall short of 1 now and then (0.7 + 0.3).
+  let near = 1e-9
+  let x0 = b + r.x * W
+  let y0 = b + r.y * H
+  let x1 = x0 + r.w * W
+  let y1 = y0 + r.h * H
+  if r.x <= near { x0 = calc.min(x0, 0mm) }
+  if r.y <= near { y0 = calc.min(y0, 0mm) }
+  if r.x + r.w >= 1 - near { x1 = calc.max(x1, W + 2 * b) }
+  if r.y + r.h >= 1 - near { y1 = calc.max(y1, H + 2 * b) }
+  let fw = x1 - x0
+  let fh = y1 - y0
+  let source = measure(image(e.file, page: e.page))
+  let across = fw / source.width
+  let down = fh / source.height
+  let scale = (if e.fit == "fill" { calc.max(across, down) } else { calc.min(across, down) }) * e.zoom
+  let width = source.width * scale
+  let height = source.height * scale
+  place(top + left, dx: x0, dy: y0, box(width: fw, height: fh, clip: true, place(
+    top + left,
+    dx: (fw - width) * e.focus.x,
+    dy: (fh - height) * e.focus.y,
+    image(e.file, page: e.page, width: width, height: height, fit: "stretch"),
+  )))
+}
+
+// A text element: wrapped in its box's width, as tall as it needs, its line breaks kept.
+#let text-element(e) = place(top + left, dx: b + e.box.x * W, dy: b + e.box.y * H, block(
+  width: e.box.w * W,
+  breakable: false,
+  {
+    set text(
+      font: book.fonts.body,
+      size: e.size * 1pt,
+      weight: if e.bold { "bold" } else { "regular" },
+      style: if e.italic { "italic" } else { "normal" },
+      fill: rgb(e.color),
+      hyphenate: false,
+      top-edge: 0.9em,
+      bottom-edge: -0.3em,
+    )
+    set par(justify: e.align == "justify", leading: 0pt)
+    set align(if e.align == "center" { center } else if e.align == "right" { right } else { left })
+    par(e.text.replace("\r\n", "\n").replace("\r", "\n").split("\n").join(linebreak()))
+  },
+))
+
+// A page of elements, back to front.
+#let elements(d) = for e in d.elements {
+  if e.kind == "text" { text-element(e) } else if e.file != none { picture-element(e) }
+}
+
 #for (i, pg) in plan.pages.enumerate() {
   let p = i + 1
   let number = if pg.kind == "text" and pg.number != none { str(pg.number) } else { none }
+  let design = if pg.kind == "picture" { pg.design }
+  // A design of elements, or of one document.
+  let designed = design != none and "elements" in design
+  let single = design != none and not designed
   page(
     background: if pg.kind == "text" {
       place(top + left, image(source, page: pg.text, width: W + 2 * b, height: H + 2 * b))
-    } else if pg.kind == "picture" and pg.design != none and pg.design.area == "bleed" {
-      picture(pg.design)
+    } else if designed {
+      elements(design)
+    } else if single and design.area == "bleed" {
+      picture(design)
     },
     header: page-line(p, true, number: number),
     footer: page-line(p, false, number: number),
@@ -53,8 +119,8 @@
       }
       // A picture page: its document inside the margins, with the caption under it; at the bleed
       // the document is the page's background, and only the caption is set here.
-      if pg.kind == "picture" and pg.design != none and pg.design.file != none {
-        let d = pg.design
+      if single and design.file != none {
+        let d = design
         let caption = d.caption != ""
         set text(font: book.fonts.body, size: f.fontSize * 1pt)
         block(width: 100%, height: 100%, {

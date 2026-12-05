@@ -596,6 +596,8 @@ An **edition** is the content of a printed book. Builds on the prototype's Publi
 
 External references in an edition are rendered as footnotes or endnotes using the edition's CSL style, with QR codes for URLs. Quotes are included only when `quote_rights` allows it.
 
+**Saved pages (built 2026-12-05):** the `saved_page` table: owner, name (unique per owner whatever its capitals), the trim width and height it was made on (mm) and its design (packages/book `ElementsDesign`, book-designer.md §3.3). It holds documents by ID only; a deleted document's ID stays. Private; at most 200.
+
 ### 8.1 Documents and document collections
 
 **Designed (project owner's request, 2026-11-30); built the same day, except their use in editions.** The user's uploaded files, kept in **document collections** for use in their Bible printing (pictures, maps, pages to insert): these are the edition's **assets** (book-designer.md §10), under this name. How editions place them is designed later. The collections work like annotation collections (§3.6; vision §3.9.1). Choices made by default, and open questions, are in [sources.md](sources.md) §8, item 40.

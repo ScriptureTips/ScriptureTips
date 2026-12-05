@@ -526,6 +526,72 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     expect(await pageText(pdf, 3)).not.toMatch(/\b3\b/);
   }, 120_000);
 
+  it("draws a designed page's elements, a PDF's chosen page among them, its text printed as written (book-designer.md §3.3)", async () => {
+    const { store } = await made("elements", ruth);
+    const prefix = checkpointPrefix("elements");
+    // A two-page PDF to place: the text's own pages will do.
+    const source = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
+    await store.put("documents/u/pdf", source, "application/pdf");
+    const id = "22222222-2222-4222-8222-222222222222";
+    const picture = (document: string | null) => ({
+      kind: "image" as const,
+      id: document ? "picture" : "empty",
+      box: { x: 0, y: 0, w: 1, h: 0.5 },
+      document,
+      documentPage: 2,
+      fit: "fit" as const,
+      zoom: 1,
+      focus: { x: 0.5, y: 0.5 },
+    });
+    const words = {
+      kind: "text" as const,
+      id: "words",
+      box: { x: 0.1, y: 0.6, w: 0.8, h: 0.1 },
+      text: "#pagebreak() *as* $written$\nsecond line",
+      size: 12,
+      align: "left" as const,
+      bold: false,
+      italic: false,
+      color: "#336699",
+    };
+    const arranged = await buildArranged(
+      {
+        checkpointId: "elements",
+        revision: 1,
+        print: printOf(DEFAULT_FORMAT),
+        innerExtra: 0,
+        documents: { [id]: { key: "documents/u/pdf", type: "pdf", pages: 2 } },
+        arrangement: {
+          fixed: {},
+          inserts: [
+            {
+              id: "p",
+              at: 1,
+              leaves: 1,
+              paper: { kind: "silk", gsm: 150 },
+              anchor: null,
+              designs: {
+                "0": { elements: [picture(null), picture(id), words] },
+                "1": { elements: [] },
+              },
+            },
+          ],
+        },
+      },
+      store,
+      { fontPath },
+    );
+    const pdf = (await store.get(`${prefix}print.pdf`))?.body ?? new Uint8Array();
+    expect(Number((await pdfInfo(pdf)).match(/^Pages:\s+(\d+)/m)?.[1])).toBe(arranged.pages);
+    const text = await pageText(pdf, 3);
+    expect(text).toMatch(/#pagebreak\(\) \*as\* \$written\$\s*\n\s*second line/);
+    // The placed PDF page's own words come with it.
+    const placedWords = (await pageText(source, 2)).trim().split(/\s+/)[0] ?? "";
+    expect(placedWords).not.toBe("");
+    expect(text).toContain(placedWords);
+    expect((await pageText(pdf, 4)).trim()).toBe("");
+  }, 120_000);
+
   it("makes page images of the kept text a block at a time, none past its end (book-designer.md §6.6)", async () => {
     const { store, result } = await made("flipped", ruth);
     const first = await buildFlip({ checkpointId: "flipped", block: 0 }, store);

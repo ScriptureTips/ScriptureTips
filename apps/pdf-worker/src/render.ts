@@ -16,9 +16,11 @@ import {
   type Arrangement,
   type Book,
   bookletOf,
+  type ElementsDesign,
   EMPTY_ARRANGEMENT,
   type FirstPage,
   innerExtra,
+  isElementsDesign,
   type PageVerses,
   type Plan,
   type PreviewChapters,
@@ -211,10 +213,34 @@ export interface ArrangedDocument {
 export const documentFile = (id: string, type: ArrangedDocument["type"]) =>
   `doc-${id}.${type === "jpeg" ? "jpg" : type}`;
 
+/** The file of a placed document and the page of it used; no file where none is chosen or it's gone. */
+function placed(
+  documents: Readonly<Record<string, ArrangedDocument>>,
+  id: string | null,
+  documentPage: number,
+) {
+  const doc = id ? documents[id] : undefined;
+  return {
+    file: id && doc ? documentFile(id, doc.type) : null,
+    page: Math.min(documentPage, doc?.pages ?? 1),
+  };
+}
+
+/** A design of elements for stamp.typ, in order (back to front): its pictures' files named. */
+function elementsOf(design: ElementsDesign, documents: Readonly<Record<string, ArrangedDocument>>) {
+  return {
+    elements: design.elements.map((e) => {
+      if (e.kind === "text") return e;
+      const { kind, box, fit, zoom, focus } = e;
+      return { kind, box, ...placed(documents, e.document, e.documentPage), fit, zoom, focus };
+    }),
+  };
+}
+
 /**
- * A picture page's design for stamp.typ: the file to place, how it fits, where, and its caption
- * (data in stamp.json, never Typst source); null where no design or its document is gone, which
- * leaves the page blank.
+ * A picture page's design for stamp.typ (data in stamp.json, never Typst source): its elements,
+ * or for a design of one document the file to place, how it fits, where, and its caption. Null
+ * where there's no design; a document that's gone is not drawn.
  */
 function designOf(
   arrangement: Arrangement,
@@ -225,10 +251,9 @@ function designOf(
     String(page.page)
   ];
   if (!design) return null;
-  const doc = design.document ? documents[design.document] : undefined;
+  if (isElementsDesign(design)) return elementsOf(design, documents);
   return {
-    file: design.document && doc ? documentFile(design.document, doc.type) : null,
-    page: Math.min(design.documentPage, doc?.pages ?? 1),
+    ...placed(documents, design.document, design.documentPage),
     fit: design.fit,
     area: design.area,
     caption: design.caption,

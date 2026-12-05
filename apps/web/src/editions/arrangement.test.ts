@@ -7,9 +7,9 @@ import {
   boundaryAfter,
   boundaryAfterBookPage,
   insertPageNumbers,
+  isDesigned,
   newInsertId,
   pageBefore,
-  printedDpi,
   withBookletSize,
   withDesign,
   withInsert,
@@ -118,12 +118,11 @@ describe("book-designer §6.6, page design: the picture pages' designs", () => {
     ]);
   });
 
-  it("works out the resolution a picture prints at, whole or covering the area", () => {
-    // 1800 × 1200 px in a 100 × 100 mm box: whole, its long side across the box prints at 457 dpi; covering, the box is filled by
-    // its short side and the picture cropped, so 305.
-    const image = { width: 1800, height: 1200 };
-    expect(printedDpi(image, { width: 100, height: 100 }, "fit")).toBe(457);
-    expect(printedDpi(image, { width: 100, height: 100 }, "fill")).toBe(305);
+  it("marks a page that has something on it, a single document or elements", () => {
+    expect(isDesigned(undefined)).toBe(false);
+    expect(isDesigned({ ...design, document: null })).toBe(false);
+    expect(isDesigned(design)).toBe(true);
+    expect(isDesigned({ elements: [] })).toBe(false);
   });
 });
 

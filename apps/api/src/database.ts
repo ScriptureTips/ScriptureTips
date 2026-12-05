@@ -35,3 +35,7 @@ export const isUniqueViolation = (e: unknown): boolean => {
   const cause = (e as { cause?: { code?: string }; code?: string }) ?? {};
   return cause.code === "23505" || cause.cause?.code === "23505";
 };
+
+/** True for text PostgreSQL reads as a `uuid`: one that isn't fails a query rather than matching nothing. */
+export const isUuidShaped = (value: string): boolean =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);

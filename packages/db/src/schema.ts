@@ -1492,3 +1492,25 @@ export const documentCollectionItem = pgTable(
     index("document_collection_item_document_idx").on(t.documentId),
   ],
 );
+
+/**
+ * A page the user designed and saved to use again (book-designer.md §3.3): its design (packages/book
+ * `ElementsDesign`) and the trim page it was made on, in mm. Private to its owner. The documents it
+ * places are by ID only: one deleted since leaves its ID in the design. Its name is unlike any
+ * other of the owner's, whatever its capitals.
+ */
+export const savedPage = pgTable(
+  "saved_page",
+  {
+    id: id(),
+    ownerId: uuid("owner_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    width: real("width").notNull(),
+    height: real("height").notNull(),
+    design: jsonb("design").notNull(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("saved_page_name_uq").on(t.ownerId, sql`lower(${t.name})`)],
+);

@@ -16,6 +16,7 @@
 
 import type { Binding } from "./book.ts";
 import { BOOKLET_SHEETS } from "./booklet.ts";
+import { checkElementsDesign, type ElementsDesign, elementDocuments } from "./page.ts";
 
 /** The paper picture leaves are printed on. */
 export const PICTURE_PAPERS = ["gloss", "silk", "matt", "uncoated"] as const;
@@ -44,10 +45,11 @@ export const CAPTION_MAX = 300;
 export const MAX_INSERT_PAGES = 8;
 
 /**
- * How one picture page is laid out (book-designer.md §6.6, page design): a document of the
- * user's (a PDF's page, or an image), how it fits, where on the page, and a caption.
+ * A page with one document, as picture pages were designed before elements (1.7): a PDF's page or
+ * an image, how it fits, where on the page, and a caption. Checkpoints still hold these, and they
+ * print as they did; the editor turns one into elements when it's changed.
  */
-export interface PageDesign {
+export interface SingleDesign {
   /** The document's ID; null where none is chosen (the page stays blank). */
   readonly document: string | null;
   /** The PDF's page used, from 1 (an image has one). */
@@ -58,7 +60,19 @@ export interface PageDesign {
   readonly caption: string;
 }
 
-export const DEFAULT_PAGE_DESIGN: PageDesign = {
+/** How one picture page is laid out (book-designer.md §6.6, page design; §3.3). */
+export type PageDesign = SingleDesign | ElementsDesign;
+
+export const isElementsDesign = (d: PageDesign): d is ElementsDesign => "elements" in d;
+
+/** The documents a design places, each once. */
+export const designDocuments = (d: PageDesign): string[] =>
+  isElementsDesign(d) ? elementDocuments(d) : d.document ? [d.document] : [];
+
+/** The most characters an arrangement's designs may take, as JSON. */
+export const MAX_DESIGN_CHARS = 500_000;
+
+export const DEFAULT_PAGE_DESIGN: SingleDesign = {
   document: null,
   documentPage: 1,
   fit: "fit",
@@ -498,6 +512,12 @@ function checkDesigns(value: unknown): Record<string, PageDesign> | null {
     if (!/^\d$/.test(k) || page >= MAX_INSERT_PAGES) return null;
     if (typeof d !== "object" || d === null) return null;
     const x = d as Record<string, unknown>;
+    if ("elements" in x) {
+      const design = checkElementsDesign(x);
+      if (!design) return null;
+      out[k] = design;
+      continue;
+    }
     const id = x["document"];
     if (id !== null && !(typeof id === "string" && /^[0-9a-f-]{36}$/.test(id))) return null;
     const documentPage = x["documentPage"];
@@ -510,7 +530,8 @@ function checkDesigns(value: unknown): Record<string, PageDesign> | null {
     if (!(PAGE_FITS as readonly unknown[]).includes(x["fit"])) return null;
     if (!(PAGE_AREAS as readonly unknown[]).includes(x["area"])) return null;
     const caption = x["caption"];
-    if (typeof caption !== "string" || caption.length > CAPTION_MAX) return null;
+    if (typeof caption !== "string" || caption.length > CAPTION_MAX || caption.includes("\0"))
+      return null;
     out[k] = {
       document: id as string | null,
       documentPage: documentPage as number,
@@ -553,6 +574,7 @@ export function checkArrangement(
   if (raw.length > MAX_INSERTS) return { problem: "too-many-inserts" };
   const ids = new Set<string>();
   const inserts: LeafInsert[] = [];
+  let designChars = 0;
   for (const x of raw) {
     if (!obj(x) || typeof x["id"] !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(x["id"]))
       return { problem: "arrangement-invalid" };
@@ -569,6 +591,8 @@ export function checkArrangement(
       return { problem: "paper-invalid" };
     const designs = checkDesigns(x["designs"]);
     if (designs === null) return { problem: "design-invalid" };
+    designChars += JSON.stringify(designs).length;
+    if (designChars > MAX_DESIGN_CHARS) return { problem: "design-invalid" };
     inserts.push({
       id: x["id"],
       at: x["at"],

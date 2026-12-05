@@ -6,6 +6,10 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+### Added
+
+- Design picture pages in Bible printing: any number of pictures and text boxes on a page, dragged into place and resized. Pictures can be cropped and zoomed, and text has its own size, alignment, bold, italic and color. Start from a base template, or save a page you've designed and use it again in any of your editions. Pages designed before print as they did. Remote PDF workers need updating.
+
 ### Fixed
 
 - A remote PDF worker is given 10 GB of memory by default, up from 6 GB, enough to generate the pages of a whole Bible with its notes. A Typst run killed for lack of memory now says so in the worker's log.

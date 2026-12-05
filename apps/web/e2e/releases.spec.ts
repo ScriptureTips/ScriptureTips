@@ -68,7 +68,8 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   const builds = test.info().project.name === "desktop";
   // The phone is under 72rem: its tools are a menu, each opening in a modal.
   const narrow = test.info().project.name === "phone";
-  test.setTimeout(builds ? 720_000 : 300_000);
+  // The picture page at the end of the build makes the PDFs a second time.
+  test.setTimeout(builds ? 1_020_000 : 300_000);
   await signUp(page);
   const editor = await firstRelease(page);
 
@@ -458,6 +459,9 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
   await page.screenshot(shot("build-editor-built"));
 
+  // A picture page is designed with elements, then taken out again before publishing.
+  await designPicturePage(page);
+
   // The three PDFs are listed with their sizes, each with a download icon, *Publish* under them.
   // Downloading the print PDF lets it be published (the cover alone doesn't).
   const files = page.getByRole("list", { name: "Download PDF" });
@@ -518,6 +522,117 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(deleting).toContainText("the edition goes with it");
   await page.screenshot(shot("published-release-delete"));
   await deleting.getByRole("button", { name: "Cancel" }).click();
+});
+
+/**
+ * book-designer.md §3.3: on a built book, a leaf of pictures is added and its first page designed
+ * from a template, with text added, changed and deleted, saved as a page and used again; then the
+ * leaf is removed and the PDFs made again. For the wide layout.
+ */
+async function designPicturePage(page: Page): Promise<void> {
+  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  await page.getByRole("button", { name: "Add pictures" }).click();
+  const adding = page.getByRole("dialog", { name: "Add pictures" });
+  await adding.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(adding).toBeHidden();
+  await page
+    .getByRole("group", { name: "Pages" })
+    .getByRole("button", { name: /^Page \d+$/ })
+    .first()
+    .click();
+
+  const editor = page.locator(".page-editor");
+  const canvas = editor.locator(".page-canvas");
+  const controls = page.locator(".toolbox");
+  await expect(canvas).toBeVisible();
+  const saved = () =>
+    page.waitForResponse(
+      (r) => r.url().endsWith("/arrangement") && r.request().method() === "PUT" && r.ok(),
+    );
+  let put = saved();
+  await controls.getByRole("button", { name: "Title page" }).click();
+  await put;
+  await expect(canvas.getByRole("button", { name: /^Text \d/ })).toHaveCount(2);
+
+  put = saved();
+  await controls.getByRole("button", { name: "Caption", exact: true }).click();
+  await put;
+  put = saved();
+  await controls.getByRole("textbox", { name: "Text" }).fill("A map of the journeys");
+  await controls.getByRole("textbox", { name: "Text" }).blur();
+  await put;
+  // Dragged by pointer, and nudged by the keyboard.
+  const caption = canvas.getByRole("button", { name: /A map of the journeys/ });
+  await caption.scrollIntoViewIfNeeded();
+  const before = await caption.boundingBox();
+  if (!before) throw new Error("no caption");
+  put = saved();
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2, before.y - 60, { steps: 5 });
+  await page.mouse.up();
+  await put;
+  expect((await caption.boundingBox())?.y).toBeLessThan(before.y);
+  put = saved();
+  await caption.press("ArrowDown");
+  await put;
+  await page.screenshot(shot("build-editor-page-design"));
+
+  await controls.getByRole("button", { name: "+ Save this page" }).click();
+  const naming = page.getByRole("dialog", { name: "Save this page" });
+  await naming.getByRole("textbox", { name: "Name" }).fill("Journeys");
+  await naming.getByRole("button", { name: "Save" }).click();
+  await expect(naming).toBeHidden();
+
+  await controls.getByRole("button", { name: "Delete", exact: true }).click();
+  const gone = page.getByRole("alertdialog", { name: "Delete this from the page?" });
+  put = saved();
+  await gone.getByRole("button", { name: "Delete" }).click();
+  await put;
+  await expect(caption).toHaveCount(0);
+
+  await controls.getByRole("button", { name: "Use Journeys" }).click();
+  const replace = page.getByRole("alertdialog", { name: "Replace this page?" });
+  put = saved();
+  await replace.getByRole("button", { name: "Replace" }).click();
+  await put;
+  await expect(caption).toBeVisible();
+
+  await controls.getByRole("button", { name: "Delete Journeys" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Delete this saved page?" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(controls.getByText("No saved pages yet.")).toBeVisible();
+
+  await editor.getByRole("button", { name: "Back to arranging" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  put = saved();
+  await page
+    .getByRole("alertdialog", { name: "Remove these picture leaves?" })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await put;
+  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  await page.getByRole("button", { name: "Generate pages" }).click();
+  await openTool(page, "Export PDF", "Download", "Download", "Export tools");
+  await expect(page.getByRole("list", { name: "Download PDF" })).toBeVisible({ timeout: 300_000 });
+}
+
+test("book-designer.md §3.3: saved pages are saved, listed, renamed and deleted", async ({
+  page,
+}) => {
+  await signUp(page);
+  const added = await page.request.post("/api/saved-pages", {
+    data: { name: "Title", width: 148, height: 210, design: { elements: [] } },
+  });
+  expect(added.status()).toBe(201);
+  const { id } = await added.json();
+  const renamed = await page.request.patch(`/api/saved-pages/${id}`, { data: { name: "Front" } });
+  expect(renamed.ok()).toBe(true);
+  const listed = await (await page.request.get("/api/saved-pages")).json();
+  expect(listed.pages.map((p: { name: string }) => p.name)).toEqual(["Front"]);
+  expect((await page.request.delete(`/api/saved-pages/${id}`)).status()).toBe(204);
 });
 
 /**

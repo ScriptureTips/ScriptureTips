@@ -25,6 +25,7 @@ import {
   flipPrefix,
   fullJobId,
   INNER_STEP,
+  isElementsDesign,
   type LayoutSettings,
   layoutSettings,
   marginsWiden,
@@ -66,7 +67,7 @@ import {
   storedFile,
 } from "@scripturetips/db";
 import type { User } from "../auth/session.ts";
-import { DATABASE, type Database } from "../database.ts";
+import { DATABASE, type Database, isUuidShaped } from "../database.ts";
 import { type EditionContent, EditionContentService } from "./edition-content.service.ts";
 import {
   chosenBooks,
@@ -937,12 +938,19 @@ export class CheckpointsService {
     ownerId: string,
     arrangement: Arrangement,
   ): Promise<{ documents: Record<string, ArrangeDocument> } | { problem: string }> {
+    // Each document with the furthest of its pages any design places.
     const wanted = new Map<string, number>();
+    const want = (id: string | null, page: number) => {
+      if (id) wanted.set(id, Math.max(wanted.get(id) ?? 1, page));
+    };
     for (const insert of arrangement.inserts)
-      for (const d of Object.values(insert.designs ?? {}))
-        if (d.document)
-          wanted.set(d.document, Math.max(wanted.get(d.document) ?? 1, d.documentPage));
+      for (const d of Object.values(insert.designs ?? {})) {
+        if (!isElementsDesign(d)) want(d.document, d.documentPage);
+        else for (const e of d.elements) if (e.kind === "image") want(e.document, e.documentPage);
+      }
     if (wanted.size === 0) return { documents: {} };
+    // One that isn't an ID at all is the same as none, and the database wouldn't take it.
+    if (![...wanted.keys()].every(isUuidShaped)) return { problem: "design-document-missing" };
     const rows = await this.db
       .select({
         id: documentTable.id,

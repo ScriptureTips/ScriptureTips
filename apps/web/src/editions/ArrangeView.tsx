@@ -1,14 +1,12 @@
 "use client";
 
+import type { ElementsDesign } from "@scripturetips/book/page";
 import { confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "../annotations/Modal.tsx";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
-import { type Doc, docName } from "../documents/documents.ts";
-import { DocumentPageImage } from "../documents/PageImage.tsx";
-import { Thumbnail } from "../documents/Thumbnail.tsx";
 import type { Checkpoint } from "./api.ts";
 import {
   type Arrangement,
@@ -16,25 +14,21 @@ import {
   bookletPages,
   bookletVerses,
   boundaryAfterBookPage,
-  CAPTION_MAX,
-  DEFAULT_PAGE_DESIGN,
   DEFAULT_PICTURE_PAPER,
   insertPageNumbers,
+  isDesigned,
   type LeafInsert,
-  MIN_DPI,
   newInsertId,
-  PAGE_AREAS,
-  PAGE_FITS,
   PAPER_GSM,
-  type PageDesign,
   PICTURE_PAPERS,
   pageBefore,
-  printedDpi,
   withBookletSize,
   withDesign,
   withInsert,
 } from "./arrangement.ts";
 import { FlipView, type PictureSelection } from "./FlipView.tsx";
+import type { MeasureUnit } from "./measure.tsx";
+import { PageEditor } from "./PageEditor.tsx";
 
 /**
  * Arranging a built print (book-designer.md §6.6), in the build editor's main column: the
@@ -49,7 +43,13 @@ export function ArrangeView({
   designSlot,
   selected,
   onSelect,
+  designing,
+  unit,
 }: {
+  /** The *Image* tool is chosen: the selected picture page is shown to be designed. */
+  designing: boolean;
+  /** The account's preferred unit. */
+  unit: MeasureUnit;
   /** `/api/releases/{id}`. */
   api: string;
   checkpoint: Checkpoint;
@@ -77,10 +77,19 @@ export function ArrangeView({
   const [kind, setKind] = useState<LeafInsert["paper"]["kind"]>(DEFAULT_PICTURE_PAPER.kind);
   const [gsm, setGsm] = useState(String(DEFAULT_PICTURE_PAPER.gsm));
 
+  // Saves go one at a time, each sending the arrangement as it is by then, so a change made while
+  // another is on its way isn't lost.
+  const latest = useRef<Arrangement | null>(null);
+  const waiting = useRef(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+
   const load = useCallback(async () => {
     const res = await fetch(`${at}/arrangement`).catch(() => null);
     if (!res?.ok) return setError(text(res ? await errorCode(res) : "unavailable"));
-    setState((await res.json()) as ArrangementState);
+    const next = (await res.json()) as ArrangementState;
+    if (waiting.current > 0) return;
+    latest.current = next.arrangement;
+    setState(next);
   }, [at, text]);
   // The plan depends on the binding and booklets: asked for again when they change.
   const printKey = JSON.stringify(checkpoint.print);
@@ -89,19 +98,44 @@ export function ArrangeView({
     void load();
   }, [load, printKey]);
 
-  const save = async (next: Arrangement) => {
-    setBusy(true);
+  const send = (change: (a: Arrangement) => Arrangement): Promise<void> => {
+    if (!latest.current) return Promise.resolve();
+    latest.current = change(latest.current);
+    waiting.current++;
     setError(null);
-    const res = await fetch(`${at}/arrangement`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(next),
-    }).catch(() => null);
-    if (res?.ok) {
-      setState((await res.json()) as ArrangementState);
-      onChanged();
-    } else setError(text(res ? await errorCode(res) : "unavailable"));
+    queue.current = queue.current.then(async () => {
+      // A later save is waiting: it sends this change too.
+      if (--waiting.current > 0) return;
+      const res = await fetch(`${at}/arrangement`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(latest.current),
+      }).catch(() => null);
+      if (res?.ok) {
+        const next = (await res.json()) as ArrangementState;
+        if (waiting.current === 0) {
+          latest.current = next.arrangement;
+          setState(next);
+        }
+        onChanged();
+      } else {
+        setError(text(res ? await errorCode(res) : "unavailable"));
+        await load();
+      }
+    });
+    return queue.current;
+  };
+  /** A change to the booklets or leaves: their controls wait for the new plan. */
+  const save = async (change: (a: Arrangement) => Arrangement) => {
+    setBusy(true);
+    await send(change);
     setBusy(false);
+  };
+  /** A picture page's design: shown at once, saved behind. */
+  const saveDesign = (insert: string, page: number, design: ElementsDesign | null) => {
+    const change = (a: Arrangement) => withDesign(a, insert, page, design);
+    setState((s) => (s ? { ...s, arrangement: change(s.arrangement) } : s));
+    void send(change);
   };
 
   // The checkpoint's own binding decides, not a plan loaded before it changed.
@@ -129,10 +163,33 @@ export function ArrangeView({
     : null;
   const afterOk = Number.isInteger(pageNumber) && pageNumber >= 0 && boundary !== null;
 
+  const picked =
+    designing && state && selected
+      ? insertPageNumbers(state.plan, selected.insert).find((p) => p.page === selected.page)
+      : undefined;
+  const pickedInsert = state?.arrangement.inserts.find((i) => i.id === selected?.insert);
+  const editor =
+    picked && pickedInsert && selected ? (
+      <PageEditor
+        key={`${selected.insert}-${selected.page}`}
+        design={pickedInsert.designs?.[String(selected.page)]}
+        format={checkpoint.settings.format}
+        inner={checkpoint.innerMargin ?? checkpoint.settings.format.margins.inner}
+        number={picked.at}
+        unit={unit}
+        slot={designSlot}
+        error={error}
+        onSave={(design) => saveDesign(selected.insert, selected.page, design)}
+        onBack={() => onSelect(null)}
+      />
+    ) : null;
+
   return (
     <section className="arrange account-form" aria-label={t("arrangeTitle")}>
       <h2>{t("arrangeTitle")}</h2>
-      <div className="arrange-body">
+      {editor}
+      {/* Kept while a page is designed, so *Back* finds the cards, or the flipping, as left. */}
+      <div className="arrange-body" hidden={!!editor}>
         {!state ? (
           error ? (
             <p role="alert" className="error">
@@ -147,6 +204,7 @@ export function ArrangeView({
             state={state}
             booklet={flippedBooklet}
             selected={selected}
+            format={checkpoint.settings.format}
             onSelect={onSelect}
             onBack={() => setFlipping(null)}
             onInsert={(afterPage) => {
@@ -189,7 +247,7 @@ export function ArrangeView({
                         value={b.textSheets}
                         max={maxSheets}
                         disabled={busy}
-                        onCommit={(n) => save(withBookletSize(state.arrangement, b.number, n))}
+                        onCommit={(n) => save((a) => withBookletSize(a, b.number, n))}
                       />
                       <button
                         type="button"
@@ -203,7 +261,7 @@ export function ArrangeView({
                           type="button"
                           className="action-button secondary"
                           disabled={busy}
-                          onClick={() => save(withBookletSize(state.arrangement, b.number, null))}
+                          onClick={() => save((a) => withBookletSize(a, b.number, null))}
                         >
                           {t("arrangeAuto")}
                         </button>
@@ -239,7 +297,9 @@ export function ArrangeView({
                             type="button"
                             className="arrange-page"
                             aria-pressed={chosen}
-                            data-designed={i.designs?.[String(pg.page)]?.document ? "" : undefined}
+                            data-designed={
+                              isDesigned(i.designs?.[String(pg.page)]) ? "" : undefined
+                            }
                             onClick={() => onSelect({ insert: i.id, page: pg.page })}
                           >
                             {t("designPage", { number: pg.at })}
@@ -260,7 +320,7 @@ export function ArrangeView({
                           cancelLabel: t("cancel"),
                           danger: true,
                         });
-                        if (sure) await save(withInsert(state.arrangement, i.id, null));
+                        if (sure) await save((a) => withInsert(a, i.id, null));
                       }}
                     >
                       {t("arrangeRemove")}
@@ -300,9 +360,9 @@ export function ArrangeView({
             className="arrange-add account-form"
             onSubmit={(e) => {
               e.preventDefault();
-              void save(
-                withInsert(state.arrangement, newInsertId(state.arrangement.inserts), {
-                  id: newInsertId(state.arrangement.inserts),
+              void save((a) =>
+                withInsert(a, newInsertId(a.inserts), {
+                  id: newInsertId(a.inserts),
                   at: boundary ?? 0,
                   leaves,
                   paper: { kind, gsm: gsmNumber },
@@ -368,256 +428,10 @@ export function ArrangeView({
           </form>
         </Modal>
       ) : null}
-      {designSlot
-        ? createPortal(
-            <PageDesigner
-              state={state}
-              checkpoint={checkpoint}
-              selected={selected}
-              busy={busy}
-              onChange={(insert, page, design) =>
-                state ? save(withDesign(state.arrangement, insert, page, design)) : undefined
-              }
-            />,
-            designSlot,
-          )
+      {designSlot && !editor
+        ? createPortal(<p className="arrange-design-hint">{t("designSelect")}</p>, designSlot)
         : null}
     </section>
-  );
-}
-
-/** The documents of the user's, to choose one for a picture page. */
-function DocumentPicker({ onPick, onClose }: { onPick: (doc: Doc) => void; onClose: () => void }) {
-  const t = useTranslations("printing");
-  const [docs, setDocs] = useState<Doc[] | null>(null);
-  const [more, setMore] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const load = useCallback(async (from: number) => {
-    const res = await fetch(`/api/documents?in=all&from=${from}`).catch(() => null);
-    if (!res?.ok) return setFailed(true);
-    const page = (await res.json()) as { documents: Doc[]; more: boolean };
-    setDocs((d) => [...(from === 0 ? [] : (d ?? [])), ...page.documents]);
-    setMore(page.more);
-  }, []);
-  useEffect(() => {
-    void load(0);
-  }, [load]);
-  return (
-    <Modal title={t("designChoose")} closeLabel={t("close")} onClose={onClose}>
-      {failed ? (
-        <p role="alert" className="error">
-          {t("designDocumentsFailed")}
-        </p>
-      ) : null}
-      {docs && docs.length === 0 ? <p>{t("designNoDocuments")}</p> : null}
-      <ul className="document-pick">
-        {(docs ?? []).map((doc) => (
-          <li key={doc.id}>
-            <button
-              type="button"
-              className="document-pick-item"
-              disabled={doc.file.status !== "ready"}
-              onClick={() => onPick(doc)}
-            >
-              <Thumbnail doc={doc} />
-              <span>{docName(doc)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {more ? (
-        <div className="actions">
-          <button
-            type="button"
-            className="action-button secondary"
-            onClick={() => void load(docs?.length ?? 0)}
-          >
-            {t("designMore")}
-          </button>
-        </div>
-      ) : null}
-    </Modal>
-  );
-}
-
-/**
- * The design of the selected picture page, in the toolbox (book-designer.md §6.6): its document
- * (chosen from Documents), how it fits, where on the page, and a caption. Each change is saved.
- */
-function PageDesigner({
-  state,
-  checkpoint,
-  selected,
-  busy,
-  onChange,
-}: {
-  state: ArrangementState | null;
-  checkpoint: Checkpoint;
-  selected: PictureSelection | null;
-  busy: boolean;
-  onChange: (insert: string, page: number, design: PageDesign | null) => void;
-}) {
-  const t = useTranslations("printing");
-  const insert = state?.arrangement.inserts.find((i) => i.id === selected?.insert);
-  const design = selected
-    ? (insert?.designs?.[String(selected.page)] ?? DEFAULT_PAGE_DESIGN)
-    : DEFAULT_PAGE_DESIGN;
-  const [choosing, setChoosing] = useState(false);
-  const [doc, setDoc] = useState<Doc | null>(null);
-  const [caption, setCaption] = useState(design.caption);
-  const documentId = design.document;
-  // The document's details (its type, pages and pixels), when one is chosen.
-  useEffect(() => {
-    setDoc(null);
-    if (!documentId) return;
-    let live = true;
-    (async () => {
-      const res = await fetch(`/api/documents/${documentId}`).catch(() => null);
-      if (res?.ok && live) setDoc((await res.json()) as Doc);
-    })();
-    return () => {
-      live = false;
-    };
-  }, [documentId]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the caption is typed apart, and reset when another page is chosen.
-  useEffect(() => setCaption(design.caption), [selected?.insert, selected?.page, design.caption]);
-  if (!selected || !insert) return <p className="arrange-design-hint">{t("designSelect")}</p>;
-  const change = (c: Partial<PageDesign>) =>
-    onChange(selected.insert, selected.page, { ...design, ...c });
-  const f = checkpoint.settings.format;
-  // The room the document has, in mm: out to the bleed edge, or inside the margins less a
-  // caption's lines.
-  const box =
-    design.area === "bleed"
-      ? { width: f.width + 2 * f.bleed, height: f.height + 2 * f.bleed }
-      : {
-          width: f.width - f.margins.inner - f.margins.outer,
-          height:
-            f.height -
-            f.margins.top -
-            f.margins.bottom -
-            (design.caption ? 3 * f.fontSize * 0.3528 : 0),
-        };
-  const pixels =
-    doc?.file.width && doc.file.height ? { width: doc.file.width, height: doc.file.height } : null;
-  const dpi = pixels ? printedDpi(pixels, box, design.fit) : null;
-  const pages = doc?.file.type === "pdf" ? (doc.file.pages ?? 1) : 1;
-  return (
-    <div className="arrange-design account-form">
-      <h3>{t("designHeading")}</h3>
-      <div className="arrange-design-document">
-        {doc ? (
-          <>
-            {design.documentPage > 1 ? (
-              <DocumentPageImage
-                id={doc.id}
-                page={design.documentPage}
-                className="document-thumb"
-              />
-            ) : (
-              <Thumbnail doc={doc} />
-            )}
-            <span>{docName(doc)}</span>
-          </>
-        ) : (
-          <span>{documentId ? t("designLoading") : t("designNoDocument")}</span>
-        )}
-      </div>
-      <div className="actions">
-        <button
-          type="button"
-          className="action-button secondary"
-          disabled={busy}
-          onClick={() => setChoosing(true)}
-        >
-          {t(documentId ? "designChange" : "designChoose")}
-        </button>
-        {documentId ? (
-          <button
-            type="button"
-            className="action-button secondary"
-            disabled={busy}
-            onClick={() => change({ document: null, documentPage: 1 })}
-          >
-            {t("designClear")}
-          </button>
-        ) : null}
-      </div>
-      {pages > 1 ? (
-        <label>
-          <span>{t("designDocumentPage", { pages })}</span>
-          <input
-            type="number"
-            min={1}
-            max={pages}
-            step={1}
-            value={design.documentPage}
-            disabled={busy}
-            onChange={(e) => {
-              const n = Math.round(Number(e.currentTarget.value));
-              if (n >= 1 && n <= pages) change({ documentPage: n });
-            }}
-          />
-        </label>
-      ) : null}
-      <label>
-        <span>{t("designFit")}</span>
-        <select
-          value={design.fit}
-          disabled={busy}
-          onChange={(e) => change({ fit: e.currentTarget.value as PageDesign["fit"] })}
-        >
-          {PAGE_FITS.map((v) => (
-            <option key={v} value={v}>
-              {t(`designFits.${v}`)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        <span>{t("designArea")}</span>
-        <select
-          value={design.area}
-          disabled={busy}
-          onChange={(e) => change({ area: e.currentTarget.value as PageDesign["area"] })}
-        >
-          {PAGE_AREAS.map((v) => (
-            <option key={v} value={v}>
-              {t(`designAreas.${v}`)}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        <span>{t("designCaption")}</span>
-        <textarea
-          rows={2}
-          maxLength={CAPTION_MAX}
-          value={caption}
-          disabled={busy}
-          onChange={(e) => setCaption(e.currentTarget.value)}
-          onBlur={() => {
-            if (caption !== design.caption) change({ caption });
-          }}
-        />
-      </label>
-      {dpi !== null && dpi < MIN_DPI ? (
-        <p role="alert" className="warning">
-          {t("designLowDpi", { dpi, min: MIN_DPI })}
-        </p>
-      ) : dpi !== null ? (
-        <small>{t("designDpi", { dpi })}</small>
-      ) : null}
-      {choosing ? (
-        <DocumentPicker
-          onClose={() => setChoosing(false)}
-          onPick={(d) => {
-            setChoosing(false);
-            change({ document: d.id, documentPage: 1 });
-          }}
-        />
-      ) : null}
-    </div>
   );
 }
 
