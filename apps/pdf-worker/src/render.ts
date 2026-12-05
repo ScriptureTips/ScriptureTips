@@ -113,6 +113,20 @@ const PAGE_VERSES = `{
   })
 }`;
 
+/**
+ * A Typst run killed without a word of its own (`SIGKILL`) says why it may have been: the kernel
+ * stops it when the container's memory runs out (`PDF_WORKER_MEMORY`), and the worker past
+ * `TYPST_TIMEOUT_SECONDS`.
+ */
+function killed(e: unknown, settings: RenderSettings): unknown {
+  const err = e as { signal?: string | null; message?: string };
+  if (err?.signal !== "SIGKILL" || settings.signal?.aborted) return e;
+  const limit = settings.timeout ? `, or it ran past ${settings.timeout / 1000} s` : "";
+  return new Error(
+    `${err.message?.trim() ?? "typst"}\nTypst was killed: it ran out of memory (raise PDF_WORKER_MEMORY)${limit}.`,
+  );
+}
+
 type Verse = { readonly cv: string } | null;
 const chapterOf = (v: Verse) => (v ? Number(v.cv.split(":")[0]) : null);
 
@@ -156,6 +170,8 @@ async function inDirectory<T>(
         timeout: settings.timeout ?? 0,
         killSignal: "SIGKILL",
         ...(settings.signal ? { signal: settings.signal } : {}),
+      }).catch((e: unknown) => {
+        throw killed(e, settings);
       });
       // A layout that didn't settle can leave the page map (pages.json) wrong: say so in the log.
       if (out.stderr.includes("did not converge"))

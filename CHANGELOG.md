@@ -6,6 +6,10 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+### Fixed
+
+- A remote PDF worker is given 10 GB of memory by default, up from 6 GB, enough to generate the pages of a whole Bible with its notes. A Typst run killed for lack of memory now says so in the worker's log.
+
 ## [1.7.1] - 2026-12-05
 
 ### Added

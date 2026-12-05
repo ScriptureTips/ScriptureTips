@@ -85,7 +85,7 @@ It stops, changing nothing, while the PDF worker is running one of their jobs; r
 
 ## Remote PDF workers
 
-Full Bible builds aren't done on the server: they're processed offsite. Remote workers take them from the app over HTTPS, on any host with Docker (or with Node and Typst), typically an on-demand cloud instance. A worker needs about 5.3 GB of memory for a whole Bible, and takes a few minutes with 4 CPUs. Several workers can share the work, and they can be started on demand: a build waits until a worker asks for it. The server's own `pdf-worker` builds only the previews.
+Full Bible builds aren't done on the server: they're processed offsite. Remote workers take them from the app over HTTPS, on any host with Docker (or with Node and Typst), typically an on-demand cloud instance. A worker needs about 8.5 GB of memory for a whole Bible with its notes (more with notes imported from another translation and annotations; give it 10 GB), and takes a few minutes with 4 CPUs. Several workers can share the work, and they can be started on demand: a build waits until a worker asks for it. The server's own `pdf-worker` builds only the previews.
 
 **How it works** (`apps/api/src/workers`, `apps/pdf-worker/src/remote.ts`):
 
@@ -121,7 +121,7 @@ docker compose -f compose.worker.yaml --env-file worker.env up -d
 docker compose -f compose.worker.yaml --env-file worker.env logs -f
 ```
 
-It needs no ports, volumes, database, queue or file store: it talks only to the app, over HTTPS (http only to a loopback address, or with `PDF_WORKER_ALLOW_HTTP=true` on a private network). It sends its token only to the app's own origin. Its limits default to 4 CPUs and 6 GB of memory (`PDF_WORKER_CPUS`, `PDF_WORKER_MEMORY`). Stopping it while it builds is safe: the build goes to the next worker.
+It needs no ports, volumes, database, queue or file store: it talks only to the app, over HTTPS (http only to a loopback address, or with `PDF_WORKER_ALLOW_HTTP=true` on a private network). It sends its token only to the app's own origin. Its limits default to 4 CPUs and 10 GB of memory (`PDF_WORKER_CPUS`, `PDF_WORKER_MEMORY`). Stopping it while it builds is safe: the build goes to the next worker.
 
 **Without Docker.** The worker is `apps/pdf-worker` from this repository, at the app's release: Node 24, Typst 0.15.1 and `pdfinfo` (poppler-utils) on the path, and the fonts the image installs (Gentium 7.000 and Ezra SIL 2.51, `infra/docker/pdf-worker/Dockerfile`) in a folder named by `FONT_PATH`. Install with `pnpm install --prod --filter "@scripturetips/pdf-worker..."`, then run `node apps/pdf-worker/src/main.ts` with `PDF_WORKER_APP_URL` and `PDF_WORKER_TOKEN` (or `PDF_WORKER_TOKEN_FILE`) set. Its health is the time of `/tmp/pdf-worker-alive`, touched whenever the app answers.
 

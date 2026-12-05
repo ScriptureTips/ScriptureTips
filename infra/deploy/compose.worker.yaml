@@ -30,5 +30,5 @@ services:
       start_period: 30s
       retries: 3
     cpus: ${PDF_WORKER_CPUS:-4}
-    # A whole Bible peaks at about 5.3 GB.
-    mem_limit: ${PDF_WORKER_MEMORY:-6g}
+    # A whole Bible with its notes peaks at about 8.5 GB, more with imported notes and annotations.
+    mem_limit: ${PDF_WORKER_MEMORY:-10g}
