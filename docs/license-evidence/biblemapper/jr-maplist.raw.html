@@ -1,0 +1,77 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">
+<html>
+	<head>
+		<title>Bible Mapper, Jr. Maps</title>
+
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+
+		<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
+		<style>
+			.container {
+			display: flex;
+/*			align-items: left; */
+/*			justify-content: left; */
+		  }
+		  
+		  img {
+			max-width: 100%;
+			max-height:100%;
+		  }
+		  
+		  .text {
+			font-size: 20px;
+			padding-left: 20px;
+		  }
+			#divMain {
+				/* background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 1) 33%), url('JonathanAndDavidSimple_cropped.gif'); */
+				background-image: linear-gradient(to left, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 1) 60%), url('JonathanAndDavidSimple_cropped.gif');
+				background-color: #cccccc;
+				background-size: contain;
+				background-repeat: no-repeat;
+  				background-position: center;
+			}
+
+		</style>
+	</head>
+	<body>
+		<script src="https://biblemapper.com/lib/jquery/jquery-3.2.1.min.js"></script>
+				
+		<div style="width: 800px; margin-top: 12pt; margin-bottom: 6px; margin-left: 42px; font-weight: bold; font-family:'Trebuchet MS', Arial; color: darkgreen;">
+
+			<div class="container" style="margin-left: 0px;">
+				<div class="image" style="margin-left: 0px;">
+					<img width="70" height="70" src="https://biblemapper.com/jr/wp-content/uploads/2026/01/BibleMapper_jr_1_small.png" class="custom-logo" alt="Bible Mapper, Jr." >
+				</div>
+				<div class="text">
+					<div onclick="javascript:window.open('https://biblemapper.com/jr');" style="margin-top: 0pt; margin-bottom: 0px; font-weight: bold; font-size: 24pt;">Bible Mapper, Jr.</div>
+					<div onclick="javascript:window.open('https://biblemapper.com/jr');" style="margin-top: -4pt; margin-bottom: 6px; font-style: italic; font-weight: bold; font-size: 16pt;">Map Lessons</div>
+				</div>
+			</div>
+		  
+				<!-- <br/>		
+				Total: <span id='totalMaps'>0</span>
+				<br/>
+				<input type="text" id="tbRefSearch" placeholder="Search text or Bible reference (chapters only; no verses)" style="width: 520px; margin-top: 12px; font-size: 1.2em; padding: 4px;" onchange="searchBoxChanged();"></input>
+				<br/> -->
+
+			<div class="row" style="margin-top: 24pt;">
+				<h3>Welcome to Bible Mapper, Jr.!</h3>
+				<div style="color: black; font-size: 12pt;">
+					<div>Here you will find a growing collection of resources to help kids understand where the stories of the Bible happened and why it matters.</div>
+					<div style="margin-top: 12pt; font-weight: normal;">Unless otherwise noted, you are welcome to use any resources you find here for any non-commercial purposes. The only requirement is that you cite biblemapper.com as the source of the map or resource, and if you are including it in an online resource, provide a hyperlink back to biblemapper.com. For any projects that are for profit, please contact us first at the contact information provided here: biblemapper.com/contact.html.</div>
+					<div style="margin-top: 12pt; font-weight: normal;">Be sure to check back often to see what great resources have been added!</div>
+
+				</div>
+			</div>
+			<div id="divMain" class="row">
+				<div id="divChronoListContent" class="col-md-7"><br/><i>Loading ...</i></div>
+				<div id="divRefsContent" class="col-md-3" style="margin-top: 12pt; font-weight: normal; color:#111111;">&nbsp;</div>
+			</div>
+		</div>
+		<script type="text/javascript" src="MapList.js"></script>
+
+		<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.9.2/dist/umd/popper.min.js" integrity="sha384-IQsoLXl5PILFhosVNubq5LC7Qb9DXgDA9i+tQ8Zj3iwWAwPtgFTxbJ8NT4GN1R8p" crossorigin="anonymous"></script>
+		<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.min.js" integrity="sha384-cVKIPhGWiC2Al4u+LWgxfKTRIcfu0JTxR+EQDz/bgldoEyl4H0zUF0QKbrJ0EcQF" crossorigin="anonymous"></script>
+	</body>
+</html>

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <link rel="shortcut icon" href="/MapMaker.ico">
+    <meta charset="utf-8">
+    <title>Bible Mapper Software - Home</title>
+    <link rel="stylesheet" href="stylesheets/default.css" />
+    <!--[if IE]>    <script src="http://html5shim.googlecode.com/svn/trunk/html5.js"></script>    <![endif]-->
+</head>
+
+<body>
+    <header>
+        <h1><a>Map Development and Research Tool</a></h1>
+    </header>
+    <section id="mainContent" class="clear">
+        <nav>
+            <h3>Main Menu</h3>
+            <ul>
+                <li><a href="index.html">Home</a></li>
+                <li><a href="software.html">Software Overview</a></li>
+                <li><a href="gallery.html">Gallery</a></li>
+                <li><a href="features.html">Features</a></li>
+                <li><a href="download.html">Download</a></li>
+                <li><a href="purchase.html">Purchase</a></li>
+                <li><a href="/help">Tutorials</a></li>
+                <li><a href="contact.html">Contact</a></li>
+            </ul>
+            <ul style="width:230px; font-size:11pt">
+                <li><a href=""></a></li>
+                <li><a href="quiz.html"><i>Do you know your Bible geography?</i></a></li>
+                <li><a href=""></a></li>
+                <li><a href="web/" target="_blank"><i>Just need a quick reference, web-based tool for finding Bible places?
+                            Try <span style="font-weight: bold; color:purple">Bible Mapper WebViewer.</span></i></a>
+                </li>
+            </ul>
+        </nav>
+        <p style="font-size:14pt; text-align:right; font-weight:bold; color:purple">Bible Mapper 5.1 Released</p>
+        <section id="mainRight">
+            <div><img src="images/Jeru-temple_1.jpg" width="560" alt="" border="0"> </div>
+            <blockquote>THE TEMPLE IN JERUSALEM, c. A.D. 30: Sample map created with Bible Mapper 5 and the 1865
+                Jerusalem Ordnance terrain overlay.</blockquote>
+            <p><b>Bible Mapper</b> is the ideal tool for researching and creating maps of the biblical world. Virtually
+                every known location and geographic feature in the Bible can be displayed and fully customized quickly
+                and easily, making it a snap to create stunning maps adapted to your particular needs. Check out the <a
+                    href="gallery.html" style="text-decoration:underline;">gallery of pre-made maps</a> that ship with
+                Bible Mapper 5.</p>
+            <p><i>“I can actually make my own high resolution maps with as few or as many details as I like, for any
+                    area of the Bible lands, in any time period at the touch of just a few buttons. The quality of the
+                    high resolution relief map background has to be seen to be believed . . . Thanks, David, for making
+                    such a great tool available to Bible teachers.”</i></p>
+            <p style="text-align:right;">— Dr. Richard Shawyer (Bible teaching missionary in Africa)</p>
+        </section> <!-- end mainRight -->
+    </section> <!-- end mainContent -->
+    <footer>
+        <p>Copyright &copy; 2005-2021 by David P. Barrett. All rights reserved.</p>
+        <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="gallery.html">Gallery</a></li>
+            <li><a href="features.html">Features</a></li>
+            <li><a href="download.html">Download</a></li>
+            <li><a href="purchase.html">Purchase</a></li>
+            <li><a href="contact.html">Contact</a></li>
+        </ul>
+    </footer>
+
+
+<script type="text/javascript" src="/lib/jquery/jquery-3.2.1.min.js"></script>
+
+<script type="text/javascript">
+
+function ipLookUp () {
+	$.ajax('https://ipapi.co/json/').then(
+		function success(response) {
+			console.log('User\'s Location Data is ', response);
+			console.log('User\'s Country', response.country);
+
+			ipLookUpToDB(response);
+		},
+
+	      function fail(data, status) {
+			console.log('Request failed.  Returned status of', status);
+		}
+	);
+}
+
+setTimeout(function() {
+	ipLookUp();
+}, 3000);
+
+function ipLookUpToDB(data) {
+
+	if(data.city == "Chambersburg" && data.ip == "174.55.112.202"){
+//	return;
+}
+
+	var dataTagged = "";
+	dataTagged += "#ip#" + data.ip + "#/ip#";
+	dataTagged += "#city#" + data.city + "#/city#";
+	dataTagged += "#region#" + data.region + "#/region#";
+	dataTagged += "#region_code#" + data.region_code + "#/region_code#";
+	dataTagged += "#country_code#" + data.country_code + "#/country_code#";
+	dataTagged += "#country_code_iso3#" + data.country_code_iso3 + "#/country_code_iso3#";
+	dataTagged += "#country_name#" + data.country_name + "#/country_name#";
+	dataTagged += "#country_capital#" + data.country_capital + "#/country_capital#";
+	dataTagged += "#country_tld#" + data.country_tld + "#/country_tld#";
+	dataTagged += "#continent_code#" + data.continent_code + "#/continent_code#";
+
+//	dataTagged += "#in_eu#" + data.in_eu + "#/in_eu#";
+	dataTagged += "#in_eu#" + "0" + "#/in_eu#";
+
+	dataTagged += "#postal#" + data.postal + "#/postal#";
+	dataTagged += "#latitude#" + data.latitude.toString() + "#/latitude#";
+	dataTagged += "#longitude#" + data.longitude.toString() + "#/longitude#";
+	dataTagged += "#timezone#" + data.timezone + "#/timezone#";
+	dataTagged += "#utc_offset#" + data.utc_offset + "#/utc_offset#";
+	dataTagged += "#country_calling_code#" + data.country_calling_code + "#/country_calling_code#";
+	dataTagged += "#currency#" + data.currency + "#/currency#";
+	dataTagged += "#currency_name#" + data.currency_name + "#/currency_name#";
+	dataTagged += "#languages#" + data.languages + "#/languages#";
+	dataTagged += "#asn#" + data.asn + "#/asn#";
+	dataTagged += "#org#" + data.org + "#/org#";
+
+	dataTagged += "#page_url#" + window.location.href + "#/page_url#";
+	dataTagged += "#page_name#" + document.title + "#/page_name#";
+
+	var dataEnc = encodeURIComponent(dataTagged);
+  $.ajax('https://biblemapper.com/blogphp/iplookupToDB.php?data=' + dataEnc)
+  .then(
+      function success(response) {
+          console.log(response);
+      },
+
+      function fail(data, status) {
+          console.log('Request failed.  Returned status of',
+                      status);
+      }
+  );
+}
+</script>
+
+</body>
+
+</html><!-- text below generated by server. PLEASE REMOVE -->
+<!-- Counter/Statistics data collection code -->
+<script language="JavaScript" src="http://l.yimg.com/d/lib/smb/js/hosting/cp/js_source/whv2_001.js"></script>
+<script language="javascript">geovisit();</script><noscript><img
+        src="http://visit.webhosting.yahoo.com/visit.gif?us1432748898" alt="setstats" border="0" width="1"
+        height="1"></noscript>
+<script
+    type="text/javascript">(function (d, w) { var x = d.getElementsByTagName('SCRIPT')[0]; var f = function () { var s = d.createElement('SCRIPT'); s.type = 'text/javascript'; s.async = true; s.src = "//np.lexity.com/embed/YW/585e594af6c6b334f2970810c01d7ef0?id=31b27a98f60e"; x.parentNode.insertBefore(s, x); }; w.attachEvent ? w.attachEvent('onload', f) : w.addEventListener('load', f, false); }(document, window));</script>

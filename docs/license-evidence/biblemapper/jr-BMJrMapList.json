@@ -1,0 +1,204 @@
+{
+    "Title":"Bible Mapper, Jr., Map Lessons",
+    "LastUpdated":"2026-01-12",
+    "Maps":[
+        {
+            "start": "-1080",
+            "end": "-1080",
+            "title": "The Ark of the Covenant Is Captured and Returned",
+            "durationEvent": false,
+            "bloglink": "https://biblemapper.com/jr/index.php/2026/01/01/the-ark-of-the-covenant-is-captured-and-returned/",
+            "type": "event",
+            "tagline": "God is in charge, and we are not.",
+            "basename": "ArksTravelsSimple",
+            "images":[
+                {
+                    "fileLowRes": "ArksTravelsSimple_low.jpg",
+                    "fileMediumRes": "ArksTravelsSimple.jpg",
+                    "fileHighRes": "ArksTravelsSimple_high.jpg",
+                    "width": "8"
+                }
+            ]
+        },
+        {
+            "start": "-1398",
+            "end": "-1398",
+            "title": "The Israelites Remind Themselves of Their Promise to Obey God",
+            "durationEvent": false,
+            "bloglink": "https://biblemapper.com/jr/index.php/2026/01/16/the-israelites-remind-themselves-of-their-promise-to-obey-god/",
+            "type": "event",
+            "tagline": "We should remind ourselves of the promises we have made to God and others.",
+            "basename": "CovenantRenewalSimple",
+            "images":[
+                {
+                    "fileLowRes": "CovenantRenewalSimple_low.jpg",
+                    "fileMediumRes": "CovenantRenewalSimple.jpg",
+                    "fileHighRes": "CovenantRenewalSimple_high.jpg",
+                    "width": "7"
+                }
+            ]
+        },
+        {
+            "start": "-0605",
+            "end": "-0605",
+            "title": "Following God in Faraway Lands",
+            "durationEvent": false,
+            "bloglink": "https://biblemapper.com/jr/index.php/2026/01/17/following-god-in-faraway-lands/",
+            "type": "event",
+            "tagline": "We can keep following God even when people around us do not.",
+            "basename": "FarawayLandsSimple",
+            "images":[
+                {
+                    "fileLowRes": "FarawayLandsSimple_low.jpg",
+                    "fileMediumRes": "FarawayLandsSimple.jpg",
+                    "fileHighRes": "FarawayLandsSimple_high.jpg",
+                    "width": "8"
+                }
+            ]
+        },
+        {
+            "start": "-0853",
+            "end": "-0853",
+            "title": "Jehoshaphat Prays to God When He Is Afraid",
+            "durationEvent": false,
+            "bloglink": "https://biblemapper.com/jr/index.php/2026/01/29/jehoshaphat-prays-to-god-when-he-is-afraid/",
+            "type": "event",
+            "tagline": "We can always pray to God for help and know that he can do anything.",
+            "basename": "JehoshaphatTrustsGodSimple",
+            "images":[
+                {
+                    "fileLowRes": "JehoshaphatTrustsGodSimple_low.jpg",
+                    "fileMediumRes": "JehoshaphatTrustsGodSimple.jpg",
+                    "fileHighRes": "JehoshaphatTrustsGodSimple_high.jpg",
+                    "width": "8"
+                }
+            ]
+        },
+        {
+            "start": "-1018",
+            "end": "-1011",
+            "title": "David Runs Away from Saul",
+            "durationEvent": true,
+            "bloglink": "https://biblemapper.com/jr/index.php/2026/01/10/david-runs-away-from-saul/",
+            "type": "event",
+            "tagline": "God is with us even in hard times.",
+            "basename": "JonathanAndDavidSimple",
+            "images":[
+                {
+                    "fileLowRes": "JonathanAndDavidSimple_low.jpg",
+                    "fileMediumRes": "JonathanAndDavidSimple.jpg",
+                    "fileHighRes": "JonathanAndDavidSimple_high.jpg",
+                    "width": "6.5625"
+                }
+            ]
+        },
+        {
+            "start": "-0835",
+            "end": "-0835",
+            "title": "Naaman Is Healed of Leprosy",
+            "durationEvent": false,
+            "bloglink": "https://biblemapper.com/jr/index.php/2026/01/18/naaman-is-healed-of-leprosy/",
+            "type": "event",
+            "tagline": "Following God’s instructions is always best, even when we don’t understand them.",
+            "basename": "NaamanIsHealedSimple",
+            "images":[
+                {
+                    "fileLowRes": "NaamanIsHealedSimple_low.jpg",
+                    "fileMediumRes": "NaamanIsHealedSimple.jpg",
+                    "fileHighRes": "NaamanIsHealedSimple_high.jpg",
+                    "width": "7"
+                }
+            ]
+        },
+        {
+            "start": "-0445",
+            "end": "-0445",
+            "title": "Nehemiah Leads People to Rebuild Jerusalem's Walls",
+            "durationEvent": false,
+            "bloglink": "https://biblemapper.com/jr/index.php/2026/02/25/nehemiah-leads-people-to-rebuild-jerusalems-walls/",
+            "type": "event",
+            "tagline": "We can do great things for God when we work together.",
+            "basename": "NehemiahWallsSimple",
+            "images":[
+                {
+                    "fileLowRes": "NehemiahWallsSimple_low.jpg",
+                    "fileMediumRes": "NehemiahWallsSimple.jpg",
+                    "fileHighRes": "NehemiahWallsSimple_high.jpg",
+                    "width": "7"
+                }
+            ]
+        },
+        {
+            "start": "0050",
+            "end": "0050",
+            "title": "Paul and Silas Praise God in Prison",
+            "durationEvent": false,
+            "bloglink": "https://biblemapper.com/jr/index.php/2026/01/19/paul-and-silas-praise-god-in-jail/",
+            "type": "event",
+            "tagline": "It is good to praise God even when life is hard.",
+            "basename": "PaulAtPhilippiSimple",
+            "images":[
+                {
+                    "fileLowRes": "PaulAtPhilippiSimple_low.jpg",
+                    "fileMediumRes": "PaulAtPhilippiSimple.jpg",
+                    "fileHighRes": "PaulAtPhilippiSimple_high.jpg",
+                    "width": "7"
+                }
+            ]
+        },
+        {
+            "start": "0045",
+            "end": "0045",
+            "title": "Peter Helps Both Jews and Gentiles",
+            "durationEvent": false,
+            "bloglink": "https://biblemapper.com/jr/index.php/2026/01/31/peter-helps-both-jews-and-gentiles/",
+            "type": "event",
+            "tagline": "We should welcome anyone who wants to follow Jesus.",
+            "basename": "PetersMinistrySimple",
+            "images":[
+                {
+                    "fileLowRes": "PetersMinistrySimple_low.jpg",
+                    "fileMediumRes": "PetersMinistrySimple.jpg",
+                    "fileHighRes": "PetersMinistrySimple_high.jpg",
+                    "width": "7"
+                }
+            ]
+        },
+        {
+            "start": "0096",
+            "end": "0096",
+            "title": "John Writes Letters to Churches",
+            "durationEvent": false,
+            "bloglink": "https://biblemapper.com/jr/index.php/2026/01/11/john-writes-letters-to-some-churches/",
+            "type": "event",
+            "tagline": "We can learn from spiritual leaders.",
+            "basename": "RevelationChurchesSimple",
+            "images":[
+                {
+                    "fileLowRes": "RevelationChurchesSimple_low.jpg",
+                    "fileMediumRes": "RevelationChurchesSimple.jpg",
+                    "fileHighRes": "RevelationChurchesSimple_high.jpg",
+                    "width": "7.5"
+                }
+            ]
+        },
+        {
+            "start": "0028",
+            "end": "0028",
+            "title": "Jesus Speaks with a Woman in Samaria",
+            "durationEvent": false,
+            "bloglink": "https://biblemapper.com/jr/index.php/2026/01/06/jesus-speaks-with-a-woman-in-samaria/",
+            "type": "event",
+            "tagline": "We can obey God in everyday life.",
+            "basename": "WomanAtTheWellSimple",
+            "images":[
+                {
+                    "fileLowRes": "WomanAtTheWellSimple_low.jpg",
+                    "fileMediumRes": "WomanAtTheWellSimple.jpg",
+                    "fileHighRes": "WomanAtTheWellSimple_high.jpg",
+                    "width": "7"
+                }
+            ]
+        }
+    ]
+}

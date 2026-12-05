@@ -1,0 +1,10 @@
+200 https://biblemapper.com/blog/
+alt-svc: h3=":443"; ma=2592000, h3-29=":443"; ma=2592000, h3-Q050=":443"; ma=2592000, h3-Q046=":443"; ma=2592000, h3-Q043=":443"; ma=2592000, quic=":443"; ma=2592000; v="43,46"
+content-encoding: br
+content-type: text/html; charset=UTF-8
+date: Sat, 05 Dec 2026 07:25:48 GMT
+link: <https://biblemapper.com/blog/index.php/wp-json/>; rel="https://api.w.org/", <https://wp.me/bsXLW>; rel=shortlink
+referrer-policy: 
+server: LiteSpeed
+vary: Accept-Encoding
+x-powered-by: PHP/8.3.36
