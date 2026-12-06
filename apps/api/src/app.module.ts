@@ -29,6 +29,7 @@ import { EditionTranslatorNotesService } from "./pdf-builds/edition-translator-n
 import { EditionsController } from "./pdf-builds/editions.controller.ts";
 import { EditionsService } from "./pdf-builds/editions.service.ts";
 import { LayoutOptionsController } from "./pdf-builds/layout-options.controller.ts";
+import { PageDesignsController } from "./pdf-builds/page-designs.controller.ts";
 import { ReleaseContentService } from "./pdf-builds/release-content.service.ts";
 import { ReleasesController } from "./pdf-builds/releases.controller.ts";
 import { ReleasesService } from "./pdf-builds/releases.service.ts";
@@ -36,8 +37,6 @@ import { type BuildSettings, buildSettingsFromEnv } from "./pdf-builds/settings.
 import { BUILD_SETTINGS } from "./pdf-builds/tokens.ts";
 import { PublicationsController } from "./publications/publications.controller.ts";
 import { PublicationsService } from "./publications/publications.service.ts";
-import { SavedPagesController } from "./saved-pages/saved-pages.controller.ts";
-import { SavedPagesService } from "./saved-pages/saved-pages.service.ts";
 import { SearchController } from "./search/search.controller.ts";
 import { SearchService } from "./search/search.service.ts";
 import { StudyController } from "./study/study.controller.ts";
@@ -58,6 +57,7 @@ import { WorkerController } from "./workers/worker.controller.ts";
     CompilationsController,
     PublicationsController,
     EditionsController,
+    PageDesignsController,
     LayoutOptionsController,
     ReleasesController,
     StudyController,
@@ -67,7 +67,6 @@ import { WorkerController } from "./workers/worker.controller.ts";
     CollectionsController,
     DocumentCollectionsController,
     DocumentsController,
-    SavedPagesController,
     WidgetController,
     WorkerController,
   ],
@@ -89,7 +88,6 @@ import { WorkerController } from "./workers/worker.controller.ts";
     AnnotationsService,
     CollectionsService,
     DocumentsService,
-    SavedPagesService,
     WidgetService,
   ],
 })

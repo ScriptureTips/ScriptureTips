@@ -8,12 +8,12 @@ import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { docName } from "../documents/documents.ts";
 import { useMediaQuery } from "../useMediaQuery.ts";
-import type { PageDesign } from "./arrangement.ts";
+import type { PageDesign, PageDesignInfo, Placement, VersionView } from "./arrangement.ts";
 import type { MeasureUnit } from "./measure.tsx";
 import { PageCanvas } from "./PageCanvas.tsx";
 import { PageControls } from "./PageControls.tsx";
+import { PageDesigns } from "./PageDesigns.tsx";
 import { asLayers, type PageFormat } from "./pageDesign.ts";
-import { SavedPages } from "./SavedPages.tsx";
 import { useDocuments } from "./useDocuments.ts";
 
 /**
@@ -23,6 +23,10 @@ import { useDocuments } from "./useDocuments.ts";
  *
  * A page designed with a single document opens as the same elements, and stays stored as it was
  * until something changes.
+ *
+ * The page places a version of one of the release's page designs (docs/designer.md §9): it says
+ * when that isn't the design's latest, and when other pages with the design differ, offering to
+ * put them in step.
  */
 export function PageEditor({
   design,
@@ -32,9 +36,32 @@ export function PageEditor({
   unit,
   slot,
   error,
+  version,
+  designs,
+  releaseId,
+  checkpointId,
+  pageAt,
   onSave,
   onBack,
+  onPlace,
+  onSpread,
+  onDeleteDesign,
+  onCopyIn,
 }: {
+  /** The version the page places, if any. */
+  version: VersionView | undefined;
+  /** The release's page designs; null while they load. */
+  designs: PageDesignInfo[] | null;
+  releaseId: string;
+  checkpointId: string;
+  /** An insert's page's place in this checkpoint's book, from 1. */
+  pageAt: (insert: string, page: number) => number | null;
+  /** Place one of the release's versions on the page. */
+  onPlace: (version: string) => void;
+  /** Place a version on every page with its design. */
+  onSpread: (design: string, version: string) => void;
+  onDeleteDesign: (design: string) => void;
+  onCopyIn: (design: string) => void;
   /** As stored; undefined for a page with none. */
   design: PageDesign | undefined;
   format: PageFormat;
@@ -75,6 +102,42 @@ export function PageEditor({
     names[e.id] = t(e.type === "image" ? "pictureName" : "textName", { number: n, words });
   }
 
+  const where = (p: Placement): string => {
+    const at = p.checkpoint === checkpointId ? pageAt(p.insert, p.page) : null;
+    if (at !== null) return t("placedHere", { number: at });
+    return t("placedElsewhere", {
+      date: p.created
+        ? new Date(p.created).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
+        : "",
+    });
+  };
+  // Not yet saved: nothing to offer about it.
+  const saved = version && !version.id.startsWith("local:") ? version : undefined;
+  const mine = saved ? designs?.find((d) => d.id === saved.design) : undefined;
+  const others = mine?.placements.filter((p) => p.version !== saved?.id) ?? [];
+  const toLatest = async () => {
+    if (!mine) return;
+    const sure = await confirmDialog({
+      title: t("useLatestTitle"),
+      message: t("useLatestMessage"),
+      confirmLabel: t("useLatest"),
+      cancelLabel: tp("cancel"),
+      danger: true,
+    });
+    if (sure) onPlace(mine.latest.id);
+  };
+  const spread = async () => {
+    if (!mine || !saved) return;
+    const sure = await confirmDialog({
+      title: t("spreadTitle"),
+      message: t("spreadMessage", { pages: others.map(where).join("; ") }),
+      confirmLabel: t("spread"),
+      cancelLabel: tp("cancel"),
+      danger: true,
+    });
+    if (sure) onSpread(mine.id, saved.id);
+  };
+
   const commit = (next: Design) => {
     setDraft(null);
     if (sameDesign(next, stored)) return;
@@ -103,6 +166,22 @@ export function PageEditor({
   const controls = (
     <div className="arrange-design account-form">
       <h3>{tp("designHeading")}</h3>
+      {saved && mine && !saved.latest ? (
+        <div className="page-version">
+          <p>{t("olderVersion")}</p>
+          <button type="button" className="action-button secondary" onClick={() => void toLatest()}>
+            {t("useLatest")}
+          </button>
+        </div>
+      ) : null}
+      {saved && mine && others.length > 0 ? (
+        <div className="page-version">
+          <p>{t("othersDiffer", { count: others.length })}</p>
+          <button type="button" className="action-button secondary" onClick={() => void spread()}>
+            {t("spread")}
+          </button>
+        </div>
+      ) : null}
       <PageControls
         design={shown}
         page={format}
@@ -115,12 +194,27 @@ export function PageEditor({
         onCommit={commit}
         onDelete={(id) => void remove(id)}
       />
-      <SavedPages
+      <PageDesigns
         design={shown}
         page={format}
+        releaseId={releaseId}
+        designs={designs}
+        current={version?.design ?? null}
+        where={where}
         onApply={(next) => {
           setSelected(null);
           commit(next);
+        }}
+        onPlace={(v) => {
+          setSelected(null);
+          setDraft(null);
+          onPlace(v);
+        }}
+        onDeleteDesign={onDeleteDesign}
+        onCopyIn={(d) => {
+          setSelected(null);
+          setDraft(null);
+          onCopyIn(d);
         }}
       />
     </div>

@@ -113,6 +113,7 @@ export async function buildArranged(
     job.innerExtra,
     job.print,
     documents,
+    job.designs,
   );
   await store.put(`${prefix}print.pdf`, out.print, BUILD_FILES["print.pdf"]);
   await store.put(`${prefix}cover.pdf`, out.cover, BUILD_FILES["cover.pdf"]);

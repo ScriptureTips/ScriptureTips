@@ -20,11 +20,13 @@ import {
   type LeafInsert,
   newInsertId,
   PAPER_GSM,
+  type PageDesignInfo,
   PICTURE_PAPERS,
   pageBefore,
+  versionOn,
   withBookletSize,
-  withDesign,
   withInsert,
+  withVersion,
 } from "./arrangement.ts";
 import { FlipView, type PictureSelection } from "./FlipView.tsx";
 import type { MeasureUnit } from "./measure.tsx";
@@ -77,11 +79,15 @@ export function ArrangeView({
   const [kind, setKind] = useState<LeafInsert["paper"]["kind"]>(DEFAULT_PICTURE_PAPER.kind);
   const [gsm, setGsm] = useState(String(DEFAULT_PICTURE_PAPER.gsm));
 
-  // Saves go one at a time, each sending the arrangement as it is by then, so a change made while
-  // another is on its way isn't lost.
+  // Changes go one at a time, in the order made. The arrangement's changes wait to be sent until
+  // their turn, so each applies to the arrangement as it is by then (after a page saved before
+  // it), and one save sends all those waiting.
   const latest = useRef<Arrangement | null>(null);
+  const changes = useRef<((a: Arrangement) => Arrangement)[]>([]);
   const waiting = useRef(0);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  // The release's page designs, while a page is designed.
+  const [designs, setDesigns] = useState<PageDesignInfo[] | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(`${at}/arrangement`).catch(() => null);
@@ -91,6 +97,10 @@ export function ArrangeView({
     latest.current = next.arrangement;
     setState(next);
   }, [at, text]);
+  const loadDesigns = useCallback(async () => {
+    const res = await fetch(`${api}/page-designs`).catch(() => null);
+    if (res?.ok) setDesigns((await res.json()) as PageDesignInfo[]);
+  }, [api]);
   // The plan depends on the binding and booklets: asked for again when they change.
   const printKey = JSON.stringify(checkpoint.print);
   // biome-ignore lint/correctness/useExhaustiveDependencies: printKey is the trigger.
@@ -98,32 +108,61 @@ export function ArrangeView({
     void load();
   }, [load, printKey]);
 
-  const send = (change: (a: Arrangement) => Arrangement): Promise<void> => {
-    if (!latest.current) return Promise.resolve();
-    latest.current = change(latest.current);
+  /**
+   * Runs a change in its turn: the arrangement it leaves, an error code, or nothing to do. The
+   * page is shown as the last one leaves it once none is waiting.
+   */
+  const enqueue = (
+    task: () => Promise<ArrangementState | { error: string } | "skip">,
+  ): Promise<void> => {
     waiting.current++;
     setError(null);
     queue.current = queue.current.then(async () => {
-      // A later save is waiting: it sends this change too.
-      if (--waiting.current > 0) return;
-      const res = await fetch(`${at}/arrangement`, {
-        method: "PUT",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(latest.current),
-      }).catch(() => null);
-      if (res?.ok) {
-        const next = (await res.json()) as ArrangementState;
-        if (waiting.current === 0) {
-          latest.current = next.arrangement;
-          setState(next);
-        }
-        onChanged();
-      } else {
-        setError(text(res ? await errorCode(res) : "unavailable"));
+      const out = await task().catch(() => ({ error: "unavailable" }));
+      waiting.current--;
+      if (out === "skip") return;
+      if ("error" in out) {
+        setError(text(out.error));
         await load();
+      } else {
+        latest.current = out.arrangement;
+        if (waiting.current === 0) setState(out);
+        onChanged();
       }
+      if (designing) await loadDesigns();
     });
     return queue.current;
+  };
+  /** Sends a request; the arrangement it leaves (fetched again when `reload`), or its error. */
+  const request = async (
+    url: string,
+    method: string,
+    body?: unknown,
+    reload = false,
+  ): Promise<ArrangementState | { error: string }> => {
+    const res = await fetch(url, {
+      method,
+      ...(body === undefined
+        ? {}
+        : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+    });
+    if (!res.ok) return { error: await errorCode(res) };
+    if (!reload) return (await res.json()) as ArrangementState;
+    const again = await fetch(`${at}/arrangement`);
+    return again.ok
+      ? ((await again.json()) as ArrangementState)
+      : { error: await errorCode(again) };
+  };
+  const send = (change: (a: Arrangement) => Arrangement): Promise<void> => {
+    if (!latest.current) return Promise.resolve();
+    changes.current.push(change);
+    return enqueue(async () => {
+      // An earlier turn sent it with its own.
+      if (changes.current.length === 0 || !latest.current) return "skip";
+      const body = changes.current.reduce((a, c) => c(a), latest.current);
+      changes.current = [];
+      return request(`${at}/arrangement`, "PUT", body);
+    });
   };
   /** A change to the booklets or leaves: their controls wait for the new plan. */
   const save = async (change: (a: Arrangement) => Arrangement) => {
@@ -131,12 +170,66 @@ export function ArrangeView({
     await send(change);
     setBusy(false);
   };
-  /** A picture page's design: shown at once, saved behind. */
+  /**
+   * A picture page's design, saved to the version it places (or a new one, the server decides:
+   * docs/designer.md §9). Shown at once, saved behind.
+   */
   const saveDesign = (insert: string, page: number, design: Design | null) => {
-    const change = (a: Arrangement) => withDesign(a, insert, page, design);
-    setState((s) => (s ? { ...s, arrangement: change(s.arrangement) } : s));
-    void send(change);
+    const shown = `local:${insert}:${page}`;
+    setState((s) => {
+      if (!s) return s;
+      const old = versionOn(s, insert, page);
+      return {
+        ...s,
+        arrangement: withVersion(s.arrangement, insert, page, design ? shown : null),
+        versions: design
+          ? {
+              ...s.versions,
+              [shown]: {
+                id: shown,
+                design: old?.design ?? "",
+                content: design,
+                updatedAt: new Date().toISOString(),
+                latest: true,
+              },
+            }
+          : s.versions,
+      };
+    });
+    void enqueue(() =>
+      request(`${at}/pages/${encodeURIComponent(insert)}/${page}`, "PUT", { design }),
+    );
   };
+  /** Places a version of the release's designs on a page (its latest, or a design's). */
+  const placeVersion = (insert: string, page: number, version: string) =>
+    send((a) => withVersion(a, insert, page, version));
+  /** Places one version on every page that has its design. */
+  const spreadVersion = (design: string, version: string) =>
+    enqueue(() => request(`${api}/page-designs/${design}/placements`, "PUT", { version }, true));
+  /** Deletes a design: the pages placing it go blank. */
+  const deleteDesign = (design: string) =>
+    enqueue(() => request(`${api}/page-designs/${design}`, "DELETE", undefined, true));
+  /** Copies a design of another release in, then places it on the page. */
+  const copyIn = (from: string, insert: string, page: number) =>
+    enqueue(async () => {
+      const res = await fetch(`${api}/page-designs`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ from }),
+      });
+      if (!res.ok) return { error: await errorCode(res) };
+      const list = (await res.json()) as PageDesignInfo[];
+      const made = list.at(-1);
+      if (!made || !latest.current) return { error: "unavailable" };
+      return request(
+        `${at}/arrangement`,
+        "PUT",
+        withVersion(latest.current, insert, page, made.latest.id),
+      );
+    });
+  useEffect(() => {
+    if (designing) void loadDesigns();
+  }, [designing, loadDesigns]);
 
   // The checkpoint's own binding decides, not a plan loaded before it changed.
   const saddle = checkpoint.print.binding === "saddle";
@@ -169,10 +262,21 @@ export function ArrangeView({
       : undefined;
   const pickedInsert = state?.arrangement.inserts.find((i) => i.id === selected?.insert);
   const editor =
-    picked && pickedInsert && selected ? (
+    picked && pickedInsert && selected && state ? (
       <PageEditor
         key={`${selected.insert}-${selected.page}`}
-        design={pickedInsert.designs?.[String(selected.page)]}
+        design={versionOn(state, selected.insert, selected.page)?.content}
+        version={versionOn(state, selected.insert, selected.page)}
+        designs={designs}
+        checkpointId={checkpoint.id}
+        releaseId={api.split("/").at(-1) ?? ""}
+        pageAt={(insert, page) =>
+          insertPageNumbers(state.plan, insert).find((p) => p.page === page)?.at ?? null
+        }
+        onPlace={(version) => void placeVersion(selected.insert, selected.page, version)}
+        onSpread={(design, version) => void spreadVersion(design, version)}
+        onDeleteDesign={(design) => void deleteDesign(design)}
+        onCopyIn={(from) => void copyIn(from, selected.insert, selected.page)}
         format={checkpoint.settings.format}
         inner={checkpoint.innerMargin ?? checkpoint.settings.format.margins.inner}
         number={picked.at}
@@ -298,7 +402,7 @@ export function ArrangeView({
                             className="arrange-page"
                             aria-pressed={chosen}
                             data-designed={
-                              isDesigned(i.designs?.[String(pg.page)]) ? "" : undefined
+                              isDesigned(versionOn(state, i.id, pg.page)?.content) ? "" : undefined
                             }
                             onClick={() => onSelect({ insert: i.id, page: pg.page })}
                           >

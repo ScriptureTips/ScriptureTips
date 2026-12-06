@@ -4,6 +4,8 @@ import { type ArrangedDocument, stampPages } from "./render.ts";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const GONE = "33333333-3333-4333-8333-333333333333";
+/** The page design version the arrangement places. */
+const VERSION = "44444444-4444-4444-8444-444444444444";
 const documents: Record<string, ArrangedDocument> = {
   [ID]: { bytes: new Uint8Array(), type: "jpeg", pages: 1 },
 };
@@ -19,12 +21,12 @@ function stamped(design: PageDesign) {
         leaves: 1,
         paper: { kind: "silk", gsm: 150 },
         anchor: null,
-        designs: { "0": design },
+        pages: { "0": VERSION },
       },
     ],
   };
   const plan = planBook({ binding: "perfect", textPages: 2, sheets: 1, arrangement });
-  const page = stampPages(plan, [], arrangement, documents)[0];
+  const page = stampPages(plan, [], arrangement, documents, { [VERSION]: design })[0];
   return page && "design" in page ? page.design : undefined;
 }
 
@@ -59,14 +61,18 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
           leaves: 1,
           paper: { kind: "silk", gsm: 150 },
           anchor: null,
-          designs: { "0": design },
+          pages: { "0": VERSION },
         },
       ],
     };
     const plan = planBook({ binding: "perfect", textPages: 2, sheets: 1, arrangement });
-    const page = stampPages(plan, [], arrangement, {
-      [ID]: { bytes: new Uint8Array(), type: "jpeg", pages: 1, credit },
-    })[0];
+    const page = stampPages(
+      plan,
+      [],
+      arrangement,
+      { [ID]: { bytes: new Uint8Array(), type: "jpeg", pages: 1, credit } },
+      { [VERSION]: design },
+    )[0];
     expect(page).toMatchObject({ design: { credits: [credit] } });
   });
 

@@ -9,7 +9,7 @@
  * preview a quick one (book-designer.md §9).
  */
 
-import type { Arrangement } from "./arrangement.ts";
+import type { Arrangement, PageDesign } from "./arrangement.ts";
 import type { PrintSettings } from "./layout.ts";
 import type { PageSize } from "./paper.ts";
 
@@ -48,6 +48,11 @@ export interface ArrangeJob {
   readonly innerExtra: number;
   /** The documents its picture pages place, by ID: where each is kept, for the worker to read. */
   readonly documents: Readonly<Record<string, ArrangeDocument>>;
+  /**
+   * The page designs its picture pages place (`LeafInsert.pages`), by version ID, their text
+   * sized for the checkpoint's page (designer.md §9).
+   */
+  readonly designs: Readonly<Record<string, PageDesign>>;
 }
 
 /** A document a picture page places: its stored file (the file store's key) and what it is. */

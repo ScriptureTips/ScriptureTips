@@ -6,7 +6,7 @@ export {
   boundaryAt,
   CAPTION_MAX,
   checkArrangement,
-  DEFAULT_PAGE_DESIGN,
+  checkPageDesign,
   designDocuments,
   EMPTY_ARRANGEMENT,
   type LeafInsert,

@@ -525,9 +525,10 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
 });
 
 /**
- * book-designer.md §3.3: on a built book, a leaf of pictures is added and its first page designed
- * from a template, with text added, changed and deleted, saved as a page and used again; then the
- * leaf is removed and the PDFs made again. For the wide layout.
+ * book-designer.md §3.3, designer.md §9: on a built book, a leaf of pictures is added and its
+ * first page designed from a template, with text added, changed and deleted; the release's page
+ * design it makes is listed, and deleted, leaving the page blank; then the leaf is removed and the
+ * PDFs made again. For the wide layout.
  */
 async function designPicturePage(page: Page): Promise<void> {
   await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
@@ -547,7 +548,10 @@ async function designPicturePage(page: Page): Promise<void> {
   await expect(canvas).toBeVisible();
   const saved = () =>
     page.waitForResponse(
-      (r) => r.url().endsWith("/arrangement") && r.request().method() === "PUT" && r.ok(),
+      (r) =>
+        /\/(arrangement|pages\/[^/]+\/\d+)$/.test(r.url()) &&
+        r.request().method() === "PUT" &&
+        r.ok(),
     );
   let put = saved();
   await controls.getByRole("button", { name: "Title page" }).click();
@@ -578,11 +582,8 @@ async function designPicturePage(page: Page): Promise<void> {
   await put;
   await page.screenshot(shot("build-editor-page-design"));
 
-  await controls.getByRole("button", { name: "+ Save this page" }).click();
-  const naming = page.getByRole("dialog", { name: "Save this page" });
-  await naming.getByRole("textbox", { name: "Name" }).fill("Journeys");
-  await naming.getByRole("button", { name: "Save" }).click();
-  await expect(naming).toBeHidden();
+  // The page is the release's first page design, listed for placing elsewhere.
+  await expect(controls.getByText("On this page only")).toBeVisible();
 
   await controls.getByRole("button", { name: "Delete", exact: true }).click();
   const gone = page.getByRole("alertdialog", { name: "Delete this from the page?" });
@@ -591,19 +592,16 @@ async function designPicturePage(page: Page): Promise<void> {
   await put;
   await expect(caption).toHaveCount(0);
 
-  await controls.getByRole("button", { name: "Use Journeys" }).click();
-  const replace = page.getByRole("alertdialog", { name: "Replace this page?" });
-  put = saved();
-  await replace.getByRole("button", { name: "Replace" }).click();
-  await put;
-  await expect(caption).toBeVisible();
-
-  await controls.getByRole("button", { name: "Delete Journeys" }).click();
-  await page
-    .getByRole("alertdialog", { name: "Delete this saved page?" })
-    .getByRole("button", { name: "Delete" })
-    .click();
-  await expect(controls.getByText("No saved pages yet.")).toBeVisible();
+  await controls.getByRole("button", { name: /^Delete Design 1/ }).click();
+  const deleting = page.getByRole("alertdialog", { name: "Delete this page design?" });
+  await expect(deleting).toContainText(/these pages will be blank: page \d+/);
+  const removed = page.waitForResponse(
+    (r) => r.url().includes("/page-designs/") && r.request().method() === "DELETE" && r.ok(),
+  );
+  await deleting.getByRole("button", { name: "Delete" }).click();
+  await removed;
+  await expect(controls.getByText("No page designs yet.", { exact: false })).toBeVisible();
+  await expect(canvas.getByRole("button", { name: /^Text \d/ })).toHaveCount(0);
 
   await editor.getByRole("button", { name: "Back to arranging" }).click();
   await page.getByRole("button", { name: "Remove", exact: true }).click();
@@ -619,20 +617,13 @@ async function designPicturePage(page: Page): Promise<void> {
   await expect(page.getByRole("list", { name: "Download PDF" })).toBeVisible({ timeout: 300_000 });
 }
 
-test("book-designer.md §3.3: saved pages are saved, listed, renamed and deleted", async ({
+test("designer.md §9: the page designs of the user's releases are listed for copying in", async ({
   page,
 }) => {
   await signUp(page);
-  const added = await page.request.post("/api/saved-pages", {
-    data: { name: "Title", width: 148, height: 210, design: { elements: [] } },
-  });
-  expect(added.status()).toBe(201);
-  const { id } = await added.json();
-  const renamed = await page.request.patch(`/api/saved-pages/${id}`, { data: { name: "Front" } });
-  expect(renamed.ok()).toBe(true);
-  const listed = await (await page.request.get("/api/saved-pages")).json();
-  expect(listed.pages.map((p: { name: string }) => p.name)).toEqual(["Front"]);
-  expect((await page.request.delete(`/api/saved-pages/${id}`)).status()).toBe(204);
+  const listed = await page.request.get("/api/page-designs");
+  expect(listed.ok()).toBe(true);
+  expect(await listed.json()).toEqual({ releases: [] });
 });
 
 /**

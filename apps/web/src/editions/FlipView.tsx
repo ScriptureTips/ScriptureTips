@@ -4,7 +4,12 @@ import { isDesign } from "@scripturetips/designer";
 import { useTranslations } from "next-intl";
 import { type CSSProperties, useEffect, useState } from "react";
 import { DocumentPageImage } from "../documents/PageImage.tsx";
-import type { ArrangementState, PlannedBooklet, PlannedPage } from "./arrangement.ts";
+import {
+  type ArrangementState,
+  type PlannedBooklet,
+  type PlannedPage,
+  versionOn,
+} from "./arrangement.ts";
 import { ElementsView } from "./PageElements.tsx";
 import type { PageFormat } from "./pageDesign.ts";
 
@@ -73,9 +78,7 @@ function FlipPage({
   if (!page) return <div className="flip-page flip-page-none" aria-hidden="true" />;
   if (page.kind === "picture") {
     // Its layers, or the single document chosen for it, fitted as it is printed.
-    const design = state.arrangement.inserts.find((i) => i.id === page.insert)?.designs?.[
-      String(page.page)
-    ];
+    const design = versionOn(state, page.insert, page.page)?.content;
     const chosen = selected?.insert === page.insert && selected.page === page.page;
     return (
       <div className="flip-page flip-page-picture" data-selected={chosen ? "" : undefined}>

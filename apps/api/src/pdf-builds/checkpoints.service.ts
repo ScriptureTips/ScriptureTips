@@ -16,6 +16,7 @@ import {
   boostCharacters,
   checkArrangement,
   checkLayout,
+  checkPageDesign,
   checkpointPrefix,
   describeCompilation,
   type FirstPage,
@@ -27,7 +28,9 @@ import {
   INNER_STEP,
   type LayoutSettings,
   layoutSettings,
+  MAX_INSERT_PAGES,
   marginsWiden,
+  type PageDesign,
   type PageVerses,
   PDF_FILES,
   type PdfFile,
@@ -60,6 +63,8 @@ import {
   inArray,
   lt,
   ne,
+  pageDesign,
+  pageDesignVersion,
   pdfBuildRun,
   releaseCheckpoint,
   sql,
@@ -70,6 +75,19 @@ import type { User } from "../auth/session.ts";
 import { DATABASE, type Database, isUuidShaped } from "../database.ts";
 import { readableBy } from "../documents/access.ts";
 import { type EditionContent, EditionContentService } from "./edition-content.service.ts";
+import {
+  cleanUp,
+  type Db,
+  newDesign,
+  type PageDesignView,
+  placementsOf,
+  releaseDesigns,
+  releasePlacements,
+  type VersionView,
+  versionsOf,
+  withoutVersions,
+  withVersionFor,
+} from "./page-designs.ts";
 import {
   chosenBooks,
   contentIndex,
@@ -166,6 +184,8 @@ export interface ArrangementView {
   readonly arrangement: Arrangement;
   readonly plan: Plan;
   readonly map: readonly PageVerses[];
+  /** The page design versions its picture pages place, by ID, sized for its page (designer.md §9). */
+  readonly versions: Readonly<Record<string, VersionView>>;
 }
 
 export interface PreviewView {
@@ -187,6 +207,14 @@ export interface PreviewRequest {
   readonly boost: boolean;
   readonly first: FirstPage;
 }
+
+/** Holds a release's row until the transaction ends: its page designs change one at a time. */
+const lockRelease = (tx: Db, releaseId: string) =>
+  tx
+    .select({ id: editionRelease.id })
+    .from(editionRelease)
+    .where(eq(editionRelease.id, releaseId))
+    .for("update");
 
 /** JSON with its keys in order: jsonb doesn't keep the order a value was written in. */
 const canonical = (v: unknown): string =>
@@ -454,6 +482,7 @@ export class CheckpointsService {
     await this.notBusy([row]);
     await this.settings.store.removeAll(checkpointPrefix(row.id));
     await this.db.delete(releaseCheckpoint).where(eq(releaseCheckpoint.id, row.id));
+    await this.cleanUpLocked(release.id);
   }
 
   /**
@@ -561,13 +590,23 @@ export class CheckpointsService {
     const { release } = await this.draft(owner, releaseId);
     const [row] = await this.refresh([await this.row(release.id, id)]);
     if (!row) throw new NotFoundException({ code: "unknown-checkpoint" });
-    const map = await this.pageMap(row);
+    return this.arrangementView(row, await this.pageMap(row));
+  }
+
+  /** A checkpoint's arrangement as the API gives it, with the page designs it places. */
+  private async arrangementView(
+    row: CheckpointRow,
+    map: readonly PageVerses[],
+    db: Db = this.db,
+  ): Promise<ArrangementView> {
     const arrangement = (row.arrangement as Arrangement | null) ?? EMPTY;
+    const placed = placementsOf(row.id, arrangement).map((p) => p.version);
     return {
       checkpoint: checkpointView(row),
       arrangement,
       plan: this.plan(row, map, arrangement),
       map,
+      versions: await versionsOf(db, row.releaseId, placed, formatOfRow(row).width),
     };
   }
 
@@ -594,25 +633,317 @@ export class CheckpointsService {
       map,
     });
     if ("problem" in checked) throw new BadRequestException({ code: checked.problem });
-    // The documents its picture pages place must be the owner's own, and readable.
-    const found = await this.documentsOf(owner.id, checked.arrangement);
-    if ("problem" in found) throw new BadRequestException({ code: found.problem });
-    const [saved] = await this.db
-      .update(releaseCheckpoint)
-      .set({
-        arrangement: checked.arrangement,
-        arrangementRevision: sql`${releaseCheckpoint.arrangementRevision} + 1`,
-        downloadedAt: null,
-      })
-      .where(eq(releaseCheckpoint.id, row.id))
-      .returning();
-    if (!saved) throw new NotFoundException({ code: "unknown-checkpoint" });
+    const saved = await this.db.transaction(async (tx) => {
+      await lockRelease(tx, release.id);
+      // The page designs it places must be the release's own (designer.md §9), and still there.
+      const placed = placementsOf(row.id, checked.arrangement).map((p) => p.version);
+      const versions = await versionsOf(tx, release.id, placed, format.width);
+      if (placed.some((v) => !versions[v]))
+        throw new BadRequestException({ code: "design-invalid" });
+      const [updated] = await tx
+        .update(releaseCheckpoint)
+        .set({
+          arrangement: checked.arrangement,
+          arrangementRevision: sql`${releaseCheckpoint.arrangementRevision} + 1`,
+          downloadedAt: null,
+        })
+        .where(eq(releaseCheckpoint.id, row.id))
+        .returning();
+      if (!updated) throw new NotFoundException({ code: "unknown-checkpoint" });
+      // A design taken off its last page keeps only its latest version.
+      await cleanUp(tx, release.id);
+      return updated;
+    });
+    return this.arrangementView(saved, map);
+  }
+
+  // Page designs (docs/designer.md §9): the release's own, placed by version.
+
+  /**
+   * Saves a picture page's design in one checkpoint, copying on write: the version the page places
+   * is changed in place when no other page places it, else the page gets a new version of the same
+   * design, so every other page, in this checkpoint or another, stays as it was left. A page with
+   * none gets a new design. Null, or a design with nothing on it, leaves the page blank. Its PDFs
+   * are then out of date, as after any change to its arrangement.
+   */
+  async savePage(
+    owner: User,
+    releaseId: string,
+    id: string,
+    target: { readonly insert: string; readonly page: number },
+    body: unknown,
+  ): Promise<ArrangementView> {
+    const { release } = await this.draft(owner, releaseId);
+    const [row] = await this.refresh([await this.row(release.id, id)]);
+    if (!row) throw new NotFoundException({ code: "unknown-checkpoint" });
+    if (pending(row.arrangeStatus)) throw new ConflictException({ code: "arrange-in-progress" });
+    if (target.page >= MAX_INSERT_PAGES) throw new NotFoundException({ code: "unknown-page" });
+    const content = body === null ? null : checkPageDesign(body);
+    if (body !== null && !content) throw new BadRequestException({ code: "design-invalid" });
+    const design = content && !(isDesign(content) && content.layers.length === 0) ? content : null;
+    if (design) {
+      const found = await this.documentsOf(owner.id, [design]);
+      if ("problem" in found) throw new BadRequestException({ code: found.problem });
+    }
+    const map = await this.pageMap(row);
+    const width = formatOfRow(row).width;
+    const saved = await this.db.transaction(async (tx) => {
+      await lockRelease(tx, release.id);
+      const [current] = await tx
+        .select()
+        .from(releaseCheckpoint)
+        .where(eq(releaseCheckpoint.id, row.id));
+      if (!current) throw new NotFoundException({ code: "unknown-checkpoint" });
+      const arrangement = (current.arrangement as Arrangement | null) ?? EMPTY;
+      const insert = arrangement.inserts.find((i) => i.id === target.insert);
+      if (!insert) throw new NotFoundException({ code: "unknown-insert" });
+      const insertPages = this.plan(current, map, arrangement).insertPages[insert.id] ?? 0;
+      if (target.page >= insertPages) throw new NotFoundException({ code: "unknown-page" });
+      const key = String(target.page);
+      const placed = insert.pages?.[key];
+      let version: string | null = null;
+      if (design) {
+        const owned = placed ? (await versionsOf(tx, release.id, [placed], width))[placed] : null;
+        if (!owned || !placed) version = (await newDesign(tx, release.id, design, width)).version;
+        else {
+          const elsewhere = (await releasePlacements(tx, release.id)).some(
+            (p) =>
+              p.version === placed &&
+              !(p.checkpoint === row.id && p.insert === target.insert && p.page === target.page),
+          );
+          if (!elsewhere) {
+            await tx
+              .update(pageDesignVersion)
+              .set({ content: design, width, updatedAt: new Date() })
+              .where(eq(pageDesignVersion.id, placed));
+            version = placed;
+          } else {
+            const [made] = await tx
+              .insert(pageDesignVersion)
+              .values({ designId: owned.design, content: design, width })
+              .returning({ id: pageDesignVersion.id });
+            version = made?.id ?? null;
+          }
+        }
+      }
+      const pages: Record<string, string> = { ...insert.pages };
+      if (version) pages[key] = version;
+      else delete pages[key];
+      const { pages: _, ...rest } = insert;
+      const changed = Object.keys(pages).length > 0 ? { ...rest, pages } : rest;
+      const [updated] = await tx
+        .update(releaseCheckpoint)
+        .set({
+          arrangement: {
+            ...arrangement,
+            inserts: arrangement.inserts.map((i) => (i.id === insert.id ? changed : i)),
+          },
+          arrangementRevision: sql`${releaseCheckpoint.arrangementRevision} + 1`,
+          downloadedAt: null,
+        })
+        .where(eq(releaseCheckpoint.id, row.id))
+        .returning();
+      if (!updated) throw new NotFoundException({ code: "unknown-checkpoint" });
+      await cleanUp(tx, release.id);
+      return updated;
+    });
+    return this.arrangementView(saved, map);
+  }
+
+  /** A release's page designs, published or not: each one's latest version and its pages. */
+  async pageDesigns(owner: User, releaseId: string): Promise<PageDesignView[]> {
+    const { release } = await this.releases.own(owner, releaseId);
+    return releaseDesigns(this.db, release.id);
+  }
+
+  /**
+   * The page designs of all the user's releases, for copying one in (designer.md §9): each
+   * release that has any, with its edition and names, its designs' latest versions.
+   */
+  async allPageDesigns(owner: User) {
+    const out = [];
+    for (const release of await this.releases.all(owner)) {
+      const designs = await releaseDesigns(this.db, release.id);
+      if (designs.length === 0) continue;
+      out.push({
+        release: {
+          id: release.id,
+          edition: release.edition,
+          version: release.version,
+          name: release.name,
+          label: release.label,
+          publishedAt: release.publishedAt,
+        },
+        designs,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Copies a page design of any of the user's releases into a draft, as its latest version: a new
+   * design, placed nowhere yet, independent from then on.
+   */
+  async copyPageDesign(owner: User, releaseId: string, from: string): Promise<PageDesignView[]> {
+    const { release } = await this.draft(owner, releaseId);
+    const [source] = await this.db.select().from(pageDesign).where(eq(pageDesign.id, from));
+    if (!source) throw new NotFoundException({ code: "unknown-page-design" });
+    // Another's design reads as none.
+    await this.releases.own(owner, source.releaseId).catch(() => {
+      throw new NotFoundException({ code: "unknown-page-design" });
+    });
+    // A frame whose document is gone, or isn't the user's to print, is emptied: the page couldn't
+    // be saved or printed with it.
+    const [found] = await releaseDesigns(this.db, source.releaseId).then((all) =>
+      all.filter((d) => d.id === source.id),
+    );
+    if (!found) throw new NotFoundException({ code: "unknown-page-design" });
+    const content = await this.withReadableAssets(owner.id, found.latest.content);
+    await this.db.transaction(async (tx) => {
+      await lockRelease(tx, release.id);
+      await newDesign(tx, release.id, content, found.latest.width, found.spread);
+    });
+    return releaseDesigns(this.db, release.id);
+  }
+
+  /**
+   * Deletes a draft's page design and all its versions. The pages placing it become blank: they're
+   * taken out of their checkpoints' arrangements, whose PDFs are then out of date. Not while one of
+   * those is being made.
+   */
+  async deletePageDesign(
+    owner: User,
+    releaseId: string,
+    designId: string,
+  ): Promise<PageDesignView[]> {
+    const { release } = await this.draft(owner, releaseId);
+    const versions = await this.versionsOfDesign(release.id, designId);
+    await this.rewriteArrangements(
+      release.id,
+      (a) => withoutVersions(a, versions),
+      async (tx) => {
+        await tx.delete(pageDesign).where(eq(pageDesign.id, designId));
+      },
+    );
+    return releaseDesigns(this.db, release.id);
+  }
+
+  /**
+   * Places one version of a draft's page design on every page that places any of its versions
+   * (*Use the latest*, or the version just made, on the other pages). Their checkpoints' PDFs are
+   * then out of date. Not while one of those is being made.
+   */
+  async usePageVersion(
+    owner: User,
+    releaseId: string,
+    designId: string,
+    version: string,
+  ): Promise<PageDesignView[]> {
+    const { release } = await this.draft(owner, releaseId);
+    const versions = await this.versionsOfDesign(release.id, designId);
+    if (!versions.has(version)) throw new NotFoundException({ code: "unknown-page-design" });
+    await this.rewriteArrangements(
+      release.id,
+      (a) => withVersionFor(a, versions, version),
+      (tx) => cleanUp(tx, release.id),
+    );
+    return releaseDesigns(this.db, release.id);
+  }
+
+  /** A design with the frames whose documents the owner can't print emptied. */
+  private async withReadableAssets(ownerId: string, content: PageDesign): Promise<PageDesign> {
+    const ids = isDesign(content)
+      ? content.layers.flatMap((l) => (l.type === "image" && l.asset ? [l.asset] : []))
+      : content.document
+        ? [content.document]
+        : [];
+    const shaped = ids.filter(isUuidShaped);
+    const readable = new Set(
+      shaped.length === 0
+        ? []
+        : (
+            await this.db
+              .select({ id: documentTable.id })
+              .from(documentTable)
+              .innerJoin(storedFile, eq(storedFile.id, documentTable.fileId))
+              .where(
+                and(
+                  readableBy(ownerId),
+                  inArray(documentTable.id, shaped),
+                  eq(storedFile.status, "ready"),
+                ),
+              )
+          ).map((r) => r.id),
+    );
+    if (!isDesign(content))
+      return content.document && !readable.has(content.document)
+        ? { ...content, document: null }
+        : content;
     return {
-      checkpoint: checkpointView(saved),
-      arrangement: checked.arrangement,
-      plan: this.plan(saved, map, checked.arrangement),
-      map,
+      ...content,
+      layers: content.layers.map((l) =>
+        l.type === "image" && l.asset && !readable.has(l.asset) ? { ...l, asset: null } : l,
+      ),
     };
+  }
+
+  /** Deletes the release's unplaced versions, holding its row (`cleanUp`). */
+  private cleanUpLocked(releaseId: string): Promise<void> {
+    return this.db.transaction(async (tx) => {
+      await lockRelease(tx, releaseId);
+      await cleanUp(tx, releaseId);
+    });
+  }
+
+  /** The IDs of a release's page design's versions; a 404 when it isn't the release's. */
+  private async versionsOfDesign(releaseId: string, designId: string): Promise<Set<string>> {
+    const rows = await this.db
+      .select({ id: pageDesignVersion.id })
+      .from(pageDesignVersion)
+      .innerJoin(pageDesign, eq(pageDesign.id, pageDesignVersion.designId))
+      .where(and(eq(pageDesign.id, designId), eq(pageDesign.releaseId, releaseId)));
+    if (rows.length === 0) throw new NotFoundException({ code: "unknown-page-design" });
+    return new Set(rows.map((r) => r.id));
+  }
+
+  /**
+   * Changes the arrangements of a release's checkpoints that `change` changes (it returns null for
+   * the others), each saved again so its PDFs are out of date, then `after`, all at once. A 409
+   * when one of them is being made again.
+   */
+  private async rewriteArrangements(
+    releaseId: string,
+    change: (arrangement: unknown) => Arrangement | null,
+    after: (tx: Db) => Promise<unknown>,
+  ): Promise<void> {
+    const rows = await this.refresh(
+      await this.db
+        .select()
+        .from(releaseCheckpoint)
+        .where(eq(releaseCheckpoint.releaseId, releaseId)),
+    );
+    if (rows.some((r) => change(r.arrangement) !== null && pending(r.arrangeStatus)))
+      throw new ConflictException({ code: "arrange-in-progress" });
+    await this.db.transaction(async (tx) => {
+      await lockRelease(tx, releaseId);
+      const current = await tx
+        .select()
+        .from(releaseCheckpoint)
+        .where(eq(releaseCheckpoint.releaseId, releaseId));
+      for (const r of current) {
+        const next = change(r.arrangement);
+        if (!next) continue;
+        await tx
+          .update(releaseCheckpoint)
+          .set({
+            arrangement: next,
+            arrangementRevision: sql`${releaseCheckpoint.arrangementRevision} + 1`,
+            downloadedAt: null,
+          })
+          .where(eq(releaseCheckpoint.id, r.id));
+      }
+      await after(tx);
+    });
   }
 
   /** Queues making a built checkpoint's PDFs again with the arrangement saved last. */
@@ -859,6 +1190,7 @@ export class CheckpointsService {
       await this.db.delete(releaseCheckpoint).where(eq(releaseCheckpoint.id, old.id));
       over--;
     }
+    await this.cleanUpLocked(release.id);
     return made;
   }
 
@@ -932,24 +1264,23 @@ export class CheckpointsService {
   }
 
   /**
-   * The documents an arrangement's picture pages place, with where each is kept: the owner's own
+   * The documents page designs place, with where each is kept: the owner's own
    * or the library's, and read (`ready`), and for a PDF the page chosen exists. A library picture
    * whose license asks for credit carries its credit line, which its pages print. Or the problem.
    */
   private async documentsOf(
     ownerId: string,
-    arrangement: Arrangement,
+    designs: readonly PageDesign[],
   ): Promise<{ documents: Record<string, ArrangeDocument> } | { problem: string }> {
     // Each document with the furthest of its pages any design places.
     const wanted = new Map<string, number>();
     const want = (id: string | null, page: number) => {
       if (id) wanted.set(id, Math.max(wanted.get(id) ?? 1, page));
     };
-    for (const insert of arrangement.inserts)
-      for (const d of Object.values(insert.designs ?? {})) {
-        if (!isDesign(d)) want(d.document, d.documentPage);
-        else for (const l of d.layers) if (l.type === "image") want(l.asset, l.assetPage);
-      }
+    for (const d of designs) {
+      if (!isDesign(d)) want(d.document, d.documentPage);
+      else for (const l of d.layers) if (l.type === "image") want(l.asset, l.assetPage);
+    }
     if (wanted.size === 0) return { documents: {} };
     // One that isn't an ID at all is the same as none, and the database wouldn't take it.
     if (![...wanted.keys()].every(isUuidShaped)) return { problem: "design-document-missing" };
@@ -991,9 +1322,19 @@ export class CheckpointsService {
       .from(editionRelease)
       .innerJoin(edition, eq(edition.id, editionRelease.editionId))
       .where(eq(editionRelease.id, row.releaseId));
+    // The page designs it places, sized for its page.
+    const versions = await versionsOf(
+      this.db,
+      row.releaseId,
+      placementsOf(row.id, arrangement).map((p) => p.version),
+      formatOfRow(row).width,
+    );
+    const designs = Object.fromEntries(Object.entries(versions).map(([id, v]) => [id, v.content]));
     // A document deleted since it was placed fails the job: its page must not print blank while
     // the book reads as made.
-    const found = owner ? await this.documentsOf(owner.id, arrangement) : { documents: {} };
+    const found = owner
+      ? await this.documentsOf(owner.id, Object.values(designs))
+      : { documents: {} };
     if ("problem" in found) {
       await this.db
         .update(releaseCheckpoint)
@@ -1009,6 +1350,7 @@ export class CheckpointsService {
       revision: row.arrangementRevision,
       print: printOfRow(row),
       documents,
+      designs,
       arrangement,
       innerExtra: Math.max(0, Math.round(widened / INNER_STEP) * INNER_STEP),
     };

@@ -57,8 +57,7 @@ const config: NextConfig = {
     { source: "/api/editions", destination: `${API}/editions` },
     { source: "/api/editions/:path*", destination: `${API}/editions/:path*` },
     { source: "/api/releases/:path*", destination: `${API}/releases/:path*` },
-    { source: "/api/saved-pages", destination: `${API}/saved-pages` },
-    { source: "/api/saved-pages/:path*", destination: `${API}/saved-pages/:path*` },
+    { source: "/api/page-designs", destination: `${API}/page-designs` },
   ],
   // The opt-out page's address holds a token: never cached, never sent on as a referrer, never
   // indexed.

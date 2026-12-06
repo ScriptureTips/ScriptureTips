@@ -1491,23 +1491,40 @@ export const documentCollectionItem = pgTable(
 );
 
 /**
- * A page the user designed and saved to use again (book-designer.md §3.3): its design (packages/book
- * `ElementsDesign`) and the trim page it was made on, in mm. Private to its owner. The documents it
- * places are by ID only: one deleted since leaves its ID in the design. Its name is unlike any
- * other of the owner's, whatever its capitals.
+ * A picture page's design (docs/designer.md §9): the release's own, placed on its checkpoints'
+ * picture pages by version (`release_checkpoint.arrangement`, packages/book `LeafInsert.pages`).
+ * One no page places stays in the release until the user deletes it. `spread` is a design that
+ * spans two facing pages (§5.1). Deleted with its release.
  */
-export const savedPage = pgTable(
-  "saved_page",
+export const pageDesign = pgTable(
+  "page_design",
   {
     id: id(),
-    ownerId: uuid("owner_id")
+    releaseId: uuid("release_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
-    name: text("name").notNull(),
-    width: real("width").notNull(),
-    height: real("height").notNull(),
-    design: jsonb("design").notNull(),
-    ...timestamps,
+      .references(() => editionRelease.id, { onDelete: "cascade" }),
+    spread: boolean("spread").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [uniqueIndex("saved_page_name_uq").on(t.ownerId, sql`lower(${t.name})`)],
+  (t) => [index("page_design_release_idx").on(t.releaseId, t.createdAt)],
+);
+
+/**
+ * A version of a page design: its content (packages/book `PageDesign`: the designer's layers, or
+ * a single document as 1.7 designed pages) and the page width, in mm, its text sizes are for. The
+ * design's latest version is the one changed last. A version no page places is deleted unless
+ * it's the latest. Deleted with its design.
+ */
+export const pageDesignVersion = pgTable(
+  "page_design_version",
+  {
+    id: id(),
+    designId: uuid("design_id")
+      .notNull()
+      .references(() => pageDesign.id, { onDelete: "cascade" }),
+    content: jsonb("content").notNull(),
+    width: real("width").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("page_design_version_design_idx").on(t.designId, t.updatedAt)],
 );

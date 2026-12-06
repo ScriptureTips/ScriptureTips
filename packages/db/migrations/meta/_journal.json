@@ -288,6 +288,20 @@
       "when": 1796520937975,
       "tag": "0040_document_library",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1796531144752,
+      "tag": "0041_drop_saved_page",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1796531147576,
+      "tag": "0042_page_designs",
+      "breakpoints": true
     }
   ]
 }

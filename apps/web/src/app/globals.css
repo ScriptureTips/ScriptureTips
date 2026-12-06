@@ -7207,6 +7207,21 @@ button.edition-card:disabled {
   overflow-wrap: anywhere;
 }
 
+/* The page's version is behind its design's latest, or other pages' differ (designer.md §9). */
+.page-version {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.page-version p {
+  margin: 0;
+}
+
 /* Choosing a document: a list of buttons with their thumbnails. */
 .document-pick {
   display: grid;

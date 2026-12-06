@@ -34,6 +34,7 @@ import {
   type PreviewView,
 } from "./checkpoints.service.ts";
 import { LayoutBody, PrintBody } from "./layout-body.ts";
+import type { PageDesignView } from "./page-designs.ts";
 import {
   type ContentView,
   type ImportChoices,
@@ -58,6 +59,12 @@ const CopyBody = z.object({ name: Name }).strict();
 /** A new name for the release (null: none), or for its edition. */
 const RenameBody = z.object({ title: Name.optional(), name: Name.nullable().optional() }).strict();
 const CollectionBody = z.object({ collection: Id }).strict();
+const InsertId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
+const InsertPage = z.coerce.number().int().min(0).max(7);
+/** A picture page's design (checked in packages/book `checkPageDesign`), or null for none. */
+const PageBody = z.object({ design: z.unknown() }).strict();
+const CopyDesignBody = z.object({ from: Id }).strict();
+const VersionBody = z.object({ version: Id }).strict();
 const NotesBody = z.object({ translation: z.string().min(1).max(100) }).strict();
 const PublishBody = z
   .object({
@@ -311,6 +318,68 @@ export class ReleasesController {
     @Body() body: unknown,
   ): Promise<ArrangementView> {
     return this.checkpoints.saveArrangement(await this.user(headers), id, checkpoint, body);
+  }
+
+  /**
+   * Saves one picture page's design in a checkpoint (docs/designer.md §9): changed in place, or a
+   * new version when other pages place the one it had.
+   */
+  @Put(":id/checkpoints/:checkpoint/pages/:insert/:page")
+  async savePage(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+    @Param("insert", new ZodPipe(InsertId)) insert: string,
+    @Param("page", new ZodPipe(InsertPage)) page: number,
+    @Body(new ZodPipe(PageBody)) body: z.infer<typeof PageBody>,
+  ): Promise<ArrangementView> {
+    return this.checkpoints.savePage(
+      await this.user(headers),
+      id,
+      checkpoint,
+      { insert, page },
+      body.design ?? null,
+    );
+  }
+
+  /** The release's page designs: each one's latest version and the pages placing it. */
+  @Get(":id/page-designs")
+  async pageDesigns(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+  ): Promise<PageDesignView[]> {
+    return this.checkpoints.pageDesigns(await this.user(headers), id);
+  }
+
+  /** Copies a page design of any of the user's releases into this draft. */
+  @Post(":id/page-designs")
+  async copyPageDesign(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(CopyDesignBody)) body: z.infer<typeof CopyDesignBody>,
+  ): Promise<PageDesignView[]> {
+    return this.checkpoints.copyPageDesign(await this.user(headers), id, body.from);
+  }
+
+  /** Places one version of a page design on every page placing any of its versions. */
+  @Put(":id/page-designs/:design/placements")
+  async usePageVersion(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("design", new ZodPipe(Id)) design: string,
+    @Body(new ZodPipe(VersionBody)) body: z.infer<typeof VersionBody>,
+  ): Promise<PageDesignView[]> {
+    return this.checkpoints.usePageVersion(await this.user(headers), id, design, body.version);
+  }
+
+  /** Deletes a page design: the pages placing it become blank. */
+  @Delete(":id/page-designs/:design")
+  async deletePageDesign(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("design", new ZodPipe(Id)) design: string,
+  ): Promise<PageDesignView[]> {
+    return this.checkpoints.deletePageDesign(await this.user(headers), id, design);
   }
 
   /** Saves how a checkpoint is printed: binding, paper thickness, booklets (no new preview). */

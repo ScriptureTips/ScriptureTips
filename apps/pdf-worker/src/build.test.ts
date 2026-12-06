@@ -29,6 +29,9 @@ const fontPath = process.env["FONT_PATH"] ?? "/fonts";
 
 const run = promisify(execFile);
 const PT = 72 / 25.4;
+/** Page design versions an arrangement places (designer.md §9). */
+const V0 = "00000000-0000-4000-8000-0000000000a0";
+const V1 = "00000000-0000-4000-8000-0000000000a1";
 
 /** A stored PDF's page size in mm, as pdfinfo reports it: what the printer gets, not the settings. */
 async function pageSize(bytes: Uint8Array): Promise<{ width: number; height: number }> {
@@ -444,6 +447,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
         print: printOf(DEFAULT_FORMAT),
         innerExtra: 0,
         documents: {},
+        designs: {},
         arrangement: {
           fixed: {},
           inserts: [{ id: "p", at: 1, leaves: 2, paper: { kind: "silk", gsm: 150 }, anchor: null }],
@@ -495,12 +499,13 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
               leaves: 1,
               paper: { kind: "silk", gsm: 150 },
               anchor: null,
-              designs: {
-                "0": design("bleed", "Seen at the bleed"),
-                "1": design("margins", "In the margins"),
-              },
+              pages: { "0": V0, "1": V1 },
             },
           ],
+        },
+        designs: {
+          [V0]: design("bleed", "Seen at the bleed"),
+          [V1]: design("margins", "In the margins"),
         },
       },
       store,
@@ -570,12 +575,13 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
               leaves: 1,
               paper: { kind: "silk", gsm: 150 },
               anchor: null,
-              designs: {
-                "0": { version: 1, layers: [picture(null), picture(id), words] },
-                "1": { version: 1, layers: [] },
-              },
+              pages: { "0": V0, "1": V1 },
             },
           ],
+        },
+        designs: {
+          [V0]: { version: 1, layers: [picture(null), picture(id), words] },
+          [V1]: { version: 1, layers: [] },
         },
       },
       store,
@@ -637,6 +643,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
       print: printOf(DEFAULT_FORMAT),
       innerExtra: 0,
       documents: {},
+      designs: {},
       arrangement: { fixed: {}, inserts: [] },
     };
     await expect(buildArranged(job, memoryStore(), { fontPath })).rejects.toThrow("text-missing");

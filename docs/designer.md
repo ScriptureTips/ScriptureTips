@@ -234,7 +234,7 @@ Unchanged in principle: stamp.typ draws the saved design when the print is arran
 
 **Copying.**
 - **Copying in:** the API lists the designs of each of the user's releases (with each release's edition and name, each design's latest version), so one can be found and **copied into** the release being edited: a new design there, with one version, the latest's content. Independent from then on.
-- ***Make a copy*** of a release copies its designs with every version its checkpoints use (and each latest), the copied checkpoints' arrangements pointing to the copies.
+- ***Make a copy*** of a release copies each of its designs as its latest version, placed nowhere: the copy's checkpoints have no arrangements (they're built again, releases.service `copy`), so there's nothing to point to them. (As built, 2026-12-06.)
 
 **Publishing** keeps the release's designs and versions, orphans included, with its checkpoints, so a copy of the publication can carry on with them.
 
@@ -242,7 +242,7 @@ Unchanged in principle: stamp.typ draws the saved design when the print is arran
 
 **The widget is unaffected:** the host loads a page's version into it and saves its commits as above. The widget's undo history is the editing session's: undoing past the moment a new version was made just changes the new version back; it never moves the page back to the shared one.
 
-**The rename** (§3) and the move to `page_design` happen before 1.8.0 ships (v1.7.2 is deployed, with only the single-document `PageDesign`). The development database is brought to the new shape directly (its 1.8.0 picture-page designs and saved pages reset or rewritten, whichever is quicker), and the code has no compatibility for the 1.8.0 drafts' names. The released single-document designs in production are converted by the migration into page designs of their release (one version each, shared where checkpoints carried identical designs for the same page) and references in the arrangements, so that from 1.8.0 there is one kind of design.
+**The rename** (§3) and the move to `page_design` happen before 1.8.0 ships (v1.7.2 is deployed, with only the single-document `PageDesign`). The development database is brought to the new shape directly (its 1.8.0 picture-page designs and saved pages reset or rewritten, whichever is quicker), and the code has no compatibility for the 1.8.0 drafts' names. The released single-document designs in production are converted by the migration into page designs of their release (one version each, shared where checkpoints carried identical designs for the same page) and references in the arrangements, so that from 1.8.0 there is one kind of design. **As built (2026-12-06):** migration 0042 keeps a released single-document design's content as it is in its version (`SingleDesign`, still valid version content): turning it into layers needs the page's side of the book and the printed inside margin, which SQL can't work out, so the editor converts it when the page is next changed. Each version records the trim `width` its text sizes are for; it's sized for the checkpoint's page when returned and queued. Blank designs (no document, or no layers) aren't kept: their pages place nothing.
 
 ## 10. Phases
 

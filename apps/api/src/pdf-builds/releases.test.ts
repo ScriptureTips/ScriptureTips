@@ -23,6 +23,7 @@ import {
   editionRelease,
   editionReleaseChapter,
   eq,
+  pageDesignVersion,
   pdfBuildRun,
   releaseCheckpoint,
   storedFile,
@@ -874,6 +875,7 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
         revision: 1,
         print: printOf(DEFAULT_LAYOUT.format),
         documents: {},
+        designs: {},
         arrangement: { fixed: {}, inserts: [{ ...leaf("a", 2), anchor: "Joel 2:20" }] },
         innerExtra: Math.round((19.5 - inner) / 0.5) * 0.5,
       },
@@ -933,24 +935,30 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
       .insert(documentTable)
       .values({ ownerId, fileId: file?.id ?? "" })
       .returning();
-    const design = (document: string) => ({
-      "0": { document, documentPage: 1, fit: "fit", area: "margins", caption: "A map" },
+    await call("PUT", `${path()}/arrangement`, {
+      fixed: {},
+      inserts: [
+        { ...leaf("a", 2), anchor: null },
+        { ...leaf("b", 2), anchor: null },
+      ],
     });
-    const put = (document: string) =>
-      call("PUT", `${path()}/arrangement`, {
-        fixed: {},
-        inserts: [{ ...leaf("a", 2), anchor: null, designs: design(document) }],
-      });
+    const design = (document: string) => ({
+      document,
+      documentPage: 1,
+      fit: "fit",
+      area: "margins",
+      caption: "A map",
+    });
+    const put = (document: string, insert = "a") =>
+      call("PUT", `${path()}/pages/${insert}/0`, { design: design(document) });
     const missing = await put("22222222-2222-4222-8222-222222222222");
     expect([missing.statusCode, missing.json().code]).toEqual([400, "design-document-missing"]);
-    const bad = await call("PUT", `${path()}/arrangement`, {
-      fixed: {},
-      inserts: [{ ...leaf("a", 2), designs: { "0": { document: "x" } } }],
-    });
+    const bad = await call("PUT", `${path()}/pages/a/0`, { design: { document: "x" } });
     expect([bad.statusCode, bad.json().code]).toEqual([400, "design-invalid"]);
     const saved = await put(mine?.id ?? "");
     expect(saved.statusCode).toBe(200);
-    expect(saved.json().arrangement.inserts[0].designs["0"]).toMatchObject({ caption: "A map" });
+    const placed = saved.json().arrangement.inserts[0].pages["0"];
+    expect(saved.json().versions[placed].content).toMatchObject({ caption: "A map" });
     // Another account's document is the same as none: it isn't theirs to print.
     const [theirs] = await db.select().from(user).where(eq(user.email, "other@example.com"));
     const [stolen] = await db
@@ -964,14 +972,7 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
       .insert(documentTable)
       .values({ fileId: file?.id ?? "", rights: "licensed", credit: "Map © someone" })
       .returning();
-    const both = await call("PUT", `${path()}/arrangement`, {
-      fixed: {},
-      inserts: [
-        { ...leaf("a", 2), anchor: null, designs: design(mine?.id ?? "") },
-        { ...leaf("b", 2), anchor: null, designs: design(shared?.id ?? "") },
-      ],
-    });
-    expect(both.statusCode).toBe(200);
+    expect((await put(shared?.id ?? "", "b")).statusCode).toBe(200);
     // Making the PDFs gives the worker where its documents are kept.
     const arranged = await call("POST", `${path()}/arrange`);
     expect(arranged.statusCode).toBe(201);
@@ -980,6 +981,7 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
         [mine?.id ?? ""]: { key: "documents/test/map", type: "png", pages: 1 },
         [shared?.id ?? ""]: { credit: "Map © someone" },
       },
+      designs: { [placed]: { document: mine?.id, caption: "A map" } },
     });
   });
 
@@ -1021,11 +1023,9 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
       zoom: 1,
       focus: { x: 0.5, y: 0.5 },
     });
+    await call("PUT", `${path()}/arrangement`, { fixed: {}, inserts: [leaf("a", 2)] });
     const put = (...layers: object[]) =>
-      call("PUT", `${path()}/arrangement`, {
-        fixed: {},
-        inserts: [{ ...leaf("a", 2), designs: { "0": { version: 1, layers } } }],
-      });
+      call("PUT", `${path()}/pages/a/0`, { design: { version: 1, layers } });
     // Every layer's document is checked, not only the first.
     const refused = await put(image("a", picture), image("b", theirs));
     expect([refused.statusCode, refused.json().code]).toEqual([400, "design-document-missing"]);
@@ -1370,5 +1370,225 @@ describe("book-designer.md §8: importing the notes of a translation the text is
         [1, 2],
       ],
     });
+  });
+});
+
+describe("designer.md §9: page designs belong to the release, placed by version", () => {
+  const otherCookie = () => other;
+  const text = (words: string, size = 12) => ({
+    version: 1,
+    layers: [
+      {
+        type: "text",
+        id: "t",
+        box: { x: 0.1, y: 0.1, w: 0.8, h: 0.1 },
+        text: words,
+        size,
+        align: "center",
+        bold: false,
+        italic: false,
+        color: "#000000",
+      },
+    ],
+  });
+  const leaf = { id: "p", at: 1, leaves: 1, paper: { kind: "gloss", gsm: 170 } };
+  let release: string;
+  let a: string;
+  let b: string;
+  const at = (checkpoint: string) => `/api/releases/${release}/checkpoints/${checkpoint}`;
+  const place = (checkpoint: string, version?: string) =>
+    call("PUT", `${at(checkpoint)}/arrangement`, {
+      fixed: {},
+      inserts: [{ ...leaf, ...(version ? { pages: { "0": version } } : {}) }],
+    });
+  const save = (checkpoint: string, design: object | null) =>
+    call("PUT", `${at(checkpoint)}/pages/p/0`, { design });
+  const placed = async (checkpoint: string) => {
+    const view = (await call("GET", `${at(checkpoint)}/arrangement`)).json();
+    const version = view.arrangement.inserts[0]?.pages?.["0"] as string | undefined;
+    return { version, content: version ? view.versions[version]?.content : undefined, view };
+  };
+  const designs = async (of = release) =>
+    (await call("GET", `/api/releases/${of}/page-designs`)).json();
+
+  it("copies a version on write: an edit in one checkpoint never changes another, so Restore gives it back as left", async () => {
+    release = await newRelease();
+    a = await builtCheckpoint(release, settings({ width: 140 }));
+    b = await builtCheckpoint(release, settings({ width: 141 }));
+    await place(a);
+    const first = await save(a, text("One"));
+    expect(first.statusCode).toBe(200);
+    const v1 = (await placed(a)).version ?? "";
+    expect((await place(b, v1)).statusCode).toBe(200);
+    // Placed on both: changing it on b makes b a version of its own.
+    await save(b, text("Two"));
+    const v2 = (await placed(b)).version ?? "";
+    expect(v2).not.toBe(v1);
+    expect((await placed(a)).content.layers[0].text).toBe("One");
+    // b's version is its alone now: changed in place.
+    await save(b, text("Three"));
+    expect((await placed(b)).version).toBe(v2);
+    const [design] = await designs();
+    expect(design.latest).toMatchObject({ id: v2, content: { layers: [{ text: "Three" }] } });
+    expect(design.placements).toHaveLength(2);
+    expect((await placed(a)).view.versions[v1].latest).toBe(false);
+  });
+
+  it("puts one version on every page of its design, and drops the version left unplaced", async () => {
+    const [design] = await designs();
+    const res = await call("PUT", `/api/releases/${release}/page-designs/${design.id}/placements`, {
+      version: design.latest.id,
+    });
+    expect(res.statusCode).toBe(200);
+    expect((await placed(a)).version).toBe(design.latest.id);
+    expect((await placed(a)).content.layers[0].text).toBe("Three");
+    expect(
+      await db.select().from(pageDesignVersion).where(eq(pageDesignVersion.designId, design.id)),
+    ).toHaveLength(1);
+  });
+
+  it("sizes a version's text for the page it's placed on", async () => {
+    await save(a, text("Sized", 100));
+    const [design] = await designs();
+    await call("PUT", `/api/releases/${release}/page-designs/${design.id}/placements`, {
+      version: design.latest.id,
+    });
+    // Made 140 mm wide, shown and printed 141 mm wide.
+    expect((await placed(b)).content.layers[0].size).toBe(100.5);
+  });
+
+  it("places only the release's own designs", async () => {
+    const other = await newRelease();
+    const c = await builtCheckpoint(other);
+    await call("PUT", `/api/releases/${other}/checkpoints/${c}/arrangement`, {
+      fixed: {},
+      inserts: [leaf],
+    });
+    await call("PUT", `/api/releases/${other}/checkpoints/${c}/pages/p/0`, { design: text("x") });
+    const theirs = (await designs(other))[0].latest.id;
+    const res = await place(a, theirs);
+    expect([res.statusCode, res.json().code]).toEqual([400, "design-invalid"]);
+  });
+
+  it("keeps a design no page places, and deleting one leaves its pages blank", async () => {
+    await save(b, null);
+    await save(a, null);
+    const [kept] = await designs();
+    expect(kept.placements).toEqual([]);
+    await place(a, kept.latest.id);
+    const gone = await call("DELETE", `/api/releases/${release}/page-designs/${kept.id}`);
+    expect([gone.statusCode, gone.json()]).toEqual([200, []]);
+    expect((await placed(a)).version).toBeUndefined();
+  });
+
+  it("copies a design in from another release, and Make a copy takes them all, unplaced", async () => {
+    await save(a, text("Here"));
+    const [mine] = await designs();
+    const other = await newRelease();
+    const copied = await call("POST", `/api/releases/${other}/page-designs`, { from: mine.id });
+    expect(copied.statusCode).toBe(201);
+    expect(copied.json()).toMatchObject([{ latest: { content: { layers: [{ text: "Here" }] } } }]);
+    expect(copied.json()[0].id).not.toBe(mine.id);
+    const copy = await call("POST", `/api/releases/${release}/copy`, { name: crypto.randomUUID() });
+    const listed = await designs(copy.json().release.id);
+    expect(listed).toMatchObject([
+      { placements: [], latest: { content: { layers: [{ text: "Here" }] } } },
+    ]);
+    const all = (await call("GET", "/api/page-designs")).json();
+    expect(all.releases.map((r: { release: { id: string } }) => r.release.id)).toContain(release);
+  });
+
+  it("empties a copied frame whose document is gone, and keeps others' designs from them", async () => {
+    const gone = "22222222-2222-4222-8222-222222222222";
+    const [d] = await designs();
+    await db
+      .update(pageDesignVersion)
+      .set({
+        content: {
+          version: 1,
+          layers: [
+            {
+              type: "image",
+              id: "i",
+              box: { x: 0, y: 0, w: 1, h: 1 },
+              asset: gone,
+              assetPage: 1,
+              fit: "fill",
+              zoom: 1,
+              focus: { x: 0.5, y: 0.5 },
+            },
+          ],
+        },
+      })
+      .where(eq(pageDesignVersion.id, d.latest.id));
+    const other = await newRelease();
+    const copied = await call("POST", `/api/releases/${other}/page-designs`, { from: d.id });
+    expect(copied.json()[0].latest.content.layers[0].asset).toBeNull();
+    // Someone else can neither copy into the release nor list its designs.
+    const theirs = await call(
+      "POST",
+      `/api/releases/${other}/page-designs`,
+      { from: d.id },
+      otherCookie(),
+    );
+    expect(theirs.statusCode).toBeGreaterThanOrEqual(403);
+    const listed = await call(
+      "GET",
+      `/api/releases/${release}/page-designs`,
+      undefined,
+      otherCookie(),
+    );
+    expect(listed.statusCode).toBeGreaterThanOrEqual(403);
+    const unknown = await call("POST", `/api/releases/${other}/page-designs`, {
+      from: "33333333-3333-4333-8333-333333333333",
+    });
+    expect([unknown.statusCode, unknown.json().code]).toEqual([404, "unknown-page-design"]);
+  });
+
+  it("checks the page is one of the insert's", async () => {
+    const res = await call("PUT", `${at(a)}/pages/p/5`, { design: text("x") });
+    expect([res.statusCode, res.json().code]).toEqual([404, "unknown-page"]);
+  });
+
+  it("drops the versions a deleted checkpoint alone placed, keeping each design's latest", async () => {
+    release = await newRelease();
+    a = await builtCheckpoint(release, settings({ width: 142 }));
+    b = await builtCheckpoint(release, settings({ width: 143 }));
+    await place(a);
+    await save(a, text("Old"));
+    const old = (await placed(a)).version ?? "";
+    await place(b, old);
+    await save(b, text("New"));
+    const [design] = await designs();
+    expect(
+      await db.select().from(pageDesignVersion).where(eq(pageDesignVersion.designId, design.id)),
+    ).toHaveLength(2);
+    expect((await call("DELETE", at(a))).statusCode).toBe(204);
+    const left = await db
+      .select()
+      .from(pageDesignVersion)
+      .where(eq(pageDesignVersion.designId, design.id));
+    expect(left.map((v) => v.id)).toEqual([design.latest.id]);
+  });
+
+  it("changes nothing in a published release", async () => {
+    // A checkpoint with its PDFs made as it is: b's arrangement changed since.
+    const c = await builtCheckpoint(release, settings({ width: 144 }));
+    await call("GET", `${at(c)}/files/print.pdf`);
+    const published = await publish(release, c, "Locked");
+    expect([published.statusCode, published.json().code]).toEqual([201, undefined]);
+    const [design] = await designs();
+    const tries = [
+      await save(b, text("Changed")),
+      await call("DELETE", `/api/releases/${release}/page-designs/${design.id}`),
+      await call("PUT", `/api/releases/${release}/page-designs/${design.id}/placements`, {
+        version: design.latest.id,
+      }),
+      await call("POST", `/api/releases/${release}/page-designs`, { from: design.id }),
+    ];
+    for (const res of tries)
+      expect([res.statusCode, res.json().code]).toEqual([409, "release-published"]);
+    // Its designs stay, to copy from.
+    expect(await designs()).toHaveLength(1);
   });
 });

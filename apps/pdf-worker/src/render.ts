@@ -251,12 +251,12 @@ function creditsOf(design: PageDesign, documents: Readonly<Record<string, Arrang
  */
 function designOf(
   arrangement: Arrangement,
+  designs: Readonly<Record<string, PageDesign>>,
   documents: Readonly<Record<string, ArrangedDocument>>,
   page: { readonly insert: string; readonly page: number },
 ) {
-  const design = arrangement.inserts.find((i) => i.id === page.insert)?.designs?.[
-    String(page.page)
-  ];
+  const version = arrangement.inserts.find((i) => i.id === page.insert)?.pages?.[String(page.page)];
+  const design = version ? designs[version] : undefined;
   if (!design) return null;
   const credits = creditsOf(design, documents);
   const printed = credits.length > 0 ? { credits } : {};
@@ -279,9 +279,10 @@ export function stampPages(
   map: readonly PageVerses[],
   arrangement: Arrangement = EMPTY_ARRANGEMENT,
   documents: Readonly<Record<string, ArrangedDocument>> = {},
+  designs: Readonly<Record<string, PageDesign>> = {},
 ) {
   return plan.pages.map((p) => {
-    if (p.kind === "picture") return { ...p, design: designOf(arrangement, documents, p) };
+    if (p.kind === "picture") return { ...p, design: designOf(arrangement, designs, documents, p) };
     if (p.kind !== "text") return p;
     const page = map[p.text - 1];
     return { ...p, number: page?.numbered ? p.number : null, books: page?.books ?? [] };
@@ -346,6 +347,7 @@ export async function renderFull(
       map,
       arrangement,
       documents: {},
+      designs: {},
     });
     const renderer = (await run("typst", ["--version"])).stdout.trim().replace(/ \(.*\)$/, "");
     return {
@@ -388,6 +390,7 @@ async function arrangeIn(
     readonly map: readonly PageVerses[];
     readonly arrangement: Arrangement;
     readonly documents: Readonly<Record<string, ArrangedDocument>>;
+    readonly designs: Readonly<Record<string, PageDesign>>;
   },
 ): Promise<Arranged> {
   const saddle = book.format.binding === "saddle";
@@ -403,7 +406,9 @@ async function arrangeIn(
     await writeFile(join(dir, documentFile(id, doc.type)), doc.bytes);
   await writeFile(
     join(dir, "stamp.json"),
-    JSON.stringify({ pages: stampPages(plan, text.map, text.arrangement, text.documents) }),
+    JSON.stringify({
+      pages: stampPages(plan, text.map, text.arrangement, text.documents, text.designs),
+    }),
   );
   const margin = ["--input", `inner-extra=${text.extra}`];
   await typst([...margin, "--input", "source=text.pdf", "stamp.typ", "print.pdf"]);
@@ -466,6 +471,7 @@ export async function renderArranged(
   extra: number,
   print: PrintSettings,
   documents: Readonly<Record<string, ArrangedDocument>> = {},
+  designs: Readonly<Record<string, PageDesign>> = {},
 ): Promise<Arranged> {
   // The print settings now, over the format the text was described with: they change the sheets
   // and the cover (cover.typ reads book.json), not the text.
@@ -479,7 +485,14 @@ export async function renderArranged(
     const textPages = await pageCount(dir, "text.pdf");
     if (textPages !== map.length)
       throw new Error(`the text has ${textPages} pages, its page map ${map.length}`);
-    return arrangeIn(dir, typst, book, { textPages, extra, map, arrangement, documents });
+    return arrangeIn(dir, typst, book, {
+      textPages,
+      extra,
+      map,
+      arrangement,
+      documents,
+      designs,
+    });
   });
 }
 

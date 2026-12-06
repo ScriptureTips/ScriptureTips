@@ -5,6 +5,7 @@ import {
   bookletSizes,
   boundaryAt,
   checkArrangement,
+  checkPageDesign,
   EMPTY_ARRANGEMENT,
   type LeafInsert,
   type Plan,
@@ -361,5 +362,37 @@ describe("book-designer §6.6: an arrangement sent to the API", () => {
     expect(sent(Array.from({ length: 201 }, (_, i) => ({ ...leaf, id: `x${i}` })))).toEqual({
       problem: "too-many-inserts",
     });
+  });
+  it("places page designs by version ID on the insert's pages (designer.md §9)", () => {
+    const version = "01a22aed-79ab-75bc-9a2e-238ffcc54978";
+    const placed = sent([{ ...leaf, pages: { "0": version } }]);
+    expect("arrangement" in placed && placed.arrangement.inserts[0]?.pages).toEqual({
+      "0": version,
+    });
+    for (const pages of [{ "8": version }, { "0": "map.png" }, { "0": { version: 1 } }, []])
+      expect(sent([{ ...leaf, pages }])).toEqual({ problem: "design-invalid" });
+  });
+});
+
+describe("designer.md §9: a page design's content", () => {
+  const single = {
+    document: "01a22aed-79ab-75bc-9a2e-238ffcc54978",
+    documentPage: 1,
+    fit: "fit",
+    area: "margins",
+    caption: "",
+  };
+
+  it("takes layers within a picture page's limits, or a single document (1.7)", () => {
+    expect(checkPageDesign({ version: 1, layers: [] })).toEqual({ version: 1, layers: [] });
+    expect(checkPageDesign(single)).toEqual(single);
+    expect(checkPageDesign({ ...single, document: null })).toMatchObject({ document: null });
+  });
+
+  it("refuses anything else", () => {
+    expect(checkPageDesign({ ...single, area: "spine" })).toBeNull();
+    expect(checkPageDesign({ ...single, caption: "x".repeat(301) })).toBeNull();
+    expect(checkPageDesign({ elements: [] })).toBeNull();
+    expect(checkPageDesign(null)).toBeNull();
   });
 });

@@ -35,7 +35,6 @@ import {
   publicationVersion,
   publishRequest,
   releaseCheckpoint,
-  savedPage,
   scriptureLink,
   seededAccount,
   session,
@@ -181,9 +180,6 @@ export async function planTeardown(
             .select({ id: documentCollection.id })
             .from(documentCollection)
             .where(eq(documentCollection.ownerId, r.id)),
-        ),
-        "saved pages": await count(
-          db.select({ id: savedPage.id }).from(savedPage).where(eq(savedPage.ownerId, r.id)),
         ),
         links: await count(
           db
