@@ -1,7 +1,7 @@
 /**
  * Tears down what the seeder made (seed.ts), and everything added to those accounts since: their
  * compilations, editions, releases, checkpoints and previews, publications, links, annotations and
- * collections, documents and document collections, saved pages, sessions and sign-in codes, the PDF builds'
+ * collections, documents and document collections, page designs (with their releases), sessions and sign-in codes, the PDF builds'
  * and the documents' files in the file store and their jobs in the queues. Only accounts at exactly the addresses given (a `+tag` is another address) that
  * are also in `seeded_account`: a real account at an address given is reported and left alone.
  *

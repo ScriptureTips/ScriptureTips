@@ -23,6 +23,6 @@ The elements (`./elements`, Lit, shadow DOM; `tsconfig.elements.json` adds the D
 
 The web app has a development-only page with the widget on its own: `/designer-demo` (`apps/web/src/designer/DesignerDemo.tsx`; not served in production).
 
-Hosts: Bible printing's picture pages (`apps/web/src/editions`; the React editor still draws them until phase 4, over this core and the format).
+Hosts: Bible printing's picture pages (`apps/web/src/editions/PageEditor.tsx` and `designerHost.ts`; the flip view's `DesignView.tsx`).
 
 Run the tests: `./toolbox pnpm --filter @scripturetips/designer test`

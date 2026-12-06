@@ -1,32 +1,41 @@
 "use client";
 
 import { PAGE_LIMITS } from "@scripturetips/book/page";
-import { checkDesign, type Design, sameDesign, withoutLayer } from "@scripturetips/designer";
+import {
+  type AssetChoice,
+  type Design,
+  type DesignerEngine,
+  removeDesigner,
+  sameDesign,
+} from "@scripturetips/designer";
 import { confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { docName } from "../documents/documents.ts";
+import type { Doc } from "../documents/documents.ts";
 import { useMediaQuery } from "../useMediaQuery.ts";
 import type { PageDesign, PageDesignInfo, Placement, VersionView } from "./arrangement.ts";
+import { DocumentPicker } from "./DocumentPicker.tsx";
+import { bibleHost, chosen } from "./designerHost.ts";
+import { useDesignerStrings } from "./designerStrings.ts";
 import type { MeasureUnit } from "./measure.tsx";
-import { PageCanvas } from "./PageCanvas.tsx";
-import { PageControls } from "./PageControls.tsx";
 import { PageDesigns } from "./PageDesigns.tsx";
 import { asLayers, type PageFormat } from "./pageDesign.ts";
-import { useDocuments } from "./useDocuments.ts";
+
+/** The one picture page being designed: the widget's instance (designer.md §7). */
+const NAME = "bible-page";
 
 /**
- * The design of one picture page (book-designer.md §3.2, §3.3, §6.6): the page itself in the
- * build editor's main column, and its controls in the toolbox's *Image* panel. Under 72rem, where
- * the tools open in modals over the page, the controls are under the page instead.
+ * The design of one picture page (book-designer.md §3.2, §3.3, §6.6, docs/designer.md §6): the
+ * designer widget's canvas in the build editor's main column, and its toolbox in the toolbox's
+ * *Image* panel, with the templates and the release's page designs in its slot. Under 72rem,
+ * where the tools open in modals over the page, the toolbox is under the page instead. Each of
+ * the widget's commits is saved; undo and redo are the widget's own, for this visit to the page.
  *
- * A page designed with a single document opens as the same elements, and stays stored as it was
- * until something changes.
- *
- * The page places a version of one of the release's page designs (docs/designer.md §9): it says
- * when that isn't the design's latest, and when other pages with the design differ, offering to
- * put them in step.
+ * A page designed with a single document opens as layers, and stays stored as it was until
+ * something changes. The page places a version of one of the release's page designs (designer.md
+ * §9): it says when that isn't the design's latest, and when other pages with the design differ,
+ * offering to put them in step.
  */
 export function PageEditor({
   design,
@@ -48,20 +57,6 @@ export function PageEditor({
   onDeleteDesign,
   onCopyIn,
 }: {
-  /** The version the page places, if any. */
-  version: VersionView | undefined;
-  /** The release's page designs; null while they load. */
-  designs: PageDesignInfo[] | null;
-  releaseId: string;
-  checkpointId: string;
-  /** An insert's page's place in this checkpoint's book, from 1. */
-  pageAt: (insert: string, page: number) => number | null;
-  /** Place one of the release's versions on the page. */
-  onPlace: (version: string) => void;
-  /** Place a version on every page with its design. */
-  onSpread: (design: string, version: string) => void;
-  onDeleteDesign: (design: string) => void;
-  onCopyIn: (design: string) => void;
   /** As stored; undefined for a page with none. */
   design: PageDesign | undefined;
   format: PageFormat;
@@ -73,34 +68,99 @@ export function PageEditor({
   /** The toolbox's *Image* panel. */
   slot: HTMLElement | null;
   error: string | null;
+  /** The version the page places, if any. */
+  version: VersionView | undefined;
+  /** The release's page designs; null while they load. */
+  designs: PageDesignInfo[] | null;
+  releaseId: string;
+  checkpointId: string;
+  /** An insert's page's place in this checkpoint's book, from 1. */
+  pageAt: (insert: string, page: number) => number | null;
   /** Save the page's design; null leaves it blank. */
   onSave: (design: Design | null) => void;
   onBack: () => void;
+  /** Place one of the release's versions on the page. */
+  onPlace: (version: string) => void;
+  /** Place a version on every page with its design. */
+  onSpread: (design: string, version: string) => void;
+  onDeleteDesign: (design: string) => void;
+  onCopyIn: (design: string) => void;
 }) {
   const t = useTranslations("printing.pageEditor");
   const tp = useTranslations("printing");
+  const strings = useDesignerStrings();
   const narrow = useMediaQuery("(max-width: 72rem)");
+  const right = number % 2 === 1;
   const stored = useMemo(
-    () => asLayers(design, format, inner, number % 2 === 1),
-    [design, format, inner, number],
+    () => asLayers(design, format, inner, right),
+    [design, format, inner, right],
   );
-  // What's shown but not yet saved: a drag, typing, a slider on its way.
-  const [draft, setDraft] = useState<Design | null>(null);
-  const shown = draft ?? stored;
-  const [selected, setSelected] = useState<string | null>(null);
-  const docs = useDocuments(
-    shown.layers.flatMap((e) => (e.type === "image" && e.asset ? [e.asset] : [])),
-  );
+  const [engine, setEngine] = useState<DesignerEngine | null>(null);
+  // How many layers the page has now, for asking before a template replaces them.
+  const [count, setCount] = useState(stored.layers.length);
+  // The document picker, open while the widget waits for a choice.
+  const [picking, setPicking] = useState<((choice: AssetChoice | null) => void) | null>(null);
+  const save = useRef(onSave);
+  save.current = onSave;
+  const first = useRef(stored);
 
-  const names: Record<string, string> = {};
-  const counts = { image: 0, text: 0 };
-  for (const e of shown.layers) {
-    const n = ++counts[e.type];
-    const doc = e.type === "image" && e.asset ? docs[e.asset] : null;
-    const words =
-      e.type === "text" ? e.text.trim().replace(/\s+/g, " ").slice(0, 40) : doc ? docName(doc) : "";
-    names[e.id] = t(e.type === "image" ? "pictureName" : "textName", { number: n, words });
-  }
+  // The widget is set up once for the page (the editor is keyed by page), with the design as it
+  // was opened; later changes from the server are loaded below.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: set up once; the words and the page don't change while it's open.
+  useEffect(() => {
+    let gone = false;
+    let ends: (() => void)[] = [];
+    let made: DesignerEngine | null = null;
+    void Promise.all([
+      import("@scripturetips/designer/embed"),
+      import("@scripturetips/designer/elements"),
+    ]).then(([{ configureDesigner }, elements]) => {
+      if (gone) return;
+      const engine = configureDesigner(NAME, {
+        design: first.current,
+        canvas: { width: format.width, height: format.height, unit: "mm" },
+        limits: PAGE_LIMITS,
+        pickAsset: () => new Promise((resolve) => setPicking(() => resolve)),
+        host: bibleHost(elements, NAME, {
+          format,
+          inner,
+          right,
+          strings,
+          unit,
+          editing: true,
+          textKinds: {
+            heading: { label: t("addText.heading"), words: t("words.heading") },
+            subheading: { label: t("addText.subheading"), words: t("words.subheading") },
+            caption: { label: t("addText.caption"), words: t("words.caption") },
+          },
+          lowDpi: (dpi) => tp("designLowDpi", { dpi, min: 300 }),
+          dpi: (dpi) => tp("designDpi", { dpi }),
+        }),
+      });
+      made = engine;
+      ends = [
+        engine.onCommit(({ design }) => save.current(design.layers.length > 0 ? design : null)),
+        engine.subscribe((s) => setCount(s.committed.layers.length)),
+        () => elements.removeHost(NAME),
+      ];
+      setEngine(engine);
+    });
+    return () => {
+      gone = true;
+      // What's only shown is saved before the page goes.
+      made?.flush();
+      for (const end of ends) end();
+      if (made) removeDesigner(NAME);
+    };
+  }, []);
+
+  // A design changed by the server (another version placed, a refused save) is loaded; the echo
+  // of a save made here is the design already committed.
+  useEffect(() => {
+    if (!engine || sameDesign(stored, engine.state.committed)) return;
+    if (error) engine.revert(stored);
+    else engine.setDesign(stored);
+  }, [engine, stored, error]);
 
   const where = (p: Placement): string => {
     const at = p.checkpoint === checkpointId ? pageAt(p.insert, p.page) : null;
@@ -138,31 +198,6 @@ export function PageEditor({
     if (sure) onSpread(mine.id, saved.id);
   };
 
-  const commit = (next: Design) => {
-    setDraft(null);
-    if (sameDesign(next, stored)) return;
-    const checked = checkDesign(next, PAGE_LIMITS);
-    if (checked) onSave(checked.layers.length > 0 ? checked : null);
-  };
-  // Whatever is still only previewed is saved before the choice moves on: the field it was being
-  // typed in goes away without a blur.
-  const select = (id: string | null) => {
-    if (draft) commit(draft);
-    setSelected(id);
-  };
-  const remove = async (id: string) => {
-    const sure = await confirmDialog({
-      title: t("deleteTitle"),
-      message: t("deleteMessage", { name: names[id] ?? "" }),
-      confirmLabel: t("delete"),
-      cancelLabel: tp("cancel"),
-      danger: true,
-    });
-    if (!sure) return;
-    setSelected(null);
-    commit(withoutLayer(shown, id));
-  };
-
   const controls = (
     <div className="arrange-design account-form">
       <h3>{tp("designHeading")}</h3>
@@ -182,41 +217,32 @@ export function PageEditor({
           </button>
         </div>
       ) : null}
-      <PageControls
-        design={shown}
-        page={format}
-        unit={unit}
-        docs={docs}
-        names={names}
-        selected={selected}
-        onSelect={select}
-        onPreview={setDraft}
-        onCommit={commit}
-        onDelete={(id) => void remove(id)}
-      />
-      <PageDesigns
-        design={shown}
-        page={format}
-        releaseId={releaseId}
-        designs={designs}
-        current={version?.design ?? null}
-        where={where}
-        onApply={(next) => {
-          setSelected(null);
-          commit(next);
-        }}
-        onPlace={(v) => {
-          setSelected(null);
-          setDraft(null);
-          onPlace(v);
-        }}
-        onDeleteDesign={onDeleteDesign}
-        onCopyIn={(d) => {
-          setSelected(null);
-          setDraft(null);
-          onCopyIn(d);
-        }}
-      />
+      {engine ? (
+        <st-designer-toolbox instance={NAME}>
+          <div className="page-host account-form">
+            <PageDesigns
+              empty={count === 0}
+              page={format}
+              releaseId={releaseId}
+              designs={designs}
+              current={version?.design ?? null}
+              where={where}
+              onApply={(next) => engine.apply(next)}
+              onPlace={(v) => {
+                engine.flush();
+                onPlace(v);
+              }}
+              onDeleteDesign={onDeleteDesign}
+              onCopyIn={(d) => {
+                engine.flush();
+                onCopyIn(d);
+              }}
+            />
+          </div>
+        </st-designer-toolbox>
+      ) : (
+        <p role="status">{tp("designLoading")}</p>
+      )}
     </div>
   );
 
@@ -227,7 +253,7 @@ export function PageEditor({
           type="button"
           className="action-button secondary"
           onClick={() => {
-            if (draft) commit(draft);
+            engine?.flush();
             onBack();
           }}
         >
@@ -235,16 +261,7 @@ export function PageEditor({
         </button>
         <strong>{tp("designPage", { number })}</strong>
       </div>
-      <PageCanvas
-        design={shown}
-        page={format}
-        selected={selected}
-        names={names}
-        onSelect={select}
-        onPreview={setDraft}
-        onCommit={commit}
-        onDelete={(id) => void remove(id)}
-      />
+      {engine ? <st-designer-canvas instance={NAME} /> : null}
       {error ? (
         <p role="alert" className="error">
           {error}
@@ -257,6 +274,18 @@ export function PageEditor({
             slot,
           )
         : null}
+      {picking ? (
+        <DocumentPicker
+          onClose={() => {
+            picking(null);
+            setPicking(null);
+          }}
+          onPick={(doc: Doc) => {
+            picking(chosen(doc));
+            setPicking(null);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

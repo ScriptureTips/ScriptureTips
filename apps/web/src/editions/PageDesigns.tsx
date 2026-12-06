@@ -47,7 +47,7 @@ export function useDesignName() {
  * anything on it, each asks first.
  */
 export function PageDesigns({
-  design,
+  empty,
   page,
   releaseId,
   designs,
@@ -58,8 +58,8 @@ export function PageDesigns({
   onDeleteDesign,
   onCopyIn,
 }: {
-  /** What's on the page now. */
-  design: Design;
+  /** The page has nothing on it now. */
+  empty: boolean;
   page: PageFormat;
   releaseId: string;
   /** The release's page designs; null while they load. */
@@ -83,7 +83,7 @@ export function PageDesigns({
 
   /** Over a page with anything on it, asks first. */
   const replaceOk = async () =>
-    design.layers.length === 0 ||
+    empty ||
     confirmDialog({
       title: t("replaceTitle"),
       message: t("replaceMessage"),

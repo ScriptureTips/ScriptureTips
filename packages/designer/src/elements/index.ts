@@ -13,6 +13,7 @@ export {
   type AssetImage,
   type AssetInfo,
   type AssetState,
+  assetInfo,
   type Confirm,
   type DesignerHost,
   type Guide,

@@ -525,10 +525,11 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
 });
 
 /**
- * book-designer.md §3.3, designer.md §9: on a built book, a leaf of pictures is added and its
- * first page designed from a template, with text added, changed and deleted; the release's page
- * design it makes is listed, and deleted, leaving the page blank; then the leaf is removed and the
- * PDFs made again. For the wide layout.
+ * book-designer.md §3.3, designer.md §4, §9: on a built book, a leaf of pictures is added and its
+ * first page designed in the designer widget from a template, with text added, changed, dragged,
+ * nudged, deleted, and the delete undone and redone; the release's page design it makes is listed,
+ * nothing is offered to copy in from another release, and the design is deleted, leaving the page
+ * blank; then the leaf is removed and the PDFs made again. For the wide layout.
  */
 async function designPicturePage(page: Page): Promise<void> {
   await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
@@ -543,7 +544,7 @@ async function designPicturePage(page: Page): Promise<void> {
     .click();
 
   const editor = page.locator(".page-editor");
-  const canvas = editor.locator(".page-canvas");
+  const canvas = editor.locator("st-designer-canvas");
   const controls = page.locator(".toolbox");
   await expect(canvas).toBeVisible();
   const saved = () =>
@@ -591,6 +592,22 @@ async function designPicturePage(page: Page): Promise<void> {
   await gone.getByRole("button", { name: "Delete" }).click();
   await put;
   await expect(caption).toHaveCount(0);
+  // Undone and redone, each saved.
+  put = saved();
+  await controls.getByRole("button", { name: "Undo", exact: true }).click();
+  await put;
+  await expect(caption).toBeVisible();
+  put = saved();
+  await controls.getByRole("button", { name: "Redo", exact: true }).click();
+  await put;
+  await expect(caption).toHaveCount(0);
+  await page.screenshot(shot("build-editor-page-designs"));
+
+  await controls.getByRole("button", { name: "+ Copy from another release" }).click();
+  const copying = page.getByRole("dialog", { name: "Copy a page design from another release" });
+  await expect(copying).toContainText("Your other releases have no page designs yet.");
+  await copying.getByRole("button", { name: "Cancel" }).click();
+  await expect(copying).toBeHidden();
 
   await controls.getByRole("button", { name: /^Delete Design 1/ }).click();
   const deleting = page.getByRole("alertdialog", { name: "Delete this page design?" });

@@ -10,7 +10,7 @@ import {
   type PlannedPage,
   versionOn,
 } from "./arrangement.ts";
-import { ElementsView } from "./PageElements.tsx";
+import { DesignView } from "./DesignView.tsx";
 import type { PageFormat } from "./pageDesign.ts";
 
 /** A picture page: an insert's, by its place in the insert (from 0). */
@@ -91,7 +91,7 @@ function FlipPage({
           onClick={() => onSelect({ insert: page.insert, page: page.page })}
         />
         {design && isDesign(design) && design.layers.length > 0 ? (
-          <ElementsView design={design} page={format} />
+          <DesignView design={design} format={format} />
         ) : design && !isDesign(design) && design.document ? (
           <>
             <DocumentPageImage
