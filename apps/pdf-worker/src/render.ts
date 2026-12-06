@@ -16,11 +16,9 @@ import {
   type Arrangement,
   type Book,
   bookletOf,
-  type ElementsDesign,
   EMPTY_ARRANGEMENT,
   type FirstPage,
   innerExtra,
-  isElementsDesign,
   type PageDesign,
   type PageVerses,
   type Plan,
@@ -31,6 +29,7 @@ import {
   templatePath,
   withPrint,
 } from "@scripturetips/book";
+import { type Design, designAssets, isDesign } from "@scripturetips/designer";
 
 const run = promisify(execFile);
 
@@ -228,27 +227,25 @@ function placed(
   };
 }
 
-/** A design of elements for stamp.typ, in order (back to front): its pictures' files named. */
-function elementsOf(design: ElementsDesign, documents: Readonly<Record<string, ArrangedDocument>>) {
+/** A design of layers for stamp.typ, in order (back to front): its pictures' files named. */
+function layersOf(design: Design, documents: Readonly<Record<string, ArrangedDocument>>) {
   return {
-    elements: design.elements.map((e) => {
-      if (e.kind === "text") return e;
-      const { kind, box, fit, zoom, focus } = e;
-      return { kind, box, ...placed(documents, e.document, e.documentPage), fit, zoom, focus };
+    layers: design.layers.map((l) => {
+      if (l.type === "text") return l;
+      const { type, box, fit, zoom, focus } = l;
+      return { type, box, ...placed(documents, l.asset, l.assetPage), fit, zoom, focus };
     }),
   };
 }
 
 /** The credit lines a page's pictures ask for, each once. */
 function creditsOf(design: PageDesign, documents: Readonly<Record<string, ArrangedDocument>>) {
-  const ids = isElementsDesign(design)
-    ? design.elements.flatMap((e) => (e.kind === "image" ? [e.document] : []))
-    : [design.document];
+  const ids = isDesign(design) ? designAssets(design) : [design.document];
   return [...new Set(ids.flatMap((id) => (id ? (documents[id]?.credit ?? []) : [])))];
 }
 
 /**
- * A picture page's design for stamp.typ (data in stamp.json, never Typst source): its elements,
+ * A picture page's design for stamp.typ (data in stamp.json, never Typst source): its layers,
  * or for a design of one document the file to place, how it fits, where, and its caption. Null
  * where there's no design; a document that's gone is not drawn.
  */
@@ -263,7 +260,7 @@ function designOf(
   if (!design) return null;
   const credits = creditsOf(design, documents);
   const printed = credits.length > 0 ? { credits } : {};
-  if (isElementsDesign(design)) return { ...elementsOf(design, documents), ...printed };
+  if (isDesign(design)) return { ...layersOf(design, documents), ...printed };
   return {
     ...printed,
     ...placed(documents, design.document, design.documentPage),

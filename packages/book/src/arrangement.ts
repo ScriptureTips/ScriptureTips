@@ -14,9 +14,10 @@
  *   never share a sheet.
  */
 
+import { checkDesign, type Design, designAssets, isDesign } from "@scripturetips/designer";
 import type { Binding } from "./book.ts";
 import { BOOKLET_SHEETS } from "./booklet.ts";
-import { checkElementsDesign, type ElementsDesign, elementDocuments } from "./page.ts";
+import { PAGE_LIMITS } from "./page.ts";
 
 /** The paper picture leaves are printed on. */
 export const PICTURE_PAPERS = ["gloss", "silk", "matt", "uncoated"] as const;
@@ -45,9 +46,9 @@ export const CAPTION_MAX = 300;
 export const MAX_INSERT_PAGES = 8;
 
 /**
- * A page with one document, as picture pages were designed before elements (1.7): a PDF's page or
+ * A page with one document, as picture pages were designed before layers (1.7): a PDF's page or
  * an image, how it fits, where on the page, and a caption. Checkpoints still hold these, and they
- * print as they did; the editor turns one into elements when it's changed.
+ * print as they did; the editor turns one into layers when it's changed.
  */
 export interface SingleDesign {
   /** The document's ID; null where none is chosen (the page stays blank). */
@@ -61,13 +62,11 @@ export interface SingleDesign {
 }
 
 /** How one picture page is laid out (book-designer.md §6.6, page design; §3.3). */
-export type PageDesign = SingleDesign | ElementsDesign;
-
-export const isElementsDesign = (d: PageDesign): d is ElementsDesign => "elements" in d;
+export type PageDesign = SingleDesign | Design;
 
 /** The documents a design places, each once. */
 export const designDocuments = (d: PageDesign): string[] =>
-  isElementsDesign(d) ? elementDocuments(d) : d.document ? [d.document] : [];
+  isDesign(d) ? designAssets(d) : d.document ? [d.document] : [];
 
 /** The most characters an arrangement's designs may take, as JSON. */
 export const MAX_DESIGN_CHARS = 500_000;
@@ -512,8 +511,8 @@ function checkDesigns(value: unknown): Record<string, PageDesign> | null {
     if (!/^\d$/.test(k) || page >= MAX_INSERT_PAGES) return null;
     if (typeof d !== "object" || d === null) return null;
     const x = d as Record<string, unknown>;
-    if ("elements" in x) {
-      const design = checkElementsDesign(x);
+    if (isDesign(x)) {
+      const design = checkDesign(x, PAGE_LIMITS);
       if (!design) return null;
       out[k] = design;
       continue;

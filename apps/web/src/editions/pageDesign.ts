@@ -1,25 +1,24 @@
+import { pictureDpi, scaleText, TEMPLATE_WIDTH } from "@scripturetips/book/page";
 import {
-  BOX_LIMITS,
   type Box,
-  type ElementsDesign,
-  type ImageElement,
-  type PageElement,
-  pictureDpi,
+  DESIGN_VERSION,
+  type Design,
+  EMPTY_DESIGN,
+  type ImageLayer,
+  isDesign,
+  type Layer,
+  newLayerId,
   type Size,
-  scaleText,
-  TEMPLATE_WIDTH,
   TEXT_SIZE,
-  type TextElement,
-} from "@scripturetips/book/page";
-import { isElementsDesign, type PageDesign } from "./arrangement.ts";
+  type TextLayer,
+  tidyBox,
+} from "@scripturetips/designer";
+import type { PageDesign } from "./arrangement.ts";
 
-/** The page editor's rules (book-designer.md §3.2, §3.3): pure, over `@scripturetips/book/page`. */
+/** The page editor's rules (book-designer.md §3.2, §3.3): Bible printing's, over the designer's core. */
 
 /** A point in mm. */
 export const PT_MM = 25.4 / 72;
-
-/** A box this near a page edge (a fraction of the page) is put on it when dragged. */
-const SNAP = 0.015;
 
 /** The release's page: trim size, bleed, margins and body size (packages/book `LayoutSettings`). */
 export interface PageFormat {
@@ -31,69 +30,14 @@ export interface PageFormat {
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
-const round = (v: number) => Math.round(v * 100_000) / 100_000;
 
-/**
- * A box within the limits, rounded, with at least the smallest size of it left on the page. One
- * ending within a hair of the far edge ends on it exactly, so it's carried to the bleed.
- */
-export function tidyBox(box: Box): Box {
-  const { position, size } = BOX_LIMITS;
-  const w = clamp(round(box.w), size.min, size.max);
-  const h = clamp(round(box.h), size.min, size.max);
-  const x = clamp(round(box.x), Math.max(position.min, size.min - w), 1 - size.min);
-  const y = clamp(round(box.y), Math.max(position.min, size.min - h), 1 - size.min);
+export function newPicture(layers: readonly Layer[], asset: string | null): ImageLayer {
   return {
-    x,
-    y,
-    w: Math.abs(x + w - 1) < 0.0005 ? 1 - x : w,
-    h: Math.abs(y + h - 1) < 0.0005 ? 1 - y : h,
-  };
-}
-
-const near = (v: number, to: number) => Math.abs(v - to) <= SNAP;
-
-/** A box dragged by a share of the page, snapping to the page's edges. */
-export function moveBox(box: Box, dx: number, dy: number): Box {
-  const slide = (at: number, length: number) =>
-    near(at, 0) ? 0 : near(at + length, 1) ? 1 - length : at;
-  return tidyBox({ ...box, x: slide(box.x + dx, box.w), y: slide(box.y + dy, box.h) });
-}
-
-export const CORNERS = ["nw", "ne", "sw", "se"] as const;
-export type Corner = (typeof CORNERS)[number];
-
-/** A box resized by one corner, the opposite one staying, snapping to the page's edges. */
-export function resizeBox(box: Box, corner: Corner, dx: number, dy: number): Box {
-  const { min, max } = BOX_LIMITS.size;
-  const edge = (at: number) => (near(at, 0) ? 0 : near(at, 1) ? 1 : at);
-  let left = box.x;
-  let top = box.y;
-  let right = box.x + box.w;
-  let bottom = box.y + box.h;
-  if (corner.endsWith("w")) left = clamp(edge(left + dx), right - max, right - min);
-  else right = clamp(edge(right + dx), left + min, left + max);
-  if (corner.startsWith("n")) top = clamp(edge(top + dy), bottom - max, bottom - min);
-  else bottom = clamp(edge(bottom + dy), top + min, top + max);
-  return tidyBox({ x: left, y: top, w: right - left, h: bottom - top });
-}
-
-/** An element ID no other on the page has. */
-export function newElementId(elements: readonly PageElement[]): string {
-  const taken = new Set(elements.map((e) => e.id));
-  for (let n = 1; ; n++) if (!taken.has(`e${n}`)) return `e${n}`;
-}
-
-export function newPicture(
-  elements: readonly PageElement[],
-  document: string | null,
-): ImageElement {
-  return {
-    kind: "image",
-    id: newElementId(elements),
+    type: "image",
+    id: newLayerId(layers),
     box: { x: 0.15, y: 0.25, w: 0.7, h: 0.5 },
-    document,
-    documentPage: 1,
+    asset,
+    assetPage: 1,
     fit: "fit",
     zoom: 1,
     focus: { x: 0.5, y: 0.5 },
@@ -112,11 +56,11 @@ const TEXT_DEFAULTS: Record<TextKind, { box: Box; size: number; bold: boolean; i
   };
 
 export function newText(
-  elements: readonly PageElement[],
+  layers: readonly Layer[],
   kind: TextKind,
   words: string,
   pageWidth: number,
-): TextElement {
+): TextLayer {
   const d = TEXT_DEFAULTS[kind];
   const size = clamp(
     Math.round(((d.size * pageWidth) / TEMPLATE_WIDTH) * 2) / 2,
@@ -124,8 +68,8 @@ export function newText(
     TEXT_SIZE.max,
   );
   return {
-    kind: "text",
-    id: newElementId(elements),
+    type: "text",
+    id: newLayerId(layers),
     box: d.box,
     text: words,
     size,
@@ -136,61 +80,35 @@ export function newText(
   };
 }
 
-export const withElement = (design: ElementsDesign, element: PageElement): ElementsDesign => ({
-  elements: design.elements.some((e) => e.id === element.id)
-    ? design.elements.map((e) => (e.id === element.id ? element : e))
-    : [...design.elements, element],
-});
-
-export const withoutElement = (design: ElementsDesign, id: string): ElementsDesign => ({
-  elements: design.elements.filter((e) => e.id !== id),
-});
-
-/** An element moved one step forward (`1`, drawn later) or backward (`-1`). */
-export function reordered(design: ElementsDesign, id: string, by: 1 | -1): ElementsDesign {
-  const from = design.elements.findIndex((e) => e.id === id);
-  const to = from + by;
-  const moved = design.elements[from];
-  const other = design.elements[to];
-  if (!moved || !other) return design;
-  const elements = [...design.elements];
-  elements[from] = other;
-  elements[to] = moved;
-  return { elements };
-}
-
-export const sameDesign = (a: ElementsDesign, b: ElementsDesign): boolean =>
-  JSON.stringify(a) === JSON.stringify(b);
-
 /** A saved page or a template, made for a page `from` mm wide, as a copy for one `to` mm wide. */
-export const copyForPage = (design: ElementsDesign, from: number, to: number): ElementsDesign =>
+export const copyForPage = (design: Design, from: number, to: number): Design =>
   scaleText(structuredClone(design), from, to);
 
 /**
- * A page's design as elements, laid out as stamp.typ prints a single document: at the bleed it
+ * A page's design as layers, laid out as stamp.typ prints a single document: at the bleed it
  * covers the page; in the margins it fills the room they leave (the inside margin on the left of a
  * right-hand page), less 3 lines for a caption, which is centered with its last baseline at their foot.
  */
-export function asElements(
+export function asLayers(
   design: PageDesign | undefined,
   format: PageFormat,
   /** The inside margin as printed (a perfect binding's is widened). */
   inner: number,
   rightHand: boolean,
-): ElementsDesign {
-  if (!design) return { elements: [] };
-  if (isElementsDesign(design)) return design;
+): Design {
+  if (!design) return EMPTY_DESIGN;
+  if (isDesign(design)) return design;
   // With no document the page prints blank, its caption too.
-  if (design.document === null) return { elements: [] };
+  if (design.document === null) return EMPTY_DESIGN;
   const { width, height, margins, fontSize } = format;
   const left = rightHand ? inner : margins.outer;
   const room = design.caption ? 3 * fontSize * PT_MM : 0;
   const x = left / width;
   const w = (width - inner - margins.outer) / width;
-  const elements: PageElement[] = [];
-  elements.push({
-    kind: "image",
-    id: "e1",
+  const layers: Layer[] = [];
+  layers.push({
+    type: "image",
+    id: "l1",
     box:
       design.area === "bleed"
         ? { x: 0, y: 0, w: 1, h: 1 }
@@ -200,8 +118,8 @@ export function asElements(
             w,
             h: (height - margins.top - margins.bottom - room) / height,
           }),
-    document: design.document,
-    documentPage: design.documentPage,
+    asset: design.document,
+    assetPage: design.documentPage,
     fit: design.fit,
     zoom: 1,
     focus: { x: 0.5, y: 0.5 },
@@ -216,9 +134,9 @@ export function asElements(
       .split("\n")
       .reduce((n, line) => n + Math.max(1, Math.ceil(line.length / across)), 0);
     const top = height - margins.bottom - (0.9 + 1.2 * (lines - 1)) * em;
-    elements.push({
-      kind: "text",
-      id: "e2",
+    layers.push({
+      type: "text",
+      id: "l2",
       box: tidyBox({ x, y: top / height, w, h: (1.2 * lines * em) / height }),
       text: design.caption,
       size,
@@ -228,7 +146,7 @@ export function asElements(
       color: "#000000",
     });
   }
-  return { elements };
+  return { version: DESIGN_VERSION, layers };
 }
 
 /**
@@ -253,7 +171,7 @@ export function printedFrame(
 }
 
 /** The resolution a picture prints at, its frame's bleed counted, rounded down to a whole dpi. */
-export function elementDpi(page: Size, bleed: number, pixels: Size, e: ImageElement): number {
+export function imageDpi(page: Size, bleed: number, pixels: Size, e: ImageLayer): number {
   const frame = printedFrame(e.box, page, bleed);
   return Math.floor(pictureDpi(frame, pixels, { ...e, box: { x: 0, y: 0, w: 1, h: 1 } }) + 1e-6);
 }

@@ -51,7 +51,7 @@ const call = (
 ) => app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
 
 const text = (words: string) => ({
-  kind: "text",
+  type: "text",
   id: "words",
   box: { x: 0.1, y: 0.1, w: 0.8, h: 0.1 },
   text: words,
@@ -63,21 +63,21 @@ const text = (words: string) => ({
 });
 
 const image = (id: string | null) => ({
-  kind: "image",
+  type: "image",
   id: "picture",
   box: { x: 0, y: 0, w: 1, h: 1 },
-  document: id,
-  documentPage: 1,
+  asset: id,
+  assetPage: 1,
   fit: "fill",
   zoom: 1,
   focus: { x: 0.5, y: 0.5 },
 });
 
-const page = (name: string, ...elements: object[]) => ({
+const page = (name: string, ...layers: object[]) => ({
   name,
   width: 148,
   height: 210,
-  design: { elements },
+  design: { version: 1, layers },
 });
 
 const save = (body: object, cookie = owner) => call("POST", "/api/saved-pages", body, cookie);
@@ -120,7 +120,7 @@ describe("book-designer.md §3.3: the user's saved pages", () => {
       name: "Title page",
       width: 148,
       height: 210,
-      design: { elements: [text("Hello")] },
+      design: { version: 1, layers: [text("Hello")] },
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });
@@ -135,13 +135,13 @@ describe("book-designer.md §3.3: the user's saved pages", () => {
     const resized = await call("PATCH", `/api/saved-pages/${id}`, {
       width: 152,
       height: 229,
-      design: { elements: [] },
+      design: { version: 1, layers: [] },
     });
     expect(resized.json()).toMatchObject({
       name: "Front",
       width: 152,
       height: 229,
-      design: { elements: [] },
+      design: { version: 1, layers: [] },
     });
 
     expect((await call("DELETE", `/api/saved-pages/${id}`)).statusCode).toBe(204);
@@ -159,8 +159,8 @@ describe("book-designer.md §3.3: the user's saved pages", () => {
     for (const design of [
       undefined,
       {},
-      { elements: [{ kind: "shape" }] },
-      { elements: [text("a\u0000b")] },
+      { version: 1, layers: [{ type: "shape" }] },
+      { version: 1, layers: [text("a\u0000b")] },
     ])
       expect(refusal(await save({ ...page("Bad"), design }))).toEqual([400, "design-invalid"]);
     expect(refusal(await save({ ...page("Bad"), width: 1 }))).toEqual([400, "invalid-request"]);
@@ -183,15 +183,16 @@ describe("book-designer.md §3.3: the user's saved pages", () => {
     const made = await save(page("Map", image(mine)));
     expect(made.statusCode).toBe(201);
     const url = `/api/saved-pages/${made.json().id}`;
-    expect(refusal(await call("PATCH", url, { design: { elements: [image(theirs)] } }))).toEqual([
-      400,
-      "document-not-found",
-    ]);
+    expect(
+      refusal(await call("PATCH", url, { design: { version: 1, layers: [image(theirs)] } })),
+    ).toEqual([400, "document-not-found"]);
 
     await db.delete(document).where(eq(document.id, mine));
     const listed = (await call("GET", "/api/saved-pages")).json().pages[0];
-    expect(listed.design.elements[0].document).toBe(mine);
-    const changed = await call("PATCH", url, { design: { elements: [image(mine), text("Kept")] } });
+    expect(listed.design.layers[0].asset).toBe(mine);
+    const changed = await call("PATCH", url, {
+      design: { version: 1, layers: [image(mine), text("Kept")] },
+    });
     expect(changed.statusCode).toBe(200);
   });
 
@@ -202,7 +203,7 @@ describe("book-designer.md §3.3: the user's saved pages", () => {
         name: `Page ${i}`,
         width: 148,
         height: 210,
-        design: { elements: [] },
+        design: { version: 1, layers: [] },
       })),
     );
     expect(refusal(await save(page("One more")))).toEqual([409, "too-many-saved-pages"]);

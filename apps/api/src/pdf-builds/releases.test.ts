@@ -1011,22 +1011,22 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
     const plates = await add(ownerId, "plates", "pdf", 3);
     const [them] = await db.select().from(user).where(eq(user.email, "other@example.com"));
     const theirs = await add(them?.id ?? "", "theirs", "png", 1);
-    const image = (id: string, document: string | null, documentPage = 1) => ({
-      kind: "image",
+    const image = (id: string, asset: string | null, assetPage = 1) => ({
+      type: "image",
       id,
       box: { x: 0.1, y: 0.1, w: 0.5, h: 0.3 },
-      document,
-      documentPage,
+      asset,
+      assetPage,
       fit: "fill",
       zoom: 1,
       focus: { x: 0.5, y: 0.5 },
     });
-    const put = (...elements: object[]) =>
+    const put = (...layers: object[]) =>
       call("PUT", `${path()}/arrangement`, {
         fixed: {},
-        inserts: [{ ...leaf("a", 2), designs: { "0": { elements } } }],
+        inserts: [{ ...leaf("a", 2), designs: { "0": { version: 1, layers } } }],
       });
-    // Every element's document is checked, not only the first.
+    // Every layer's document is checked, not only the first.
     const refused = await put(image("a", picture), image("b", theirs));
     expect([refused.statusCode, refused.json().code]).toEqual([400, "design-document-missing"]);
     const past = await put(image("a", plates), image("b", plates, 4));

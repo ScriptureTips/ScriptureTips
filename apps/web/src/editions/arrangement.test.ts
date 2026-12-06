@@ -118,11 +118,11 @@ describe("book-designer §6.6, page design: the picture pages' designs", () => {
     ]);
   });
 
-  it("marks a page that has something on it, a single document or elements", () => {
+  it("marks a page that has something on it, a single document or layers", () => {
     expect(isDesigned(undefined)).toBe(false);
     expect(isDesigned({ ...design, document: null })).toBe(false);
     expect(isDesigned(design)).toBe(true);
-    expect(isDesigned({ elements: [] })).toBe(false);
+    expect(isDesigned({ version: 1, layers: [] })).toBe(false);
   });
 });
 

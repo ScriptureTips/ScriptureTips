@@ -1,6 +1,6 @@
 "use client";
 
-import type { ElementsDesign } from "@scripturetips/book/page";
+import type { Design } from "@scripturetips/designer";
 import { confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -132,7 +132,7 @@ export function ArrangeView({
     setBusy(false);
   };
   /** A picture page's design: shown at once, saved behind. */
-  const saveDesign = (insert: string, page: number, design: ElementsDesign | null) => {
+  const saveDesign = (insert: string, page: number, design: Design | null) => {
     const change = (a: Arrangement) => withDesign(a, insert, page, design);
     setState((s) => (s ? { ...s, arrangement: change(s.arrangement) } : s));
     void send(change);

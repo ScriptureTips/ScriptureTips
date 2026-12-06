@@ -1,0 +1,122 @@
+import {
+  BOX_LIMITS,
+  type Box,
+  DESIGN_VERSION,
+  type Design,
+  type Focus,
+  type ImageFit,
+  type Layer,
+  type Size,
+} from "./format.ts";
+
+/**
+ * Where a picture is drawn within its frame, in the frame's units: its size, and its top left
+ * from the frame's (negative where it's cropped). `source` is any size with the picture's shape.
+ * A host that prints (Bible printing's stamp.typ) works the same way.
+ */
+export function drawnPicture(
+  frame: Size,
+  source: Size,
+  image: { readonly fit: ImageFit; readonly zoom: number; readonly focus: Focus },
+): Size & { x: number; y: number } {
+  const across = frame.width / source.width;
+  const down = frame.height / source.height;
+  const scale =
+    (image.fit === "fill" ? Math.max(across, down) : Math.min(across, down)) * image.zoom;
+  const width = source.width * scale;
+  const height = source.height * scale;
+  return {
+    width,
+    height,
+    x: (frame.width - width) * image.focus.x,
+    y: (frame.height - height) * image.focus.y,
+  };
+}
+
+/** A box this near a canvas edge (a fraction of the canvas) is put on it when dragged. */
+const SNAP = 0.015;
+
+const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
+const round = (v: number) => Math.round(v * 100_000) / 100_000;
+
+/**
+ * A box within the limits, rounded, with at least the smallest size of it left on the canvas.
+ * One ending within a hair of the far edge ends on it exactly.
+ */
+export function tidyBox(box: Box): Box {
+  const { position, size } = BOX_LIMITS;
+  const w = clamp(round(box.w), size.min, size.max);
+  const h = clamp(round(box.h), size.min, size.max);
+  const x = clamp(round(box.x), Math.max(position.min, size.min - w), 1 - size.min);
+  const y = clamp(round(box.y), Math.max(position.min, size.min - h), 1 - size.min);
+  return {
+    x,
+    y,
+    w: Math.abs(x + w - 1) < 0.0005 ? 1 - x : w,
+    h: Math.abs(y + h - 1) < 0.0005 ? 1 - y : h,
+  };
+}
+
+const near = (v: number, to: number) => Math.abs(v - to) <= SNAP;
+
+/** A box dragged by a share of the canvas, snapping to its edges. */
+export function moveBox(box: Box, dx: number, dy: number): Box {
+  const slide = (at: number, length: number) =>
+    near(at, 0) ? 0 : near(at + length, 1) ? 1 - length : at;
+  return tidyBox({ ...box, x: slide(box.x + dx, box.w), y: slide(box.y + dy, box.h) });
+}
+
+export const CORNERS = ["nw", "ne", "sw", "se"] as const;
+export type Corner = (typeof CORNERS)[number];
+
+/** A box resized by one corner, the opposite one staying, snapping to the canvas's edges. */
+export function resizeBox(box: Box, corner: Corner, dx: number, dy: number): Box {
+  const { min, max } = BOX_LIMITS.size;
+  const edge = (at: number) => (near(at, 0) ? 0 : near(at, 1) ? 1 : at);
+  let left = box.x;
+  let top = box.y;
+  let right = box.x + box.w;
+  let bottom = box.y + box.h;
+  if (corner.endsWith("w")) left = clamp(edge(left + dx), right - max, right - min);
+  else right = clamp(edge(right + dx), left + min, left + max);
+  if (corner.startsWith("n")) top = clamp(edge(top + dy), bottom - max, bottom - min);
+  else bottom = clamp(edge(bottom + dy), top + min, top + max);
+  return tidyBox({ x: left, y: top, w: right - left, h: bottom - top });
+}
+
+/** A rotation in degrees as stored: from 0 up to 360, to a hundredth; 0 is none. */
+export function tidyRotation(degrees: number): number {
+  if (!Number.isFinite(degrees)) return 0;
+  const r = Math.round((((degrees % 360) + 360) % 360) * 100) / 100;
+  return r >= 360 ? 0 : r;
+}
+
+/** A layer ID no other in the design has. */
+export function newLayerId(layers: readonly Layer[]): string {
+  const taken = new Set(layers.map((l) => l.id));
+  for (let n = 1; ; n++) if (!taken.has(`l${n}`)) return `l${n}`;
+}
+
+/** The design with this layer put in its place, or at the front when it's new. */
+export const withLayer = (design: Design, layer: Layer): Design => ({
+  version: DESIGN_VERSION,
+  layers: design.layers.some((l) => l.id === layer.id)
+    ? design.layers.map((l) => (l.id === layer.id ? layer : l))
+    : [...design.layers, layer],
+});
+
+export const withoutLayer = (design: Design, id: string): Design => ({
+  version: DESIGN_VERSION,
+  layers: design.layers.filter((l) => l.id !== id),
+});
+
+/** The design with a layer moved to place `to` (0 the back), the others keeping their order. */
+export function reordered(design: Design, id: string, to: number): Design {
+  const from = design.layers.findIndex((l) => l.id === id);
+  const moved = design.layers[from];
+  const at = clamp(Math.round(to), 0, design.layers.length - 1);
+  if (!moved || at === from) return design;
+  const layers = design.layers.filter((l) => l.id !== id);
+  layers.splice(at, 0, moved);
+  return { version: DESIGN_VERSION, layers };
+}

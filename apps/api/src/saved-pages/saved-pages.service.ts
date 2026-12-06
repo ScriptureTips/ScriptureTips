@@ -1,7 +1,7 @@
 /**
  * The pages a user designed and saved to use again (book-designer.md §3.3): private to them. A
- * design is checked as packages/book takes it (`checkElementsDesign`), and the documents it newly
- * places must be the user's own. A document deleted since leaves its ID in the design, which a
+ * design is checked as a picture page takes it (`checkDesign` with packages/book's `PAGE_LIMITS`),
+ * and the documents it newly places must be the user's own. A document deleted since leaves its ID in the design, which a
  * later change of the design may keep.
  */
 
@@ -12,8 +12,9 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { checkElementsDesign, type ElementsDesign, elementDocuments } from "@scripturetips/book";
+import { PAGE_LIMITS } from "@scripturetips/book";
 import { and, asc, desc, document, eq, inArray, savedPage, user } from "@scripturetips/db";
+import { checkDesign, type Design, designAssets } from "@scripturetips/designer";
 import type { User } from "../auth/session.ts";
 import { DATABASE, type Database, isUniqueViolation, isUuidShaped } from "../database.ts";
 import { readableBy } from "../documents/access.ts";
@@ -28,7 +29,7 @@ export interface SavedPageView {
   /** The trim page it was made on, in mm. */
   readonly width: number;
   readonly height: number;
-  readonly design: ElementsDesign;
+  readonly design: Design;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -48,7 +49,7 @@ const view = (r: Row): SavedPageView => ({
   name: r.name,
   width: r.width,
   height: r.height,
-  design: r.design as ElementsDesign,
+  design: r.design as Design,
   createdAt: r.createdAt.toISOString(),
   updatedAt: r.updatedAt.toISOString(),
 });
@@ -63,10 +64,9 @@ function checkedName(value: string): string {
   return name;
 }
 
-function checkedDesign(value: unknown): ElementsDesign {
-  const design = checkElementsDesign(value);
-  if (!design || design.elements.some((e) => e.kind === "text" && e.text.includes(NUL)))
-    throw new BadRequestException({ code: "design-invalid" });
+function checkedDesign(value: unknown): Design {
+  const design = checkDesign(value, PAGE_LIMITS);
+  if (!design) throw new BadRequestException({ code: "design-invalid" });
   return design;
 }
 
@@ -91,7 +91,7 @@ export class SavedPagesService {
   async create(owner: User, input: SavedPageInput): Promise<SavedPageView> {
     const name = checkedName(input.name);
     const design = checkedDesign(input.design);
-    await this.ownDocuments(owner.id, elementDocuments(design));
+    await this.ownDocuments(owner.id, designAssets(design));
     const row = await this.db
       .transaction(async (tx) => {
         // The owner's row is held, so saves at once can't pass the limit together.
@@ -122,10 +122,10 @@ export class SavedPagesService {
     const design = to.design === undefined ? undefined : checkedDesign(to.design);
     if (design) {
       // Those it already places aren't asked about again: one may have been deleted since.
-      const placed = new Set(elementDocuments(current.design as ElementsDesign));
+      const placed = new Set(designAssets(current.design as Design));
       await this.ownDocuments(
         owner.id,
-        elementDocuments(design).filter((d) => !placed.has(d)),
+        designAssets(design).filter((d) => !placed.has(d)),
       );
     }
     const [row] = await this.db

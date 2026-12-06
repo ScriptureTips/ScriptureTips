@@ -1,14 +1,10 @@
 "use client";
 
+import { isDesign } from "@scripturetips/designer";
 import { useTranslations } from "next-intl";
 import { type CSSProperties, useEffect, useState } from "react";
 import { DocumentPageImage } from "../documents/PageImage.tsx";
-import {
-  type ArrangementState,
-  isElementsDesign,
-  type PlannedBooklet,
-  type PlannedPage,
-} from "./arrangement.ts";
+import type { ArrangementState, PlannedBooklet, PlannedPage } from "./arrangement.ts";
 import { ElementsView } from "./PageElements.tsx";
 import type { PageFormat } from "./pageDesign.ts";
 
@@ -76,7 +72,7 @@ function FlipPage({
   const images = useFlipBlock(at, text);
   if (!page) return <div className="flip-page flip-page-none" aria-hidden="true" />;
   if (page.kind === "picture") {
-    // Its elements, or the single document chosen for it, fitted as it is printed.
+    // Its layers, or the single document chosen for it, fitted as it is printed.
     const design = state.arrangement.inserts.find((i) => i.id === page.insert)?.designs?.[
       String(page.page)
     ];
@@ -91,9 +87,9 @@ function FlipPage({
           aria-pressed={chosen}
           onClick={() => onSelect({ insert: page.insert, page: page.page })}
         />
-        {design && isElementsDesign(design) && design.elements.length > 0 ? (
+        {design && isDesign(design) && design.layers.length > 0 ? (
           <ElementsView design={design} page={format} />
-        ) : design && !isElementsDesign(design) && design.document ? (
+        ) : design && !isDesign(design) && design.document ? (
           <>
             <DocumentPageImage
               id={design.document}

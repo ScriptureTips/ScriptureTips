@@ -1,6 +1,6 @@
 # The designer widget (plan)
 
-**Status: planned (project owner's request, 2026-12-06). Nothing built.** Open decisions are in [sources.md](sources.md) §8, item 47.
+**Status: planned (project owner's request, 2026-12-06). Phase 1 (the core, §10) built 2026-12-06: `packages/designer`.** Open decisions are in [sources.md](sources.md) §8, item 47.
 
 **Decided (project owner, 2026-12-06):**
 - **Our own implementation,** not an existing editor (Polotno, tldraw and Penpot were looked at, and the Fabric.js, Konva and Moveable libraries; a library such as Moveable may still be weighed later for rotation and snapping, as a new dependency).
@@ -18,7 +18,7 @@ The widget only **edits and draws** a design. It never saves one and knows nothi
 
 The host: the build editor's picture pages, with the toolbox in the left column, as now. The aim is flexibility: the widget makes no assumption about where its parts sit, so another page could host it later (a profile page designed by its user, with the toolbox floating over it, was the owner's example of what that should allow, not a planned feature).
 
-## 1. What exists now (1.8.0, unreleased)
+## 1. What existed before the widget (1.8.0, unreleased)
 
 - **The format:** `ElementsDesign` in `packages/book/src/page.ts`: `{ elements: (ImageElement | TextElement)[] }`, back to front. Boxes are fractions of the trimmed page; an image has `document`, `documentPage`, `fit`, `zoom` and `focus`; text has `text`, `size` (pt), `align`, `bold`, `italic` and `color`. `checkElementsDesign` validates it (the API's arrangement and saved-page routes use it), and `drawnPicture` is the picture's geometry, which stamp.typ repeats in Typst. The same file holds the base templates, `scaleText` and `pictureDpi`.
 - **The editor:** React in `apps/web/src/editions/`: `PageEditor` (state: the stored design, a draft while dragging or typing, the selection; it commits on release, on selection change and on *Back*), `PageCanvas` (the page with drag and corner-resize, arrow keys and Delete), `PageControls` (adding, the layer list, each element's fields, the low-dpi warning), `PageElements` (drawing, also used by the flip view, and the map credit), `pageDesign.ts` (box geometry and helpers), `SavedPages`, `DocumentPicker` and `useDocuments`. The controls are put into the toolbox's *Image* panel through a React portal.
@@ -83,9 +83,9 @@ interface TextLayer extends LayerBase {
 
 - **Renames from 1.8.0:** `elements` → `layers`, `kind` → `type`, `document` → `asset`, `documentPage` → `assetPage`. `asset` is opaque to the widget: here it's a document's ID, elsewhere it could be anything the host resolves.
 - **`version`:** a design from a later version is refused by an older checker, never half-read.
-- **Rotation (for 1.8.0):** `rotation` on every layer, in degrees clockwise about the box's center, 0 when absent. The box is the layer's unrotated frame; a picture is cropped to its frame before the frame is turned. Typst's `rotate` draws it in print (checked with a one-page compile before it's built).
+- **Rotation (for 1.8.0):** `rotation` on every layer, in degrees clockwise about the box's center, from 0 up to 360 (to a hundredth), 0 dropped by the checker. The box is the layer's unrotated frame; a picture is cropped to its frame before the frame is turned. Typst's `rotate` draws it in print (checked with a one-page compile before it's built).
 - **Later properties** (border, opacity, a background color, a shape layer): not now. Each is optional, absent meaning off, so earlier designs stay valid, and **none is enabled for a host until that host can print it** (§6).
-- **The checker** takes the host's limits (the most layers, the longest text, which layer types and properties are allowed, an asset-reference pattern), so the API checks exactly what that host's widget allows. Bible printing's limits are today's: 30 layers, 2,000 characters, document IDs.
+- **The checker** takes the host's limits (the most layers, the longest text, which layer types and properties are allowed, an asset-reference pattern), so the API checks exactly what that host's widget allows. Bible printing's limits (`PAGE_LIMITS`, packages/book) are today's: 30 layers, 2,000 characters, document IDs, and no rotation until stamp.typ draws it (phase 6).
 
 ## 4. The engine and its API
 
@@ -97,14 +97,16 @@ Like `SearchEngine`: a named **instance** in a registry on `globalThis` (`getDes
 
 | Command | Does |
 |---|---|
-| `setDesign(design)` | The host loads a design (opening a page, reverting a refused save). **Emits no `commit`** and starts the undo history afresh. |
-| `apply(design)` | The host replaces the design as the user's own change (a base template, or a page design copied in): a commit, and undoable. |
+| `setDesign(design)` | The host loads a design (opening a page). **Emits no `commit`** and starts the undo history afresh. |
+| `revert(design)` | The host puts back what it last saved, after a save was refused: no commit; the history is kept, less the steps leading back to it, so undo goes on from there. |
+| `apply(design)` | The host replaces the design as the user's own change (a base template, or a page design copied in): a commit, and it can be undone. |
 | `undo()`, `redo()` | Steps through the committed history (Ctrl+Z, Ctrl+Shift+Z or Ctrl+Y while the canvas or toolbox has the focus, and toolbox buttons). Each is a commit. |
 | `add(type, init?)` | A new layer at the front, selected. |
 | `update(id, patch, { draft? })` | Changes a layer; with `draft` it's only previewed. |
-| `remove(id)` | Asks first (`confirmDialog`, `danger: true`, per the project's rule), then removes the layer. |
-| `reorder(id, to)`, `select(id \| null)` | Moves a layer back or forward; selects one. |
+| `remove(id)` | Asks first through the `confirmRemove` option (the elements pass `confirmDialog`, `danger: true`, per the project's rule; the core imports nothing), then removes the layer. |
+| `reorder(id, to)`, `select(id \| null)` | Moves a layer to place `to` (0 the back); selects one (committing a draft first). |
 | `flush()` | Commits any draft. Called on selection change, by the host before it navigates away (*Back to arranging*), and on `destroy`. |
+| `cancelDraft()` | Drops a draft (a drag given up with Escape). |
 | `pickAsset(id)` | Asks the host's `pickAsset` (§7) and puts what it returns in the frame. |
 | `showError(text)` | A message the host wants shown in the toolbox. |
 | `destroy()` | Flushes, ends the instance and forgets it. |

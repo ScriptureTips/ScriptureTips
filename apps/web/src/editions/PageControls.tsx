@@ -1,17 +1,19 @@
 "use client";
 
+import { PAGE_LIMITS } from "@scripturetips/book/page";
 import {
   BOX_LIMITS,
-  ELEMENT_TEXT_MAX,
-  type ElementsDesign,
-  type ImageElement,
-  MAX_ELEMENTS,
-  type PageElement,
+  type Design,
+  type ImageLayer,
+  type Layer,
+  reordered,
   TEXT_ALIGNS,
   TEXT_SIZE,
-  type TextElement,
+  type TextLayer,
+  tidyBox,
+  withLayer,
   ZOOM_LIMITS,
-} from "@scripturetips/book/page";
+} from "@scripturetips/designer";
 import { useTranslations } from "next-intl";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { type Doc, docName } from "../documents/documents.ts";
@@ -20,22 +22,13 @@ import { Thumbnail } from "../documents/Thumbnail.tsx";
 import { MIN_DPI } from "./arrangement.ts";
 import { DocumentPicker } from "./DocumentPicker.tsx";
 import type { MeasureUnit } from "./measure.tsx";
-import {
-  elementDpi,
-  newPicture,
-  newText,
-  type PageFormat,
-  reordered,
-  TEXT_KINDS,
-  tidyBox,
-  withElement,
-} from "./pageDesign.ts";
+import { imageDpi, newPicture, newText, type PageFormat, TEXT_KINDS } from "./pageDesign.ts";
 
 /** The resolution an image element prints at; null for a PDF, which has no pixels of its own. */
-export function dpiOf(page: PageFormat, e: ImageElement, doc: Doc | null | undefined) {
+export function dpiOf(page: PageFormat, e: ImageLayer, doc: Doc | null | undefined) {
   if (!doc || doc.file.type === "pdf" || !doc.file.width || !doc.file.height) return null;
   const pixels = { width: doc.file.width, height: doc.file.height };
-  return elementDpi(page, page.bleed, pixels, e);
+  return imageDpi(page, page.bleed, pixels, e);
 }
 
 /** A number typed in, taken when the field is left or Enter is pressed. */
@@ -172,33 +165,33 @@ export function PageControls({
   onCommit,
   onDelete,
 }: {
-  design: ElementsDesign;
+  design: Design;
   page: PageFormat;
   unit: MeasureUnit;
   docs: Record<string, Doc | null>;
   names: Record<string, string>;
   selected: string | null;
   onSelect: (id: string | null) => void;
-  onPreview: (design: ElementsDesign) => void;
-  onCommit: (design: ElementsDesign) => void;
+  onPreview: (design: Design) => void;
+  onCommit: (design: Design) => void;
   onDelete: (id: string) => void;
 }) {
   const t = useTranslations("printing.pageEditor");
   // The element a document is being chosen for: "new" for a picture being added.
   const [choosing, setChoosing] = useState<string | null>(null);
-  const element = design.elements.find((e) => e.id === selected);
-  const full = design.elements.length >= MAX_ELEMENTS;
-  const add = (made: PageElement) => {
-    onCommit(withElement(design, made));
+  const element = design.layers.find((e) => e.id === selected);
+  const full = design.layers.length >= PAGE_LIMITS.maxLayers;
+  const add = (made: Layer) => {
+    onCommit(withLayer(design, made));
     onSelect(made.id);
   };
   const pick = (doc: Doc) => {
     const target = choosing;
     setChoosing(null);
-    if (target === "new") return add(newPicture(design.elements, doc.id));
-    const found = design.elements.find((e) => e.id === target);
-    if (found?.kind === "image")
-      onCommit(withElement(design, { ...found, document: doc.id, documentPage: 1 }));
+    if (target === "new") return add(newPicture(design.layers, doc.id));
+    const found = design.layers.find((e) => e.id === target);
+    if (found?.type === "image")
+      onCommit(withLayer(design, { ...found, asset: doc.id, assetPage: 1 }));
   };
   return (
     <>
@@ -219,22 +212,22 @@ export function PageControls({
               type="button"
               className="action-button secondary"
               disabled={full}
-              onClick={() => add(newText(design.elements, kind, t(`words.${kind}`), page.width))}
+              onClick={() => add(newText(design.layers, kind, t(`words.${kind}`), page.width))}
             >
               {t(`addText.${kind}`)}
             </button>
           ))}
         </div>
       </fieldset>
-      {full ? <small>{t("full", { max: MAX_ELEMENTS })}</small> : null}
-      {design.elements.length === 0 ? (
+      {full ? <small>{t("full", { max: PAGE_LIMITS.maxLayers })}</small> : null}
+      {design.layers.length === 0 ? (
         <p className="arrange-design-hint">{t("empty")}</p>
       ) : (
         <fieldset className="page-element-list">
           <legend>{t("elements")}</legend>
           {/* Front first, as they cover each other. */}
-          {[...design.elements].reverse().map((e) => {
-            const dpi = e.kind === "image" ? dpiOf(page, e, docs[e.document ?? ""]) : null;
+          {[...design.layers].reverse().map((e) => {
+            const dpi = e.type === "image" ? dpiOf(page, e, docs[e.asset ?? ""]) : null;
             return (
               <button
                 key={e.id}
@@ -255,21 +248,21 @@ export function PageControls({
       {element ? (
         <fieldset key={element.id} className="page-properties">
           <legend>{names[element.id]}</legend>
-          {element.kind === "image" ? (
+          {element.type === "image" ? (
             <PictureFields
               element={element}
               page={page}
-              doc={docs[element.document ?? ""]}
+              doc={docs[element.asset ?? ""]}
               onChoose={() => setChoosing(element.id)}
-              onPreview={(e) => onPreview(withElement(design, e))}
-              onCommit={(e) => onCommit(withElement(design, e))}
+              onPreview={(e) => onPreview(withLayer(design, e))}
+              onCommit={(e) => onCommit(withLayer(design, e))}
               onSave={() => onCommit(design)}
             />
           ) : (
             <TextFields
               element={element}
-              onPreview={(e) => onPreview(withElement(design, e))}
-              onCommit={(e) => onCommit(withElement(design, e))}
+              onPreview={(e) => onPreview(withLayer(design, e))}
+              onCommit={(e) => onCommit(withLayer(design, e))}
               onSave={() => onCommit(design)}
             />
           )}
@@ -277,22 +270,26 @@ export function PageControls({
             element={element}
             page={page}
             unit={unit}
-            onCommit={(e) => onCommit(withElement(design, e))}
+            onCommit={(e) => onCommit(withLayer(design, e))}
           />
           <div className="actions">
             <button
               type="button"
               className="action-button secondary"
-              disabled={design.elements.at(-1)?.id === element.id}
-              onClick={() => onCommit(reordered(design, element.id, 1))}
+              disabled={design.layers.at(-1)?.id === element.id}
+              onClick={() =>
+                onCommit(reordered(design, element.id, design.layers.indexOf(element) + 1))
+              }
             >
               {t("forward")}
             </button>
             <button
               type="button"
               className="action-button secondary"
-              disabled={design.elements[0]?.id === element.id}
-              onClick={() => onCommit(reordered(design, element.id, -1))}
+              disabled={design.layers[0]?.id === element.id}
+              onClick={() =>
+                onCommit(reordered(design, element.id, design.layers.indexOf(element) - 1))
+              }
             >
               {t("backward")}
             </button>
@@ -320,13 +317,13 @@ function PictureFields({
   onCommit,
   onSave,
 }: {
-  element: ImageElement;
+  element: ImageLayer;
   page: PageFormat;
   /** Undefined until it's read, null where it can't be. */
   doc: Doc | null | undefined;
   onChoose: () => void;
-  onPreview: (e: ImageElement) => void;
-  onCommit: (e: ImageElement) => void;
+  onPreview: (e: ImageLayer) => void;
+  onCommit: (e: ImageLayer) => void;
   /** Save what's previewed. */
   onSave: () => void;
 }) {
@@ -340,12 +337,8 @@ function PictureFields({
       <div className="arrange-design-document">
         {doc ? (
           <>
-            {element.documentPage > 1 ? (
-              <DocumentPageImage
-                id={doc.id}
-                page={element.documentPage}
-                className="document-thumb"
-              />
+            {element.assetPage > 1 ? (
+              <DocumentPageImage id={doc.id} page={element.assetPage} className="document-thumb" />
             ) : (
               <Thumbnail doc={doc} />
             )}
@@ -353,25 +346,21 @@ function PictureFields({
           </>
         ) : (
           <span>
-            {!element.document
-              ? te("noPicture")
-              : doc === null
-                ? te("missing")
-                : t("designLoading")}
+            {!element.asset ? te("noPicture") : doc === null ? te("missing") : t("designLoading")}
           </span>
         )}
       </div>
       <button type="button" className="action-button secondary page-single" onClick={onChoose}>
-        {t(element.document ? "designChange" : "designChoose")}
+        {t(element.asset ? "designChange" : "designChoose")}
       </button>
       {pages > 1 ? (
         <NumberField
           label={t("designDocumentPage", { pages })}
-          value={element.documentPage}
+          value={element.assetPage}
           min={1}
           max={pages}
           step={1}
-          onCommit={(n) => onCommit({ ...element, documentPage: Math.round(n) })}
+          onCommit={(n) => onCommit({ ...element, assetPage: Math.round(n) })}
         />
       ) : null}
       <label>
@@ -428,9 +417,9 @@ function TextFields({
   onCommit,
   onSave,
 }: {
-  element: TextElement;
-  onPreview: (e: TextElement) => void;
-  onCommit: (e: TextElement) => void;
+  element: TextLayer;
+  onPreview: (e: TextLayer) => void;
+  onCommit: (e: TextLayer) => void;
   onSave: () => void;
 }) {
   const t = useTranslations("printing.pageEditor");
@@ -440,7 +429,7 @@ function TextFields({
         <span>{t("text")}</span>
         <textarea
           rows={3}
-          maxLength={ELEMENT_TEXT_MAX}
+          maxLength={PAGE_LIMITS.maxText}
           value={element.text}
           onChange={(e) =>
             onPreview({ ...element, text: e.currentTarget.value.replaceAll("\0", "") })
@@ -460,7 +449,7 @@ function TextFields({
         <select
           value={element.align}
           onChange={(e) =>
-            onCommit({ ...element, align: e.currentTarget.value as TextElement["align"] })
+            onCommit({ ...element, align: e.currentTarget.value as TextLayer["align"] })
           }
         >
           {TEXT_ALIGNS.map((a) => (
@@ -506,10 +495,10 @@ function BoxFields({
   unit,
   onCommit,
 }: {
-  element: PageElement;
+  element: Layer;
   page: PageFormat;
   unit: MeasureUnit;
-  onCommit: (e: PageElement) => void;
+  onCommit: (e: Layer) => void;
 }) {
   const t = useTranslations("printing.pageEditor");
   const perUnit = unit === "mm" ? 1 : 25.4;

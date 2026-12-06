@@ -1,6 +1,7 @@
 "use client";
 
-import { checkElementsDesign, type ElementsDesign } from "@scripturetips/book/page";
+import { PAGE_LIMITS } from "@scripturetips/book/page";
+import { checkDesign, type Design, sameDesign, withoutLayer } from "@scripturetips/designer";
 import { confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
@@ -11,7 +12,7 @@ import type { PageDesign } from "./arrangement.ts";
 import type { MeasureUnit } from "./measure.tsx";
 import { PageCanvas } from "./PageCanvas.tsx";
 import { PageControls } from "./PageControls.tsx";
-import { asElements, type PageFormat, sameDesign, withoutElement } from "./pageDesign.ts";
+import { asLayers, type PageFormat } from "./pageDesign.ts";
 import { SavedPages } from "./SavedPages.tsx";
 import { useDocuments } from "./useDocuments.ts";
 
@@ -46,39 +47,39 @@ export function PageEditor({
   slot: HTMLElement | null;
   error: string | null;
   /** Save the page's design; null leaves it blank. */
-  onSave: (design: ElementsDesign | null) => void;
+  onSave: (design: Design | null) => void;
   onBack: () => void;
 }) {
   const t = useTranslations("printing.pageEditor");
   const tp = useTranslations("printing");
   const narrow = useMediaQuery("(max-width: 72rem)");
   const stored = useMemo(
-    () => asElements(design, format, inner, number % 2 === 1),
+    () => asLayers(design, format, inner, number % 2 === 1),
     [design, format, inner, number],
   );
   // What's shown but not yet saved: a drag, typing, a slider on its way.
-  const [draft, setDraft] = useState<ElementsDesign | null>(null);
+  const [draft, setDraft] = useState<Design | null>(null);
   const shown = draft ?? stored;
   const [selected, setSelected] = useState<string | null>(null);
   const docs = useDocuments(
-    shown.elements.flatMap((e) => (e.kind === "image" && e.document ? [e.document] : [])),
+    shown.layers.flatMap((e) => (e.type === "image" && e.asset ? [e.asset] : [])),
   );
 
   const names: Record<string, string> = {};
   const counts = { image: 0, text: 0 };
-  for (const e of shown.elements) {
-    const n = ++counts[e.kind];
-    const doc = e.kind === "image" && e.document ? docs[e.document] : null;
+  for (const e of shown.layers) {
+    const n = ++counts[e.type];
+    const doc = e.type === "image" && e.asset ? docs[e.asset] : null;
     const words =
-      e.kind === "text" ? e.text.trim().replace(/\s+/g, " ").slice(0, 40) : doc ? docName(doc) : "";
-    names[e.id] = t(e.kind === "image" ? "pictureName" : "textName", { number: n, words });
+      e.type === "text" ? e.text.trim().replace(/\s+/g, " ").slice(0, 40) : doc ? docName(doc) : "";
+    names[e.id] = t(e.type === "image" ? "pictureName" : "textName", { number: n, words });
   }
 
-  const commit = (next: ElementsDesign) => {
+  const commit = (next: Design) => {
     setDraft(null);
     if (sameDesign(next, stored)) return;
-    const checked = checkElementsDesign(next);
-    if (checked) onSave(checked.elements.length > 0 ? checked : null);
+    const checked = checkDesign(next, PAGE_LIMITS);
+    if (checked) onSave(checked.layers.length > 0 ? checked : null);
   };
   // Whatever is still only previewed is saved before the choice moves on: the field it was being
   // typed in goes away without a blur.
@@ -96,7 +97,7 @@ export function PageEditor({
     });
     if (!sure) return;
     setSelected(null);
-    commit(withoutElement(shown, id));
+    commit(withoutLayer(shown, id));
   };
 
   const controls = (

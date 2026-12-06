@@ -1,0 +1,14 @@
+# @scripturetips/designer
+
+The designer widget (docs/designer.md): a lean, layer-based page editor that edits and draws a **design** and knows nothing of PDFs, editions or documents. Its host gives it the design and its pictures, listens for commits, and saves them. Phase 1 of designer.md §10 is built: the core. The elements and the embed (`./elements`, `./embed`) come in phase 3.
+
+The core (`.`) has **no DOM and no imports**, so the API (to check), `packages/book` and the PDF worker (to print), the web app and later the elements all take it.
+
+- `src/format.ts`: the format (`Design`: `version` 1 and `layers`, back to front; `ImageLayer` with `asset`, `assetPage`, `fit`, `zoom`, `focus`; `TextLayer` with `text`, `size` in pt, `align`, `bold`, `italic`, `color`; any layer's optional `rotation`, degrees clockwise about its box's center, 0 dropped), the limits, `designAssets()`, `isDesign()`, `sameDesign()`, and `checkDesign(value, limits)`: a design as a host takes it, checked against the host's `DesignLimits` (most layers, longest text, layer types, optional properties such as rotation, the asset reference's pattern), anything it doesn't know dropped. Bible printing's limits are `PAGE_LIMITS` in `packages/book` (no rotation until stamp.typ draws it).
+- `src/geometry.ts`: `drawnPicture()` (where a picture is drawn in its frame: stamp.typ does the same in Typst), boxes moved and resized with snapping to the canvas's edges (`moveBox`, `resizeBox`, `tidyBox`), `tidyRotation()`, and layers added, removed and moved to a place (`withLayer`, `withoutLayer`, `reordered`, `newLayerId`).
+- `src/engine.ts`: `DesignerEngine`, one design being edited: the committed design, a draft while a change is under way (`update(id, patch, { draft: true })`), the selection, and undo and redo over the commits (at most 100; a draft is never a step; `setDesign` starts afresh, `revert` puts back what the host last saved and goes on undoing from there). `apply` (a template, which can be undone), `add` (with the host's starting values), `remove` (asks the host's `confirmRemove` first), `reorder`, `select` and `flush` (both commit a draft), `cancelDraft`, `pickAsset` (the host's picker), `showError`, `destroy`. Events `change` (drafts too), `commit` (the one the host saves, checked against its limits; a repeat isn't emitted), `select`, `error`, each with `on…` returning its unsubscribe, and `subscribe` for every change of state. A subscriber that throws doesn't stop the others.
+- `src/registry.ts`: instances by name on `globalThis` (`getDesigner`, `removeDesigner`, `ScriptureTipsDesigner`), so elements with the same `instance` share one engine even from separate bundles, as in `packages/search`.
+
+Hosts: Bible printing's picture pages (`apps/web/src/editions`; the React editor still draws them until phase 4, over this core and the format).
+
+Run the tests: `./toolbox pnpm --filter @scripturetips/designer test`

@@ -13,9 +13,10 @@
 // this directory (none where it's gone), `page` its PDF page, `fit` "fill" (covers the area,
 // cropped) or "fit" (whole inside it), `area` "bleed" (out to the bleed edge, the trim edge in the
 // reading PDF) or "margins" (inside the page's margins), `caption` printed under it. Or the design
-// is `{elements}` (packages/book page.ts), drawn back to front, each with its `box` in fractions of
-// the trimmed page: `{kind: "image", box, file, page, fit, zoom, focus}` (nothing drawn where
-// `file` is none) and `{kind: "text", box, text, size, align, bold, italic, color}` (`size` in pt,
+// is `{layers}` (the designer's format, docs/designer.md §3), drawn back to front, each with its
+// `box` in fractions of the trimmed page: `{type: "image", box, file, page, fit, zoom, focus}`
+// (nothing drawn where `file` is none) and `{type: "text", box, text, size, align, bold, italic,
+// color}` (`size` in pt,
 // lines 1.2 of it apart). A design may carry `credits`, lines printed at the page's foot. All read as data: no user text is ever Typst source.
 
 #import "page.typ": *
@@ -37,10 +38,10 @@
   none
 }
 
-// A picture element: its frame, carried out to the bleed edge on each side its box reaches the
+// A picture layer: its frame, carried out to the bleed edge on each side its box reaches the
 // page's edge (the reading PDF has no bleed), the picture drawn in it as page.ts `drawnPicture`
 // does, and cropped to it.
-#let picture-element(e) = context {
+#let picture-layer(e) = context {
   let r = e.box
   // Sums of fractions fall short of 1 now and then (0.7 + 0.3).
   let near = 1e-9
@@ -68,8 +69,8 @@
   )))
 }
 
-// A text element: wrapped in its box's width, as tall as it needs, its line breaks kept.
-#let text-element(e) = place(top + left, dx: b + e.box.x * W, dy: b + e.box.y * H, block(
+// A text layer: wrapped in its box's width, as tall as it needs, its line breaks kept.
+#let text-layer(e) = place(top + left, dx: b + e.box.x * W, dy: b + e.box.y * H, block(
   width: e.box.w * W,
   breakable: false,
   {
@@ -89,9 +90,9 @@
   },
 ))
 
-// A page of elements, back to front.
-#let elements(d) = for e in d.elements {
-  if e.kind == "text" { text-element(e) } else if e.file != none { picture-element(e) }
+// A page of layers, back to front.
+#let layers(d) = for l in d.layers {
+  if l.type == "text" { text-layer(l) } else if l.file != none { picture-layer(l) }
 }
 
 // The credit lines a page's pictures ask for, small and centered at the foot of the page (clear of
@@ -106,8 +107,8 @@
   let p = i + 1
   let number = if pg.kind == "text" and pg.number != none { str(pg.number) } else { none }
   let design = if pg.kind == "picture" { pg.design }
-  // A design of elements, or of one document.
-  let designed = design != none and "elements" in design
+  // A design of layers, or of one document.
+  let designed = design != none and "layers" in design
   let single = design != none and not designed
   let credits = if design != none { design.at("credits", default: ()) } else { () }
   page(
@@ -115,7 +116,7 @@
     background: if pg.kind == "text" {
       place(top + left, image(source, page: pg.text, width: W + 2 * b, height: H + 2 * b))
     } else if designed {
-      elements(design)
+      layers(design)
     } else if single and design.area == "bleed" {
       picture(design)
     },

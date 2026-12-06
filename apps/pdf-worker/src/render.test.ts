@@ -70,17 +70,17 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
     expect(page).toMatchObject({ design: { credits: [credit] } });
   });
 
-  it("keeps the elements in order, names their files, and leaves a frame without its document empty", () => {
+  it("keeps the layers in order, names their files, and leaves a frame without its document empty", () => {
     const picture = {
-      kind: "image" as const,
+      type: "image" as const,
       box: { x: 0, y: 0, w: 1, h: 1 },
-      documentPage: 3,
+      assetPage: 3,
       fit: "fit" as const,
       zoom: 2,
       focus: { x: 0, y: 1 },
     };
     const text = {
-      kind: "text" as const,
+      type: "text" as const,
       id: "t",
       box: { x: 0.1, y: 0.1, w: 0.8, h: 0.1 },
       text: "#pagebreak()",
@@ -90,18 +90,19 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
       italic: false,
       color: "#ffffff",
     };
-    const { documentPage: _, ...kept } = picture;
+    const { assetPage: _, ...kept } = picture;
     expect(
       stamped({
-        elements: [
-          { ...picture, id: "a", document: ID },
+        version: 1,
+        layers: [
+          { ...picture, id: "a", asset: ID },
           text,
-          { ...picture, id: "b", document: null },
-          { ...picture, id: "c", document: GONE },
+          { ...picture, id: "b", asset: null },
+          { ...picture, id: "c", asset: GONE },
         ],
       }),
     ).toEqual({
-      elements: [
+      layers: [
         { ...kept, file: `doc-${ID}.jpg`, page: 1 },
         text,
         { ...kept, file: null, page: 1 },

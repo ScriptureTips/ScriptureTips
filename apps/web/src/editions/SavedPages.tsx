@@ -1,12 +1,7 @@
 "use client";
 
-import {
-  checkElementsDesign,
-  type ElementsDesign,
-  elementDocuments,
-  PAGE_TEMPLATES,
-  TEMPLATE_WIDTH,
-} from "@scripturetips/book/page";
+import { PAGE_LIMITS, PAGE_TEMPLATES, TEMPLATE_WIDTH } from "@scripturetips/book/page";
+import { checkDesign, DESIGN_VERSION, type Design, designAssets } from "@scripturetips/designer";
 import { confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
@@ -58,9 +53,9 @@ export function SavedPages({
   page,
   onApply,
 }: {
-  design: ElementsDesign;
+  design: Design;
   page: PageFormat;
-  onApply: (design: ElementsDesign) => void;
+  onApply: (design: Design) => void;
 }) {
   const t = useTranslations("printing.pageEditor");
   const tp = useTranslations("printing");
@@ -79,9 +74,9 @@ export function SavedPages({
     void load();
   }, [load]);
 
-  const apply = async (from: ElementsDesign, width: number) => {
+  const apply = async (from: Design, width: number) => {
     if (
-      design.elements.length > 0 &&
+      design.layers.length > 0 &&
       !(await confirmDialog({
         title: t("replaceTitle"),
         message: t("replaceMessage"),
@@ -94,14 +89,15 @@ export function SavedPages({
     // A saved page keeps a deleted document's ID, which an arrangement can't be saved with:
     // its frame is emptied.
     const gone = new Set<string>();
-    for (const id of elementDocuments(from)) {
+    for (const id of designAssets(from)) {
       const res = await fetch(`/api/documents/${id}`).catch(() => null);
       if (res?.status === 404) gone.add(id);
       else if (!res?.ok) return setError(res ? await errorCode(res) : "unavailable");
     }
-    const kept: ElementsDesign = {
-      elements: from.elements.map((e) =>
-        e.kind === "image" && e.document && gone.has(e.document) ? { ...e, document: null } : e,
+    const kept: Design = {
+      version: DESIGN_VERSION,
+      layers: from.layers.map((e) =>
+        e.type === "image" && e.asset && gone.has(e.asset) ? { ...e, asset: null } : e,
       ),
     };
     onApply(copyForPage(kept, width, page.width));
@@ -144,7 +140,7 @@ export function SavedPages({
         {pages && pages.length === 0 ? <small>{t("noSaved")}</small> : null}
         <ul>
           {(pages ?? []).map((saved) => {
-            const kept = checkElementsDesign(saved.design);
+            const kept = checkDesign(saved.design, PAGE_LIMITS);
             return (
               <li key={saved.id}>
                 <span>{saved.name}</span>
@@ -185,7 +181,7 @@ export function SavedPages({
           <button
             type="button"
             className="action-button secondary"
-            disabled={design.elements.length === 0}
+            disabled={design.layers.length === 0}
             onClick={() => setNaming("new")}
           >
             {t("savePageAdd")}
@@ -223,7 +219,7 @@ function NameModal({
 }: {
   /** The saved page being renamed; null to save this page. */
   saved: SavedPage | null;
-  design: ElementsDesign;
+  design: Design;
   page: PageFormat;
   onClose: () => void;
   onSaved: () => void;

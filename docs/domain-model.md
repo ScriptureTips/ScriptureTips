@@ -596,7 +596,7 @@ An **edition** is the content of a printed book. Builds on the prototype's Publi
 
 External references in an edition are rendered as footnotes or endnotes using the edition's CSL style, with QR codes for URLs. Quotes are included only when `quote_rights` allows it.
 
-**Saved pages (built 2026-12-05):** the `saved_page` table: owner, name (unique per owner whatever its capitals), the trim width and height it was made on (mm) and its design (packages/book `ElementsDesign`, book-designer.md §3.3). It holds documents by ID only; a deleted document's ID stays. Private; at most 200.
+**Saved pages (built 2026-12-05):** the `saved_page` table: owner, name (unique per owner whatever its capitals), the trim width and height it was made on (mm) and its design (the designer's `Design`, designer.md §3; book-designer.md §3.3). It holds documents by ID only; a deleted document's ID stays. Private; at most 200.
 
 ### 8.1 Documents and document collections
 

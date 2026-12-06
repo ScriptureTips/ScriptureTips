@@ -25,7 +25,6 @@ import {
   flipPrefix,
   fullJobId,
   INNER_STEP,
-  isElementsDesign,
   type LayoutSettings,
   layoutSettings,
   marginsWiden,
@@ -66,6 +65,7 @@ import {
   sql,
   storedFile,
 } from "@scripturetips/db";
+import { isDesign } from "@scripturetips/designer";
 import type { User } from "../auth/session.ts";
 import { DATABASE, type Database, isUuidShaped } from "../database.ts";
 import { readableBy } from "../documents/access.ts";
@@ -947,8 +947,8 @@ export class CheckpointsService {
     };
     for (const insert of arrangement.inserts)
       for (const d of Object.values(insert.designs ?? {})) {
-        if (!isElementsDesign(d)) want(d.document, d.documentPage);
-        else for (const e of d.elements) if (e.kind === "image") want(e.document, e.documentPage);
+        if (!isDesign(d)) want(d.document, d.documentPage);
+        else for (const l of d.layers) if (l.type === "image") want(l.asset, l.assetPage);
       }
     if (wanted.size === 0) return { documents: {} };
     // One that isn't an ID at all is the same as none, and the database wouldn't take it.

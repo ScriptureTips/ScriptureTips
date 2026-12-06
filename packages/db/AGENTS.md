@@ -7,7 +7,7 @@ The PostgreSQL schema (Drizzle), its migrations, the connection, and databases f
 - **Keys are UUIDv7** (domain-model §1.1), made by PostgreSQL 18's `uuidv7()`.
 - **Passages** are stored as canonical ordinal ranges (`int4range`, inclusive, from @scripturetips/passage) with a GiST index, so "what overlaps this passage" is one query.
 - **Development database:** `./dev up` (on the host), then `./dev migrate` (it runs `pnpm --filter @scripturetips/db migrate` in the toolbox). The toolbox reaches it through `DATABASE_URL` (compose.yaml).
-- `saved_page` (migration 0039): a page the user designed and saved to use again: owner (deleted with them), name (unique per owner whatever its capitals), `width` and `height` of the trim page it was made on (mm), `design` (packages/book `ElementsDesign`). Documents are held by ID only; a deleted one's ID stays.
+- `saved_page` (migration 0039): a page the user designed and saved to use again: owner (deleted with them), name (unique per owner whatever its capitals), `width` and `height` of the trim page it was made on (mm), `design` (the designer's `Design`, docs/designer.md §3). Documents are held by ID only; a deleted one's ID stays.
 - **Integration tests** (testing.md §10) run on the `postgres-test` service, which starts with the toolbox and keeps its data in memory. Add `@scripturetips/db/test-support/global-setup` to a package's `vitest.config.ts`: each run migrates its own template database, and `testDatabase()` gives each test file a fresh clone.
 
 Run the tests: `./toolbox pnpm --filter @scripturetips/db test`

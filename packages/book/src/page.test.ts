@@ -1,39 +1,19 @@
+import { checkDesign, designAssets } from "@scripturetips/designer";
 import { describe, expect, it } from "vitest";
-import {
-  checkElementsDesign,
-  drawnPicture,
-  elementDocuments,
-  PAGE_TEMPLATES,
-  pictureDpi,
-  scaleText,
-} from "./page.ts";
+import { PAGE_LIMITS, PAGE_TEMPLATES, pictureDpi, scaleText } from "./page.ts";
 
 const image = {
-  kind: "image",
+  type: "image",
   id: "a",
   box: { x: 0, y: 0, w: 1, h: 1 },
-  document: "00000000-0000-0000-0000-000000000001",
-  documentPage: 1,
+  asset: "00000000-0000-0000-0000-000000000001",
+  assetPage: 1,
   fit: "fill",
   zoom: 1,
   focus: { x: 0.5, y: 0.5 },
 } as const;
 
-describe("book-designer §3.2: crop, zoom and position", () => {
-  const frame = { width: 100, height: 100 };
-  const wide = { width: 200, height: 100 };
-
-  it("covers the frame, cropping what falls outside, at the part in focus", () => {
-    expect(drawnPicture(frame, wide, image)).toEqual({ width: 200, height: 100, x: -50, y: 0 });
-    expect(drawnPicture(frame, wide, { ...image, focus: { x: 1, y: 0 } }).x).toBe(-100);
-  });
-
-  it("shows the whole picture when fitted, and zooms from there", () => {
-    const fitted = { ...image, fit: "fit" as const };
-    expect(drawnPicture(frame, wide, fitted)).toEqual({ width: 100, height: 50, x: 0, y: 25 });
-    expect(drawnPicture(frame, wide, { ...fitted, zoom: 2 }).width).toBe(200);
-  });
-
+describe("book-designer §6.2: resolution as printed", () => {
   it("works out the resolution from the part kept: zooming lowers it", () => {
     const page = { width: 25.4, height: 25.4 };
     const pixels = { width: 300, height: 300 };
@@ -45,23 +25,20 @@ describe("book-designer §3.2: crop, zoom and position", () => {
 describe("book-designer §3.3: designed pages", () => {
   it("takes the base templates, which hold no documents", () => {
     for (const t of PAGE_TEMPLATES) {
-      expect(checkElementsDesign(t.design)).toEqual(t.design);
-      expect(elementDocuments(t.design)).toEqual([]);
+      expect(checkDesign(t.design, PAGE_LIMITS)).toEqual(t.design);
+      expect(designAssets(t.design)).toEqual([]);
     }
   });
 
-  it("refuses repeated IDs and values out of bounds, and drops what it doesn't know", () => {
-    expect(checkElementsDesign({ elements: [image, image] })).toBeNull();
-    expect(checkElementsDesign({ elements: [{ ...image, zoom: 0.5 }] })).toBeNull();
-    const title = PAGE_TEMPLATES[0]?.design.elements[0];
-    expect(checkElementsDesign({ elements: [{ ...title, text: "a\0b" }] })).toBeNull();
-    expect(checkElementsDesign({ elements: [{ ...image, extra: 1 }] })).toEqual({
-      elements: [image],
-    });
+  it("places documents by ID only, and no rotation until it prints (designer.md §10)", () => {
+    const design = (layer: object) => ({ version: 1, layers: [layer] });
+    expect(checkDesign(design(image), PAGE_LIMITS)).toEqual(design(image));
+    expect(checkDesign(design({ ...image, asset: "map.png" }), PAGE_LIMITS)).toBeNull();
+    expect(checkDesign(design({ ...image, rotation: 90 }), PAGE_LIMITS)).toBeNull();
   });
 
   it("scales text sizes with the page's width", () => {
     const title = PAGE_TEMPLATES[0]?.design;
-    expect(title && scaleText(title, 148, 74).elements[0]).toMatchObject({ size: 16 });
+    expect(title && scaleText(title, 148, 74).layers[0]).toMatchObject({ size: 16 });
   });
 });

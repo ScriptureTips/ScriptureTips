@@ -18,6 +18,7 @@
     "@scripturetips/book": "workspace:*",
     "@scripturetips/canon": "workspace:*",
     "@scripturetips/countries": "workspace:*",
+    "@scripturetips/designer": "workspace:*",
     "@scripturetips/dialogs": "workspace:*",
     "@scripturetips/licenses": "workspace:*",
     "@scripturetips/passage": "workspace:*",

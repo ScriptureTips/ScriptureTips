@@ -18,6 +18,7 @@ const config: NextConfig = {
   transpilePackages: [
     "@scripturetips/book",
     "@scripturetips/canon",
+    "@scripturetips/designer",
     "@scripturetips/licenses",
     "@scripturetips/passage",
     "@scripturetips/reference",

@@ -1,18 +1,20 @@
 "use client";
 
-import type { Box, ElementsDesign, PageElement } from "@scripturetips/book/page";
+import {
+  type Box,
+  CORNERS,
+  type Corner,
+  type Design,
+  type Layer,
+  moveBox,
+  resizeBox,
+  tidyBox,
+  withLayer,
+} from "@scripturetips/designer";
 import { useTranslations } from "next-intl";
 import { type CSSProperties, type PointerEvent, useRef } from "react";
 import { boxStyle, ElementArt, PageCredits } from "./PageElements.tsx";
-import {
-  CORNERS,
-  type Corner,
-  moveBox,
-  type PageFormat,
-  resizeBox,
-  tidyBox,
-  withElement,
-} from "./pageDesign.ts";
+import type { PageFormat } from "./pageDesign.ts";
 
 /** A pointer moved less than this (CSS pixels) is a press, not a drag. */
 const DRAG_AFTER = 4;
@@ -43,23 +45,23 @@ export function PageCanvas({
   onCommit,
   onDelete,
 }: {
-  design: ElementsDesign;
+  design: Design;
   page: PageFormat;
   selected: string | null;
   /** Each element's name, by ID. */
   names: Record<string, string>;
   onSelect: (id: string | null) => void;
   /** Shown while dragging, not saved. */
-  onPreview: (design: ElementsDesign | null) => void;
-  onCommit: (design: ElementsDesign) => void;
+  onPreview: (design: Design | null) => void;
+  onCommit: (design: Design) => void;
   onDelete: (id: string) => void;
 }) {
   const t = useTranslations("printing.pageEditor");
   const canvas = useRef<HTMLDivElement>(null);
   // The drag, with the element as it was when it started.
-  const drag = useRef<(Drag & { start: PageElement }) | null>(null);
+  const drag = useRef<(Drag & { start: Layer }) | null>(null);
 
-  const down = (e: PointerEvent, element: PageElement, corner: Corner | null) => {
+  const down = (e: PointerEvent, element: Layer, corner: Corner | null) => {
     if (e.button !== 0 || drag.current) return;
     onSelect(element.id);
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -74,7 +76,7 @@ export function PageCanvas({
     };
   };
   /** The design with the dragged element where the pointer is now; null before it's a drag. */
-  const dragged = (e: PointerEvent): ElementsDesign | null => {
+  const dragged = (e: PointerEvent): Design | null => {
     const d = drag.current;
     const size = canvas.current?.getBoundingClientRect();
     if (!d || d.pointer !== e.pointerId || !size) return null;
@@ -85,7 +87,7 @@ export function PageCanvas({
     const box: Box = d.corner
       ? resizeBox(d.start.box, d.corner, dx / size.width, dy / size.height)
       : moveBox(d.start.box, dx / size.width, dy / size.height);
-    return withElement(design, { ...d.start, box });
+    return withLayer(design, { ...d.start, box });
   };
   const handlers = {
     onPointerMove: (e: PointerEvent) => {
@@ -105,7 +107,7 @@ export function PageCanvas({
     },
   };
 
-  const chosen = design.elements.find((e) => e.id === selected);
+  const chosen = design.layers.find((e) => e.id === selected);
   return (
     <div
       ref={canvas}
@@ -126,7 +128,7 @@ export function PageCanvas({
           aria-label={t("deselect")}
           onClick={() => onSelect(null)}
         />
-        {design.elements.map((element) => (
+        {design.layers.map((element) => (
           <button
             key={element.id}
             type="button"
@@ -159,7 +161,7 @@ export function PageCanvas({
                 x: element.box.x + by[0] / page.width,
                 y: element.box.y + by[1] / page.height,
               };
-              onCommit(withElement(design, { ...element, box: tidyBox(box) }));
+              onCommit(withLayer(design, { ...element, box: tidyBox(box) }));
             }}
           >
             <ElementArt element={element} page={page} />

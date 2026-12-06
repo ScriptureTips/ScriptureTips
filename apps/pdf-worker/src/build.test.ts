@@ -526,25 +526,25 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     expect(await pageText(pdf, 3)).not.toMatch(/\b3\b/);
   }, 120_000);
 
-  it("draws a designed page's elements, a PDF's chosen page among them, its text printed as written (book-designer.md §3.3)", async () => {
+  it("draws a designed page's layers, a PDF's chosen page among them, its text printed as written (book-designer.md §3.3)", async () => {
     const { store } = await made("elements", ruth);
     const prefix = checkpointPrefix("elements");
     // A two-page PDF to place: the text's own pages will do.
     const source = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
     await store.put("documents/u/pdf", source, "application/pdf");
     const id = "22222222-2222-4222-8222-222222222222";
-    const picture = (document: string | null) => ({
-      kind: "image" as const,
-      id: document ? "picture" : "empty",
+    const picture = (asset: string | null) => ({
+      type: "image" as const,
+      id: asset ? "picture" : "empty",
       box: { x: 0, y: 0, w: 1, h: 0.5 },
-      document,
-      documentPage: 2,
+      asset,
+      assetPage: 2,
       fit: "fit" as const,
       zoom: 1,
       focus: { x: 0.5, y: 0.5 },
     });
     const words = {
-      kind: "text" as const,
+      type: "text" as const,
       id: "words",
       box: { x: 0.1, y: 0.6, w: 0.8, h: 0.1 },
       text: "#pagebreak() *as* $written$\nsecond line",
@@ -571,8 +571,8 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
               paper: { kind: "silk", gsm: 150 },
               anchor: null,
               designs: {
-                "0": { elements: [picture(null), picture(id), words] },
-                "1": { elements: [] },
+                "0": { version: 1, layers: [picture(null), picture(id), words] },
+                "1": { version: 1, layers: [] },
               },
             },
           ],

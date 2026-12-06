@@ -1,4 +1,4 @@
-import type { ElementsDesign } from "@scripturetips/book/page";
+import { type Design, isDesign } from "@scripturetips/designer";
 import type { Checkpoint } from "./api.ts";
 
 /**
@@ -15,8 +15,8 @@ export type PageFit = "fill" | "fit";
 export type PageArea = "bleed" | "margins";
 
 /**
- * A picture page with one document, as pages were designed before elements: still printed as it
- * is, and turned into elements by the page editor when it's changed (pageDesign.ts).
+ * A picture page with one document, as pages were designed before layers: still printed as it
+ * is, and turned into layers by the page editor when it's changed (pageDesign.ts).
  */
 export interface SingleDesign {
   document: string | null;
@@ -26,14 +26,12 @@ export interface SingleDesign {
   caption: string;
 }
 
-/** How a picture page is laid out: elements (`@scripturetips/book/page`), or the single document. */
-export type PageDesign = SingleDesign | ElementsDesign;
-
-export const isElementsDesign = (d: PageDesign): d is ElementsDesign => "elements" in d;
+/** How a picture page is laid out: layers (`@scripturetips/designer`), or the single document. */
+export type PageDesign = SingleDesign | Design;
 
 /** Whether a design puts anything on its page. */
 export const isDesigned = (d: PageDesign | undefined): boolean =>
-  d !== undefined && (isElementsDesign(d) ? d.elements.length > 0 : d.document !== null);
+  d !== undefined && (isDesign(d) ? d.layers.length > 0 : d.document !== null);
 
 export interface LeafInsert {
   /** The design of each page, by its place in the insert (from 0). */
