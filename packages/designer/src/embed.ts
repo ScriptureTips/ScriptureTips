@@ -1,7 +1,4 @@
-import { confirmDialog } from "@scripturetips/dialogs";
-import { assetInfo, type DesignerHost, removeHost, setHost, stringsOf } from "./elements/host.ts";
-import { layerNames } from "./elements/model.ts";
-import { fill } from "./elements/strings.ts";
+import { type DesignerHost, removeHost, setHost } from "./elements/host.ts";
 import type { Canvas, DesignerEngine, DesignerOptions } from "./engine.ts";
 import type { Design } from "./format.ts";
 import { getDesigner, removeDesigner } from "./registry.ts";
@@ -16,28 +13,13 @@ export interface DesignerConfig extends DesignerOptions {
 }
 
 /**
- * Sets up a named designer for its elements: the engine's options and the host. Deleting a layer
- * asks through the host's `confirm`, or the project's dialog (`danger`), naming the layer.
+ * Sets up a named designer for its elements: the engine's options and the host. A layer is
+ * deleted at once, with no question: Undo puts it back (the owner's decision, designer.md §7).
  */
 export function configureDesigner(name: string, config: DesignerConfig): DesignerEngine {
   const { host = {}, ...options } = config;
   setHost(name, host);
-  const ask = host.confirm ?? ((o) => confirmDialog({ ...o, danger: true }));
-  return getDesigner(name, {
-    confirmRemove: (layer) => {
-      const strings = stringsOf(name);
-      // Named as the layer list names it.
-      const design = getDesigner(name).state.design;
-      const names = layerNames(design, strings, (a) => assetInfo(name, a)?.name);
-      return ask({
-        title: strings.removeTitle,
-        message: fill(strings.removeMessage, { name: names[layer.id] ?? "" }),
-        confirmLabel: strings.remove,
-        cancelLabel: strings.cancel,
-      });
-    },
-    ...options,
-  });
+  return getDesigner(name, options);
 }
 
 export interface MountOptions extends Omit<DesignerConfig, "canvas"> {

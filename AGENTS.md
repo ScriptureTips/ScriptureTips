@@ -83,7 +83,7 @@ Markdown isn't formatted by Biome yet (it's excluded in `biome.json`), and cspel
 
 ## Destructive actions
 
-**Every destructive action asks first.** Deleting, removing, discarding or overwriting anything the user made (a card, a leaf, a checkpoint, a collection, a file, a setting that can't be got back) goes through `confirmDialog({ …, danger: true })` (modals skill), with the consequence in the message. Never build one that acts on a single click, even when it looks small or can be re-added. Changes that force the user's work to be redone (a rebuild) ask too.
+**Every destructive action asks first.** Deleting, removing, discarding or overwriting anything the user made (a card, a leaf, a checkpoint, a collection, a file, a setting that can't be got back) goes through `confirmDialog({ …, danger: true })` (modals skill), with the consequence in the message. Never build one that acts on a single click, even when it looks small or can be re-added. Changes that force the user's work to be redone (a rebuild) ask too. **The one exception** (the owner's decision, 2026-12-06): deleting a layer in the designer widget (docs/designer.md §7) acts at once, since its Undo puts it back.
 
 ## Git
 

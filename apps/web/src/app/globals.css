@@ -6907,17 +6907,11 @@ button.edition-card:disabled {
   content: " ✓";
 }
 
-/* The design of the chosen page, in the toolbox. */
+/* The design of the chosen page, in the toolbox: no heading or rule above it (the designer's tabs start it). */
 .arrange-design {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--rule);
-}
-
-.arrange-design h3 {
-  margin: 0;
 }
 
 .arrange-design-hint {
@@ -6937,40 +6931,89 @@ button.edition-card:disabled {
   margin-top: 1rem;
 }
 
-/* The host's sections in the widget's toolbox: the templates and the release's page designs. */
+/* The host's section in the widget's toolbox: the templates. */
 .page-host {
   max-width: none;
   margin-top: 0.5rem;
 }
 
-.page-group,
-.page-saved {
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
+.page-templates h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
 }
 
-.page-saved {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+.page-templates[hidden] {
+  display: none;
 }
 
-.page-saved ul {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* A square card for each template, its icon drawn from it over its name, as the designer's tiles. */
+.template-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
 }
 
-.page-saved li {
+.template-card {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 0.35rem;
-  overflow-wrap: anywhere;
+  aspect-ratio: 1;
+  padding: 0.5rem;
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.template-card:hover {
+  border-color: var(--deep);
+  background: #f3f7fb;
+}
+
+.template-card:focus-visible {
+  outline: 2px solid var(--deep);
+  outline-offset: 2px;
+}
+
+.template-icon {
+  height: 55%;
+  width: auto;
+}
+
+.template-page {
+  fill: #fff;
+  stroke: var(--rule);
+  stroke-width: 1.5;
+}
+
+.template-picture rect {
+  fill: #d7e6f4;
+}
+
+.template-picture circle {
+  fill: #fff7c7;
+}
+
+.template-picture path {
+  fill: var(--deep);
+  opacity: 0.55;
+}
+
+.template-text {
+  fill: var(--ink);
+  opacity: 0.7;
+}
+
+.template-text.light {
+  fill: #fff;
+  opacity: 1;
 }
 
 /* The page's version is behind its design's latest, or other pages' differ (designer.md §9). */

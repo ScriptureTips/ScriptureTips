@@ -1,23 +1,16 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
-import type { DesignerEngine, LayerPatch } from "../engine.ts";
-import {
-  BOX_LIMITS,
-  type ImageFit,
-  type ImageLayer,
-  type Layer,
-  TEXT_ALIGNS,
-  TEXT_SIZE,
-  type TextAlign,
-  type TextLayer,
-  ZOOM_LIMITS,
-} from "../format.ts";
-import { tidyBox } from "../geometry.ts";
+import { repeat } from "lit/directives/repeat.js";
+import type { DesignerEngine } from "../engine.ts";
+import { type Layer, TEXT_ALIGNS, TEXT_SIZE, type TextAlign, type TextLayer } from "../format.ts";
 import { DesignerElement } from "./base.ts";
-import { assetInfo, hostOf } from "./host.ts";
-import { boxField, fieldUnit, historyKey, layerNames } from "./model.ts";
+import { boxFields, numberField } from "./fields.ts";
+import { assetInfo, hostOf, type LayerNote } from "./host.ts";
+import { drawIcon, type ElementIcon } from "./icons.ts";
+import { historyKey, layerNames } from "./model.ts";
 import { fill, type Strings } from "./strings.ts";
 import { tokens, toolboxStyles } from "./styles.ts";
+import { tabList } from "./tabs.ts";
 
 const ALIGN_WORDS: Record<TextAlign, keyof Strings> = {
   left: "alignLeft",
@@ -26,48 +19,57 @@ const ALIGN_WORDS: Record<TextAlign, keyof Strings> = {
   justify: "alignJustify",
 };
 
-/** A number field's value, taken when it's left or Enter is pressed: within its limits. */
-function numberField(
-  label: string,
-  value: number,
-  limits: { min: number; max: number; step?: number },
-  commit: (value: number) => void,
-): TemplateResult {
-  const take = (input: HTMLInputElement) => {
-    const n = Number(input.value);
-    if (input.value.trim() === "" || !Number.isFinite(n)) {
-      input.value = String(value);
-      return;
-    }
-    const kept = Math.min(Math.max(n, limits.min), limits.max);
-    input.value = String(kept);
-    if (kept !== value) commit(kept);
-  };
-  return html`<label
-    ><span>${label}</span
-    ><input
-      type="number"
-      min=${limits.min}
-      max=${limits.max}
-      step=${limits.step ?? "any"}
-      .value=${live(String(value))}
-      @change=${(e: Event) => take(e.currentTarget as HTMLInputElement)}
-      @keydown=${(e: KeyboardEvent) => {
-        if (e.key !== "Enter") return;
-        e.preventDefault();
-        take(e.currentTarget as HTMLInputElement);
-      }}
-  /></label>`;
+type Tab = "elements" | "layers";
+
+/** A layer being dragged in the list: where it was and is now (front first), and each row's middle. */
+interface Drag {
+  readonly id: string;
+  readonly from: number;
+  readonly to: number;
+  readonly mids: readonly number[];
+}
+
+/** The layers front first, the one being dragged where it's dropped so far. */
+function frontFirst(layers: readonly Layer[], drag: Drag | null): Layer[] {
+  const order = [...layers].reverse();
+  if (!drag) return order;
+  const at = order.findIndex((l) => l.id === drag.id);
+  if (at < 0) return order;
+  const [moving] = order.splice(at, 1);
+  if (moving) order.splice(drag.to, 0, moving);
+  return order;
 }
 
 /**
- * `<st-designer-toolbox>` (designer.md §7): undo and redo, adding pictures and text, the layers
- * (front first), and everything about the chosen one, so a design can be made without dragging.
- * Typing, sliders and colors are drafts, committed when they're left or let go. It fills its
- * container; a host's own sections go in its slot, below.
+ * `<st-designer-toolbox>` (designer.md §7): two tabs, with undo and redo as icons at their right: *Elements*, a tile for
+ * each kind of picture or text to add, and *Layers*, the layers front first, each dragged by its
+ * handle (or moved with the arrow keys on it) to change the order, and deleted at once by its
+ * trash button (Undo puts it back). Below them, everything about the chosen layer, so a design can
+ * be made without dragging. Typing, sliders and colors are drafts, committed when they're left or
+ * let go. It fills its container; a host's own sections go in its slot, below.
  */
 export class StDesignerToolbox extends DesignerElement {
   static override styles = [tokens, toolboxStyles];
+  static override properties = {
+    ...DesignerElement.properties,
+    tab: { state: true },
+    drag: { state: true },
+    status: { state: true },
+  };
+
+  declare tab: Tab;
+  declare drag: Drag | null;
+  /** What the last move did, for a screen reader. */
+  declare status: string;
+  /** The layer whose handle takes the focus again after a move by the keyboard. */
+  private refocus: string | null = null;
+
+  constructor() {
+    super();
+    this.tab = "elements";
+    this.drag = null;
+    this.status = "";
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -76,7 +78,18 @@ export class StDesignerToolbox extends DesignerElement {
 
   override disconnectedCallback(): void {
     this.removeEventListener("keydown", this.onHistoryKey);
+    this.endDrag();
     super.disconnectedCallback();
+  }
+
+  protected override updated(): void {
+    const id = this.refocus;
+    if (!id) return;
+    this.refocus = null;
+    const grip = [...this.renderRoot.querySelectorAll<HTMLElement>(".grip")].find(
+      (g) => g.dataset["id"] === id,
+    );
+    if (grip && this.shadowRoot?.activeElement !== grip) grip.focus();
   }
 
   private readonly onHistoryKey = (e: KeyboardEvent) => {
@@ -100,64 +113,123 @@ export class StDesignerToolbox extends DesignerElement {
     const full = design.layers.length >= limits.maxLayers;
     const layer = design.layers.find((l) => l.id === selected);
     const presets = host.textPresets ?? [{ label: strings.addText, init: {} }];
+    const order = frontFirst(design.layers, this.drag);
     return html`<div class="tools" part="tools">
-      <div class="actions history" part="history">
-        <button type="button" ?disabled=${!canUndo} @click=${() => engine.undo()}>
-          ${strings.undo}
-        </button>
-        <button type="button" ?disabled=${!canRedo} @click=${() => engine.redo()}>
-          ${strings.redo}
-        </button>
+      <div class="tabbar">
+        ${tabList(
+          [
+            { id: "elements", label: strings.elements },
+            { id: "layers", label: strings.layers },
+          ] as const,
+          this.tab,
+          (tab: Tab) => {
+            this.tab = tab;
+            return this.updateComplete;
+          },
+        )}
+        <div class="history" part="history">
+          <button
+            type="button"
+            class="icon-button"
+            aria-label=${strings.undo}
+            title=${strings.undo}
+            ?disabled=${!canUndo}
+            @click=${() => engine.undo()}
+          >
+            ${drawIcon("undo")}
+          </button>
+          <button
+            type="button"
+            class="icon-button"
+            aria-label=${strings.redo}
+            title=${strings.redo}
+            ?disabled=${!canRedo}
+            @click=${() => engine.redo()}
+          >
+            ${drawIcon("redo")}
+          </button>
+        </div>
       </div>
-      <fieldset part="add">
-        <legend>${strings.add}</legend>
-        <div class="actions">
+      <div
+        class="panel"
+        role="tabpanel"
+        id="panel-elements"
+        aria-labelledby="tab-elements"
+        part="elements"
+        ?hidden=${this.tab !== "elements"}
+      >
+        <div class="tiles">
           ${
             limits.types.includes("image")
-              ? html`<button
-                  type="button"
-                  ?disabled=${full}
-                  @click=${() => void engine.addImage()}
-                >
-                  ${strings.addPicture}
-                </button>`
+              ? this.tile(strings.addPicture, "picture", full, () => void engine.addImage())
               : nothing
           }
           ${
             limits.types.includes("text")
-              ? presets.map(
-                  (p) =>
-                    html`<button
-                      type="button"
-                      ?disabled=${full}
-                      @click=${() => engine.add("text", p.init)}
-                    >
-                      ${p.label}
-                    </button>`,
+              ? presets.map((p) =>
+                  this.tile(p.label, p.icon ?? "text", full, () => engine.add("text", p.init)),
                 )
               : nothing
           }
         </div>
         ${full ? html`<small>${fill(strings.full, { max: limits.maxLayers })}</small>` : nothing}
-      </fieldset>
-      ${
-        design.layers.length === 0
-          ? html`<p class="hint">${strings.empty}</p>`
-          : html`<fieldset class="list" part="layers">
-              <legend>${strings.layers}</legend>
-              ${[...design.layers].reverse().map((l) => {
-                const warned = (host.notes?.(l, design) ?? []).some((n) => n.warning);
-                return html`<button
-                  type="button"
-                  class="item"
-                  aria-pressed=${selected === l.id ? "true" : "false"}
-                  @click=${() => engine.select(l.id)}
-                >
-                  ${names[l.id]}${warned ? html`<span class="warning"> ⚠</span>` : nothing}
-                </button>`;
-              })}
-            </fieldset>`
-      }
+      </div>
+      <div
+        class="panel"
+        role="tabpanel"
+        id="panel-layers"
+        aria-labelledby="tab-layers"
+        part="layers"
+        ?hidden=${this.tab !== "layers"}
+      >
+        ${
+          design.layers.length === 0
+            ? html`<p class="hint">${strings.empty}</p>`
+            : html`<p class="hint" id="layers-hint">${strings.layersHint}</p>
+                <ol class="list">
+                  ${repeat(
+                    order,
+                    (l) => l.id,
+                    (l) => {
+                      const name = names[l.id] ?? "";
+                      const warned = (host.notes?.(l, design) ?? []).some((n) => n.warning);
+                      return html`<li class=${this.drag?.id === l.id ? "row dragging" : "row"}>
+                        <button
+                          type="button"
+                          class="grip"
+                          data-id=${l.id}
+                          aria-label=${fill(strings.moveLayer, { name })}
+                          aria-describedby="layers-hint"
+                          title=${fill(strings.moveLayer, { name })}
+                          @pointerdown=${(e: PointerEvent) => this.startDrag(e, l.id)}
+                          @keydown=${(e: KeyboardEvent) => this.onGripKey(e, l.id)}
+                        >
+                          ${drawIcon("grip")}
+                        </button>
+                        <button
+                          type="button"
+                          class="item"
+                          aria-pressed=${selected === l.id ? "true" : "false"}
+                          @click=${() => engine.select(l.id)}
+                        >
+                          ${name}${warned ? html`<span class="warning"> ⚠</span>` : nothing}
+                        </button>
+                        <button
+                          type="button"
+                          class="icon-button trash"
+                          aria-label=${fill(strings.removeLayer, { name })}
+                          title=${fill(strings.removeLayer, { name })}
+                          @click=${() => void engine.remove(l.id)}
+                        >
+                          ${drawIcon("trash")}
+                        </button>
+                      </li>`;
+                    },
+                  )}
+                </ol>`
+        }
+        <p class="visually-hidden" role="status">${this.status}</p>
+      </div>
       ${layer ? this.properties(engine, layer, names[layer.id] ?? "") : nothing}
       ${
         error
@@ -170,134 +242,143 @@ export class StDesignerToolbox extends DesignerElement {
     </div>`;
   }
 
-  private properties(engine: DesignerEngine, layer: Layer, name: string): TemplateResult {
-    const strings = this.strings;
-    const { design, limits } = engine.state;
-    const index = design.layers.indexOf(layer);
-    const notes = hostOf(this.instance).notes?.(layer, design) ?? [];
-    return html`<fieldset part="properties">
-      <legend class="name">${name}</legend>
-      ${layer.type === "image" ? this.pictureFields(engine, layer) : this.textFields(engine, layer)}
-      ${notes.map(
-        (n) =>
-          html`<p class=${n.warning ? "hint warning" : "hint"} role=${n.warning ? "alert" : "note"}>
-            ${n.text}
-          </p>`,
-      )}
-      ${this.boxFields(engine, layer)}
-      ${
-        limits.properties.includes("rotation")
-          ? numberField(strings.rotation, layer.rotation ?? 0, { min: 0, max: 359.99 }, (v) =>
-              engine.update(layer.id, { rotation: v }),
-            )
-          : nothing
-      }
-      <div class="actions">
-        <button
-          type="button"
-          ?disabled=${index === design.layers.length - 1}
-          @click=${() => engine.reorder(layer.id, index + 1)}
-        >
-          ${strings.forward}
-        </button>
-        <button
-          type="button"
-          ?disabled=${index === 0}
-          @click=${() => engine.reorder(layer.id, index - 1)}
-        >
-          ${strings.backward}
-        </button>
-        <button type="button" class="danger" @click=${() => void engine.remove(layer.id)}>
-          ${strings.remove}
-        </button>
-      </div>
-    </fieldset>`;
+  private tile(
+    label: string,
+    icon: ElementIcon,
+    disabled: boolean,
+    add: () => void,
+  ): TemplateResult {
+    return html`<button type="button" class="tile" ?disabled=${disabled} @click=${add}>
+      ${drawIcon(icon)}<span>${label}</span>
+    </button>`;
   }
 
-  private pictureFields(engine: DesignerEngine, layer: ImageLayer): TemplateResult {
+  /** Moves a layer to a place in the list (front first), and says where it went. */
+  private moveTo(id: string, position: number): void {
+    const engine = this.engine;
+    if (!engine) return;
+    const count = engine.state.design.layers.length;
+    const at = Math.min(Math.max(position, 0), count - 1);
+    engine.reorder(id, count - 1 - at);
+    const names = layerNames(
+      engine.state.design,
+      this.strings,
+      (a) => assetInfo(this.instance, a)?.name,
+    );
+    this.status = fill(this.strings.moved, { name: names[id] ?? "", position: at + 1, count });
+  }
+
+  /** Up and down move it one place, Home and End to the front and the back. */
+  private onGripKey(e: KeyboardEvent, id: string): void {
+    const engine = this.engine;
+    if (!engine) return;
+    const order = frontFirst(engine.state.design.layers, null);
+    const at = order.findIndex((l) => l.id === id);
+    const to =
+      e.key === "ArrowUp"
+        ? at - 1
+        : e.key === "ArrowDown"
+          ? at + 1
+          : e.key === "Home"
+            ? 0
+            : e.key === "End"
+              ? order.length - 1
+              : null;
+    if (to === null) return;
+    e.preventDefault();
+    if (to < 0 || to >= order.length || to === at) return;
+    this.refocus = id;
+    this.moveTo(id, to);
+  }
+
+  private startDrag(e: PointerEvent, id: string): void {
+    const engine = this.engine;
+    if (!engine || e.button !== 0 || this.drag) return;
+    const from = frontFirst(engine.state.design.layers, null).findIndex((l) => l.id === id);
+    if (from < 0) return;
+    // No text selected, and the page doesn't scroll under a finger.
+    e.preventDefault();
+    const mids = [...this.renderRoot.querySelectorAll<HTMLElement>(".row")].map((row) => {
+      const r = row.getBoundingClientRect();
+      return r.top + r.height / 2;
+    });
+    this.drag = { id, from, to: from, mids };
+    // On the window, not captured: the row moves in the list while it's dragged.
+    window.addEventListener("pointermove", this.onDragMove);
+    window.addEventListener("pointerup", this.onDragEnd);
+    window.addEventListener("pointercancel", this.onDragCancel);
+    window.addEventListener("keydown", this.onDragKey, true);
+  }
+
+  private readonly onDragMove = (e: PointerEvent) => {
+    const drag = this.drag;
+    if (!drag) return;
+    // Its place: after every other row whose middle it has passed.
+    const to = drag.mids.filter((mid, k) => k !== drag.from && mid < e.clientY).length;
+    if (to !== drag.to) this.drag = { ...drag, to };
+  };
+
+  private readonly onDragEnd = () => {
+    const drag = this.drag;
+    this.endDrag();
+    if (drag && drag.to !== drag.from) this.moveTo(drag.id, drag.to);
+  };
+
+  private readonly onDragCancel = () => this.endDrag();
+
+  /** Escape puts it back where it was. */
+  private readonly onDragKey = (e: KeyboardEvent) => {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.endDrag();
+  };
+
+  private endDrag(): void {
+    window.removeEventListener("pointermove", this.onDragMove);
+    window.removeEventListener("pointerup", this.onDragEnd);
+    window.removeEventListener("pointercancel", this.onDragCancel);
+    window.removeEventListener("keydown", this.onDragKey, true);
+    if (this.drag) this.drag = null;
+  }
+
+  /** The host's notes on a layer (a picture printing at a low resolution), warnings marked. */
+  private notes(notes: readonly LayerNote[]): TemplateResult[] {
+    return notes.map(
+      (n) =>
+        html`<p class=${n.warning ? "hint warning" : "hint"} role=${n.warning ? "alert" : "note"}>
+          ${n.text}
+        </p>`,
+    );
+  }
+
+  private properties(
+    engine: DesignerEngine,
+    layer: Layer,
+    name: string,
+  ): TemplateResult | typeof nothing {
     const strings = this.strings;
-    const info = layer.asset ? assetInfo(this.instance, layer.asset) : null;
-    const pages = info?.pages ?? 1;
-    const percent = (v: number) => Math.round(v * 100);
-    const draft = (patch: LayerPatch) => engine.update(layer.id, patch, { draft: true });
-    const flush = () => engine.flush();
-    return html`<div class="asset" part="asset">
-        ${info?.thumbnail ? html`<img src=${info.thumbnail} alt="" />` : nothing}
-        <span>${!layer.asset ? strings.noPicture : info === null ? strings.missing : (info?.name ?? "…")}</span>
-      </div>
-      <div class="actions">
-        <button type="button" @click=${() => void engine.pickAsset(layer.id)}>
-          ${layer.asset ? strings.change : strings.choose}
-        </button>
+    const { design, limits } = engine.state;
+    const notes = hostOf(this.instance).notes?.(layer, design) ?? [];
+    // A picture's fields are all on the canvas (its button's menu, dragging it, Shift and the
+    // wheel, R): here it has only the host's notes, if any.
+    if (layer.type === "image")
+      return notes.length
+        ? html`<fieldset part="properties" aria-label=${name}>${this.notes(notes)}</fieldset>`
+        : nothing;
+    return html`<fieldset part="properties">
+      <legend class="name">${name}</legend>
+      ${this.textFields(engine, layer)} ${this.notes(notes)}
+      <div class="boxes">
+        ${boxFields(engine, layer, strings, hostOf(this.instance).displayUnit)}
       </div>
       ${
-        pages > 1
-          ? numberField(
-              fill(strings.assetPage, { pages }),
-              layer.assetPage,
-              { min: 1, max: pages, step: 1 },
-              (n) => engine.update(layer.id, { assetPage: Math.round(n) }),
-            )
+        // Turned with the R key on the canvas (canvas.ts).
+        limits.properties.includes("rotation")
+          ? html`<p class="hint">${strings.rotateHint}</p>`
           : nothing
       }
-      <label
-        ><span>${strings.fit}</span
-        ><select
-          .value=${live(layer.fit)}
-          @change=${(e: Event) =>
-            engine.update(layer.id, {
-              fit: (e.currentTarget as HTMLSelectElement).value as ImageFit,
-            })}
-        >
-          <option value="fill" ?selected=${layer.fit === "fill"}>${strings.fitFill}</option>
-          <option value="fit" ?selected=${layer.fit === "fit"}>${strings.fitFit}</option>
-        </select></label
-      >
-      <label
-        ><span>${fill(strings.zoom, { percent: percent(layer.zoom) })}</span
-        ><input
-          type="range"
-          min=${ZOOM_LIMITS.min}
-          max=${ZOOM_LIMITS.max}
-          step="0.05"
-          .value=${live(String(layer.zoom))}
-          @input=${(e: Event) => draft({ zoom: Number((e.currentTarget as HTMLInputElement).value) })}
-          @change=${flush}
-      /></label>
-      <label
-        ><span>${strings.panAcross}</span
-        ><input
-          type="range"
-          min="0"
-          max="100"
-          step="1"
-          .value=${live(String(percent(layer.focus.x)))}
-          @input=${(e: Event) =>
-            draft({
-              focus: {
-                ...layer.focus,
-                x: Number((e.currentTarget as HTMLInputElement).value) / 100,
-              },
-            })}
-          @change=${flush}
-      /></label>
-      <label
-        ><span>${strings.panDown}</span
-        ><input
-          type="range"
-          min="0"
-          max="100"
-          step="1"
-          .value=${live(String(percent(layer.focus.y)))}
-          @input=${(e: Event) =>
-            draft({
-              focus: {
-                ...layer.focus,
-                y: Number((e.currentTarget as HTMLInputElement).value) / 100,
-              },
-            })}
-          @change=${flush}
-      /></label>`;
+    </fieldset>`;
   }
 
   private textFields(engine: DesignerEngine, layer: TextLayer): TemplateResult {
@@ -373,28 +454,5 @@ export class StDesignerToolbox extends DesignerElement {
             )}
           @change=${() => engine.flush()}
       /></label>`;
-  }
-
-  /** The layer's place and size, in the host's unit, from the canvas's top left. */
-  private boxFields(engine: DesignerEngine, layer: Layer): TemplateResult {
-    const strings = this.strings;
-    const { canvas } = engine.state;
-    const display = hostOf(this.instance).displayUnit;
-    const { unit } = fieldUnit(canvas, display);
-    const words = { x: strings.boxX, y: strings.boxY, w: strings.boxW, h: strings.boxH };
-    const field = (name: "x" | "y" | "w" | "h") => {
-      const f = boxField(canvas, display, name);
-      const limits = name === "x" || name === "y" ? BOX_LIMITS.position : BOX_LIMITS.size;
-      return numberField(
-        fill(words[name], { unit }),
-        f.shown(layer.box[name]),
-        { min: f.shown(limits.min), max: f.shown(limits.max) },
-        (v) => {
-          const now = engine.layer(layer.id)?.box ?? layer.box;
-          engine.update(layer.id, { box: tidyBox({ ...now, [name]: f.fraction(v) }) });
-        },
-      );
-    };
-    return html`<div class="boxes">${field("x")}${field("y")}${field("w")}${field("h")}</div>`;
   }
 }

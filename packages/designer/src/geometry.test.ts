@@ -3,11 +3,13 @@ import { EMPTY_DESIGN, type Layer, type TextLayer } from "./format.ts";
 import {
   moveBox,
   newLayerId,
+  panFocus,
   reordered,
   resizeBox,
   resizeTurned,
   tidyBox,
   tidyRotation,
+  wheelZoom,
   withLayer,
   withoutLayer,
 } from "./geometry.ts";
@@ -85,5 +87,47 @@ describe("designer §5: boxes on the canvas", () => {
     expect(tidyRotation(720.123)).toBe(0.12);
     expect(tidyRotation(359.999)).toBe(0);
     expect(tidyRotation(Number.NaN)).toBe(0);
+  });
+});
+
+describe("designer §7: a picture dragged and zoomed within its frame", () => {
+  const frame = { width: 100, height: 100 };
+  const wide = { width: 200, height: 100 };
+  const cover = { fit: "fill" as const, zoom: 1, focus: { x: 0.5, y: 0.5 } };
+
+  it("follows the pointer: dragged right, more of its left side shows", () => {
+    // 200 wide in a frame of 100: 100 to spare, so 25 to the right is a quarter less focus.
+    expect(panFocus(frame, wide, cover, 25, 0)).toEqual({ x: 0.25, y: 0.5 });
+    expect(panFocus(frame, wide, cover, -25, 0)).toEqual({ x: 0.75, y: 0.5 });
+  });
+
+  it("stops at its edges, and can't move along a side it fills exactly", () => {
+    expect(panFocus(frame, wide, cover, 500, 40)).toEqual({ x: 0, y: 0.5 });
+  });
+
+  it("moves a picture smaller than its frame within it", () => {
+    const contain = { ...cover, fit: "fit" as const };
+    // 100 × 50 in the frame: 50 to spare down, so 25 down is half more focus.
+    expect(panFocus(frame, wide, contain, 0, 25)).toEqual({ x: 0.5, y: 1 });
+  });
+
+  it("drags a turned frame along its own sides", () => {
+    // Turned a quarter clockwise, the frame's across runs down the screen.
+    const moved = panFocus(frame, wide, cover, 0, 25, 90);
+    expect(moved.x).toBeCloseTo(0.25);
+    expect(moved.y).toBe(0.5);
+  });
+
+  it("zooms 5% a click of the wheel, in when it turns up, out when down, within the limits", () => {
+    expect(wheelZoom(1, -100)).toBe(1.05);
+    expect(wheelZoom(1.05, -3)).toBe(1.1);
+    expect(wheelZoom(2, 100)).toBe(1.95);
+    expect(wheelZoom(1, 100)).toBe(1);
+    expect(wheelZoom(10, -100)).toBe(10);
+  });
+
+  it("zooms 1% a click with Ctrl held too", () => {
+    expect(wheelZoom(1, -100, true)).toBe(1.01);
+    expect(wheelZoom(1.5, 100, true)).toBe(1.49);
   });
 });

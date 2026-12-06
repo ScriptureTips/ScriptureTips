@@ -1138,7 +1138,13 @@ export function BuildEditor({
               </button>
             ))}
           </div>
-          <section className="toolbox account-form" aria-labelledby="toolbox-heading">
+          <section
+            className="toolbox account-form"
+            // The *Image* panel has no heading (the owner's call): the designer's tabs start it.
+            {...(panel === "image"
+              ? { "aria-label": t(`tool.${panel}`) }
+              : { "aria-labelledby": "toolbox-heading" })}
+          >
             {!isSingle(tool) ? (
               <div role="toolbar" aria-label={t(`subTools.${tool}`)} className="design-tools">
                 {SUB_TOOLS[tool].map((k) => (
@@ -1168,7 +1174,7 @@ export function BuildEditor({
                 ))}
               </div>
             ) : null}
-            <h2 id="toolbox-heading">{t(`tool.${panel}`)}</h2>
+            {panel === "image" ? null : <h2 id="toolbox-heading">{t(`tool.${panel}`)}</h2>}
             {panelContent(panel)}
           </section>
         </div>

@@ -36,9 +36,8 @@ A new workspace package, **`packages/designer`** (`@scripturetips/designer`), sh
 | `./embed` | `mountDesigner(options)`: puts the elements into the containers given, wires the host's callbacks, and returns a handle. | Any page of ours |
 
 - **Lit** for the elements, as in search (already pinned there, so no new package). The core has no dependency, so a test or the PDF worker uses it alone, and the public API doesn't depend on Lit.
-- `@scripturetips/dialogs` for confirming a delete (no dependencies, shared already).
 - **Not bundled into `apps/widget`** (the website plugin for other sites) for now: it's for our own pages. Bundling it for other sites later would bring the scripture.tips help requirement (AGENTS.md, *Help for the extension and plugins*).
-- Dependency rules: `packages/book` may import the designer's core; the designer imports nothing of ours except `dialogs` (in the elements).
+- Dependency rules: `packages/book` may import the designer's core; the designer imports nothing of ours.
 
 What moves where from `page.ts`:
 
@@ -158,7 +157,7 @@ Everything in today's editor, assigned:
 |---|---|---|
 | Drawing layers, selecting, drag, resize, arrow keys, Delete | ✓ | |
 | The layer list, add buttons, each layer's fields | ✓ | |
-| Confirming a layer's delete | ✓ (`dialogs`) | gives the words |
+| A picture's place, size, fit and document, from its button's menu | ✓ | gives the words, the picker |
 | Words | `Strings` (en-NZ), each replaceable | passes next-intl's strings |
 | Draft vs commit, flushing | ✓ | calls `flush()` before *Back* |
 | Saving the design | | ✓ (the release's page design, §9) |
@@ -169,7 +168,7 @@ Everything in today's editor, assigned:
 | The map credit drawn at the page's foot | draws overlays | ✓ `overlays(design)` (the credit, from the library document) |
 | Margins, bleed, which side is inside | draws guides | ✓ `guides` from the format and page number |
 | Opening a single-document `PageDesign` as layers | | ✓ (`asElements`, packages/book) |
-| Base templates, copying in a page design from another release | | ✓ in the toolbox beside the widget's parts; using one is `apply` |
+| Base templates | | ✓ in the toolbox beside the widget's parts, under *Templates*, a square card for each with an icon drawn from it (`PageTemplates.tsx`); using one is `apply` |
 | The flip view's page | `<st-designer-view>` (read-only) | ✓ places it |
 | Printing | | ✓ stamp.typ reads the same format through the core |
 | Which layer types and properties are on | obeys | ✓ `features`: only what stamp.typ prints |
@@ -178,8 +177,8 @@ Everything in today's editor, assigned:
 
 **Elements** (each takes `instance`):
 
-- `<st-designer-canvas>`: the page and its layers, the selection and its handles, guides and overlays.
-- `<st-designer-toolbox>`: adding layers, the layer list, and the selected layer's fields. It fills the container it's in (the left column's *Image* panel). A floating panel is not planned: it's what the container-agnostic design would allow a future host to add. A `slot` lets the host add its own sections below (Bible printing's templates and *Copy from another release*).
+- `<st-designer-canvas>`: the page and its layers, the selection and its handles, guides and overlays. **Dragging a picture moves it within its frame; Shift and a drag move the frame on the page; Shift and the wheel zoom the picture**, 5% a click of the wheel (1% with Ctrl+Shift), and the wheel alone scrolls the page as ever (the owner's decisions, 2026-12-06). A text moves with a drag, Shift or not. **A chosen picture has a button at its middle**, shown while the mouse is over the picture (and, so it works without a mouse, while the keyboard is on it and after a touch). Dragging the button moves the frame too, which is how a finger moves it. Pressing it opens a small menu under it (the owner's design, 2026-12-06): *Size and position* opens a bar of the four fields, in the host's unit, centered over the button; *Fit* opens a submenu, *Cover* (filling the frame, cropped: `fill`) or *Contain* (the whole picture inside: `fit`), which sets it at once; *Document* opens a bar centered over the button with the document's name, which for a PDF of several pages names its page and drops down a list of every page, and a pencil that opens the host's document picker. Each stays open until a press elsewhere or Escape. **R turns the chosen layer** 5° clockwise, Shift+R anticlockwise, Ctrl+R 1° and Ctrl+Shift+R 1° back (the owner's decision, 2026-12-06). The toolbox has nothing for a picture but the host's notes on it (no name, hint, fit, document, page, place, size, zoom, part shown or rotation); a text keeps its fields there, and a line on the R keys in place of a rotation field. The build editor's *Image* panel has no heading of its own, nor a *Page design* heading, so the designer's tabs start it. (Tried first and dropped: panels floating at the picture's top and foot, which fell outside a turned picture and couldn't be reached; and a modal with tabs, too obtrusive.)
+- `<st-designer-toolbox>`: two tabs, with undo and redo as icons at the far right of the tab bar: *Elements*, a square tile with an icon for each element to add (a picture, the host's text presets), and *Layers*, the layers front first, each dragged by its handle to change which is in front (or moved with the arrow keys on the handle) and deleted by its trash button. Below the tabs, the selected layer's fields. **Deleting a layer asks nothing** (the owner's decision, 2026-12-06): Undo puts it back, so it's the exception to AGENTS.md's *Destructive actions*; the Delete key on the canvas does the same. A host's templates aren't the widget's: they sit in the slot, and choosing one is `apply`, which Undo takes back too. It fills the container it's in (the left column's *Image* panel). A floating panel is not planned: it's what the container-agnostic design would allow a future host to add. A `slot` lets the host add its own sections below (Bible printing's templates and *Copy from another release*).
 - `<st-designer-view>`: a design drawn, read-only, for a preview or the flip view.
 - `<st-designer>`: canvas and docked toolbox together, for a host that doesn't separate them.
 
@@ -228,7 +227,7 @@ Unchanged in principle: stamp.typ draws the saved design when the print is arran
 
 **Keeping versions in step.** A page whose version isn't its design's latest says so in the editor ("This page has a newer version, changed in …"), with *Use the latest*. After an edit, the editor offers *Use this version on the other pages that have this design* (listing them, by checkpoint and page). Either asks first, since it changes other checkpoints' arrangements and puts their PDFs out of date.
 
-**Placing a design** (from the release's list of designs) uses its latest version.
+**Placing a design** (from the release's list of designs) uses its latest version. **Not offered in the editor now:** by the owner's decision (2026-12-07) the build editor no longer shows the release's page designs (placing one, deleting one) or *Copy from another release*; the API's routes for them stay.
 
 **Cleaning up.** A version that no page uses and isn't its design's latest is deleted (when a reference moves off it, a checkpoint is deleted, or the oldest checkpoint is dropped past 50). The latest version is always kept, so a design no page uses (an **orphan**) stays in the release, to be placed again. The release's designs are listed for the user to place, and to delete.
 

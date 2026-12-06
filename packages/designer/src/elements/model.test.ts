@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Design } from "../format.ts";
 import { assetImage, assetInfo, onHost, removeHost, setHost, stringsOf } from "./host.ts";
-import { arrowStep, boxField, historyKey, layerNames, textCqw } from "./model.ts";
+import { arrowStep, boxField, historyKey, layerNames, rotateKey, textCqw } from "./model.ts";
 import { DEFAULT_STRINGS } from "./strings.ts";
 
 const mm = { width: 150, height: 200, unit: "mm" } as const;
@@ -26,6 +26,43 @@ describe("designer §5: the canvas and units", () => {
     expect(x.fraction(75)).toBe(0.5);
     const inches = boxField(mm, "in", "h");
     expect(inches.shown(0.254)).toBe(2);
+  });
+});
+
+describe("designer §7: the R key turns the chosen layer", () => {
+  const key = (
+    k: string,
+    mods: { shift?: boolean; ctrl?: boolean; alt?: boolean; meta?: boolean } = {},
+  ) =>
+    rotateKey({
+      key: k,
+      code: "KeyR",
+      shiftKey: mods.shift ?? false,
+      ctrlKey: mods.ctrl ?? false,
+      altKey: mods.alt ?? false,
+      metaKey: mods.meta ?? false,
+    });
+
+  it("turns 5° clockwise, back with Shift, and 1° with Ctrl", () => {
+    expect(key("r")).toBe(5);
+    expect(key("R", { shift: true })).toBe(-5);
+    expect(key("r", { ctrl: true })).toBe(1);
+    expect(key("R", { ctrl: true, shift: true })).toBe(-1);
+  });
+
+  it("leaves other keys, and Alt or ⌘ with R, alone", () => {
+    expect(
+      rotateKey({
+        key: "t",
+        code: "KeyT",
+        shiftKey: false,
+        ctrlKey: false,
+        altKey: false,
+        metaKey: false,
+      }),
+    ).toBeNull();
+    expect(key("r", { alt: true })).toBeNull();
+    expect(key("r", { meta: true })).toBeNull();
   });
 });
 

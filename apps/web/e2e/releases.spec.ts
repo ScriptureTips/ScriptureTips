@@ -527,9 +527,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
 /**
  * book-designer.md §3.3, designer.md §4, §9: on a built book, a leaf of pictures is added and its
  * first page designed in the designer widget from a template, with text added, changed, dragged,
- * nudged, deleted, and the delete undone and redone; the release's page design it makes is listed,
- * nothing is offered to copy in from another release, and the design is deleted, leaving the page
- * blank. The insert's second page is made a spread with its third (designer.md §5.1), and one page
+ * nudged, deleted, and the delete undone and redone. The insert's second page is made a spread with its third (designer.md §5.1), and one page
  * again. Then the leaves are removed and the PDFs made again. For the wide layout.
  */
 async function designPicturePage(page: Page): Promise<void> {
@@ -557,8 +555,17 @@ async function designPicturePage(page: Page): Promise<void> {
         r.request().method() === "PUT" &&
         r.ok(),
     );
+  // The templates: a square card for each, under their heading (no *Image* or *Page design* one).
+  const templates = controls.getByRole("region", { name: "Templates" });
+  await expect(templates.getByRole("button")).toHaveText([
+    "Title page",
+    "Picture with caption",
+    "Full-page picture",
+    "Two pictures",
+  ]);
+  await expect(controls.getByRole("heading", { name: "Image" })).toHaveCount(0);
   let put = saved();
-  await controls.getByRole("button", { name: "Title page" }).click();
+  await templates.getByRole("button", { name: "Title page" }).click();
   await put;
   await expect(canvas.getByRole("button", { name: /^Text \d/ })).toHaveCount(2);
 
@@ -593,14 +600,37 @@ async function designPicturePage(page: Page): Promise<void> {
   if (wide) await page.setViewportSize(wide);
   await expect(editor.locator("st-designer-toolbox")).toHaveCount(0);
 
-  // The page is the release's first page design, listed for placing elsewhere.
-  await expect(controls.getByText("On this page only")).toBeVisible();
-
-  await controls.getByRole("button", { name: "Delete", exact: true }).click();
-  const gone = page.getByRole("alertdialog", { name: "Delete this from the page?" });
+  // designer.md §7: the layers, front first, reordered by their handles (the keyboard, then a
+  // drag), and deleted by their trash buttons at once, with no question: Undo puts them back.
+  await controls.getByRole("tab", { name: "Layers" }).click();
+  const rows = controls.locator(".row .item");
+  await expect(rows.first()).toHaveText(/A map of the journeys/);
   put = saved();
-  await gone.getByRole("button", { name: "Delete" }).click();
+  await controls
+    .getByRole("button", { name: /^Move Text \d: A map of the journeys/ })
+    .press("ArrowDown");
   await put;
+  await expect(rows.nth(1)).toHaveText(/A map of the journeys/);
+  await expect(controls.locator("st-designer-toolbox").getByRole("status")).toHaveText(
+    /A map of the journeys: 2 of 3/,
+  );
+  const grip = controls.getByRole("button", { name: /^Move Text \d: A map of the journeys/ });
+  const from = await grip.boundingBox();
+  const top = await rows.first().boundingBox();
+  if (!from || !top) throw new Error("no layer rows");
+  put = saved();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, top.y - 4, { steps: 6 });
+  await page.mouse.up();
+  await put;
+  await expect(rows.first()).toHaveText(/A map of the journeys/);
+  await page.screenshot(shot("build-editor-page-layers"));
+
+  put = saved();
+  await controls.getByRole("button", { name: /^Delete Text \d: A map of the journeys/ }).click();
+  await put;
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await expect(caption).toHaveCount(0);
   // Undone and redone, each saved.
   put = saved();
@@ -612,23 +642,6 @@ async function designPicturePage(page: Page): Promise<void> {
   await put;
   await expect(caption).toHaveCount(0);
   await page.screenshot(shot("build-editor-page-designs"));
-
-  await controls.getByRole("button", { name: "+ Copy from another release" }).click();
-  const copying = page.getByRole("dialog", { name: "Copy a page design from another release" });
-  await expect(copying).toContainText("Your other releases have no page designs yet.");
-  await copying.getByRole("button", { name: "Cancel" }).click();
-  await expect(copying).toBeHidden();
-
-  await controls.getByRole("button", { name: /^Delete Design 1/ }).click();
-  const deleting = page.getByRole("alertdialog", { name: "Delete this page design?" });
-  await expect(deleting).toContainText(/these pages will be blank: page \d+/);
-  const removed = page.waitForResponse(
-    (r) => r.url().includes("/page-designs/") && r.request().method() === "DELETE" && r.ok(),
-  );
-  await deleting.getByRole("button", { name: "Delete" }).click();
-  await removed;
-  await expect(controls.getByText("No page designs yet.", { exact: false })).toBeVisible();
-  await expect(canvas.getByRole("button", { name: /^Text \d/ })).toHaveCount(0);
 
   // The insert's second page, a left-hand one, spread across it and the next.
   await editor.getByRole("button", { name: "Back to arranging" }).click();
@@ -660,12 +673,9 @@ async function designPicturePage(page: Page): Promise<void> {
   await put;
   await page.screenshot(shot("build-editor-page-spread"));
   // Emptied, it's still a spread, and the editor stays on it.
-  await controls.getByRole("button", { name: "Delete", exact: true }).click();
+  await controls.getByRole("tab", { name: "Layers" }).click();
   put = saved();
-  await page
-    .getByRole("alertdialog", { name: "Delete this from the page?" })
-    .getByRole("button", { name: "Delete" })
-    .click();
+  await controls.getByRole("button", { name: /^Delete Text \d/ }).click();
   await put;
   await expect(canvas.getByRole("button", { name: /^Text \d/ })).toHaveCount(0);
   await expect(controls.getByText(/This design spreads across pages/)).toBeVisible();

@@ -56,12 +56,13 @@ export function DesignerDemo() {
         pickAsset: async () => ({ asset: "sample" }),
         host: {
           resolveAsset: async () => ({ url: SAMPLE, width: 1200, height: 800 }),
-          describeAsset: async () => ({ name: "Sample landscape", thumbnail: SAMPLE }),
+          describeAsset: async () => ({ name: "Sample landscape", thumbnail: SAMPLE, pages: 40 }),
           guides: () => [{ kind: "margin", box: { x: 0.1, y: 0.07, w: 0.8, h: 0.86 } }],
           textPresets: [
-            { label: "Heading", init: { text: "Heading", size: 20, bold: true } },
+            { label: "Heading", icon: "heading", init: { text: "Heading", size: 20, bold: true } },
             {
               label: "Caption",
+              icon: "caption",
               init: { text: "Caption", size: 9, box: { x: 0.1, y: 0.7, w: 0.8, h: 0.05 } },
             },
           ],

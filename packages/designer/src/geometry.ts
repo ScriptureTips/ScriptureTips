@@ -7,6 +7,7 @@ import {
   type ImageFit,
   type Layer,
   type Size,
+  ZOOM_LIMITS,
 } from "./format.ts";
 
 /**
@@ -31,6 +32,45 @@ export function drawnPicture(
     x: (frame.width - width) * image.focus.x,
     y: (frame.height - height) * image.focus.y,
   };
+}
+
+/**
+ * Where a picture's focus goes when it's dragged within its frame by (dx, dy) on the screen, in
+ * the frame's units: the picture follows the pointer, as far as it can go (focus 0 to 1). A turned
+ * frame (`degrees` clockwise) is dragged along its own sides. A picture as wide as its frame (or as
+ * tall) can't move that way.
+ */
+export function panFocus(
+  frame: Size,
+  source: Size,
+  image: { readonly fit: ImageFit; readonly zoom: number; readonly focus: Focus },
+  dx: number,
+  dy: number,
+  degrees = 0,
+): Focus {
+  const t = (degrees * Math.PI) / 180;
+  const across = dx * Math.cos(t) + dy * Math.sin(t);
+  const down = -dx * Math.sin(t) + dy * Math.cos(t);
+  const drawn = drawnPicture(frame, source, image);
+  // Its top left is (frame − drawn) × focus, so the focus moves by the distance over that room.
+  const step = (room: number, by: number, at: number) =>
+    Math.abs(room) < 1e-9 ? at : round(clamp(at + by / room, 0, 1));
+  return {
+    x: step(frame.width - drawn.width, across, image.focus.x),
+    y: step(frame.height - drawn.height, down, image.focus.y),
+  };
+}
+
+/** How much one click of the wheel zooms: 5 points of the zoom shown (100% to 105%), finely 1. */
+export const WHEEL_ZOOM_STEP = { usual: 0.05, fine: 0.01 } as const;
+
+/**
+ * A zoom after a click of the wheel (`delta` its sign: up zooms in, down out), within the limits;
+ * `fine` (Ctrl held) a smaller step.
+ */
+export function wheelZoom(zoom: number, delta: number, fine = false): number {
+  const by = -Math.sign(delta) * (fine ? WHEEL_ZOOM_STEP.fine : WHEEL_ZOOM_STEP.usual);
+  return round(clamp(zoom + by, ZOOM_LIMITS.min, ZOOM_LIMITS.max));
 }
 
 /** A box this near a canvas edge (a fraction of the canvas) is put on it when dragged. */

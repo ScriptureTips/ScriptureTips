@@ -163,6 +163,19 @@ export const canvasStyles = css`
     user-select: none;
   }
 
+  /* A picture is dragged within its frame; with Shift held, its frame is moved. */
+  .pick.picture {
+    cursor: grab;
+  }
+
+  .pick.picture:active {
+    cursor: grabbing;
+  }
+
+  .page.shift .pick.picture {
+    cursor: move;
+  }
+
   .pick:hover,
   .pick:focus-visible {
     outline: 2px dashed var(--_accent);
@@ -188,7 +201,236 @@ export const canvasStyles = css`
     border-inline: 1px dashed rgb(0 84 165 / 0.45);
   }
 
-  /* The chosen layer's outline and corners, turned with it. */
+  /*
+   * A chosen picture's button, at its middle, over its corners: opens its place, size and document.
+   * Hidden rather than removed (canvas.ts), and dragged as the picture's frame.
+   */
+  .open-picture {
+    position: absolute;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: 0;
+    transform: translate(-50%, -50%);
+    color: var(--_accent);
+    background: rgb(255 255 255 / 0.95);
+    border: 1px solid var(--_rule);
+    border-radius: 50%;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+    cursor: pointer;
+    touch-action: none;
+  }
+
+  .open-picture[hidden] {
+    display: none;
+  }
+
+  .open-picture:hover {
+    background: #eef2f5;
+  }
+
+  .open-picture:focus-visible {
+    outline: 2px solid var(--_accent);
+    outline-offset: 2px;
+  }
+
+  .open-picture .icon {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  /* What the picture's button opens: a menu under it, or a bar centered over it. */
+  .popup {
+    position: absolute;
+    z-index: 3;
+    box-sizing: border-box;
+    background: #fff;
+    border: 1px solid var(--_rule);
+    border-radius: var(--_radius);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+    color: var(--_ink);
+    font-size: 0.9rem;
+  }
+
+  .popup .icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+  }
+
+  .picture-menu,
+  .submenu,
+  .pages {
+    display: flex;
+    flex-direction: column;
+    padding: 0.25rem;
+  }
+
+  .picture-menu {
+    min-width: 12rem;
+    transform: translate(-50%, 1.6rem);
+  }
+
+  .picture-menu button,
+  .submenu button,
+  .pages button {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.6rem;
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    color: var(--_ink);
+    background: transparent;
+    border: 0;
+    border-radius: var(--_radius);
+    cursor: pointer;
+  }
+
+  .picture-menu button:hover,
+  .picture-menu button:focus-visible,
+  .picture-menu button[aria-expanded="true"],
+  .submenu button:hover,
+  .submenu button:focus-visible,
+  .pages button:hover,
+  .pages button:focus-visible {
+    background: #eef2f5;
+    outline: none;
+  }
+
+  .picture-menu .icon,
+  .submenu .icon {
+    color: var(--_accent);
+  }
+
+  .picture-menu .has-sub span {
+    flex: 1;
+  }
+
+  .picture-menu .has-sub .icon:last-child {
+    color: var(--_muted);
+  }
+
+  .sub {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Cover or contain, beside *Fit*: the one in use marked. */
+  .submenu {
+    top: 0;
+    left: 100%;
+    margin-left: 0.25rem;
+    min-width: 9rem;
+  }
+
+  .submenu [aria-checked="true"],
+  .pages [aria-checked="true"] {
+    color: var(--_accent);
+    font-weight: 600;
+  }
+
+  /* The place and size bar: a word over each field, the unit after them. */
+  .place {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.4rem;
+    padding: 0.35rem 0.5rem;
+    transform: translate(-50%, -50%);
+    color: var(--_muted);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .place label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .place input {
+    width: 4.75rem;
+    padding: 0.25rem 0.35rem;
+    font: inherit;
+    font-size: 0.9rem;
+    color: var(--_ink);
+    background: #fff;
+    border: 1px solid var(--_field);
+    border-radius: var(--_radius);
+    box-sizing: border-box;
+  }
+
+  .place .unit {
+    padding-bottom: 0.35rem;
+  }
+
+  /* The document bar: its name (opening its pages) and the pencil. */
+  .document {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 24rem;
+    padding: 0.25rem 0.4rem;
+    transform: translate(-50%, -50%);
+  }
+
+  .document .name {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.15rem 0.3rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .document .name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .document > button {
+    font: inherit;
+    color: var(--_ink);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--_radius);
+    cursor: pointer;
+  }
+
+  .document > button:hover,
+  .document > button[aria-expanded="true"] {
+    border-color: var(--_rule);
+    background: #eef2f5;
+  }
+
+  .document .pencil {
+    display: inline-flex;
+    padding: 0.2rem;
+    color: var(--_accent);
+  }
+
+  /* Every page of the document, under the name: scrolls past the room the picture has (or 30rem). */
+  .pages {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-width: 8rem;
+    margin-top: 0.25rem;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid var(--_rule);
+    border-radius: var(--_radius);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+  }
+
+    /* The chosen layer's outline and corners, turned with it. */
   .chosen {
     position: absolute;
     pointer-events: none;
@@ -373,14 +615,137 @@ export const toolboxStyles = css`
     background: #8f1c13;
   }
 
-  .history {
-    justify-content: flex-start;
+  /* The tabs, and undo and redo at their far right, on one rule. */
+  .tabbar {
+    display: flex;
+    align-items: flex-end;
+    border-bottom: 1px solid var(--_rule);
+  }
+
+  .tabs {
+    display: flex;
+  }
+
+  .tabbar .history {
+    display: flex;
+    gap: 0.15rem;
+    margin-left: auto;
+    padding-bottom: 0.2rem;
+  }
+
+  .history .icon-button {
+    padding: 0.25rem;
+    color: var(--_accent);
+  }
+
+  .history .icon-button:hover:not(:disabled) {
+    color: var(--_accent);
+  }
+
+  .tabs [role="tab"] {
+    margin-bottom: -1px;
+    padding: 0.45rem 1rem;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    color: var(--_muted);
+  }
+
+  .tabs [role="tab"][aria-selected="true"] {
+    color: var(--_accent);
+    border-bottom-color: var(--_accent);
+    font-weight: 600;
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  /* The elements to add: square tiles, an icon over the name. */
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+    gap: 0.5rem;
+  }
+
+  .tile {
+    aspect-ratio: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    padding: 0.4rem;
+    color: var(--_ink);
+    background: #fff;
+    border: 1px solid var(--_rule);
+    border-radius: var(--_radius);
+    font-size: 0.85rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .tile .icon {
+    width: 1.9rem;
+    height: 1.9rem;
+    color: var(--_accent);
   }
 
   .list {
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* A layer: its handle, its name (choosing it), and its trash button. */
+  .row {
+    display: flex;
+    align-items: stretch;
+    gap: 0.2rem;
+  }
+
+  .row .item {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .row.dragging .item {
+    border-color: var(--_accent);
+    box-shadow: 0 3px 10px rgb(0 0 0 / 0.18);
+  }
+
+  .grip,
+  .icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.15rem;
+    border-color: transparent;
+    color: var(--_muted);
+  }
+
+  .grip {
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .row.dragging .grip {
+    cursor: grabbing;
+  }
+
+  .icon-button:hover:not(:disabled) {
+    color: var(--_danger);
+  }
+
+  .grip .icon,
+  .icon-button .icon {
+    width: 1.25rem;
+    height: 1.25rem;
   }
 
   .item {

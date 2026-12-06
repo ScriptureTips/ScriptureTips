@@ -1,5 +1,6 @@
 import type { LayerPatch } from "../engine.ts";
 import type { Box, Design, Layer } from "../format.ts";
+import type { ElementIcon } from "./icons.ts";
 import { DEFAULT_STRINGS, type Strings } from "./strings.ts";
 
 /**
@@ -55,15 +56,9 @@ export interface Guide {
 export interface TextPreset {
   readonly label: string;
   readonly init: LayerPatch;
+  /** Its tile's icon: plain text without it. */
+  readonly icon?: Exclude<ElementIcon, "picture">;
 }
-
-/** The confirm dialog the elements ask through (the project's, `@scripturetips/dialogs`). */
-export type Confirm = (options: {
-  readonly title: string;
-  readonly message: string;
-  readonly confirmLabel: string;
-  readonly cancelLabel: string;
-}) => Promise<boolean>;
 
 export interface DesignerHost {
   readonly resolveAsset?: (asset: string, page: number) => Promise<AssetState>;
@@ -71,13 +66,11 @@ export interface DesignerHost {
   readonly notes?: (layer: Layer, design: Design) => readonly LayerNote[];
   readonly overlays?: (design: Design) => readonly Overlay[];
   readonly guides?: () => readonly Guide[];
-  /** The text buttons; one *Text* button without them. */
+  /** The text tiles; one *Text* tile without them. */
   readonly textPresets?: readonly TextPreset[];
   /** The unit the place and size fields are in: the canvas's own without it. */
   readonly displayUnit?: "mm" | "in" | "px";
   readonly strings?: Partial<Strings>;
-  /** Asks before a layer is deleted; the project's dialog without it. */
-  readonly confirm?: Confirm;
 }
 
 interface HostEntry {

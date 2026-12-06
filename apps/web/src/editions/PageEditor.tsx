@@ -19,7 +19,7 @@ import { DocumentPicker } from "./DocumentPicker.tsx";
 import { bibleHost, canvasWidth, chosen } from "./designerHost.ts";
 import { useDesignerStrings } from "./designerStrings.ts";
 import type { MeasureUnit } from "./measure.tsx";
-import { PageDesigns } from "./PageDesigns.tsx";
+import { PageTemplates } from "./PageTemplates.tsx";
 import { asLayers, type PageFormat } from "./pageDesign.ts";
 
 /** The one picture page being designed: the widget's instance (designer.md §7). */
@@ -28,9 +28,9 @@ const NAME = "bible-page";
 /**
  * The design of one picture page (book-designer.md §3.2, §3.3, §6.6, docs/designer.md §6): the
  * designer widget's canvas in the build editor's main column, and its toolbox in the toolbox's
- * *Image* panel, with the templates and the release's page designs in its slot. Under 72rem,
- * where the tools open in modals over the page, the toolbox is under the page instead. Each of
- * the widget's commits is saved; undo and redo are the widget's own, for this visit to the page.
+ * *Image* panel, with the templates in its slot. Under 72rem, where the tools open in modals over
+ * the page, the toolbox is under the page instead. Each of the widget's commits is saved; undo and
+ * redo are the widget's own, for this visit to the page.
  *
  * A page designed with a single document opens as layers, and stays stored as it was until
  * something changes. The page places a version of one of the release's page designs (designer.md
@@ -48,15 +48,12 @@ export function PageEditor({
   version,
   spread,
   designs,
-  releaseId,
   checkpointId,
   pageAt,
   onSave,
   onBack,
   onPlace,
   onSpread,
-  onDeleteDesign,
-  onCopyIn,
   onMakeSpread,
 }: {
   /** As stored; undefined for a page with none. */
@@ -85,7 +82,6 @@ export function PageEditor({
   };
   /** The release's page designs; null while they load. */
   designs: PageDesignInfo[] | null;
-  releaseId: string;
   checkpointId: string;
   /** An insert's page's place in this checkpoint's book, from 1. */
   pageAt: (insert: string, page: number) => number | null;
@@ -96,8 +92,6 @@ export function PageEditor({
   onPlace: (version: string, spread: boolean) => void;
   /** Place a version on every page with its design. */
   onSpread: (design: string, version: string) => void;
-  onDeleteDesign: (design: string) => void;
-  onCopyIn: (design: string, spread: boolean) => void;
   /** Make the page a spread with the next, or one page again, with its design converted. */
   onMakeSpread: (spread: boolean, design: Design) => void;
 }) {
@@ -257,31 +251,8 @@ export function PageEditor({
     setSwitching(true);
     onMakeSpread(false, toPage(engine.state.committed, format.width, format.bleed));
   };
-  /** A spread placed here takes the next page: its own design, if any, is asked about first. */
-  const nextOk = async (placingSpread: boolean) => {
-    if (!placingSpread || spread.on || !spread.nextDesigned) return true;
-    return confirmDialog({
-      title: t("twoPagesTitle"),
-      message: t("twoPagesReplaces", pages),
-      confirmLabel: t("place"),
-      cancelLabel: tp("cancel"),
-      danger: true,
-    });
-  };
-  const copyIn = async (d: string, placingSpread: boolean) => {
-    if (!(await nextOk(placingSpread))) return;
-    engine?.flush();
-    onCopyIn(d, placingSpread);
-  };
-  const place = async (v: string, placingSpread: boolean) => {
-    if (!(await nextOk(placingSpread))) return;
-    engine?.flush();
-    onPlace(v, placingSpread);
-  };
-
   const controls = (
     <div className="arrange-design account-form">
-      <h3>{tp("designHeading")}</h3>
       {spread.on ? (
         <div className="page-version">
           <p>{t("spreadHere", pages)}</p>
@@ -324,18 +295,11 @@ export function PageEditor({
       {engine ? (
         <st-designer-toolbox instance={NAME} inert={switching}>
           <div className="page-host account-form">
-            <PageDesigns
+            <PageTemplates
               empty={count === 0}
               spread={spread.on}
               page={format}
-              releaseId={releaseId}
-              designs={designs}
-              current={version?.design ?? null}
-              where={where}
               onApply={(next) => engine.apply(next)}
-              onPlace={(v, placingSpread) => void place(v, placingSpread)}
-              onDeleteDesign={onDeleteDesign}
-              onCopyIn={(d, placingSpread) => void copyIn(d, placingSpread)}
             />
           </div>
         </st-designer-toolbox>

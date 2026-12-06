@@ -47,6 +47,24 @@ export function arrowStep(key: string, shift: boolean): readonly [number, number
   }
 }
 
+/**
+ * How far the R key turns the chosen layer, in degrees: 5 clockwise, with Shift anticlockwise, with
+ * Ctrl 1 (Ctrl+Shift+R 1 anticlockwise). Null for any other key, and with Alt or ⌘ (left to the
+ * browser).
+ */
+export function rotateKey(e: {
+  readonly key: string;
+  readonly code?: string;
+  readonly shiftKey: boolean;
+  readonly ctrlKey: boolean;
+  readonly altKey: boolean;
+  readonly metaKey: boolean;
+}): number | null {
+  if (e.altKey || e.metaKey) return null;
+  if (e.code !== "KeyR" && e.key.toLowerCase() !== "r") return null;
+  return (e.ctrlKey ? 1 : 5) * (e.shiftKey ? -1 : 1);
+}
+
 /** Undo (Ctrl+Z, ⌘Z), redo (Ctrl+Shift+Z, Ctrl+Y), or neither. */
 export function historyKey(e: {
   readonly key: string;

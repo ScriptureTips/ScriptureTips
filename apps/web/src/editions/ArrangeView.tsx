@@ -223,26 +223,6 @@ export function ArrangeView({
   /** Places one version on every page that has its design. */
   const spreadVersion = (design: string, version: string) =>
     enqueue(() => request(`${api}/page-designs/${design}/placements`, "PUT", { version }, true));
-  /** Deletes a design: the pages placing it go blank. */
-  const deleteDesign = (design: string) =>
-    enqueue(() => request(`${api}/page-designs/${design}`, "DELETE", undefined, true));
-  /** Copies a design of another release in, then places it on the page. */
-  const copyIn = (from: string, insert: string, page: number) =>
-    enqueue(async () => {
-      const res = await fetch(`${api}/page-designs`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ from }),
-      });
-      if (!res.ok) return { error: await errorCode(res) };
-      const list = (await res.json()) as PageDesignInfo[];
-      const made = list.at(-1);
-      if (!made || !latest.current) return { error: "unavailable" };
-      const placed = withVersion(latest.current, insert, page, made.latest.id);
-      // A spread takes the page after (designer.md §5.1).
-      const body = made.spread ? withVersion(placed, insert, page + 1, null) : placed;
-      return request(`${at}/arrangement`, "PUT", body);
-    });
   useEffect(() => {
     if (designing) void loadDesigns();
   }, [designing, loadDesigns]);
@@ -296,7 +276,6 @@ export function ArrangeView({
         }
         designs={designs}
         checkpointId={checkpoint.id}
-        releaseId={api.split("/").at(-1) ?? ""}
         pageAt={(insert, page) =>
           insertPageNumbers(state.plan, insert).find((p) => p.page === page)?.at ?? null
         }
@@ -304,8 +283,6 @@ export function ArrangeView({
           void placeVersion(target.insert, target.page, version, spread)
         }
         onSpread={(design, version) => void spreadVersion(design, version)}
-        onDeleteDesign={(design) => void deleteDesign(design)}
-        onCopyIn={(from) => void copyIn(from, target.insert, target.page)}
         format={checkpoint.settings.format}
         inner={checkpoint.innerMargin ?? checkpoint.settings.format.margins.inner}
         number={picked.at}

@@ -14,7 +14,6 @@ export {
   type AssetInfo,
   type AssetState,
   assetInfo,
-  type Confirm,
   type DesignerHost,
   type Guide,
   hostOf,
@@ -24,6 +23,7 @@ export {
   setHost,
   type TextPreset,
 } from "./host.ts";
+export { ELEMENT_ICONS, type ElementIcon } from "./icons.ts";
 export { DEFAULT_STRINGS, fill, type Strings } from "./strings.ts";
 export { StDesignerToolbox } from "./toolbox.ts";
 export { StDesignerView } from "./view.ts";

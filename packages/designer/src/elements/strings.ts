@@ -8,12 +8,16 @@ export interface Strings {
   readonly deselect: string;
   readonly undo: string;
   readonly redo: string;
-  readonly add: string;
+  readonly elements: string;
   readonly addPicture: string;
   readonly addText: string;
   readonly full: string;
   readonly empty: string;
   readonly layers: string;
+  readonly layersHint: string;
+  readonly moveLayer: string;
+  readonly moved: string;
+  readonly removeLayer: string;
   readonly pictureName: string;
   readonly pictureNumber: string;
   readonly textName: string;
@@ -23,13 +27,22 @@ export interface Strings {
   readonly waiting: string;
   readonly choose: string;
   readonly change: string;
-  readonly assetPage: string;
+  readonly openPicture: string;
+  readonly placeSize: string;
+  readonly placeSizeOf: string;
+  readonly left: string;
+  readonly top: string;
+  readonly width: string;
+  readonly height: string;
+  readonly document: string;
+  readonly documentPage: string;
+  readonly pagesOf: string;
+  readonly pageItem: string;
   readonly fit: string;
   readonly fitFill: string;
   readonly fitFit: string;
-  readonly zoom: string;
-  readonly panAcross: string;
-  readonly panDown: string;
+  readonly fitCover: string;
+  readonly fitContain: string;
   readonly text: string;
   readonly sizePt: string;
   readonly sizePx: string;
@@ -42,17 +55,11 @@ export interface Strings {
   readonly bold: string;
   readonly italic: string;
   readonly color: string;
-  readonly rotation: string;
+  readonly rotateHint: string;
   readonly boxX: string;
   readonly boxY: string;
   readonly boxW: string;
   readonly boxH: string;
-  readonly forward: string;
-  readonly backward: string;
-  readonly remove: string;
-  readonly removeTitle: string;
-  readonly removeMessage: string;
-  readonly cancel: string;
   readonly invalid: string;
   readonly pickFailed: string;
 }
@@ -62,12 +69,17 @@ export const DEFAULT_STRINGS: Strings = {
   deselect: "Choose nothing",
   undo: "Undo",
   redo: "Redo",
-  add: "Add",
+  elements: "Elements",
   addPicture: "Picture",
   addText: "Text",
   full: "A page holds up to {max} pictures and text boxes.",
   empty: "Nothing on this page yet: it prints blank.",
-  layers: "On this page, front first",
+  layers: "Layers",
+  layersHint:
+    "Front first. Drag one by its handle to change the order, or press the arrow keys on the handle.",
+  moveLayer: "Move {name}",
+  moved: "{name}: {position} of {count}",
+  removeLayer: "Delete {name}",
   pictureName: "Picture {number}: {words}",
   pictureNumber: "Picture {number}",
   textName: "Text {number}: {words}",
@@ -77,13 +89,22 @@ export const DEFAULT_STRINGS: Strings = {
   waiting: "Getting the picture ready…",
   choose: "Choose a picture",
   change: "Change the picture",
-  assetPage: "Page of the document (1 to {pages})",
+  openPicture: "Picture options: {name}",
+  placeSize: "Size and position",
+  placeSizeOf: "Size and position ({unit})",
+  left: "Left",
+  top: "Top",
+  width: "Width",
+  height: "Height",
+  document: "Document",
+  documentPage: "{name} · page {page}",
+  pagesOf: "Pages of {name}",
+  pageItem: "Page {page}",
   fit: "Fit",
   fitFill: "Fill the frame (cropped)",
   fitFit: "Whole picture inside",
-  zoom: "Zoom: {percent}%",
-  panAcross: "Part shown, left to right",
-  panDown: "Part shown, top to bottom",
+  fitCover: "Cover",
+  fitContain: "Contain",
   text: "Text",
   sizePt: "Font size (pt)",
   sizePx: "Font size (px)",
@@ -96,17 +117,11 @@ export const DEFAULT_STRINGS: Strings = {
   bold: "Bold",
   italic: "Italic",
   color: "Colour",
-  rotation: "Rotation (degrees)",
+  rotateHint: "R turns it 5° clockwise, Shift+R anticlockwise; with Ctrl, 1°.",
   boxX: "From the left ({unit})",
   boxY: "From the top ({unit})",
   boxW: "Width ({unit})",
   boxH: "Height ({unit})",
-  forward: "Bring forward",
-  backward: "Send back",
-  remove: "Delete",
-  removeTitle: "Delete this from the page?",
-  removeMessage: "“{name}” will be removed from the page. Undo puts it back.",
-  cancel: "Cancel",
   invalid: "That change couldn't be made.",
   pickFailed: "The picture couldn't be chosen. Try again.",
 };
