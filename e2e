@@ -20,7 +20,14 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 export HOST_UID="$(id -u)" HOST_GID="$(id -g)"
-PROJECT=scripturetips-e2e
+# Named after this checkout's development project (compose.yaml): scripturetips-e2e, or another
+# checkout's own name, set in its .env (COMPOSE_PROJECT_NAME=scripturetips2), with -e2e. Its
+# images are named after the development project's (STACK_NAME), so each checkout builds its own.
+STACK="${COMPOSE_PROJECT_NAME:-$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env 2>/dev/null | tail -n1 || true)}"
+export STACK_NAME="${STACK:-scripturetips}"
+PROJECT="$STACK_NAME-e2e"
+API_IMAGE="$STACK_NAME-api:e2e"
+WEB_IMAGE="$STACK_NAME-web:e2e"
 SEED=scripturetips_seed
 DB=scripturetips
 # Through `postgres-e2e`, a name only the e2e network has (compose.e2e.yaml).
@@ -102,11 +109,11 @@ build() {
   # A rebuilt image leaves the one it replaces without a tag, about 1.4 GB each time: removed once
   # the new one is built, only these two (never everything untagged on the machine).
   local old
-  old="$(docker image inspect -f '{{.Id}}' scripturetips-api:e2e scripturetips-web:e2e 2>/dev/null || true)"
+  old="$(docker image inspect -f '{{.Id}}' "$API_IMAGE" "$WEB_IMAGE" 2>/dev/null || true)"
   compose build api web
   for id in $old; do
-    [[ "$id" == "$(docker image inspect -f '{{.Id}}' scripturetips-api:e2e)" ||
-      "$id" == "$(docker image inspect -f '{{.Id}}' scripturetips-web:e2e)" ]] ||
+    [[ "$id" == "$(docker image inspect -f '{{.Id}}' "$API_IMAGE")" ||
+      "$id" == "$(docker image inspect -f '{{.Id}}' "$WEB_IMAGE")" ]] ||
       docker image rm "$id" >/dev/null 2>&1 || true
   done
 }

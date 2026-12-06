@@ -1,10 +1,15 @@
+# The project's name: its containers, network and volumes. A second checkout on the same machine
+# sets its own in a .env file beside this one (COMPOSE_PROJECT_NAME=scripturetips2), so the two
+# stacks never share a database; ./e2e names its stack after it.
 name: scripturetips
 
 services:
   # Development toolbox: Node, pnpm and the test tools. Run commands with ./toolbox.
   toolbox:
     build: infra/docker/toolbox
-    image: scripturetips-toolbox:dev
+    # Named after the project (./e2e passes STACK_NAME, its development project's name), so two
+    # checkouts on different branches each build their own images.
+    image: ${STACK_NAME:-${COMPOSE_PROJECT_NAME}}-toolbox:dev
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     working_dir: /workspace
     volumes:
@@ -51,7 +56,7 @@ services:
   # The API (apps/api) in the app role, rebuilt and restarted on every change, behind the web
   # app. Also at http://127.0.0.1:3001/api on this machine.
   api:
-    image: scripturetips-toolbox:dev
+    image: ${STACK_NAME:-${COMPOSE_PROJECT_NAME}}-toolbox:dev
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     working_dir: /workspace
     command: [pnpm, --filter, "@scripturetips/api", dev]
@@ -76,8 +81,9 @@ services:
       EMAIL_HASH_SECRET: development-only-email-hash-secret-not-for-production
       # Signs remote PDF workers' tokens (apps/api/src/workers). Development only.
       WORKER_TOKEN_SECRET: development-only-worker-token-secret-not-for-production
-      AUTH_URL: https://dev.scripturetips.com
-      TRUSTED_ORIGINS: https://dev.scripturetips.com
+      # The web app's address: `./dev up --host NAME` sets APP_ORIGIN.
+      AUTH_URL: ${APP_ORIGIN:-https://dev.scripturetips.com}
+      TRUSTED_ORIGINS: ${APP_ORIGIN:-https://dev.scripturetips.com}
       VALKEY_URL: redis://valkey:6379
       # `ACCOUNTS=closed ./dev up --lan` runs the reader only, as the first release does.
       ACCOUNTS: ${ACCOUNTS:-open}
@@ -105,7 +111,7 @@ services:
   # at a time, apart from the API, then hands it on to the remote workers. From source, restarted
   # on every change.
   api-jobs:
-    image: scripturetips-toolbox:dev
+    image: ${STACK_NAME:-${COMPOSE_PROJECT_NAME}}-toolbox:dev
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     working_dir: /workspace
     command: [node, --watch, apps/api/src/prepare/main.ts]
@@ -133,7 +139,7 @@ services:
   # The API in the data role (vision §7.2), the data server at https://dev.scripture.tips. It
   # runs the build the `api` service keeps up to date, restarting when it changes.
   api-data:
-    image: scripturetips-toolbox:dev
+    image: ${STACK_NAME:-${COMPOSE_PROJECT_NAME}}-toolbox:dev
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     working_dir: /workspace/apps/api
     command: [node, --watch, dist/main.js]
@@ -166,7 +172,7 @@ services:
       context: .
       dockerfile: infra/docker/pdf-worker/Dockerfile
       target: dev
-    image: scripturetips-pdf-worker:dev
+    image: ${STACK_NAME:-${COMPOSE_PROJECT_NAME}}-pdf-worker:dev
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     working_dir: /workspace
     command: [node, --watch, apps/pdf-worker/src/main.ts]
@@ -186,7 +192,7 @@ services:
   # gets one: kept while it's valid, registered again (--rotate) when not. Waits for the
   # migrations (`./dev migrate`) that make its table.
   pdf-worker-token:
-    image: scripturetips-toolbox:dev
+    image: ${STACK_NAME:-${COMPOSE_PROJECT_NAME}}-toolbox:dev
     # Root, to write in the new volume (Docker makes it root's); the file is given to the user.
     user: "0:0"
     working_dir: /workspace
@@ -197,7 +203,7 @@ services:
     environment:
       DATABASE_URL: postgres://scripturetips:scripturetips@postgres:5432/scripturetips
       WORKER_TOKEN_SECRET: development-only-worker-token-secret-not-for-production
-      AUTH_URL: https://dev.scripturetips.com
+      AUTH_URL: ${APP_ORIGIN:-https://dev.scripturetips.com}
       WORKER_NAME: dev-stack
       TOKEN_FILE: /tokens/worker
       TOKEN_OWNER: "${HOST_UID:-1000}:${HOST_GID:-1000}"
@@ -209,7 +215,7 @@ services:
   # Full builds, taken from the app over HTTP as a remote worker on any machine takes them over
   # HTTPS (apps/pdf-worker/src/remote.ts). Polls every 5 s here; 60 by default.
   pdf-worker-remote:
-    image: scripturetips-pdf-worker:dev
+    image: ${STACK_NAME:-${COMPOSE_PROJECT_NAME}}-pdf-worker:dev
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     working_dir: /workspace
     command: [node, --watch, apps/pdf-worker/src/main.ts]
@@ -246,7 +252,7 @@ services:
 
   # Sets up the development store once Garage is up: node role, access key and bucket.
   garage-init:
-    image: scripturetips-toolbox:dev
+    image: ${STACK_NAME:-${COMPOSE_PROJECT_NAME}}-toolbox:dev
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     working_dir: /workspace
     command: [node, infra/garage/init.ts]
@@ -282,7 +288,7 @@ services:
 
   # The web app (apps/web), with hot reload, at https://dev.scripturetips.com through Caddy.
   web:
-    image: scripturetips-toolbox:dev
+    image: ${STACK_NAME:-${COMPOSE_PROJECT_NAME}}-toolbox:dev
     user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
     working_dir: /workspace
     command: [pnpm, --filter, "@scripturetips/web", dev]
@@ -306,7 +312,7 @@ services:
       ACCOUNTS: ${ACCOUNTS:-open}
       CONTACT_EMAIL: help@scripturetips.localhost
       # The site name the browser uses, for the dev server's own requests (hot reload).
-      DEV_ORIGINS: dev.scripturetips.com
+      DEV_ORIGINS: ${APP_HOST:-dev.scripturetips.com}
     depends_on:
       - api
     profiles: [dev]
@@ -319,7 +325,7 @@ services:
   caddy:
     # Caddy with the acme-dns plugin, for trusted certificates (infra/caddy/README.md).
     build: infra/docker/caddy
-    image: scripturetips-caddy:dev
+    image: ${STACK_NAME:-${COMPOSE_PROJECT_NAME}}-caddy:dev
     volumes:
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       # The scripture.tips site (apps/site): its serving rules, and the files `./dev up` builds.
@@ -327,11 +333,17 @@ services:
       - ./apps/site/dist:/srv/site:ro
       # Pages for trying the browser extension (dev.scripture.tips/demo): the dev stack only.
       - ./apps/extension/demo:/srv/demo:ro
-      # `./dev` sets DEV_TLS to acme-dns once .dev-certs/acme-dns.json exists.
+      # `./dev` sets DEV_TLS to acme-dns once .dev-certs/acme-dns.json exists, and to none with
+      # --host (plain HTTP behind another proxy, which serves HTTPS).
       - ./infra/caddy/tls-${DEV_TLS:-self-signed}.caddy:/etc/caddy/tls.caddy:ro
       - ./.dev-certs:/certs:ro
       # Its certificates and ACME account, kept so restarts don't ask Let's Encrypt again.
       - caddy-data:/data
+    # The sites' addresses (infra/caddy/Caddyfile): `./dev up --host NAME` serves NAME and
+    # data.NAME over plain HTTP, for LanProjectsControlPanel's proxy in front of it.
+    environment:
+      WEB_SITE: ${WEB_SITE:-dev.scripturetips.com}
+      DATA_SITE: ${DATA_SITE:-dev.scripture.tips}
     ports:
       - ${LAN_BIND:-127.0.0.1}:80:80
       - ${LAN_BIND:-127.0.0.1}:443:443

@@ -1,5 +1,5 @@
 # The end-to-end tests' own stack (docs/testing.md §11), run by ./e2e as a separate Compose
-# project (scripturetips-e2e) on top of compose.yaml: its own network, PostgreSQL, Valkey,
+# project (scripturetips-e2e, or the checkout's own project name with -e2e) on top of compose.yaml: its own network, PostgreSQL, Valkey,
 # Mailpit, Garage, API, web app and Caddy, beside the development stack and never touching it.
 # The apps are the production images (infra/docker/api, infra/docker/web), so the browser gets
 # built pages, not ones the dev server compiles on demand. Nothing is published on the host; the
@@ -29,7 +29,7 @@ services:
   # past the web app's 30-second proxy timeout. They share everything through PostgreSQL and
   # Valkey, as production's instances would.
   api:
-    image: scripturetips-api:e2e
+    image: ${STACK_NAME:-scripturetips}-api:e2e
     build: { context: ., dockerfile: infra/docker/api/Dockerfile }
     working_dir: /repo/apps/api
     command: [node, dist/main.js]
@@ -39,20 +39,20 @@ services:
       replicas: 4
 
   api-jobs:
-    image: scripturetips-api:e2e
+    image: ${STACK_NAME:-scripturetips}-api:e2e
     user: !reset null
     working_dir: /repo/apps/api
     command: [node, dist/prepare/main.js]
     volumes: !reset []
 
   api-data:
-    image: scripturetips-api:e2e
+    image: ${STACK_NAME:-scripturetips}-api:e2e
     working_dir: /repo/apps/api
     command: [node, dist/main.js]
     volumes: !reset []
 
   web:
-    image: scripturetips-web:e2e
+    image: ${STACK_NAME:-scripturetips}-web:e2e
     build: { context: ., dockerfile: infra/docker/web/Dockerfile }
     working_dir: /app
     command: [node, apps/web/server.js]
