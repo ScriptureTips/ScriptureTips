@@ -1,0 +1,17 @@
+200 https://openbibleimages.org/license
+alt-svc: h3=":443"; ma=86400
+cache-control: no-cache, must-revalidate, max-age=0
+cf-cache-status: DYNAMIC
+cf-ray: a651bf1fdc7601ae-AKL
+content-encoding: zstd
+content-security-policy: frame-ancestors 'self'
+content-type: text/html; charset=utf-8
+date: Sat, 05 Dec 2026 08:40:31 GMT
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+referrer-policy: strict-origin-when-cross-origin
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=9%2BnbZR6PW2vxvWjxg3ZRNts7pVIaVSrHBrVTUO28viU2sx1fkLEjD9gU7%2FR1JJQ5QCqgXdAKcLieuQdfuwE9AW%2B3w1klLClRZ%2BQCJFP70SYyCxM9i4JRSnjpfqE16eOiVILLh5p1"}]}
+server: cloudflare
+strict-transport-security: max-age=31536000; includeSubDomains
+vary: accept-encoding
+x-content-type-options: nosniff
+x-deployment-id: psr2.0da2d599-3d32-582d-8849-a03ac4fcf3ca.1797064831.HA4iz_UQ1GoDTC1lsZ8LDXaOyt5rcA1vi_ed_0x47wk

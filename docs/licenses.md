@@ -163,11 +163,11 @@ Other points on the page:
 | **OpenBible.info Bible geocoding** | CC BY 4.0 (some OpenStreetMap data under its own license) | Credit OpenBible.info. KML/KMZ downloads and GitHub |
 | **Ancient World Mapping Center (AWMC)** | Mostly CC BY-NC (some CC BY-NC-ND) | **Non-commercial:** OK on ScriptureTips, but not in editions users sell. License varies per map |
 | **BibleMapper.com** (Atlas and Jr. maps) | Any non-commercial purpose; all rights otherwise reserved | Cite biblemapper.com, with a link online; same limitation ([evidence](license-evidence/biblemapper/SOURCE.md)). **Chosen** for default maps |
-| **OpenBibleImages.org** | **Per image:** CC BY 4.0, CC BY-SA 4.0, CC BY-NC-SA 4.0, CC0 or a legacy free license | Check each image page |
+| **OpenBibleImages.org** | **Per image:** CC BY 4.0, CC BY-SA 4.0, CC BY-NC-SA 4.0, CC0 or a legacy free license | Check each image page. Curated collections: CC0 1,327, CC BY-SA 44, CC BY 17. AI-assisted images ([evidence](license-evidence/openbibleimages/SOURCE.md)). **Chosen** for default images |
 
 ### 6.1 Candidates for default image collections (surveyed 2026-12-05)
 
-**The owner chose OpenBibleImages and BibleMapper (2026-12-05).** BibleMapper's terms are captured ([evidence](license-evidence/biblemapper/SOURCE.md)). 233 of BibleMapper's map images are held; no other image files are. The other candidates' terms are **not captured** as license evidence. They're captured, and each file's own license read, before any file is taken. Sizes and licenses marked *sample* are from the first 50 Wikimedia Commons search results, not the whole set. Open choices and what's still unread or unverified: [sources.md](sources.md) §8, item 43.
+**The owner chose OpenBibleImages and BibleMapper (2026-12-05).** BibleMapper's terms are captured ([evidence](license-evidence/biblemapper/SOURCE.md)). 233 of BibleMapper's map images and 166 of OpenBibleImages' CC0 watercolors are held; no other image files are. The other candidates' terms are **not captured** as license evidence. They're captured, and each file's own license read, before any file is taken. Sizes and licenses marked *sample* are from the first 50 Wikimedia Commons search results, not the whole set. Open choices and what's still unread or unverified: [sources.md](sources.md) §8, item 43.
 
 | Candidate | Collection | License | Credit | Typical size (px) | Count | Notes |
 |---|---|---|---|---|---|---|

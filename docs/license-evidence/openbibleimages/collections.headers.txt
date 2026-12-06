@@ -1,0 +1,17 @@
+200 https://openbibleimages.org/collections
+alt-svc: h3=":443"; ma=86400
+cache-control: no-cache, must-revalidate, max-age=0
+cf-cache-status: DYNAMIC
+cf-ray: a651bfbf0f9a01ae-AKL
+content-encoding: zstd
+content-security-policy: frame-ancestors 'self'
+content-type: text/html; charset=utf-8
+date: Sat, 05 Dec 2026 08:40:57 GMT
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+referrer-policy: strict-origin-when-cross-origin
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=7YrIZRXD6UkOcwPPDvc0cryY0pyd%2FRDQ%2Bi3POzu7ttTpwr5bLTS8yzcJIuW50nCZnJE8x2UZm0lM1eUiIs26EbjVo%2BUj9lim9FO8LSDatvealWhFd7oHos1jc3PB%2FrDJ3xuRAeJF"}]}
+server: cloudflare
+strict-transport-security: max-age=31536000; includeSubDomains
+vary: accept-encoding
+x-content-type-options: nosniff
+x-deployment-id: psr2.0da2d599-3d32-582d-8849-a03ac4fcf3ca.1797064857.C8oixevxn8k4_Se8Am0qLBD7hMGpLEbWlpac2NrNrEM
