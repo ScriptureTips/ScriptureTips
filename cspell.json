@@ -41,6 +41,10 @@
       "language": "en-GB"
     },
     {
+      "filename": "packages/designer/src/elements/strings.ts",
+      "language": "en-GB,en-US"
+    },
+    {
       "filename": [
         "tools/pdf-trial/src/latex.ts",
         "tools/pdf-trial/templates/**",

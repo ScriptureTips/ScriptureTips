@@ -305,6 +305,25 @@ export class DesignerEngine {
     return id;
   }
 
+  /**
+   * Asks the host's picker first, then adds an image layer with what it chose (as `add`); null
+   * when nothing was chosen. Without a picker it adds an empty frame.
+   */
+  async addImage(init: LayerPatch = {}): Promise<string | null> {
+    if (!this.picker) return this.add("image", init);
+    const id = newLayerId(this.committed.layers);
+    const frame = patched({ ...NEW_LAYERS.image, id } as Layer, init) as ImageLayer;
+    try {
+      const chosen = await this.picker(frame);
+      if (!chosen) return null;
+      return this.add("image", { ...init, asset: chosen.asset, assetPage: chosen.assetPage ?? 1 });
+    } catch (e) {
+      this.fail({ code: "pick-failed", message: e instanceof Error ? e.message : String(e) });
+      this.notify();
+      return null;
+    }
+  }
+
   /** Changes a layer; with `draft` it's only shown, until it's committed (`flush`). */
   update(id: string, patch: LayerPatch, options: { draft?: boolean } = {}): void {
     const base = this.draft ?? this.committed;

@@ -100,6 +100,19 @@ describe("designer §4: loading and committing", () => {
     await engine.pickAsset(id);
     expect(commits.at(-1)?.layers.at(-1)).toMatchObject({ asset: "doc-1", assetPage: 3 });
   });
+
+  it("adds a picture only once one is chosen, in one step", async () => {
+    const pickAsset = vi.fn().mockResolvedValueOnce(null).mockResolvedValue({ asset: "doc-2" });
+    const { engine, commits } = open({ pickAsset });
+    expect(await engine.addImage()).toBeNull();
+    expect(commits).toEqual([]);
+    const id = await engine.addImage({ fit: "fill" });
+    expect(engine.state.selected).toBe(id);
+    expect(commits).toHaveLength(1);
+    expect(commits[0]?.layers.at(-1)).toMatchObject({ asset: "doc-2", assetPage: 1, fit: "fill" });
+    engine.undo();
+    expect(engine.state.design.layers).toHaveLength(1);
+  });
 });
 
 describe("designer §4: undo and redo", () => {

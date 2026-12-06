@@ -1,6 +1,6 @@
 # @scripturetips/designer
 
-The designer widget (docs/designer.md): a lean, layer-based page editor that edits and draws a **design** and knows nothing of PDFs, editions or documents. Its host gives it the design and its pictures, listens for commits, and saves them. Phase 1 of designer.md §10 is built: the core. The elements and the embed (`./elements`, `./embed`) come in phase 3.
+The designer widget (docs/designer.md): a lean, layer-based page editor that edits and draws a **design** and knows nothing of PDFs, editions or documents. Its host gives it the design and its pictures, listens for commits, and saves them. Phases 1 and 3 of designer.md §10 are built: the core, and the elements with the embed (`./elements`, `./embed`).
 
 The core (`.`) has **no DOM and no imports**, so the API (to check), `packages/book` and the PDF worker (to print), the web app and later the elements all take it.
 
@@ -8,6 +8,20 @@ The core (`.`) has **no DOM and no imports**, so the API (to check), `packages/b
 - `src/geometry.ts`: `drawnPicture()` (where a picture is drawn in its frame: stamp.typ does the same in Typst), boxes moved and resized with snapping to the canvas's edges (`moveBox`, `resizeBox`, `tidyBox`), `tidyRotation()`, and layers added, removed and moved to a place (`withLayer`, `withoutLayer`, `reordered`, `newLayerId`).
 - `src/engine.ts`: `DesignerEngine`, one design being edited: the committed design, a draft while a change is under way (`update(id, patch, { draft: true })`), the selection, and undo and redo over the commits (at most 100; a draft is never a step; `setDesign` starts afresh, `revert` puts back what the host last saved and goes on undoing from there). `apply` (a template, which can be undone), `add` (with the host's starting values), `remove` (asks the host's `confirmRemove` first), `reorder`, `select` and `flush` (both commit a draft), `cancelDraft`, `pickAsset` (the host's picker), `showError`, `destroy`. Events `change` (drafts too), `commit` (the one the host saves, checked against its limits; a repeat isn't emitted), `select`, `error`, each with `on…` returning its unsubscribe, and `subscribe` for every change of state. A subscriber that throws doesn't stop the others.
 - `src/registry.ts`: instances by name on `globalThis` (`getDesigner`, `removeDesigner`, `ScriptureTipsDesigner`), so elements with the same `instance` share one engine even from separate bundles, as in `packages/search`.
+
+The elements (`./elements`, Lit, shadow DOM; `tsconfig.elements.json` adds the DOM, the core's `tsconfig.json` leaves it out so the core can't use it):
+
+- `src/elements/host.ts`: what a host gives beside the engine (`DesignerHost`: `resolveAsset` (an image's URL and pixel size, "waiting" while it's made, asked again every 3 s, or "missing"), `describeAsset` (a picture's name, pages and thumbnail), `notes` on a layer, `overlays` (text over the design, such as a credit), `guides` (margins, bleed, fold), `textPresets` (the text buttons' starting values), `displayUnit`, `strings`, `confirm`), kept by instance name on `globalThis` (`setHost`, `hostOf`, `onHost`, `removeHost`) with each instance's pictures cached.
+- `src/elements/model.ts`: the arithmetic, tested without the DOM: text sizes in `cqw` (points against a canvas in mm, pixels against one in px), the arrow keys' steps, undo and redo keys, the place and size fields' unit, the layers' names.
+- `src/elements/strings.ts`: the words (en-NZ), each replaceable by the host.
+- `<st-designer-canvas>` (`canvas.ts`): the design, drag to move, corners to resize (a draft until let go; Escape gives it up), arrows, Delete (asking first), Ctrl+Z and Ctrl+Shift+Z or Ctrl+Y; the host's guides and overlays. It passes the engine's events on as `st-designer-change`, `-commit`, `-select`, `-error`.
+- `<st-designer-toolbox>` (`toolbox.ts`): undo and redo, adding a picture (the host's picker first: `engine.addImage`) or text, the layers front first (a host's warning note marked), and the chosen layer's fields: picture (its name and thumbnail, *Change*, a PDF's page, fit, zoom, the part shown), text (text, size, alignment, bold, italic, color), place and size in the host's unit, rotation only where the limits allow it, forward, back, delete. A slot below for the host's own sections. Its fields and buttons look like the web app's forms.
+- `<st-designer-view>` (`view.ts`): a design drawn read-only (`.design`, `.canvas`), its pictures from the named instance's host.
+- `<st-designer>` (`designer.ts`): canvas and toolbox together, the toolbox under the canvas where it's narrower than 44rem.
+- `src/elements/fonts.ts`: the text face, declared once on the document (a shadow root can't), with Typst's line metrics.
+- `src/embed.ts`: `configureDesigner(name, { …engine options, host })` (deleting a layer asks through the host's `confirm` or the project's dialog, naming the layer as the list does) and `mountDesigner({ element } | { canvas, toolbox }, …)`, returning `{ name, engine, destroy }`.
+
+The web app has a development-only page with the widget on its own: `/designer-demo` (`apps/web/src/designer/DesignerDemo.tsx`; not served in production).
 
 Hosts: Bible printing's picture pages (`apps/web/src/editions`; the React editor still draws them until phase 4, over this core and the format).
 
