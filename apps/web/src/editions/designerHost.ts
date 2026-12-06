@@ -194,7 +194,10 @@ export function bibleHost(elements: Elements, name: string, o: BibleHostOptions)
               type: _type,
               ...init
             } = newText([], kind, o.textKinds[kind].words, o.format.width);
-            return { label: o.textKinds[kind].label, init };
+            // On a spread, where it would be on its left-hand page, clear of the fold.
+            const k = o.format.width / canvasWidth(o.format, !!o.spread);
+            const box = { ...init.box, x: init.box.x * k, w: init.box.w * k };
+            return { label: o.textKinds[kind].label, init: { ...init, box } };
           }),
         }
       : {}),

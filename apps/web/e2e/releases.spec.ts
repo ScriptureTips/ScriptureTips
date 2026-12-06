@@ -585,6 +585,13 @@ async function designPicturePage(page: Page): Promise<void> {
   await caption.press("ArrowDown");
   await put;
   await page.screenshot(shot("build-editor-page-design"));
+  // A tablet's width, under 72rem: the toolbox is under the page.
+  const wide = page.viewportSize();
+  await page.setViewportSize({ width: 1000, height: 1300 });
+  await expect(editor.locator("st-designer-toolbox")).toBeVisible();
+  await page.screenshot(shot("build-editor-page-design-narrow"));
+  if (wide) await page.setViewportSize(wide);
+  await expect(editor.locator("st-designer-toolbox")).toHaveCount(0);
 
   // The page is the release's first page design, listed for placing elsewhere.
   await expect(controls.getByText("On this page only")).toBeVisible();
@@ -652,6 +659,17 @@ async function designPicturePage(page: Page): Promise<void> {
   await controls.getByRole("button", { name: "Heading", exact: true }).click();
   await put;
   await page.screenshot(shot("build-editor-page-spread"));
+  // Emptied, it's still a spread, and the editor stays on it.
+  await controls.getByRole("button", { name: "Delete", exact: true }).click();
+  put = saved();
+  await page
+    .getByRole("alertdialog", { name: "Delete this from the page?" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await put;
+  await expect(canvas.getByRole("button", { name: /^Text \d/ })).toHaveCount(0);
+  await expect(controls.getByText(/This design spreads across pages/)).toBeVisible();
+  await expect(controls.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
   const onePageAgain = page.waitForResponse(
     (r) => r.url().endsWith("/spread") && r.request().method() === "PUT" && r.ok(),
   );

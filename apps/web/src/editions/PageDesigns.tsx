@@ -76,8 +76,8 @@ export function PageDesigns({
   /** Place a version of the release's on this page (a spread's taking the page after). */
   onPlace: (version: string, spread: boolean) => void;
   onDeleteDesign: (design: string) => void;
-  /** Copy a design of another release in, placed on this page. */
-  onCopyIn: (design: string) => void;
+  /** Copy a design of another release in, placed on this page (a spread's taking the next). */
+  onCopyIn: (design: string, spread: boolean) => void;
 }) {
   const t = useTranslations("printing.pageEditor");
   const tp = useTranslations("printing");
@@ -185,10 +185,10 @@ export function PageDesigns({
         <CopyInModal
           releaseId={releaseId}
           onClose={() => setCopying(false)}
-          onCopy={async (id) => {
+          onCopy={async (id, spread) => {
             if (!(await replaceOk())) return;
             setCopying(false);
-            onCopyIn(id);
+            onCopyIn(id, spread);
           }}
         />
       ) : null}
@@ -204,7 +204,7 @@ function CopyInModal({
 }: {
   releaseId: string;
   onClose: () => void;
-  onCopy: (design: string) => void;
+  onCopy: (design: string, spread: boolean) => void;
 }) {
   const t = useTranslations("printing.pageEditor");
   const tp = useTranslations("printing");
@@ -252,7 +252,7 @@ function CopyInModal({
                           type="button"
                           className="action-button secondary"
                           aria-label={t("copyInNamed", { name: label })}
-                          onClick={() => onCopy(d.id)}
+                          onClick={() => onCopy(d.id, d.spread)}
                         >
                           {t("copyIn")}
                         </button>

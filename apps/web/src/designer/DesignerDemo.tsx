@@ -2,6 +2,8 @@
 
 import type { Design } from "@scripturetips/designer";
 import { useEffect, useState } from "react";
+import { DesignView } from "../editions/DesignView.tsx";
+import type { PageFormat } from "../editions/pageDesign.ts";
 
 const NAME = "designer-demo";
 
@@ -76,6 +78,48 @@ export function DesignerDemo() {
     <>
       <p role="status">Commits: {commits}</p>
       <st-designer instance={NAME} />
+      <h2>A spread, as the flip view shows it</h2>
+      {/* Bible printing's DesignView, each page its half (designer.md §5.1). */}
+      <div className="flip-pages demo-spread">
+        {(["left", "right"] as const).map((half) => (
+          <div key={half} className="flip-page flip-page-picture" style={SPREAD_PAGE}>
+            <DesignView design={SPREAD} format={SPREAD_FORMAT} half={half} />
+          </div>
+        ))}
+      </div>
     </>
   );
 }
+
+/** A spread of two 148 × 210 mm pages with 3 mm bleed: words on each page and across the fold. */
+const SPREAD_FORMAT: PageFormat = {
+  width: 148,
+  height: 210,
+  bleed: 3,
+  margins: { top: 20, bottom: 18, inner: 19, outer: 13 },
+  fontSize: 9.5,
+};
+const SPREAD_PAGE = {
+  aspectRatio: "148 / 210",
+  width: "min(40%, 16rem)",
+  display: "inline-block",
+} as const;
+const word = (id: string, text: string, x: number, y: number) => ({
+  type: "text" as const,
+  id,
+  box: { x, y, w: 0.4, h: 0.1 },
+  text,
+  size: 20,
+  align: "center" as const,
+  bold: true,
+  italic: false,
+  color: "#0054a5",
+});
+const SPREAD: Design = {
+  version: 1,
+  layers: [
+    word("a", "Left page", 0.05, 0.3),
+    word("b", "Across the fold", 0.3, 0.5),
+    word("c", "Right page", 0.55, 0.7),
+  ],
+};

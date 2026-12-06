@@ -97,7 +97,7 @@ export function PageEditor({
   /** Place a version on every page with its design. */
   onSpread: (design: string, version: string) => void;
   onDeleteDesign: (design: string) => void;
-  onCopyIn: (design: string) => void;
+  onCopyIn: (design: string, spread: boolean) => void;
   /** Make the page a spread with the next, or one page again, with its design converted. */
   onMakeSpread: (spread: boolean, design: Design) => void;
 }) {
@@ -115,6 +115,13 @@ export function PageEditor({
   const [count, setCount] = useState(stored.layers.length);
   // The document picker, open while the widget waits for a choice.
   const [picking, setPicking] = useState<((choice: AssetChoice | null) => void) | null>(null);
+  // Sent to become a spread or one page again: nothing more is changed until the editor opens
+  // again on the new canvas (or the change is refused).
+  const [switching, setSwitching] = useState(false);
+  const isSpread = spread.on;
+  useEffect(() => {
+    if (error) setSwitching(false);
+  }, [error]);
   const save = useRef(onSave);
   save.current = onSave;
   const first = useRef(stored);
@@ -155,7 +162,10 @@ export function PageEditor({
       });
       made = engine;
       ends = [
-        engine.onCommit(({ design }) => save.current(design.layers.length > 0 ? design : null)),
+        // A spread emptied is still a spread: saved with nothing on it, never as a blank page.
+        engine.onCommit(({ design }) =>
+          save.current(design.layers.length > 0 || isSpread ? design : null),
+        ),
         engine.subscribe((s) => setCount(s.committed.layers.length)),
         () => elements.removeHost(NAME),
       ];
@@ -230,6 +240,7 @@ export function PageEditor({
     });
     if (!sure) return;
     engine.flush();
+    setSwitching(true);
     onMakeSpread(true, toSpread(engine.state.committed, format.width, format.bleed));
   };
   const makePage = async () => {
@@ -243,22 +254,29 @@ export function PageEditor({
     });
     if (!sure) return;
     engine.flush();
+    setSwitching(true);
     onMakeSpread(false, toPage(engine.state.committed, format.width, format.bleed));
   };
-  /** Placing a spread takes the next page, whose own design, if any, is asked about first. */
-  const place = async (v: string, isSpread: boolean) => {
-    if (isSpread && !spread.on && spread.nextDesigned) {
-      const sure = await confirmDialog({
-        title: t("twoPagesTitle"),
-        message: t("twoPagesReplaces", pages),
-        confirmLabel: t("place"),
-        cancelLabel: tp("cancel"),
-        danger: true,
-      });
-      if (!sure) return;
-    }
+  /** A spread placed here takes the next page: its own design, if any, is asked about first. */
+  const nextOk = async (placingSpread: boolean) => {
+    if (!placingSpread || spread.on || !spread.nextDesigned) return true;
+    return confirmDialog({
+      title: t("twoPagesTitle"),
+      message: t("twoPagesReplaces", pages),
+      confirmLabel: t("place"),
+      cancelLabel: tp("cancel"),
+      danger: true,
+    });
+  };
+  const copyIn = async (d: string, placingSpread: boolean) => {
+    if (!(await nextOk(placingSpread))) return;
     engine?.flush();
-    onPlace(v, isSpread);
+    onCopyIn(d, placingSpread);
+  };
+  const place = async (v: string, placingSpread: boolean) => {
+    if (!(await nextOk(placingSpread))) return;
+    engine?.flush();
+    onPlace(v, placingSpread);
   };
 
   const controls = (
@@ -304,7 +322,7 @@ export function PageEditor({
         </div>
       ) : null}
       {engine ? (
-        <st-designer-toolbox instance={NAME}>
+        <st-designer-toolbox instance={NAME} inert={switching}>
           <div className="page-host account-form">
             <PageDesigns
               empty={count === 0}
@@ -315,12 +333,9 @@ export function PageEditor({
               current={version?.design ?? null}
               where={where}
               onApply={(next) => engine.apply(next)}
-              onPlace={(v, isSpread) => void place(v, isSpread)}
+              onPlace={(v, placingSpread) => void place(v, placingSpread)}
               onDeleteDesign={onDeleteDesign}
-              onCopyIn={(d) => {
-                engine.flush();
-                onCopyIn(d);
-              }}
+              onCopyIn={(d, placingSpread) => void copyIn(d, placingSpread)}
             />
           </div>
         </st-designer-toolbox>
@@ -347,6 +362,7 @@ export function PageEditor({
       </div>
       {engine ? (
         <st-designer-canvas
+          inert={switching}
           instance={NAME}
           style={spread.on ? ({ "--st-designer-max-width": "72rem" } as CSSProperties) : undefined}
         />
