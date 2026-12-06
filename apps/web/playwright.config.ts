@@ -39,6 +39,9 @@ export default defineConfig({
   use: {
     baseURL,
     ignoreHTTPSErrors: true,
+    // A click or a fill waits this long for its element, then fails saying why: without it, one
+    // that never becomes clickable (something over it) waits out the whole test, even 17 minutes.
+    actionTimeout: 60_000,
     ...devices["Desktop Chrome"],
   },
   projects: [

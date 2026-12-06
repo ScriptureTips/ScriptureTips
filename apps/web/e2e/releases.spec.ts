@@ -33,6 +33,9 @@ const pageImage = (page: Page, n: number) => page.getByRole("img", { name: `Page
 test("book-designer.md §8: an account in inches sees the page's margins in inches", async ({
   page,
 }) => {
+  // Making the edition copies the compilation's whole text: over 30 seconds while the other
+  // workers build PDFs.
+  test.setTimeout(120_000);
   await signUp(page);
   await page.goto("/account");
   await page
@@ -42,7 +45,11 @@ test("book-designer.md §8: an account in inches sees the page's margins in inch
   const saved = page.waitForResponse(
     (r) => r.url().endsWith("/api/account") && r.request().method() === "PUT",
   );
-  await page.getByRole("button", { name: "Save" }).click();
+  // Saving reloads the page: wait for that, or the next navigation can be cut off by it.
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.getByRole("button", { name: "Save" }).click(),
+  ]);
   expect((await saved).ok()).toBe(true);
   await page.goto(await firstRelease(page));
   const area = await openTool(page, "Design", "Page");
@@ -450,6 +457,11 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // It carries on when the page is left.
   await page.goto(editor);
+  // The tools wait, disabled, until the whole book is built: once the editor has found the
+  // build (they're enabled for a moment as it loads), until it's done.
+  const generating = page.getByRole("status").filter({ hasText: "Generating your pages" });
+  await expect(generating).toBeVisible();
+  await expect(generating).toBeHidden({ timeout: 600_000 });
   // Built: *Export PDF* has *Arrange pages* and *Download*, which holds the PDFs.
   await openTool(page, "Export PDF", "Download", "Download", "Export tools");
   const results = page.locator(".build-results dd").first();
@@ -574,7 +586,12 @@ async function designPicturePage(page: Page): Promise<void> {
   await controls.getByRole("button", { name: "Caption", exact: true }).click();
   await put;
   // Typed in place (designer.md §7): pressed twice, it opens; Escape closes it, saved.
-  await canvas.getByRole("button", { name: /^Text \d: Caption$/ }).dblclick();
+  // A quarter of the way across: clear of its pencil, at its middle (which takes a double click
+  // too), and of the handles on its corners.
+  const added = canvas.getByRole("button", { name: /^Text \d: Caption$/ });
+  const addedBox = await added.boundingBox();
+  if (!addedBox) throw new Error("no caption");
+  await added.dblclick({ position: { x: addedBox.width / 4, y: addedBox.height / 2 } });
   const typing = canvas.getByRole("textbox", { name: "Text" });
   await expect(typing).toBeFocused();
   put = saved();
@@ -595,7 +612,8 @@ async function designPicturePage(page: Page): Promise<void> {
   await put;
   await page.keyboard.press("Escape");
   // Dragged by pointer, and nudged by the keyboard.
-  const caption = canvas.getByRole("button", { name: /A map of the journeys/ });
+  // The layer itself, not its pencil ("Text options: …").
+  const caption = canvas.getByRole("button", { name: /^Text \d: A map of the journeys/ });
   await caption.scrollIntoViewIfNeeded();
   const before = await caption.boundingBox();
   if (!before) throw new Error("no caption");
@@ -667,11 +685,13 @@ async function designPicturePage(page: Page): Promise<void> {
   // The toolbox's *Arrange pages* closes the page (the editor has no button of its own for it).
   await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
   await expect(page.getByRole("heading", { name: "Arrange the pages" })).toBeVisible();
-  await page
-    .getByRole("group", { name: "Pages" })
-    .getByRole("button", { name: /^Page \d+$/ })
-    .nth(1)
-    .click();
+  // Once the arrangement has loaded again: the designed first page marked (its ✓ widens it, which
+  // moves the pages after it). The leaves are at the front, so their second page is the book's 2nd.
+  const insertPages = page.getByRole("group", { name: "Pages" }).getByRole("button");
+  await expect(insertPages.first()).toHaveAttribute("data-designed", "");
+  await insertPages.getByText("Page 2", { exact: true }).click();
+  // The page chosen (its button, hidden now under the page editor).
+  await expect(page.locator(".arrange-page").nth(1)).toHaveAttribute("aria-pressed", "true");
   // The page itself, inside the canvas element (which fills the column either way).
   const paper = canvas.locator(".page");
   const single = await paper.boundingBox();
@@ -723,7 +743,10 @@ async function designPicturePage(page: Page): Promise<void> {
   await put;
   await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
   await page.getByRole("button", { name: "Generate pages" }).click();
-  await openTool(page, "Export PDF", "Download", "Download", "Export tools");
+  // The tools wait, disabled, while the PDFs are made again: tried until they're back.
+  await expect(async () => {
+    await openTool(page, "Export PDF", "Download", "Download", "Export tools");
+  }).toPass({ timeout: 300_000 });
   await expect(page.getByRole("list", { name: "Download PDF" })).toBeVisible({ timeout: 300_000 });
 }
 

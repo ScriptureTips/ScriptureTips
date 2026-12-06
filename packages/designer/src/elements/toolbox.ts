@@ -3,7 +3,7 @@ import { repeat } from "lit/directives/repeat.js";
 import type { DesignerEngine } from "../engine.ts";
 import type { Layer } from "../format.ts";
 import { DesignerElement } from "./base.ts";
-import { assetInfo, hostOf, type LayerNote } from "./host.ts";
+import { assetInfo, hostOf, type LayerNote, openTabs } from "./host.ts";
 import { drawIcon, type ElementIcon } from "./icons.ts";
 import { historyKey, layerNames } from "./model.ts";
 import { fill } from "./strings.ts";
@@ -65,6 +65,7 @@ export class StDesignerToolbox extends DesignerElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.tab = (openTabs.get(this.instance) as Tab | undefined) ?? this.tab;
     this.addEventListener("keydown", this.onHistoryKey);
   }
 
@@ -116,6 +117,7 @@ export class StDesignerToolbox extends DesignerElement {
           this.tab,
           (tab: Tab) => {
             this.tab = tab;
+            openTabs.set(this.instance, tab);
             return this.updateComplete;
           },
         )}

@@ -131,8 +131,16 @@ export function onHost(name: string, fn: () => void): () => void {
   return () => e.listeners.delete(fn);
 }
 
+/**
+ * Each instance's toolbox tab, kept apart from the toolbox element: a host that draws the toolbox
+ * again (moving it, or showing its panel again after a save) finds it on the tab it was on.
+ * Forgotten with the host, so the next design starts on the first tab.
+ */
+export const openTabs = new Map<string, string>();
+
 /** Forgets an instance's host. */
 export function removeHost(name: string): void {
+  openTabs.delete(name);
   const e = entries().get(name);
   if (!e) return;
   for (const t of e.timers) clearTimeout(t);
