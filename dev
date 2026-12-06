@@ -2,7 +2,8 @@
 # Start or stop the local development stack (testing.md §2): ./dev up, ./dev down, ./dev logs,
 # ./dev migrate (applies pending database migrations to the development database), ./dev seed and
 # ./dev unseed (test accounts with data, and their teardown: apps/api/src/seed), ./dev site
-# (builds the scripture.tips site's pages again, apps/site), ./dev launch [--app=NAME] [--print]
+# (builds the scripture.tips site's pages again, apps/site), ./dev library (loads the default
+# pictures from ../source-texts, apps/api/src/library), ./dev launch [--app=NAME] [--print]
 # (opens one of the sites in the browser), ./dev config.launchers (lists them as JSON, for
 # LanProjectsControlPanel's launch buttons) and ./dev config.logs (lists the log sources as JSON,
 # for its log viewer).
@@ -13,8 +14,14 @@
 # `./dev up --bind=IP` listens on that one address instead (for example the LAN address the names
 # point at), so other projects can hold the same ports on other addresses (LanProjectsControlPanel
 # runs it this way); `--local-bind=IP` moves the database and API ports (5432, 3001, normally
-# 127.0.0.1) to another loopback address, such as 127.0.0.3, for the same reason. Never give
-# --local-bind a network address: the development database and API would be open to it.
+# 127.0.0.1) to another loopback address, such as 127.0.0.3, for the same reason (a --bind to a
+# loopback address moves them with it unless --local-bind says otherwise). Never give --local-bind
+# a network address: the development database and API would be open to it.
+# `./dev up --host NAME` serves the web app as NAME and the data server as data.NAME, over plain
+# HTTP on port 80, for a proxy in front that serves HTTPS: LanProjectsControlPanel runs a second
+# checkout this way (`--bind=127.0.0.N --host=st2.localhost`, https://st2.localhost). The name is
+# kept in .cache/dev-host, so `./dev site` and `./dev launch` use it too; plain `./dev up` forgets
+# it. A second checkout also names its own Compose project in .env (compose.yaml).
 # The API and database stay on localhost. Runs on the host, since Docker isn't available inside
 # the toolbox.
 #
@@ -28,9 +35,34 @@ cd "$(dirname "$0")"
 
 export HOST_UID="$(id -u)" HOST_GID="$(id -g)"
 
-# cspell:ignore newkey addext keyout elif
+# cspell:ignore newkey addext keyout elif LPCP shellcheck
 
 SITES=(dev.scripturetips.com dev.scripture.tips)
+APP_ORIGIN=https://dev.scripturetips.com
+DATA_ORIGIN=https://dev.scripture.tips
+HOST_FILE=.cache/dev-host
+
+# Serves the sites as NAME and data.NAME over plain HTTP, behind a proxy in front. Their public
+# addresses take the proxy's scheme and port from LPCP_URL (LanProjectsControlPanel's address for
+# the project): https://NAME with it, http://NAME without. Given as "NAME SCHEME PORT", as kept in
+# .cache/dev-host.
+use_host() {
+  local host="$1" scheme="$2" port="${3:-}"
+  SITES=("$host" "data.$host")
+  export APP_HOST="$host" APP_ORIGIN="$scheme://$host$port" DATA_ORIGIN="$scheme://data.$host$port"
+  export WEB_SITE="http://$host" DATA_SITE="http://data.$host" DEV_TLS=none
+}
+# The scheme and port (":8443", or none) of LPCP_URL, or "http" with no port without it.
+proxy_of() {
+  local url="${LPCP_URL:-http://x}" rest
+  rest="${url#*://}"
+  rest="${rest%%/*}"
+  if [[ "$rest" == *:* ]]; then echo "${url%%://*} :${rest##*:}"; else echo "${url%%://*}"; fi
+}
+if [[ -f "$HOST_FILE" ]]; then
+  # shellcheck disable=SC2046
+  use_host $(cat "$HOST_FILE")
+fi
 
 # Chooses the certificates: trusted ones through acme-dns when its account is there, otherwise
 # a self-signed one, made if it's missing or doesn't cover the sites.
@@ -58,7 +90,7 @@ SERVICES=(caddy web api api-jobs api-data pdf-worker pdf-worker-remote mailpit)
 # The scripture.tips site's pages (apps/site), with the website plugin's script they serve: plain
 # files in apps/site/dist, which Caddy serves. `./dev site` builds them again after a change.
 site() {
-  ./toolbox env CONTACT_EMAIL=help@scripturetips.com sh -c \
+  ./toolbox env CONTACT_EMAIL=help@scripturetips.com ST_SITE="$APP_ORIGIN" ST_DATA="$DATA_ORIGIN" sh -c \
     'pnpm --filter @scripturetips/widget build && pnpm --filter @scripturetips/site build'
 }
 
@@ -67,9 +99,9 @@ site() {
 # does (127.0.0.1, the --bind address, or every address with --lan), so `mailpit` stands for the
 # address Docker published it on, looked up when it's launched.
 launchers() {
-  cat <<'EOF'
-web|Open dev.scripturetips.com in the browser|https://dev.scripturetips.com/
-data|Open dev.scripture.tips in the browser|https://dev.scripture.tips/
+  cat <<EOF
+web|Open ${SITES[0]} in the browser|$APP_ORIGIN/
+data|Open ${SITES[1]} in the browser|$DATA_ORIGIN/
 mail|Open Mailpit (the caught emails) in the browser|mailpit|mail
 EOF
 }
@@ -144,7 +176,9 @@ launch() {
   fi
   echo "$found"
   [[ -n "$print" ]] && return 0
-  if ! curl -s -o /dev/null --max-time 5 "$found"; then
+  # Only whether it answers: -k, since a proxy's own certificate authority (LanProjectsControlPanel's,
+  # for --host) isn't one this machine's curl trusts, though the browser does.
+  if ! curl -ks -o /dev/null --max-time 5 "$found"; then
     echo "./dev launch: the stack isn't running (./dev up first)" >&2
     exit 1
   fi
@@ -158,7 +192,7 @@ launch() {
 case "${1:-}" in
   up)
     shift
-    lan="" bind="" local_bind=""
+    lan="" bind="" local_bind="" host=""
     while [[ $# -gt 0 ]]; do
       case "$1" in
         --lan) lan=1 ;;
@@ -166,6 +200,8 @@ case "${1:-}" in
         --bind) bind="${2:?--bind needs an address}"; shift ;;
         --local-bind=*) local_bind="${1#*=}" ;;
         --local-bind) local_bind="${2:?--local-bind needs an address}"; shift ;;
+        --host=*) host="${1#*=}"; [[ -n "$host" ]] || { echo "./dev up: --host needs a name" >&2; exit 1; } ;;
+        --host) host="${2:?--host needs a name}"; shift ;;
         *) echo "./dev up: unknown option $1" >&2; exit 1 ;;
       esac
       shift
@@ -176,11 +212,31 @@ case "${1:-}" in
     fi
     if [[ -n "$lan" ]]; then export LAN_BIND=0.0.0.0; fi
     if [[ -n "$bind" ]]; then export LAN_BIND="$bind"; fi
-    if [[ -n "$local_bind" ]]; then export LOCAL_BIND="$local_bind"; fi
-    certificate
+    if [[ -n "$local_bind" ]]; then
+      export LOCAL_BIND="$local_bind"
+    elif [[ "$bind" == 127.* ]]; then
+      export LOCAL_BIND="$bind"
+    fi
+    if [[ -n "$host" ]]; then
+      if [[ ("$host" == localhost || "$host" == *.localhost) && -n "$bind" && "$bind" != 127.0.0.1 && -z "${LPCP_URL:-}" ]]; then
+        echo "./dev up: $host resolves to 127.0.0.1, so it can't reach $bind without a proxy in front" >&2
+        exit 1
+      fi
+      mkdir -p .cache
+      echo "$host $(proxy_of)" >"$HOST_FILE"
+      # shellcheck disable=SC2046
+      use_host $(cat "$HOST_FILE")
+    else
+      rm -f "$HOST_FILE"
+      SITES=(dev.scripturetips.com dev.scripture.tips)
+      unset WEB_SITE DATA_SITE APP_HOST DEV_TLS
+      export APP_ORIGIN=https://dev.scripturetips.com DATA_ORIGIN=https://dev.scripture.tips
+      certificate
+    fi
     site
     docker compose --profile dev up -d --wait --force-recreate "${SERVICES[@]}"
-    for site in "${SITES[@]}"; do echo "https://$site"; done
+    echo "$APP_ORIGIN"
+    echo "$DATA_ORIGIN"
     if [[ -n "$bind" ]]; then
       echo "Mailpit: http://$bind:8025"
     elif [[ -n "$lan" ]]; then
@@ -198,6 +254,9 @@ case "${1:-}" in
   # the running API container, which compiles them with the API.
   seed) exec docker compose exec api node apps/api/dist/seed/cli.js seed "${@:2}" ;;
   unseed) exec docker compose exec api node apps/api/dist/seed/cli.js teardown "${@:2}" ;;
+  # ScriptureTips' library of default pictures (apps/api/src/library), loaded from the source
+  # texts beside the repo. Run in a container of the API's, with them mounted read-only.
+  library) exec docker compose run --rm --no-deps -v "$(cd .. && pwd)/source-texts:/source-texts:ro" api node apps/api/dist/library/cli.js /source-texts ;;
   site) site ;;
   launch) shift; launch "$@" ;;
   config.launchers) config_launchers ;;
@@ -207,7 +266,7 @@ case "${1:-}" in
     exit 2
     ;;
   *)
-    echo "Usage: ./dev up [--lan | --bind=IP] [--local-bind=IP] | down | logs [service] | migrate | seed EMAIL… | unseed EMAIL… [--confirm] | site | launch [--app=NAME] [--print] | config.launchers | config.logs" >&2
+    echo "Usage: ./dev up [--lan | --bind=IP] [--local-bind=IP] [--host=NAME] | down | logs [service] | migrate | seed EMAIL… | unseed EMAIL… [--confirm] | library | site | launch [--app=NAME] [--print] | config.launchers | config.logs" >&2
     exit 1
     ;;
 esac

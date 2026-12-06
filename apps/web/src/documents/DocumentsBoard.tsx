@@ -31,6 +31,8 @@ import { Thumbnail } from "./Thumbnail.tsx";
 
 interface Sets {
   collections: DocCollection[];
+  /** ScriptureTips' own, read-only. */
+  library: DocCollection[];
   /** How many are in the default collection (in no other), and in all. */
   unsorted: number;
   total: number;
@@ -422,8 +424,27 @@ export function DocumentsBoard() {
   }, [carried, putDown]);
 
   const boxes = [
-    { key: "default", title: t("defaultCollection"), count: sets?.unsorted ?? 0, own: false },
-    ...collections.map((c) => ({ key: c.id, title: c.title, count: c.count, own: true })),
+    {
+      key: "default",
+      title: t("defaultCollection"),
+      count: sets?.unsorted ?? 0,
+      own: false,
+      library: false,
+    },
+    ...collections.map((c) => ({
+      key: c.id,
+      title: c.title,
+      count: c.count,
+      own: true,
+      library: false,
+    })),
+    ...(sets?.library ?? []).map((c) => ({
+      key: c.id,
+      title: c.title,
+      count: c.count,
+      own: false,
+      library: true,
+    })),
   ];
 
   return (
@@ -485,6 +506,7 @@ export function DocumentsBoard() {
             title={b.title}
             count={b.count}
             own={b.own}
+            library={b.library}
             expanded={!carried && open.has(b.key)}
             list={lists[b.key]}
             uploads={uploads.filter((u) => u.into === b.key)}
@@ -579,6 +601,7 @@ function DocumentBox({
   title,
   count,
   own,
+  library,
   expanded,
   list,
   uploads,
@@ -601,6 +624,8 @@ function DocumentBox({
   count: number;
   /** One of the user's collections (not the default one): its header row renames and deletes it. */
   own: boolean;
+  /** One of ScriptureTips' collections: its pictures are only looked at. */
+  library: boolean;
   expanded: boolean;
   list: List | undefined;
   /** Files being uploaded into it. */
@@ -633,7 +658,9 @@ function DocumentBox({
   }, [renaming]);
   const sizes = useSizes();
   const counted = t("count", { count });
-  const classes = ["annotation-box", carrying ? "drop-target" : "", over ? "drop-over" : ""];
+  // A library collection takes nothing dropped on it.
+  const target = carrying && !library;
+  const classes = ["annotation-box", target ? "drop-target" : "", over ? "drop-over" : ""];
   /** What a line says about the file: its type, size, pages and when it was uploaded. */
   const facts = (doc: Doc) =>
     [
@@ -651,7 +678,7 @@ function DocumentBox({
   return (
     <section
       className={classes.filter(Boolean).join(" ")}
-      data-drop-collection={id}
+      data-drop-collection={library ? undefined : id}
       aria-labelledby={renaming ? undefined : `${panel}-head`}
       aria-label={renaming ? title : undefined}
     >
@@ -675,12 +702,13 @@ function DocumentBox({
                 aria-expanded={expanded}
                 aria-controls={expanded ? panel : undefined}
                 disabled={!hydrated}
-                onClick={carrying ? onDrop : onToggle}
+                onClick={target ? onDrop : onToggle}
               >
                 <span className="annotation-box-arrow" aria-hidden="true">
-                  {carrying ? "⤓" : expanded ? "▾" : "▸"}
+                  {target ? "⤓" : expanded ? "▾" : "▸"}
                 </span>
                 <span className="annotation-box-title">{title}</span>
+                {library ? <span className="document-library"> {t("library")}</span> : null}
               </button>
             </h2>
             {own ? (
@@ -739,16 +767,18 @@ function DocumentBox({
                 ))}
                 {list.documents.map((doc) => (
                   <li key={doc.id} className="annotation-row document-row">
-                    <button
-                      type="button"
-                      className="annotation-handle"
-                      aria-label={t("handle", { name: docName(doc) })}
-                      title={t("handleHint")}
-                      onPointerDown={(e) => onPress(doc, e)}
-                      onClick={() => onPick(doc)}
-                    >
-                      <span aria-hidden="true">⠿</span>
-                    </button>
+                    {library ? null : (
+                      <button
+                        type="button"
+                        className="annotation-handle"
+                        aria-label={t("handle", { name: docName(doc) })}
+                        title={t("handleHint")}
+                        onPointerDown={(e) => onPress(doc, e)}
+                        onClick={() => onPick(doc)}
+                      >
+                        <span aria-hidden="true">⠿</span>
+                      </button>
+                    )}
                     <Thumbnail doc={doc} />
                     <div className="annotation-line document-line">
                       <button
@@ -764,22 +794,30 @@ function DocumentBox({
                         ) : null}
                       </span>
                       <span className="document-facts-line">
-                        {facts(doc)} · <LocalDate at={doc.file.uploadedAt} />
+                        {facts(doc)}
+                        {library ? null : (
+                          <>
+                            {" "}
+                            · <LocalDate at={doc.file.uploadedAt} />
+                          </>
+                        )}
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      className="annotation-trash"
-                      aria-label={
-                        stays(doc)
-                          ? t("removeDocument", { name: docName(doc), collection: title })
-                          : t("deleteDocument", { name: docName(doc) })
-                      }
-                      title={stays(doc) ? t("removeHint") : t("delete")}
-                      onClick={() => onTrash(doc)}
-                    >
-                      <TrashIcon />
-                    </button>
+                    {library ? null : (
+                      <button
+                        type="button"
+                        className="annotation-trash"
+                        aria-label={
+                          stays(doc)
+                            ? t("removeDocument", { name: docName(doc), collection: title })
+                            : t("deleteDocument", { name: docName(doc) })
+                        }
+                        title={stays(doc) ? t("removeHint") : t("delete")}
+                        onClick={() => onTrash(doc)}
+                      >
+                        <TrashIcon />
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -794,16 +832,18 @@ function DocumentBox({
               </button>
             ) : null}
           </div>
-          <div className="annotation-box-actions">
-            <button
-              type="button"
-              className="action-button"
-              aria-label={t("uploadTo", { collection: title })}
-              onClick={onUpload}
-            >
-              {t("upload")}
-            </button>
-          </div>
+          {library ? null : (
+            <div className="annotation-box-actions">
+              <button
+                type="button"
+                className="action-button"
+                aria-label={t("uploadTo", { collection: title })}
+                onClick={onUpload}
+              >
+                {t("upload")}
+              </button>
+            </div>
+          )}
         </div>
       ) : null}
     </section>

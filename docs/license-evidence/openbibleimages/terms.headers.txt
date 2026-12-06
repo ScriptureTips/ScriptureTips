@@ -1,0 +1,17 @@
+200 https://openbibleimages.org/terms
+alt-svc: h3=":443"; ma=86400
+cache-control: no-cache, must-revalidate, max-age=0
+cf-cache-status: DYNAMIC
+cf-ray: a651bf492d9701ae-AKL
+content-encoding: zstd
+content-security-policy: frame-ancestors 'self'
+content-type: text/html; charset=utf-8
+date: Sat, 05 Dec 2026 08:40:38 GMT
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+referrer-policy: strict-origin-when-cross-origin
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=dX0vfvLEMqpak8l9NkDT1qTXZMNS9BA%2FegDG%2BYragM748Gt4HZLVUkQjWSuQQ8Gnulijpk1hzATCzk1qH6c3P56NlKzYzTjHWy092IFbSEErlN67PvPr%2FmgNe2%2FsmbMSw%2FV3fjSx"}]}
+server: cloudflare
+strict-transport-security: max-age=31536000; includeSubDomains
+vary: accept-encoding
+x-content-type-options: nosniff
+x-deployment-id: psr2.0da2d599-3d32-582d-8849-a03ac4fcf3ca.1797064838.KY_1YH7t8Q4C_kq57Xwo83N5YGjADuHr3UMqrVM2GTA

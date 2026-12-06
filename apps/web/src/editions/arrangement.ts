@@ -1,3 +1,4 @@
+import { type Design, isDesign } from "@scripturetips/designer";
 import type { Checkpoint } from "./api.ts";
 
 /**
@@ -10,14 +11,14 @@ export type PicturePaperKind = (typeof PICTURE_PAPERS)[number];
 export const PAPER_GSM = { min: 60, max: 400 } as const;
 export const DEFAULT_PICTURE_PAPER = { kind: "gloss", gsm: 170 } as const;
 
-export const PAGE_FITS = ["fill", "fit"] as const;
-export type PageFit = (typeof PAGE_FITS)[number];
-export const PAGE_AREAS = ["bleed", "margins"] as const;
-export type PageArea = (typeof PAGE_AREAS)[number];
-export const CAPTION_MAX = 300;
+export type PageFit = "fill" | "fit";
+export type PageArea = "bleed" | "margins";
 
-/** How a picture page is laid out: its document, how it fits, where, and its caption. */
-export interface PageDesign {
+/**
+ * A picture page with one document, as pages were designed before layers: still printed as it
+ * is, and turned into layers by the page editor when it's changed (pageDesign.ts).
+ */
+export interface SingleDesign {
   document: string | null;
   documentPage: number;
   fit: PageFit;
@@ -25,17 +26,19 @@ export interface PageDesign {
   caption: string;
 }
 
-export const DEFAULT_PAGE_DESIGN: PageDesign = {
-  document: null,
-  documentPage: 1,
-  fit: "fit",
-  area: "margins",
-  caption: "",
-};
+/** How a picture page is laid out: layers (`@scripturetips/designer`), or the single document. */
+export type PageDesign = SingleDesign | Design;
+
+/** Whether a design puts anything on its page. */
+export const isDesigned = (d: PageDesign | undefined): boolean =>
+  d !== undefined && (isDesign(d) ? d.layers.length > 0 : d.document !== null);
 
 export interface LeafInsert {
-  /** The design of each page, by its place in the insert (from 0). */
-  designs?: Record<string, PageDesign>;
+  /**
+   * The page design version each page places, by its place in the insert (from 0): one of the
+   * release's (docs/designer.md §9).
+   */
+  pages?: Record<string, string>;
   id: string;
   /** The boundary: after this many text leaves. */
   at: number;
@@ -74,12 +77,77 @@ export interface Plan {
   textLeaves: number;
 }
 
+/** A page design version an arrangement places, its content sized for the checkpoint's page. */
+export interface VersionView {
+  id: string;
+  /** Its design. */
+  design: string;
+  content: PageDesign;
+  updatedAt: string;
+  /** It's its design's latest version (the one changed last). */
+  latest: boolean;
+  /** Its design spans two facing pages (designer.md §5.1). */
+  spread: boolean;
+}
+
+/** A picture page placing a version of a design: a checkpoint's insert and its page (from 0). */
+export interface Placement {
+  checkpoint: string;
+  insert: string;
+  page: number;
+  version: string;
+  /** When its checkpoint was made. */
+  created?: string;
+}
+
+/** One of the release's page designs (`/api/releases/{id}/page-designs`). */
+export interface PageDesignInfo {
+  id: string;
+  spread: boolean;
+  createdAt: string;
+  latest: { id: string; content: PageDesign; width: number; updatedAt: string };
+  placements: Placement[];
+}
+
 export interface ArrangementState {
   checkpoint: Checkpoint;
   arrangement: Arrangement;
   plan: Plan;
   /** The text's pages: the first and last verse on each, null where none. */
   map: { first: string | null; last: string | null }[];
+  /** The versions its picture pages place, by ID. */
+  versions: Record<string, VersionView>;
+}
+
+/** The version a picture page places, if any. */
+export function versionOn(
+  state: ArrangementState,
+  insert: string,
+  page: number,
+): VersionView | undefined {
+  const id = state.arrangement.inserts.find((i) => i.id === insert)?.pages?.[String(page)];
+  return id ? state.versions[id] : undefined;
+}
+
+/**
+ * The spread a picture page shows part of (designer.md §5.1): placed on the insert's page
+ * `first`, it takes the page after, whose half is the right one.
+ */
+export interface SpreadPart {
+  readonly version: VersionView;
+  readonly first: number;
+  readonly half: "left" | "right";
+}
+
+export function spreadOn(
+  state: ArrangementState,
+  insert: string,
+  page: number,
+): SpreadPart | undefined {
+  const own = versionOn(state, insert, page);
+  if (own?.spread) return { version: own, first: page, half: "left" };
+  const before = page > 0 ? versionOn(state, insert, page - 1) : undefined;
+  return before?.spread ? { version: before, first: page - 1, half: "right" } : undefined;
 }
 
 /** The boundary after the leaf holding text page `page`; page 0 is the front of the book. */
@@ -132,20 +200,20 @@ export function withInsert(a: Arrangement, id: string, change: LeafInsert | null
   return { ...a, inserts: inserts.sort((x, y) => x.at - y.at || x.id.localeCompare(y.id)) };
 }
 
-/** The arrangement with one picture page's design changed, or (`null`) taken off the page. */
-export function withDesign(
+/** The arrangement with one picture page placing another version, or (`null`) none. */
+export function withVersion(
   a: Arrangement,
   insert: string,
   page: number,
-  design: PageDesign | null,
+  version: string | null,
 ): Arrangement {
   const found = a.inserts.find((i) => i.id === insert);
   if (!found) return a;
-  const designs = { ...found.designs };
-  if (design) designs[String(page)] = design;
-  else delete designs[String(page)];
-  const { designs: _old, ...rest } = found;
-  return withInsert(a, insert, Object.keys(designs).length > 0 ? { ...rest, designs } : rest);
+  const pages = { ...found.pages };
+  if (version) pages[String(page)] = version;
+  else delete pages[String(page)];
+  const { pages: _old, ...rest } = found;
+  return withInsert(a, insert, Object.keys(pages).length > 0 ? { ...rest, pages } : rest);
 }
 
 /** An insert's pages as the book counts them: each with its place in the book (from 1). */
@@ -153,23 +221,6 @@ export function insertPageNumbers(plan: Plan, insert: string): { page: number; a
   return plan.pages.flatMap((p, i) =>
     p.kind === "picture" && p.insert === insert ? [{ page: p.page, at: i + 1 }] : [],
   );
-}
-
-/**
- * The resolution a document prints at on a page, in dpi: its pixels over the inches it covers,
- * fitted whole (`fit`) or covering the area (`fill`) in a box of `box` mm. Null for a PDF, which
- * has no pixels of its own (book-designer.md §6.2: at least 300 dpi, a warning below).
- */
-export function printedDpi(
-  image: { width: number; height: number },
-  box: { width: number; height: number },
-  fit: PageFit,
-): number {
-  const scale =
-    fit === "fill"
-      ? Math.max(box.width / image.width, box.height / image.height)
-      : Math.min(box.width / image.width, box.height / image.height);
-  return Math.round(25.4 / scale);
 }
 
 /** The lowest resolution that prints well (book-designer.md §6.2). */

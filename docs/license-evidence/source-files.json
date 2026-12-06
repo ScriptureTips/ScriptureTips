@@ -863,6 +863,3974 @@
       "record": "unicode-cldr/unicode-cldr-download-record-2026-10-31.json",
       "status": "first recorded here",
       "retrieved": "2026-10-31"
+    },
+    {
+      "path": "biblemapper/atlas/AbijahAttacksJeroboam_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/AbijahAttacksJeroboam_high.jpg",
+      "bytes": 15076150,
+      "sha256": "358d4e7dedc872796ee3fc24d67fa455aba10e5b3c76663a1b2e78c45e0b7779",
+      "last_modified": "Sat, 11 Oct 2025 17:41:06 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/AbimelechSeizesPower-A_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/AbimelechSeizesPower-A_high.jpg",
+      "bytes": 13075484,
+      "sha256": "fb81ba96bf17eceee8016b4b68eb442ab17c70e25287df888918c06759f073c0",
+      "last_modified": "Mon, 25 May 2026 18:24:42 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/AbimelechSeizesPower-B_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/AbimelechSeizesPower-B_high.jpg",
+      "bytes": 13049343,
+      "sha256": "4fde6ac723e747d6c95536ad55706c5d631a3a987981f50f10b7365145fabef7",
+      "last_modified": "Mon, 25 May 2026 18:24:43 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/AbsalomsRebellion_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/AbsalomsRebellion_high.jpg",
+      "bytes": 16076104,
+      "sha256": "ab84b830b0422c8b33cc6e45e250fb62fd4a76ad64d20c7da5ea598dea723e11",
+      "last_modified": "Sat, 05 Sep 2026 21:48:19 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/AhabsWarsWithAram_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/AhabsWarsWithAram_high.jpg",
+      "bytes": 15918898,
+      "sha256": "3dcea43767d1033c953206b53c6a9a0bbc04e15eff0da957c0db0e11da555361",
+      "last_modified": "Fri, 06 Feb 2026 01:52:24 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/AlexanderTheGreat_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/AlexanderTheGreat_high.jpg",
+      "bytes": 12840090,
+      "sha256": "e722349a94286e70605243230c6a8eb34f287828ad2fed981ee83b3c0cd5635d",
+      "last_modified": "Sat, 25 Feb 2023 01:25:37 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/AllotmentOfCanaan_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/AllotmentOfCanaan_high.jpg",
+      "bytes": 14865742,
+      "sha256": "4815448611f8a9448fdce86eed112c9be0d1635eb52b372b7cec109ccf34aa76",
+      "last_modified": "Wed, 08 Apr 2026 00:42:07 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/AmaziahOfJudah_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/AmaziahOfJudah_high.jpg",
+      "bytes": 19161381,
+      "sha256": "f879644d8567ad631e8130616c16fbba011119a76e9b284b93aca7004f052d08",
+      "last_modified": "Wed, 04 Mar 2026 12:29:32 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/AmmahEmmaus_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/AmmahEmmaus_high.jpg",
+      "bytes": 12075035,
+      "sha256": "804246420e257a64fb0fc875122c7023f063c6ed9decc2b74896b6d867c8343a",
+      "last_modified": "Thu, 19 Nov 2026 01:06:09 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/AppianWay_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/AppianWay_high.jpg",
+      "bytes": 7409545,
+      "sha256": "4b587a6420227b71d2b6e92f7e3132a5eb5acd1b067dc41eff99a1912cca0f4d",
+      "last_modified": "Sat, 25 Feb 2023 01:25:25 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ArabianDesertOases_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ArabianDesertOases_high.jpg",
+      "bytes": 15100179,
+      "sha256": "a7a26f9c93fbfa8fb90f7dc2e1a057fb89bd8199f5c3273ead7c952eb265433b",
+      "last_modified": "Mon, 14 Apr 2025 23:49:31 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/AramAndDamascus_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/AramAndDamascus_high.jpg",
+      "bytes": 17892078,
+      "sha256": "b0a06129fda3f8024b460041f919e15d2ab33f08e09ca25fd6b208b731ce929b",
+      "last_modified": "Wed, 08 Apr 2026 00:15:37 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/AramCapturesGilead_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/AramCapturesGilead_high.jpg",
+      "bytes": 15306117,
+      "sha256": "7aa7f8429a8fccf4ee425b28fa03b6433392c0150e00d42eaca460bc854c7730",
+      "last_modified": "Tue, 07 Apr 2026 10:53:15 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Ararat_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Ararat_high.jpg",
+      "bytes": 9523622,
+      "sha256": "4d233f65d314d8ff131c04ad93faa0f6c1029b8fcc7f85b57e135865d1974be5",
+      "last_modified": "Sat, 25 Feb 2023 01:25:31 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ArkOfCovenantLocations_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ArkOfCovenantLocations_high.jpg",
+      "bytes": 16268789,
+      "sha256": "8fb055177b638ff91be14fa7b6061d42ea54c0777ed595b2604ea831c0d01f1b",
+      "last_modified": "Thu, 23 Oct 2025 19:02:34 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ArksTravels_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ArksTravels_high.jpg",
+      "bytes": 11355992,
+      "sha256": "9ee79f57c14d670fee5c8d8fa3dd8e0cbdc74a60d3ac2e53226f75598553465e",
+      "last_modified": "Thu, 25 Apr 2024 11:57:19 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/AssyrianAttackImagined_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/AssyrianAttackImagined_high.jpg",
+      "bytes": 14980374,
+      "sha256": "684cff6dbaa5a0d226910907059e63ac848864ed4905a1d30823e2aa2812704d",
+      "last_modified": "Fri, 24 Oct 2025 18:50:55 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/BalaamBlessesIsrael_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/BalaamBlessesIsrael_high.jpg",
+      "bytes": 16835642,
+      "sha256": "6d036bc6423fe067e3a6f3fbbfcb3bd7e21b0fe6d4fcd6dc4fc1c9e8ef2178a9",
+      "last_modified": "Mon, 24 Nov 2025 21:50:45 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Bashan_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Bashan_high.jpg",
+      "bytes": 12755664,
+      "sha256": "83b2791208c8d246185cd63c18050696d382012d1fc251d84d235341dd6241e1",
+      "last_modified": "Sun, 12 Apr 2026 20:28:17 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/BattleAtElah_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/BattleAtElah_high.jpg",
+      "bytes": 8209333,
+      "sha256": "fcb0f66a1b140b4c2cefbe29fa9be011292efd2321793e1b5a2b7ce0913c83eb",
+      "last_modified": "Wed, 22 Oct 2025 20:50:20 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/BattleAtMichmash_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/BattleAtMichmash_high.jpg",
+      "bytes": 8764572,
+      "sha256": "224ba1ee8dfd83a6f6f19ef19b5b9e5849538583c83ea7b7b15c8a986b7e8901",
+      "last_modified": "Sun, 30 Aug 2026 19:24:47 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/BattleAtMtGilboa_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/BattleAtMtGilboa_high.jpg",
+      "bytes": 13930177,
+      "sha256": "f17c1f79c5dbc3d47d840bb1ccc597be0f2741c293eff953d10fdf6ec558fae2",
+      "last_modified": "Tue, 26 Dec 2023 20:52:54 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/BattleAtValleyOfSiddim_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/BattleAtValleyOfSiddim_high.jpg",
+      "bytes": 14134804,
+      "sha256": "28511a270152cb0815eb6318c29928d9e6b7556843cf418d45c6f0fc872b5812",
+      "last_modified": "Mon, 22 Sep 2025 21:12:06 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/BattleOfElasa_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/BattleOfElasa_high.jpg",
+      "bytes": 18487659,
+      "sha256": "7dfa0f560c83179bf10d8c9d54d44ce33584c42ec53e29592bb07156109ece2b",
+      "last_modified": "Sun, 02 Nov 2025 13:35:02 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Benjamin_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Benjamin_high.jpg",
+      "bytes": 13200917,
+      "sha256": "ec9ac62c6003c0cc8eadaf5a43f28a9c91792fb78a75c5f7a2875f7c30360e0d",
+      "last_modified": "Thu, 22 Oct 2026 18:38:24 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/BethanyBethphage_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/BethanyBethphage_high.jpg",
+      "bytes": 3367065,
+      "sha256": "a01d4e62c70a193045fcb10c3aee04c7902c0a1a54b27ffbe3def7098aefab29",
+      "last_modified": "Tue, 21 Oct 2025 12:22:54 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/BethelAi_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/BethelAi_high.jpg",
+      "bytes": 12758278,
+      "sha256": "e9122ebb9dd56b7da1d61c6865f0053c4f7a59c90182e4d200bc4c88037f2c53",
+      "last_modified": "Sat, 25 Oct 2025 13:15:04 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Bethlehem_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Bethlehem_high.jpg",
+      "bytes": 9249199,
+      "sha256": "94fc070bb75dea16bf3d6f33c92b119174cf643ddd23d3350bed94fc7cb045b3",
+      "last_modified": "Mon, 15 Jan 2024 21:43:22 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/BiblicalWorld_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/BiblicalWorld_high.jpg",
+      "bytes": 14047349,
+      "sha256": "69e4a2763be5adca3a38d5296586fb65879672898e24ce425ccacd60e0633abd",
+      "last_modified": "Sat, 25 Feb 2023 01:25:33 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/BlackSeaCoasts_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/BlackSeaCoasts_high.jpg",
+      "bytes": 17935299,
+      "sha256": "726dfb738b7a3b6b769b1318a0d94765d4cd8579ba224b68bfa5f7592ad07bee",
+      "last_modified": "Sat, 25 Feb 2023 01:25:37 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/BordersOfPromisedLand_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/BordersOfPromisedLand_high.jpg",
+      "bytes": 17304885,
+      "sha256": "3fe411aa39e0269668284a57a6bab1da97a45435c1a1ee126fb746d520bfcdac",
+      "last_modified": "Tue, 25 Aug 2026 10:44:52 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Calendar_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Calendar_high.jpg",
+      "bytes": 123591,
+      "sha256": "e46359cc3d4af94ac9eb718e3e61098b8a03f2111143929eb0ecb4f814bed984",
+      "last_modified": "Sat, 25 Apr 2026 15:58:18 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/CapernaumArea_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/CapernaumArea_high.jpg",
+      "bytes": 2687028,
+      "sha256": "1de539d4d947b5535d51b594d6a994468562fabe0cee399be11b8a131532031f",
+      "last_modified": "Sat, 25 Feb 2023 01:25:31 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/CarthageMaltaSicily_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/CarthageMaltaSicily_high.jpg",
+      "bytes": 12121141,
+      "sha256": "c0935f7437d1ed90298a6580867b6c9dfb017b81e9e059daf03b587eaf4ec48c",
+      "last_modified": "Sat, 25 Feb 2023 01:25:25 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ConquestNorthernCampaign_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ConquestNorthernCampaign_high.jpg",
+      "bytes": 14076048,
+      "sha256": "e5f7d275c08dbcd770fe96c90002e335459701ec04c6373ee6d97cd0d0c7f66a",
+      "last_modified": "Tue, 23 Dec 2025 01:49:40 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ConquestSouthernCampaign_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ConquestSouthernCampaign_high.jpg",
+      "bytes": 11249393,
+      "sha256": "a9edaf1a5b17d084f3384ac3e82030e785810ab9058dd182269603230de45b3b",
+      "last_modified": "Tue, 23 Apr 2024 17:07:07 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Corinth_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Corinth_high.jpg",
+      "bytes": 15724649,
+      "sha256": "f7b9405a7070401474c5438c4313ae8d5ef70cbe19c88a23054f266532733a2a",
+      "last_modified": "Sat, 25 Feb 2023 01:25:37 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/CovenantRenewalAtShechem_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/CovenantRenewalAtShechem_high.jpg",
+      "bytes": 16685681,
+      "sha256": "890c968a82bdb8af3cfb9330e33b0433777b9f9f953e4cf9fc88cf4e5354a340",
+      "last_modified": "Sat, 29 Nov 2025 23:09:48 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/CreteCyreneSyrtis_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/CreteCyreneSyrtis_high.jpg",
+      "bytes": 8904265,
+      "sha256": "22a23f4a47960782689e84dc132f8401a2feb42485f6d36b289c859ff02968e4",
+      "last_modified": "Sat, 25 Feb 2023 01:25:26 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/CushSheba_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/CushSheba_high.jpg",
+      "bytes": 10055699,
+      "sha256": "a65e92e04d2cae02a91e2e9fb030e14426ecca5ab65059a9f12f093c2db456f9",
+      "last_modified": "Mon, 30 Oct 2023 08:35:59 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Cyprus_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Cyprus_high.jpg",
+      "bytes": 7299234,
+      "sha256": "88f1592b87ca6e30c00b6eaccc2f9233bc3cef13a05dd43d3ef146af47d796e4",
+      "last_modified": "Mon, 30 Jun 2025 00:45:09 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Cyrene_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Cyrene_high.jpg",
+      "bytes": 6045442,
+      "sha256": "605cd0c5741cfb0e5d16c64c6909f00cdc45d3db5bdac90ef3310c5ad0e6d197",
+      "last_modified": "Sat, 25 Feb 2023 01:25:33 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DavidAttacksAmalek_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidAttacksAmalek_high.jpg",
+      "bytes": 18302197,
+      "sha256": "288d3b34af4c4990f10675e3dda4e33eeefb2cf7b353a5fc472f6c2c0b66af0f",
+      "last_modified": "Mon, 18 Mar 2024 00:18:38 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DavidDefeatsAmmonAndAram_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidDefeatsAmmonAndAram_high.jpg",
+      "bytes": 19963308,
+      "sha256": "73afb0220856d81e5c2d5281cc5b02222fc2901aa3de3eb57275ec2d1047c784",
+      "last_modified": "Wed, 01 Apr 2026 20:40:31 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DavidDefeatsAram_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidDefeatsAram_high.jpg",
+      "bytes": 19584344,
+      "sha256": "fab910ba506b65aa6ed8d4a151ff21087f2a3946166e60fd4fef0499fd5fd34b",
+      "last_modified": "Wed, 01 Apr 2026 20:51:57 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DavidDefeatsPhilistinesA_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidDefeatsPhilistinesA_high.jpg",
+      "bytes": 19583272,
+      "sha256": "26ac1dd440ea293774b97108f8c2a2b43eb7864c4cce8ecfd7669cbaaff99324",
+      "last_modified": "Fri, 24 Oct 2025 23:47:34 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DavidDefeatsPhilistinesB_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidDefeatsPhilistinesB_high.jpg",
+      "bytes": 19801545,
+      "sha256": "5c61b0c905ded598615648ea3e0d7fb27e7af758b8a8d5d6f6b7bb778cd8c9e8",
+      "last_modified": "Sat, 25 Oct 2025 00:00:21 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DavidFleesAbsalom_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidFleesAbsalom_high.jpg",
+      "bytes": 9250145,
+      "sha256": "53aabb69d47ede7cb4c8c08d346906ce1a4ae009c5a256db066b6e1dcb1d8c5f",
+      "last_modified": "Wed, 18 Mar 2026 20:28:32 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DavidFleesFromSaulA_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidFleesFromSaulA_high.jpg",
+      "bytes": 13783028,
+      "sha256": "3c58d664667b32f89e8aeddf66cf293d0f3fbd47aa1fd7cc25b30f3934dcb457",
+      "last_modified": "Thu, 23 Oct 2025 17:34:51 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DavidFleesFromSaulB_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidFleesFromSaulB_high.jpg",
+      "bytes": 14200002,
+      "sha256": "74e2780b7294517830f7aa6896fcb5d2e5737dc351a6513928a278ffa5d3cd68",
+      "last_modified": "Thu, 23 Oct 2025 17:35:36 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DavidIshbosheth_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidIshbosheth_high.jpg",
+      "bytes": 19161570,
+      "sha256": "fe8753c55d9e327474becb798fdadd0411cde9046ad9eabfa8fd1499ca7a7c98",
+      "last_modified": "Wed, 04 Feb 2026 22:18:38 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DavidTransportsArk_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidTransportsArk_high.jpg",
+      "bytes": 11461370,
+      "sha256": "5c3954326b607f9b5dd2de6999047df83aa664c169e5abab78d1bc4dd52f3b70",
+      "last_modified": "Fri, 24 Oct 2025 17:17:31 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DavidsCensus_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidsCensus_high.jpg",
+      "bytes": 22878494,
+      "sha256": "c57e5db75ad2c2443b651e37be67b282b370ca2be9638229dfbe1891b3736e0c",
+      "last_modified": "Wed, 11 Nov 2026 14:11:49 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DavidsMightyMen_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidsMightyMen_high.jpg",
+      "bytes": 14528323,
+      "sha256": "0bce85cd6e7b204d404c791008bdee70a7c3ed9795c69b3abcc41ec953151975",
+      "last_modified": "Wed, 04 Feb 2026 22:18:59 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DeborahBarak_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DeborahBarak_high.jpg",
+      "bytes": 17460489,
+      "sha256": "af5bb9fbd16da5f9bd0ee6720acd6093f56f412787095dfa730192971473d53d",
+      "last_modified": "Mon, 13 Apr 2026 21:40:38 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Diadochi_301_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Diadochi_301_high.jpg",
+      "bytes": 11315705,
+      "sha256": "d97968c5a5ec3d0c559494be32766076ab2baab6bbb9f85a16ed4afb0528a7df",
+      "last_modified": "Tue, 15 Sep 2026 21:16:01 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/DividedKingdom_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DividedKingdom_high.jpg",
+      "bytes": 18733157,
+      "sha256": "d821315dca02961abd2b5b678b96e234bb59e8c409d98ab14fbe221fc33527fd",
+      "last_modified": "Sat, 07 Feb 2026 00:53:49 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/EasternTribes_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/EasternTribes_high.jpg",
+      "bytes": 38501845,
+      "sha256": "bfb14a36aaa60d4c16312a3144e99fcf8968c08c924136f368f22c1836368a56",
+      "last_modified": "Wed, 11 Nov 2026 15:28:18 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Economy-Israel_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Economy-Israel_high.jpg",
+      "bytes": 23691666,
+      "sha256": "76864dbab8f224dd053678dc3279314482ebbd64e6522e0b56151de3f1e38d7f",
+      "last_modified": "Sun, 23 Aug 2026 19:51:59 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Economy-NearEast_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Economy-NearEast_high.jpg",
+      "bytes": 15838265,
+      "sha256": "54381e8250680e250a758131f98e5373aacff5a23c8428c12e2390e72985a381",
+      "last_modified": "Sun, 23 Aug 2026 11:21:11 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Eden_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Eden_high.jpg",
+      "bytes": 19282675,
+      "sha256": "2e8039aba75b3b6996559213eb35c37744b2a68d6c00e7a033072b64a33f0914",
+      "last_modified": "Sat, 25 Feb 2023 01:25:34 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/EdomAndLibnahRevolt_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/EdomAndLibnahRevolt_high.jpg",
+      "bytes": 20377993,
+      "sha256": "c2f97e17cd6f86b990eb1c72cfa58e6a751a3a7483838b783a8f72b3a0937653",
+      "last_modified": "Fri, 20 Jun 2025 11:24:32 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Egypt_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Egypt_high.jpg",
+      "bytes": 17427625,
+      "sha256": "b1d417b1315076128a6b8ed06d51fbc7ddb2b0e52e4db17be0f66b71be98602e",
+      "last_modified": "Sat, 13 Jan 2024 18:00:16 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Ehud_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Ehud_high.jpg",
+      "bytes": 12594943,
+      "sha256": "a9b2951267f330a0a17656b34b99f04ecb3ed5f3cfa051400f2a16eb58473b27",
+      "last_modified": "Tue, 02 Dec 2025 17:40:58 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Elam_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Elam_high.jpg",
+      "bytes": 23202946,
+      "sha256": "cb60ec21f9af8996be545bd50a0457555d82067d60171e8303cabfc92acf2c9e",
+      "last_modified": "Sat, 25 Feb 2023 01:25:36 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ElijahChallengesAhab_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ElijahChallengesAhab_high.jpg",
+      "bytes": 23925188,
+      "sha256": "503bf6fe9ed10e58dd447d2a34ce830a375b9aec675bd045e2b19926dc562ada",
+      "last_modified": "Tue, 04 Nov 2025 15:30:33 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ElijahIsTakenToHeaven_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ElijahIsTakenToHeaven_high.jpg",
+      "bytes": 14062184,
+      "sha256": "87377747ecca782246fe5d748f669bd22ebb081abb20fc6b0ef80231059c5574",
+      "last_modified": "Fri, 28 Aug 2026 23:27:33 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/EphesusMiletusPatmos_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/EphesusMiletusPatmos_high.jpg",
+      "bytes": 5709343,
+      "sha256": "dca8cbae74cc2e8a66e9c445cecc012609fa4aa869d079f1ed9b8fadda22fbbf",
+      "last_modified": "Sun, 06 Oct 2024 21:13:14 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Ephesus_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Ephesus_high.jpg",
+      "bytes": 19567317,
+      "sha256": "ee51507cf4f98d24281f45ce18d060fe27106baeead0408ac76b3f3dd7af770a",
+      "last_modified": "Sat, 25 Feb 2023 01:25:33 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ExileToAssyria_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ExileToAssyria_high.jpg",
+      "bytes": 19621164,
+      "sha256": "79c981fcd9cc2a3e26433d82d0e3f13f26594c6c7f3494badbe0b1c800f1f520",
+      "last_modified": "Mon, 15 Jan 2024 21:23:56 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ExileToBabylon_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ExileToBabylon_high.jpg",
+      "bytes": 19149899,
+      "sha256": "117d57d30ec232db325213e14b43510e677152a2b32b2841edf6907576252b69",
+      "last_modified": "Mon, 04 Sep 2023 12:25:19 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ExodusRouteDistances_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ExodusRouteDistances_high.jpg",
+      "bytes": 39478831,
+      "sha256": "1388faa03fd50267a7775ff9703c905abfb1ee99bf7a587c02b37e5cc7bfa523",
+      "last_modified": "Thu, 02 Oct 2025 10:11:33 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ExodusRoute_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ExodusRoute_high.jpg",
+      "bytes": 18475435,
+      "sha256": "3ce6839b638414440efb74ec8731f5de1cf885f082309cc0aa27d7a6157f19ab",
+      "last_modified": "Wed, 08 Jul 2026 21:33:32 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/FinalDaysOfIsrael_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/FinalDaysOfIsrael_high.jpg",
+      "bytes": 17790278,
+      "sha256": "d7f6a42d4516a17ab9a1e962c7eb9ec4969f4cd68d97bad6292bc55c7bac75bb",
+      "last_modified": "Sat, 07 Feb 2026 01:02:58 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/GalileeDuringBibleTimes_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/GalileeDuringBibleTimes_high.jpg",
+      "bytes": 22211430,
+      "sha256": "82caa8fec856832266402d03c0ec02855839465d0b441d2559abac08f99e0eeb",
+      "last_modified": "Tue, 25 Aug 2026 00:09:04 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/GarebGoah_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/GarebGoah_high.jpg",
+      "bytes": 5770911,
+      "sha256": "7ffd32459453df588fa7a4d74558309544958e4f2e3849838cc43887062291d5",
+      "last_modified": "Sat, 02 May 2026 17:45:16 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Gedaliah_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Gedaliah_high.jpg",
+      "bytes": 11246702,
+      "sha256": "2149bce4ec3b05969226c7e64e7c595822f022f5aca4e97e5913c27a3973074b",
+      "last_modified": "Sat, 04 Oct 2025 13:17:48 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Gideon_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Gideon_high.jpg",
+      "bytes": 14751999,
+      "sha256": "0b40587829c7b856384a9e12cd03433cc25dfbc69baecebb77bdb86e4173d56c",
+      "last_modified": "Sun, 26 Apr 2026 12:46:55 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/HagarFleesFromSarai_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/HagarFleesFromSarai_high.jpg",
+      "bytes": 10139210,
+      "sha256": "9ac1d08ac3bab6c42dac06c363741b5279d0e5f6f47cc941c237419d83b57ef4",
+      "last_modified": "Tue, 09 Jan 2024 12:53:10 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/HerodsProjects_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/HerodsProjects_high.jpg",
+      "bytes": 8606820,
+      "sha256": "e2e7e68dbc8c31c55dd2d588364311e206dca74705ba7efc385ad2217344e063",
+      "last_modified": "Sat, 25 Feb 2023 01:25:26 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/HezekiahPreparesToRevolt_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/HezekiahPreparesToRevolt_high.jpg",
+      "bytes": 19052182,
+      "sha256": "9389f7f2b38cab8273a9b567ae221d83d14b86076745343246c214de5594b901",
+      "last_modified": "Wed, 20 Mar 2024 02:19:39 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Illyricum_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Illyricum_high.jpg",
+      "bytes": 11252868,
+      "sha256": "dbfc3bea5ffdfe8ac61be2fe5ce063a80b38452ab180756e650d283fbd3ce6ae",
+      "last_modified": "Sat, 25 Feb 2023 01:25:31 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/IsaacsTravels_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/IsaacsTravels_high.jpg",
+      "bytes": 16765544,
+      "sha256": "cd019bd4e2035142179348283d8c7e8b6ad92e90445ed078dbade90a9c3b71b4",
+      "last_modified": "Sun, 07 Jul 2024 23:07:24 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/IshmaeliteTribes_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/IshmaeliteTribes_high.jpg",
+      "bytes": 14681335,
+      "sha256": "e2fe16c39b4edafd0375d941ddec95db64b6e05ecae34ffd707dc5847f40b7a5",
+      "last_modified": "Mon, 24 Jun 2024 18:13:59 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/IsraelAndJudahAttackMoab_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/IsraelAndJudahAttackMoab_high.jpg",
+      "bytes": 23457023,
+      "sha256": "b4e1ee4c5ae8c83ada34753ee375472252bc9355a9321c02bd01eeafdb66605d",
+      "last_modified": "Fri, 06 Feb 2026 21:56:11 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/IsraelAndJudahBorder_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/IsraelAndJudahBorder_high.jpg",
+      "bytes": 16886788,
+      "sha256": "bb3be6e12305dc0e6a114d74824e43c19cd65866c6b0c7c87c9f4cc3964781ef",
+      "last_modified": "Mon, 06 Apr 2026 10:47:03 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/IsraelBattlesBenjamin_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/IsraelBattlesBenjamin_high.jpg",
+      "bytes": 24510763,
+      "sha256": "a28197cd056c31f7a90feb26bb7df5928e7bd75c784bf05b5e97bc4d935c2d8d",
+      "last_modified": "Mon, 02 Feb 2026 00:11:54 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/IsraelDefeatsOgAndSihon_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/IsraelDefeatsOgAndSihon_high.jpg",
+      "bytes": 19452701,
+      "sha256": "a937081e7650426ac831060676c86280a0ef05e03453ac736c2f2b66a83b79f9",
+      "last_modified": "Wed, 25 Nov 2026 23:59:33 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/IsraelEntersPromisedLand_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/IsraelEntersPromisedLand_high.jpg",
+      "bytes": 14292941,
+      "sha256": "ade031db162e7aab2f58de42f796246a7e47f6df8295bc65663aff5ee7596f4f",
+      "last_modified": "Sun, 10 Mar 2024 02:07:35 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/IsraelUnderTheMaccabees_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/IsraelUnderTheMaccabees_high.jpg",
+      "bytes": 18906925,
+      "sha256": "5e891eb7611e82a679707eefe2673c9fbd9d989521d32979348b8b5cfaefd3c6",
+      "last_modified": "Sat, 21 Jun 2025 16:01:04 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Jabez-inset_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Jabez-inset_high.jpg",
+      "bytes": 8639324,
+      "sha256": "fce08de856713dfc4e45f9d8b7b9c37f5365b2d941b9c357dd6d587f18f0fd1b",
+      "last_modified": "Mon, 02 Mar 2026 23:44:08 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Jabez_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Jabez_high.jpg",
+      "bytes": 23973190,
+      "sha256": "7800b6fd0a3f671f62873c6f8fe1273d3d3280b1eac75d1c1b6ca95a5106e00d",
+      "last_modified": "Mon, 02 Mar 2026 23:32:20 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JacobGoesToPaddanAram_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JacobGoesToPaddanAram_high.jpg",
+      "bytes": 18977927,
+      "sha256": "a045a977e6c9497d47aaf4c04af2458b80c1c3397fcd3cca793056143aa19253",
+      "last_modified": "Sat, 25 Apr 2026 18:52:39 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JacobProgressesTowardSeir_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JacobProgressesTowardSeir_high.jpg",
+      "bytes": 18793419,
+      "sha256": "4f887e8e4da6f5fbf26d1379f812e1d8afb9537a31149b168f8cc49a1006b59f",
+      "last_modified": "Sat, 01 Mar 2025 16:50:18 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JacobReturnsToCanaan_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JacobReturnsToCanaan_high.jpg",
+      "bytes": 13035028,
+      "sha256": "f7321a0759cc63c88305b9dfb8f54d96d7778c5f669ec63a4c4da6b29b0efc0a",
+      "last_modified": "Sat, 25 Apr 2026 19:21:32 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JehoramIsAttacked_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JehoramIsAttacked_high.jpg",
+      "bytes": 22947242,
+      "sha256": "b10d15457a47262029ff6ea78165c0486dca14d4d25b01034d930fdaa64410f2",
+      "last_modified": "Fri, 06 Feb 2026 23:38:39 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JehuExecutesJudgment_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JehuExecutesJudgment_high.jpg",
+      "bytes": 22024899,
+      "sha256": "d34de32001ccb6044dc6cc8e4d304d602cafdc49ba4f74c7d23f3e162a444a32",
+      "last_modified": "Mon, 06 Apr 2026 21:58:10 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Jephthah_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Jephthah_high.jpg",
+      "bytes": 16545093,
+      "sha256": "3bdc78977d9e0eecefe5555737d826c668009193d75790be31fed819bf0b0bdc",
+      "last_modified": "Sun, 26 Apr 2026 16:52:28 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JerichoWildernessOfJudea_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JerichoWildernessOfJudea_high.jpg",
+      "bytes": 4859809,
+      "sha256": "481f9ad66e7ea2ddd6c9dca8bcb3ad1efb63c6b3b27b09d201649312e1271772",
+      "last_modified": "Sun, 17 Mar 2024 23:46:54 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JerusalemCouncil_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JerusalemCouncil_high.jpg",
+      "bytes": 16667096,
+      "sha256": "331620d58a0db299c5454103e2d6f6dfe3a838e62bbf830c2bb150c9a558057f",
+      "last_modified": "Mon, 24 Aug 2026 21:47:13 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JerusalemNT_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JerusalemNT_high.jpg",
+      "bytes": 2580700,
+      "sha256": "294594033c00d39f1c270206ae63f7d4b20fb38a5377a64516c28f140f4ca1dc",
+      "last_modified": "Sat, 25 Feb 2023 01:25:27 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JerusalemOTEarly_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JerusalemOTEarly_high.jpg",
+      "bytes": 3687454,
+      "sha256": "22c7dee0fd5a5dcac4594b031ef2d7a22e202e01010a4f5d9ac4239ec1d46dce",
+      "last_modified": "Sat, 25 Apr 2026 18:13:21 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JerusalemOTLate_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JerusalemOTLate_high.jpg",
+      "bytes": 3929422,
+      "sha256": "256c524696db6cdd837edc72a613a4d45fa5146eef40cebfbf4948f1e3d16586",
+      "last_modified": "Mon, 16 Feb 2026 17:18:51 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JesusBirthAndEscapeToEgypt_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JesusBirthAndEscapeToEgypt_high.jpg",
+      "bytes": 13792839,
+      "sha256": "4a678a68bb4441154ddadbd7651134b0088fed66463fbe7acc3b5b1765cb2766",
+      "last_modified": "Sat, 25 Feb 2023 01:25:27 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JesusCrucifixion_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JesusCrucifixion_high.jpg",
+      "bytes": 2025172,
+      "sha256": "a49170181bf4dbebb59cda5734fe5e71a21304d0c61dfcb7478213a1ec15dc53",
+      "last_modified": "Sat, 25 Feb 2023 01:25:30 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JesusMinistryBeyondIsrael_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JesusMinistryBeyondIsrael_high.jpg",
+      "bytes": 18196871,
+      "sha256": "645d194be7d7aca8a5ce0411c3936478f1d6ce78b30d888a4097cf10f6c696ac",
+      "last_modified": "Sat, 25 Feb 2023 01:25:35 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JesusMinistryInGalilee_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JesusMinistryInGalilee_high.jpg",
+      "bytes": 8180651,
+      "sha256": "f3cf86dfb431d6ea562ab1f79f0638db9f1af6444eb6ce0033200409319884f3",
+      "last_modified": "Sat, 25 Feb 2023 01:25:27 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JesusResurrection_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JesusResurrection_high.jpg",
+      "bytes": 13239359,
+      "sha256": "0f6735914317977f015821875fbdefe2d95b571475d872833bb590cc401f84db",
+      "last_modified": "Fri, 24 Oct 2025 19:20:55 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JewishWarAD70_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JewishWarAD70_high.jpg",
+      "bytes": 20355622,
+      "sha256": "f1ce3a82d9bc455ebfc6e53007a6defafe714bda06f5f1cc8a7770be3a1c10aa",
+      "last_modified": "Wed, 20 Mar 2024 20:57:29 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JezreelValley_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JezreelValley_high.jpg",
+      "bytes": 11198547,
+      "sha256": "f85da046d1c0a8ece30dc37cf52e6e71e46644a6f84c61e1aa9cd7a9a3d9ac4e",
+      "last_modified": "Thu, 27 Mar 2025 21:07:06 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JohnAcctOfJesusLastTrips_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JohnAcctOfJesusLastTrips_high.jpg",
+      "bytes": 9215361,
+      "sha256": "93f9c8b784ce7e8bd115c5027be7c49fa31268af420662198828cdc4298451d3",
+      "last_modified": "Sat, 25 Feb 2023 01:25:36 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JohnTheBaptist_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JohnTheBaptist_high.jpg",
+      "bytes": 20000654,
+      "sha256": "86f2d88348f5cc4be0f2f860765e81cec362329b8c8992c216637bd132b38c25",
+      "last_modified": "Tue, 25 Feb 2025 02:10:03 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JosephIsSoldIntoSlavery_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JosephIsSoldIntoSlavery_high.jpg",
+      "bytes": 13615908,
+      "sha256": "dcdb6d940486a3e427685958c9d43cc1965d7f9149ca6312d53a4f93c24e3ac0",
+      "last_modified": "Thu, 14 Mar 2024 01:13:24 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JosiahBattlesNeco_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JosiahBattlesNeco_high.jpg",
+      "bytes": 14101416,
+      "sha256": "7091b0c1c38c55c44a6c32574783d2e99a7e341668a539383ac282ae2359e2df",
+      "last_modified": "Sat, 01 Nov 2025 22:21:41 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JosiahsReforms-Israel_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JosiahsReforms-Israel_high.jpg",
+      "bytes": 19094392,
+      "sha256": "5ffa0f6e8011c12a3cd1e7dd4527f48da6adc4acfa31f16eddf5d6bfa682cd20",
+      "last_modified": "Tue, 24 Mar 2026 18:20:43 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JosiahsReforms-Jerusalem_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JosiahsReforms-Jerusalem_high.jpg",
+      "bytes": 8267767,
+      "sha256": "955bb30973eb496af4d3d54f355a7e41f8c1413ebde74d0666510d5a1d83994b",
+      "last_modified": "Mon, 16 Feb 2026 23:14:15 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JourneyToPromisedLand_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JourneyToPromisedLand_high.jpg",
+      "bytes": 20040195,
+      "sha256": "516e280374f27741c2b3310618c7caa9dead138ff1c996dc32f5d05f08ba7631",
+      "last_modified": "Tue, 20 Oct 2026 23:32:14 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JudahAndTamar_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JudahAndTamar_high.jpg",
+      "bytes": 12587163,
+      "sha256": "95d6ced604d8d5b2551b14e05d14344dfc1fa03a2176901ec5909f4666260551",
+      "last_modified": "Wed, 25 Nov 2026 22:44:38 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JudahDetailed_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JudahDetailed_high.jpg",
+      "bytes": 36063894,
+      "sha256": "65dbcf62336c63d2cce08e802192c7224ccfe5dea30b94a4b9701320ce931061",
+      "last_modified": "Tue, 03 Mar 2026 00:56:50 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JudahHebronEngedi_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JudahHebronEngedi_high.jpg",
+      "bytes": 7184064,
+      "sha256": "fc872460a77641148b74e392cd18d890737f6445b565d5ccb098d36034071f43",
+      "last_modified": "Sun, 05 Apr 2026 00:12:36 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JudahRestored_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JudahRestored_high.jpg",
+      "bytes": 18372566,
+      "sha256": "3411d53efb38ada4237fe67862e2048b5a738c793a1e2ca6ffe593b0ab832a89",
+      "last_modified": "Tue, 09 Jun 2026 09:19:53 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JudeaUnderPersianRule_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JudeaUnderPersianRule_high.jpg",
+      "bytes": 16333121,
+      "sha256": "07219175c4f94bd5fc63dd506dc05a0d68c13dc4d0f6fa140566f92e492c64de",
+      "last_modified": "Thu, 12 Feb 2026 23:04:17 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/JudgesOfIsrael_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JudgesOfIsrael_high.jpg",
+      "bytes": 15606001,
+      "sha256": "b96724a5c556a2e7b79809e87a2547b3c94dcd85567056705a929aa46133eb79",
+      "last_modified": "Fri, 06 Feb 2026 00:48:33 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Kadeshbarnea_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Kadeshbarnea_high.jpg",
+      "bytes": 21790517,
+      "sha256": "cb0890ade44b1a99062087a6179bdec269ab1bb81eab6fe111abbe9ccfdd3d50",
+      "last_modified": "Fri, 14 Aug 2026 00:12:10 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/KingdomsOfSaulDavidSolomon_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/KingdomsOfSaulDavidSolomon_high.jpg",
+      "bytes": 15849543,
+      "sha256": "548ddad6f172a1b6aecd3a83088050106674d4fd106d7d36e22077609c69070e",
+      "last_modified": "Tue, 03 Feb 2026 01:42:27 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/KingsDefeatedByJoshua_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/KingsDefeatedByJoshua_high.jpg",
+      "bytes": 20263236,
+      "sha256": "7c79ef5748eb1216742d4b3972f4596639d6d84dfad738233a0b798be67dab91",
+      "last_modified": "Sun, 01 Feb 2026 23:58:30 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/LandOfExile_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/LandOfExile_high.jpg",
+      "bytes": 18104332,
+      "sha256": "e5db0e52522f0746a5565eb65cb8013ff3495a7fcac874f07ed5112ea0437516",
+      "last_modified": "Sat, 25 Feb 2023 01:25:30 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/LandUnconqueredBySaulsTime_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/LandUnconqueredBySaulsTime_high.jpg",
+      "bytes": 23201890,
+      "sha256": "0513da143e68c6238a8d43dc1786a673a0603c859c6b8a15e6e9138996dad553",
+      "last_modified": "Sun, 30 Aug 2026 20:26:38 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/LandsBeyondPersia_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/LandsBeyondPersia_high.jpg",
+      "bytes": 16872413,
+      "sha256": "4c008a6303e57c4591fcc102433d6983877e26c865f4ea09d30239a143664862",
+      "last_modified": "Thu, 03 Jul 2025 00:03:21 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/LeviticalCitiesGershon_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/LeviticalCitiesGershon_high.jpg",
+      "bytes": 15654370,
+      "sha256": "62a2a1a7035558f9599e150682b7cdc19d33902c1b6c9d481580c849da73e1ba",
+      "last_modified": "Sat, 07 Feb 2026 01:42:28 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/LeviticalCitiesKohathNonPriestly_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/LeviticalCitiesKohathNonPriestly_high.jpg",
+      "bytes": 12850639,
+      "sha256": "44ec8a61279e6c9a123f66ae2500c29ffcf6b689212013a986a8b3ba97410656",
+      "last_modified": "Wed, 26 Nov 2025 12:30:21 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/LeviticalCitiesKohathPriestly_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/LeviticalCitiesKohathPriestly_high.jpg",
+      "bytes": 11201742,
+      "sha256": "a9f097211070ac3d3ad55f8318a72a7f78f29ca9836446b007b8bdccf1633b22",
+      "last_modified": "Thu, 21 Mar 2024 04:31:00 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/LeviticalCitiesMerari_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/LeviticalCitiesMerari_high.jpg",
+      "bytes": 20407226,
+      "sha256": "a3fa1aa6c49eca98a0f286b6b8a2e5849d66c13181115b8eec998c2cd67c703f",
+      "last_modified": "Sat, 07 Feb 2026 01:44:28 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/LowerEgypt_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/LowerEgypt_high.jpg",
+      "bytes": 13638128,
+      "sha256": "a59874849e6f9fbba86767654d25e61713ca4f7efcd81e63fcfba618aa3eb489",
+      "last_modified": "Wed, 02 Apr 2025 20:33:23 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/LyciaPamphylia_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/LyciaPamphylia_high.jpg",
+      "bytes": 17599864,
+      "sha256": "24f2f98d07dce01724e70646c89088803726112e0aba9a11446af9d6201a3bb0",
+      "last_modified": "Sat, 25 Feb 2023 01:25:30 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/LycusValley_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/LycusValley_high.jpg",
+      "bytes": 11500139,
+      "sha256": "ac52139f0213386819daa3f8109ade8d365f8fb5c22eb908ae108df72961662f",
+      "last_modified": "Sat, 25 Feb 2023 01:25:31 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Macedonia_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Macedonia_high.jpg",
+      "bytes": 11338336,
+      "sha256": "4ed65d82415380047ec88bcb6dda52149447998df9bf212b1fd2394f62737ea3",
+      "last_modified": "Sun, 12 Apr 2026 20:46:00 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/MahanaimPeniel_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/MahanaimPeniel_high.jpg",
+      "bytes": 12070673,
+      "sha256": "5e7676ea96bcd6d606f5862fa8c46460bd5d5cec049c5418b42006602d1b6876",
+      "last_modified": "Sun, 26 Apr 2026 17:06:26 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/MaltaSicilyItaly_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/MaltaSicilyItaly_high.jpg",
+      "bytes": 9840224,
+      "sha256": "9a47bdbc181b7f87c5d7cf86135a0832abf26fbca96035c94e78e2406bf8ccda",
+      "last_modified": "Mon, 19 Aug 2024 20:48:53 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ManassehWest_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ManassehWest_high.jpg",
+      "bytes": 28108365,
+      "sha256": "ac1c4c64deec65eb6b965acf40ecc02a349c1fc2056add1a57e61657a0070daa",
+      "last_modified": "Fri, 13 Mar 2026 00:52:22 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Mesopotamia_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Mesopotamia_high.jpg",
+      "bytes": 11042043,
+      "sha256": "29299263ec0a17af675db321c231db928b5b983823f596dc1422c6d35c6efe4a",
+      "last_modified": "Sat, 25 Feb 2023 01:25:28 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Midian_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Midian_high.jpg",
+      "bytes": 15595798,
+      "sha256": "32947cc94955479f7725e764ef60415c22d95fc05f3cc98f74f8799b1151aad8",
+      "last_modified": "Thu, 03 Aug 2023 13:08:28 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/MinistriesOfPhilipAndPeter_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/MinistriesOfPhilipAndPeter_high.jpg",
+      "bytes": 15056902,
+      "sha256": "406ca4f51725724616223cb4fb846796e13b47f46d0e0885f9f08256d831f9dc",
+      "last_modified": "Fri, 19 May 2023 11:48:17 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/MoabiteAllianceAttacksJudah_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/MoabiteAllianceAttacksJudah_high.jpg",
+      "bytes": 16634908,
+      "sha256": "af413290303f0319ec55f44766a3f3790e462cf949e28b4967cb18bb92bf0fc6",
+      "last_modified": "Fri, 06 Feb 2026 21:44:06 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/MountTaborAndNearbyTribes_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/MountTaborAndNearbyTribes_high.jpg",
+      "bytes": 14354881,
+      "sha256": "0f705c189fed6f8f9fabd7237b6750976a3b25c4ad0069390856f10935fba927",
+      "last_modified": "Fri, 28 Mar 2025 01:17:32 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/MtSinaiCandidates_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/MtSinaiCandidates_high.jpg",
+      "bytes": 17902339,
+      "sha256": "a222a4938be431b6bbd2f330579a1dea8d1bbe8b5eeacd5a03626fd5f76a18e1",
+      "last_modified": "Fri, 12 Jan 2024 23:21:44 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/MtSinaiMtHor_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/MtSinaiMtHor_high.jpg",
+      "bytes": 19526492,
+      "sha256": "de0a955d8fa1fdb79690be7f1ae09f3359595e4dc007c63cdcfbb87c9051beea",
+      "last_modified": "Sun, 12 Apr 2026 21:40:25 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/NaamanIsHealed_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/NaamanIsHealed_high.jpg",
+      "bytes": 16271941,
+      "sha256": "3fc1d815b381a49e704af1bd97d61b13906c63358205cfa64915906d73f12829",
+      "last_modified": "Tue, 07 Apr 2026 00:34:34 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/NationsAcrossJordan_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/NationsAcrossJordan_high.jpg",
+      "bytes": 22175253,
+      "sha256": "4c602520b4f39c20d73719d71d5250be2b648c87efcd84f5397c04ec531625cf",
+      "last_modified": "Wed, 08 Jul 2026 23:24:59 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/NationsAtPentecost_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/NationsAtPentecost_high.jpg",
+      "bytes": 19504885,
+      "sha256": "857b4e12509628e71e313be05f4fa821c7d830012f15877a5690881227d4b371",
+      "last_modified": "Wed, 21 Jun 2023 01:06:14 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Nazareth_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Nazareth_high.jpg",
+      "bytes": 9300246,
+      "sha256": "e957e9676782a7376bc9ff87c5c802bd7c0786cb3429f017bc0b66bf2a3eec1f",
+      "last_modified": "Sat, 25 Feb 2023 01:25:32 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/NearEastDuringMaccabees_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/NearEastDuringMaccabees_high.jpg",
+      "bytes": 7832621,
+      "sha256": "169a1d55faa5d2e1e7b2c23edf0c98571701800142c88edd44e8d4816811e456",
+      "last_modified": "Tue, 21 Nov 2023 12:44:43 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/NebuchadnezzarAttacksJudah_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/NebuchadnezzarAttacksJudah_high.jpg",
+      "bytes": 26012435,
+      "sha256": "cd0ef727ffa96527acc48bb2555b25978fdbfcf047f73780618358cc1c87e7e0",
+      "last_modified": "Tue, 24 Mar 2026 18:03:58 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Negev_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Negev_high.jpg",
+      "bytes": 12112788,
+      "sha256": "46b1d38fde1f027922bbab4ab343664676f514ccff8856a19ee3ca6dbadd80d1",
+      "last_modified": "Fri, 31 Oct 2025 00:30:35 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/NehemiahWallsRebuilt_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/NehemiahWallsRebuilt_high.jpg",
+      "bytes": 20979326,
+      "sha256": "ce905f2d27a0511a1f7402ec38a47d5dec7508e73c104784ec3d025a962c5fc1",
+      "last_modified": "Tue, 17 Feb 2026 22:41:22 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/NehemiahsWallDedicated_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/NehemiahsWallDedicated_high.jpg",
+      "bytes": 6659344,
+      "sha256": "4fd560549aa587d7d841f82b8556899fe4181bf631cda42bd954831dedfd08a9",
+      "last_modified": "Wed, 23 Sep 2026 22:21:00 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Nicopolis_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Nicopolis_high.jpg",
+      "bytes": 20473623,
+      "sha256": "8dbbfb6251aadee77eb1f86e929faf664643aa20b0833882752a1c65f46eff05",
+      "last_modified": "Thu, 18 Apr 2024 13:25:04 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/NorthernLevant_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/NorthernLevant_high.jpg",
+      "bytes": 16612461,
+      "sha256": "396c54ae69842dfe44689f63000968696aee905c17b480f7b2697f3334cf7d86",
+      "last_modified": "Sat, 25 Feb 2023 01:25:31 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Omri_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Omri_high.jpg",
+      "bytes": 22164016,
+      "sha256": "73d0c0726e46bd06715da23e59bc8732874152d0ab3795b29dd1d4868a1a22d4",
+      "last_modified": "Fri, 06 Feb 2026 01:50:33 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Othniel_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Othniel_high.jpg",
+      "bytes": 17054348,
+      "sha256": "8f91ed67636e2ce0dd1d0c2d6a4e8c99bc6ec13c66101dc25c3cbb5717382a5b",
+      "last_modified": "Wed, 08 Jul 2026 22:06:58 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PalestineUnderRomanRule_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PalestineUnderRomanRule_high.jpg",
+      "bytes": 16076891,
+      "sha256": "ed54a46086c88b8cd2cb0cc17a0e8581f7b81cdb314f24c2f424da6581cf4cda",
+      "last_modified": "Sun, 11 Oct 2026 11:42:56 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PatriarchsInCanaan_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PatriarchsInCanaan_high.jpg",
+      "bytes": 17766472,
+      "sha256": "0af58e317889909194dda14219a8ce5b7344a18425b5d1ee36299ba211e981e9",
+      "last_modified": "Mon, 11 Mar 2024 00:49:59 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PaulInSouthernGalatia_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PaulInSouthernGalatia_high.jpg",
+      "bytes": 13600945,
+      "sha256": "250db984d3bf6c15186bee329e682613e6ffc1b2c2585dba5bdf852fb08a9df5",
+      "last_modified": "Sat, 25 Feb 2023 01:25:34 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PaulInWesternAnatolia_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PaulInWesternAnatolia_high.jpg",
+      "bytes": 16418900,
+      "sha256": "ddebeb38b09d899740c339030f0ddbc168ebf41838c320908d68a4cc681cbc72",
+      "last_modified": "Sat, 25 Feb 2023 01:25:34 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PaulTakenToCaesarea_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PaulTakenToCaesarea_high.jpg",
+      "bytes": 12140617,
+      "sha256": "78d90b75415e0c19fa7e88d41f2f0e5fc317828c8a53d23efe245b514b089ae6",
+      "last_modified": "Sat, 25 Feb 2023 01:25:33 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PaulsConversionAndEarlyTravels_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PaulsConversionAndEarlyTravels_high.jpg",
+      "bytes": 14940832,
+      "sha256": "fa3a22534ee5bb8aa821666984fd665c1e116c688d75921a39191a8dc842c2ac",
+      "last_modified": "Mon, 24 Aug 2026 21:34:11 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PaulsFirstMissionaryJourney_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PaulsFirstMissionaryJourney_high.jpg",
+      "bytes": 16942670,
+      "sha256": "b3a4bb30a6991031c2fe1681d037a7543709e069cb3c44dc9b989f2bbfb1f50b",
+      "last_modified": "Mon, 15 Jan 2024 22:13:02 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PaulsImprisonments_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PaulsImprisonments_high.jpg",
+      "bytes": 8826504,
+      "sha256": "3e45f123f8a9d85f55b9679c6233a6308c80552a58583a464077a4a92447e6c9",
+      "last_modified": "Wed, 13 Nov 2024 02:46:14 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PaulsSecondMissionaryJourney_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PaulsSecondMissionaryJourney_high.jpg",
+      "bytes": 11742718,
+      "sha256": "10d0c6f33589e74ba3155a845b9293eaacabc4f0282c0143ad9bb32ff76cf2f7",
+      "last_modified": "Sat, 25 Feb 2023 01:25:29 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PaulsThirdJourneyFinalStops_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PaulsThirdJourneyFinalStops_high.jpg",
+      "bytes": 13054438,
+      "sha256": "b7a97a690acb3be9c179309798d547e380c37eca6575a5d6376fd3b143908f6a",
+      "last_modified": "Mon, 29 Jan 2024 01:54:52 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PaulsThirdMissionaryJourney_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PaulsThirdMissionaryJourney_high.jpg",
+      "bytes": 11855589,
+      "sha256": "c55e0b25977af8613e612c33b4b7e3d2d5d29e4bb2d1c0d2c2c7c82f58f0afb9",
+      "last_modified": "Tue, 01 Aug 2023 19:03:54 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PaulsVoyageToRome_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PaulsVoyageToRome_high.jpg",
+      "bytes": 16716439,
+      "sha256": "f965bce285bddbb3b1329108d43d01256ede379c4f8ae0a174cb2fd7d91a8968",
+      "last_modified": "Mon, 19 Aug 2024 20:47:06 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PersianEmpire_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PersianEmpire_high.jpg",
+      "bytes": 15297298,
+      "sha256": "d6c5399e2a9b4acb6203e9508cd3cc3afda5942355f59d224e69b90ceb347eca",
+      "last_modified": "Sat, 25 Feb 2023 01:25:29 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Philippi_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Philippi_high.jpg",
+      "bytes": 14936712,
+      "sha256": "82911535a65a712d0abac0dc52d8a624ff3054267af910f1dd839ef0af90c4b6",
+      "last_modified": "Tue, 07 Nov 2023 01:48:50 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Philistia_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Philistia_high.jpg",
+      "bytes": 11278437,
+      "sha256": "925564ac240ba4e45dd2741c272c6cd5537b248cbaa633bf002cbf5f1322c81a",
+      "last_modified": "Sat, 25 Feb 2023 01:25:29 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/PhilistinesCaptureHillCountry_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/PhilistinesCaptureHillCountry_high.jpg",
+      "bytes": 10590371,
+      "sha256": "cbd32f8b209008e603bc2ba32ed7f261ef748e0118355621078b12d5c976d3c0",
+      "last_modified": "Thu, 13 Aug 2026 21:11:49 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ProphetsEarly_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ProphetsEarly_high.jpg",
+      "bytes": 15949610,
+      "sha256": "93203c20dad8b159510500ebb9f56f428cf216fe38a99063929cbae2f959b0db",
+      "last_modified": "Mon, 02 Feb 2026 16:49:33 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ProphetsLate_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ProphetsLate_high.jpg",
+      "bytes": 16099063,
+      "sha256": "8bf2e48d88cf295e99f4b7e2bdf3b10a32b7af5de10440751839c9789c40937c",
+      "last_modified": "Mon, 02 Feb 2026 16:52:54 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Qumran_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Qumran_high.jpg",
+      "bytes": 11743929,
+      "sha256": "cc83303285d97830bc161e8ae43883806ff4c8faae45d8d81b76f8b84dd6e0e8",
+      "last_modified": "Tue, 25 Feb 2025 01:57:33 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Rainfall-Jan_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Rainfall-Jan_high.jpg",
+      "bytes": 15930215,
+      "sha256": "cd2ef4fc99d3f37180389e6dce9d7cc355c1bf55a68ec02900c0b1f158776947",
+      "last_modified": "Sat, 25 Feb 2023 01:25:38 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Rainfall-Jul_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Rainfall-Jul_high.jpg",
+      "bytes": 16009519,
+      "sha256": "4d930ba59b12cc7c41d3bca299c33dc9317eb88d953e31ca84bccbfdfdbed442",
+      "last_modified": "Sat, 25 Feb 2023 01:25:38 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ReturnFromExile_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ReturnFromExile_high.jpg",
+      "bytes": 20141474,
+      "sha256": "1a4af6613e7d78880d1f34aff9f8319205889fed68d22ad58453f7e0da24dfb7",
+      "last_modified": "Sat, 25 Feb 2023 01:25:37 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ReubenMoabDeadSea_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ReubenMoabDeadSea_high.jpg",
+      "bytes": 23174064,
+      "sha256": "63b6159cd572a714409408bb95f2e47180e5867884b8a8ea6f1465d02cd6dd3f",
+      "last_modified": "Tue, 20 Oct 2026 23:59:08 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/RevelationChurches_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/RevelationChurches_high.jpg",
+      "bytes": 17758260,
+      "sha256": "973f0080e83fb2525111729e45020d3d20c5d7a9c97c87c9e4b79c71c58b275e",
+      "last_modified": "Sun, 16 Feb 2025 22:38:30 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/RoadsOfIsrael_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/RoadsOfIsrael_high.jpg",
+      "bytes": 18664833,
+      "sha256": "4c8b23ddec8671970044dc1240a72a5b366036d70201b98ab30f997aee40520f",
+      "last_modified": "Sun, 22 Jun 2025 17:40:40 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Ruth_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Ruth_high.jpg",
+      "bytes": 11348430,
+      "sha256": "46a1ac800112521586efe0d2a2f64082c388345217c958943db708374838fc11",
+      "last_modified": "Wed, 08 Jul 2026 21:52:00 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Samaria_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Samaria_high.jpg",
+      "bytes": 12357066,
+      "sha256": "efcd1b2a139592d0e5001c1df0b879c2aef752c491bfd626533516cab0fe7f58",
+      "last_modified": "Fri, 21 Nov 2025 22:23:06 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/SamsonsExploits_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SamsonsExploits_high.jpg",
+      "bytes": 11496450,
+      "sha256": "7b584ae1d07d5d05e1e4513e208fee90f3d1c8dba199aa794616209a512a453f",
+      "last_modified": "Mon, 15 Jan 2024 21:05:25 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/SamuelRescuesIsrael_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SamuelRescuesIsrael_high.jpg",
+      "bytes": 9767619,
+      "sha256": "220abfd04b46ad40e76c5131eb8ea14910bf9146694ed46c0f839a42c1b146c7",
+      "last_modified": "Sun, 30 Nov 2025 02:26:27 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/SaulAnointedBySamuel_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SaulAnointedBySamuel_high.jpg",
+      "bytes": 11390316,
+      "sha256": "fe50a019df5563f659e3ee897f701d2c3ebe1707f507fd2737ea8068a9b83932",
+      "last_modified": "Thu, 30 Apr 2026 23:57:53 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/SaulAttacksAmalek_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SaulAttacksAmalek_high.jpg",
+      "bytes": 14526777,
+      "sha256": "9d68a71e265f013821075bf2cb490a8c7bbf38f8f0ddc8354c4f9fe4ec741ef6",
+      "last_modified": "Wed, 02 Sep 2026 20:56:08 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/SaulRescuesJabeshGilead_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SaulRescuesJabeshGilead_high.jpg",
+      "bytes": 17194272,
+      "sha256": "1a2e63761484bc403daf2d0646e6d90b9f609ad52e9972c467e73f4b4d03eca5",
+      "last_modified": "Thu, 14 Mar 2024 23:58:08 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Seir_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Seir_high.jpg",
+      "bytes": 20608105,
+      "sha256": "411b8260adf8529882264f59770c22ed0baa8c1cbab8d9ac6ee00c4f55304ee0",
+      "last_modified": "Wed, 08 Jul 2026 21:59:55 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Seismic_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Seismic_high.jpg",
+      "bytes": 8684719,
+      "sha256": "fbab60dda2313978a1c5db8ed90d4407de1d94370dc567e7b11046a39ac5ff4e",
+      "last_modified": "Sat, 25 Feb 2023 01:25:34 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/SennacheribAttacksJudah_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SennacheribAttacksJudah_high.jpg",
+      "bytes": 11529630,
+      "sha256": "7bb66e7f2f6080288db8f75af12e91c3f9bde1455ea8b2925c8e89d411fad169",
+      "last_modified": "Sun, 09 Jun 2024 19:29:05 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ShebaRebelsAgainstDavid_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ShebaRebelsAgainstDavid_high.jpg",
+      "bytes": 19235037,
+      "sha256": "20f3dfb717fa6e9fe5bd7fab7f81f2831c7433562ab21beaa1716e74878ea411",
+      "last_modified": "Thu, 12 Feb 2026 01:27:31 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Shephelah_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Shephelah_high.jpg",
+      "bytes": 17969579,
+      "sha256": "54a22aab17f621afbe7071a5052b1e2d5f89674f5b9e4793b4d0bc5c55541c90",
+      "last_modified": "Sat, 23 Mar 2024 00:05:45 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ShishakAttacks_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ShishakAttacks_high.jpg",
+      "bytes": 16737363,
+      "sha256": "293978ddb21d4dfc967e90090b53f19f1e307d02621e84cbac41b60d0d6131c9",
+      "last_modified": "Mon, 06 Apr 2026 21:25:21 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/SodomAndGomorrah_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SodomAndGomorrah_high.jpg",
+      "bytes": 16523509,
+      "sha256": "486aae6600e87b25037177a2cfade888525f58c3aa41b1c937c4334259c95612",
+      "last_modified": "Wed, 08 Jul 2026 10:49:17 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/SolomonAdminDistricts_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SolomonAdminDistricts_high.jpg",
+      "bytes": 24730919,
+      "sha256": "75aa859604e3bcbf85a71aca3f2d0431612d0ee9f7fe8f6e91e62c4faea913d4",
+      "last_modified": "Fri, 31 Jul 2026 06:58:34 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/SolomonsEnemies_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SolomonsEnemies_high.jpg",
+      "bytes": 16053632,
+      "sha256": "bd17c3f4b419523c46be6551980997ea776530fb8ed583aea046359f13efad10",
+      "last_modified": "Sat, 04 May 2024 23:28:31 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/SolomonsInternationalPresence_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SolomonsInternationalPresence_high.jpg",
+      "bytes": 25691615,
+      "sha256": "292c306a1903bf5248a84426086ba534ce405a8ddfc0dce72cde69f5c4be7aa3",
+      "last_modified": "Mon, 10 Jul 2023 14:14:30 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/SouthernGreece_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SouthernGreece_high.jpg",
+      "bytes": 17802055,
+      "sha256": "9f9497183b9dceabab956db67fb4af7528a28d3e53086e4e064e23379a11471a",
+      "last_modified": "Sat, 25 Feb 2023 01:25:29 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/SynopticAcctOfJesusLastTrip_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SynopticAcctOfJesusLastTrip_high.jpg",
+      "bytes": 19671370,
+      "sha256": "ad7d5eb129015d29370a4f2792a7b787e6264ca236166bb33a44628e484741d4",
+      "last_modified": "Sat, 25 Feb 2023 01:25:36 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/TableOfNationsHam_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/TableOfNationsHam_high.jpg",
+      "bytes": 23560361,
+      "sha256": "79f0bb507d060453d2de040058b23f9371a6cf1ad7c4c64cbcea60eb61dfdf9d",
+      "last_modified": "Sat, 25 Feb 2023 01:25:36 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/TableOfNationsJapheth_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/TableOfNationsJapheth_high.jpg",
+      "bytes": 14823333,
+      "sha256": "b574fe9ce32338ca71411c99e4eecc10260a66254d121ddd04de5b728244a29f",
+      "last_modified": "Fri, 30 Jun 2023 20:52:08 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/TableOfNationsShem_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/TableOfNationsShem_high.jpg",
+      "bytes": 20298355,
+      "sha256": "932a7f800ee57ce352d6119e26c8e9191d086d24cbbd37e9ade60c10d9dff1e8",
+      "last_modified": "Fri, 13 Jun 2025 21:38:10 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/Tarshish_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Tarshish_high.jpg",
+      "bytes": 20259506,
+      "sha256": "c3d43310734b25f3d215068e3c99aada6c86b1b2fb2bd02e9e459c488ca1a0d4",
+      "last_modified": "Sat, 25 Feb 2023 01:25:37 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/TarsusCilicia_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/TarsusCilicia_high.jpg",
+      "bytes": 13019776,
+      "sha256": "68301c7b15fd2c06adc4d8c3522b97725c05538a1fe85f1f1f55fba1781ecff0",
+      "last_modified": "Sat, 25 Feb 2023 01:25:33 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/TempleArea_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/TempleArea_high.jpg",
+      "bytes": 3407810,
+      "sha256": "6fb6ac0e6584588d64448ebc4ac5b2c731e3d529c9c5be5520b10dd6938fc300",
+      "last_modified": "Sat, 25 Feb 2023 01:25:30 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/TimnaAndElath_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/TimnaAndElath_high.jpg",
+      "bytes": 14629730,
+      "sha256": "8257d839e4950aba74db5f3a23e14444f5c23894bfe179e88020e9074de7a3f1",
+      "last_modified": "Thu, 14 Sep 2023 19:26:11 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/TreeReferences_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/TreeReferences_high.jpg",
+      "bytes": 11843639,
+      "sha256": "74388d5ea3858ad3f91e2825ff7cdb561dd7c519f3eccd802084d0f10526fd74",
+      "last_modified": "Tue, 13 May 2025 01:27:18 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/TroyRegion_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/TroyRegion_high.jpg",
+      "bytes": 11717385,
+      "sha256": "131360b99ef5a8b67c161230a5550ea8a6377f99d75b26579fba9a9f2db87820",
+      "last_modified": "Thu, 16 Jan 2025 22:29:13 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/TyreAndPhoenicia_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/TyreAndPhoenicia_high.jpg",
+      "bytes": 13662729,
+      "sha256": "97c79134b7cb89a2f5b8074dd2ff231bf5776358e5ba879972133b8fd5c4a51b",
+      "last_modified": "Sat, 25 Feb 2023 01:25:29 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/TyresInternationalTrade_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/TyresInternationalTrade_high.jpg",
+      "bytes": 23872516,
+      "sha256": "5a37606374926a0822443a0e9e4e760d3570355a874d8bd675344d2f7ef6aa69",
+      "last_modified": "Sun, 10 Mar 2024 01:15:53 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/UpperJordanRegion_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/UpperJordanRegion_high.jpg",
+      "bytes": 19592807,
+      "sha256": "44e5cff729eaadc3210224549c87e52fda86100aec93e04ae4870778724fb09e",
+      "last_modified": "Wed, 11 Nov 2026 15:34:54 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/UzziahAndJeroboamII_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/UzziahAndJeroboamII_high.jpg",
+      "bytes": 20627613,
+      "sha256": "c5f5b04c8b3e6e2c931ff799a52a372aa792bcf5d8aca5ae7668ffef98a6c4f5",
+      "last_modified": "Sat, 30 May 2026 14:16:06 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/WesternEuropeAfrica_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/WesternEuropeAfrica_high.jpg",
+      "bytes": 14627713,
+      "sha256": "972c0588c90a8a6a37cff42c3287c88e67e006a75b681094816bfdde228c9bd1",
+      "last_modified": "Sat, 25 Feb 2023 01:25:31 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/WomanAtTheWell_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/WomanAtTheWell_high.jpg",
+      "bytes": 18953752,
+      "sha256": "aea5cb5261cbfc060dac24bbc5c8ef0139827654bd172f40c5b75e123f7f9260",
+      "last_modified": "Sat, 29 Jun 2024 01:06:42 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/WorldOfPatriarchs_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/WorldOfPatriarchs_high.jpg",
+      "bytes": 19823892,
+      "sha256": "1ab6c9f7c1c0f0b87bd8305e5c22f3816c3d1abc13db2bfa4a49162bca9d2f20",
+      "last_modified": "Sat, 25 Feb 2023 01:25:30 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ZerahAttacks_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ZerahAttacks_high.jpg",
+      "bytes": 12052676,
+      "sha256": "ffd4c6e0b4099c1304204491cb6d89aaac2de7f8fec292572d1cd2c08067134f",
+      "last_modified": "Sat, 25 Feb 2023 01:25:34 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/atlas/ZeredToAbelShittim_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ZeredToAbelShittim_high.jpg",
+      "bytes": 18258881,
+      "sha256": "d246cb0317a16bd5ed9dcce2e65e51cab2c443dabe68a8d19118ddb74a83538c",
+      "last_modified": "Tue, 20 Oct 2026 00:41:19 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/jr/ArksTravelsSimple_high.jpg",
+      "url": "https://biblemapper.com/jr/images/hi-res/ArksTravelsSimple_high.jpg",
+      "bytes": 13458909,
+      "sha256": "87cb699cf288e9c1d65b633bf943a873f8e5e3c1f7e2867efc31228e9d0891fc",
+      "last_modified": "Fri, 27 Feb 2026 23:51:21 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/jr/CovenantRenewalSimple_high.jpg",
+      "url": "https://biblemapper.com/jr/images/hi-res/CovenantRenewalSimple_high.jpg",
+      "bytes": 9957413,
+      "sha256": "df5b8154ab9c4e06bcdc43737f96f4cb4ee3a1c1626e05b586c315d827d97c0d",
+      "last_modified": "Sat, 28 Feb 2026 14:50:36 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/jr/FarawayLandsSimple_high.jpg",
+      "url": "https://biblemapper.com/jr/images/hi-res/FarawayLandsSimple_high.jpg",
+      "bytes": 15548661,
+      "sha256": "599d199bd3e60c249216eea3c4828cae8af2bcbaa2a1fcc29b68ca7d1c3011d6",
+      "last_modified": "Mon, 19 Jan 2026 15:27:04 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/jr/JehoshaphatTrustsGodSimple_high.jpg",
+      "url": "https://biblemapper.com/jr/images/hi-res/JehoshaphatTrustsGodSimple_high.jpg",
+      "bytes": 26153412,
+      "sha256": "db17a271fd5e5e57b5847b6af134eb701af751b58ee6e5496e8eb85e37dfb340",
+      "last_modified": "Sat, 28 Feb 2026 16:08:21 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/jr/JonathanAndDavidSimple_high.jpg",
+      "url": "https://biblemapper.com/jr/images/hi-res/JonathanAndDavidSimple_high.jpg",
+      "bytes": 13829799,
+      "sha256": "0ceac593895fcc0bf3177cab191d35ae9897432ce6943fea0905325684c910ea",
+      "last_modified": "Sat, 28 Feb 2026 15:14:57 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/jr/NaamanIsHealedSimple_high.jpg",
+      "url": "https://biblemapper.com/jr/images/hi-res/NaamanIsHealedSimple_high.jpg",
+      "bytes": 20955413,
+      "sha256": "b4e07fab75ac7520afee7c9d190c5955094243cea46b35cbbb16304231d84e6e",
+      "last_modified": "Sat, 28 Feb 2026 00:08:07 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/jr/NehemiahWallsSimple_high.jpg",
+      "url": "https://biblemapper.com/jr/images/hi-res/NehemiahWallsSimple_high.jpg",
+      "bytes": 12193602,
+      "sha256": "0062ddd841823982151dec22f58148a496beabc5ec577c78a4533a50fdea30dd",
+      "last_modified": "Wed, 25 Feb 2026 22:35:27 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/jr/PaulAtPhilippiSimple_high.jpg",
+      "url": "https://biblemapper.com/jr/images/hi-res/PaulAtPhilippiSimple_high.jpg",
+      "bytes": 8588778,
+      "sha256": "a6a33b52b98eeb4964f80f678711adec97da66762a78a4faf3bf82e6f6ead68e",
+      "last_modified": "Mon, 19 Jan 2026 14:18:04 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/jr/PetersMinistrySimple_high.jpg",
+      "url": "https://biblemapper.com/jr/images/hi-res/PetersMinistrySimple_high.jpg",
+      "bytes": 14430496,
+      "sha256": "578c79a0504aa8ef4cf44f8a35ed0669330d920c5d350894077b16d8e1c36a54",
+      "last_modified": "Sat, 31 Jan 2026 23:17:47 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/jr/RevelationChurchesSimple_high.jpg",
+      "url": "https://biblemapper.com/jr/images/hi-res/RevelationChurchesSimple_high.jpg",
+      "bytes": 17084636,
+      "sha256": "7a439a282ef2c19ef53f82a414fa1024f43f6ecbb82a8fe888d576bc5e9e08ae",
+      "last_modified": "Fri, 27 Feb 2026 02:05:21 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/jr/WomanAtTheWellSimple_high.jpg",
+      "url": "https://biblemapper.com/jr/images/hi-res/WomanAtTheWellSimple_high.jpg",
+      "bytes": 20196182,
+      "sha256": "c181bdd30403f452977922a9f534274bc8678ccd11b22e3869d2b914232db220",
+      "last_modified": "Fri, 27 Feb 2026 23:05:29 GMT",
+      "record": "biblemapper/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "openbibleimages/images/a_farmer_sowing_seed.png",
+      "url": "https://openbibleimages.org/image/efa91e1b-e61c-4993-81f6-e8c98dfae789",
+      "bytes": 698879,
+      "sha256": "adfdb18acc44bf605cd79109f26dec75d61555f72bf994db14a3500cbd7adc3e",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/a_man_leads_loaded_camels.png",
+      "url": "https://openbibleimages.org/image/ac1021b7-3d4d-434e-8349-9aa07483e8a1",
+      "bytes": 7188230,
+      "sha256": "6dccd60f5b4bf547d442f3b156d03b6e2806f2e444ab9bfb5658cc31e579be2e",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/a_man_picking_figs.png",
+      "url": "https://openbibleimages.org/image/7d3364db-f51b-40aa-aaa5-13ecbab4cd16",
+      "bytes": 5635266,
+      "sha256": "249b6a6e8e328fb80e1bf9f65cccd3abf6eb13de5a59a321aa723b000a512ce9",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/a_man_plows_with_yoked_oxen(1).png",
+      "url": "https://openbibleimages.org/image/30c4dfd1-76d7-49c0-8685-b15fa1a2b999",
+      "bytes": 6658411,
+      "sha256": "6272183530dd674335982401bed9bbd03faea4d8eb59498cbc07d19f20943f47",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/a_man_plows_with_yoked_oxen.png",
+      "url": "https://openbibleimages.org/image/1644a7ac-d607-4e9c-b4fc-2dab7fdd8569",
+      "bytes": 7053530,
+      "sha256": "b06ed496f29d179d6b7fe54a5705425c9bc6c944878e13cdf32c2e14fc3cd721",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/a_priest_holds_a_bowl_for_blood(1).png",
+      "url": "https://openbibleimages.org/image/7b0047be-7846-4111-8a0a-f0e249b511f0",
+      "bytes": 5812443,
+      "sha256": "9547db6ce7ba99e3630481ef2908ea2bdc3d473d5949e442993f5fc4a7d6e5d6",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/a_priest_holds_a_bowl_for_blood(2).png",
+      "url": "https://openbibleimages.org/image/129e3717-c2b1-442f-999c-b0c7da050c48",
+      "bytes": 8070162,
+      "sha256": "849db801f75989c734860a39ed886d60ca6eb4509cd9644636cefc1da8b47db1",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/a_priest_holds_a_bowl_for_blood.png",
+      "url": "https://openbibleimages.org/image/bc07a211-6e77-43e7-b9f9-58eb16ed9b32",
+      "bytes": 6791428,
+      "sha256": "54c12fb9ed255beb4efbeef1db4e23f74bd7f32b8e9799ea1a90b5f32158884f",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/a_roman_centurion.png",
+      "url": "https://openbibleimages.org/image/825e0638-2dd9-433e-a375-f1fb48a8df84",
+      "bytes": 6997203,
+      "sha256": "1f37794f2e3f3286e427ea9926495b2afa16bfa0557747e25ffad1480c6b929e",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/a_roman_soldier_in_armor.png",
+      "url": "https://openbibleimages.org/image/2a5c340d-9cd8-4730-bb95-58c20fe478ad",
+      "bytes": 5832336,
+      "sha256": "1ab99cccf5967e339cca80b346c53ec80d836574e21d677e5c1f5aac41bf5bf1",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/a_shepherd_leads_his_sheep(1).png",
+      "url": "https://openbibleimages.org/image/8826e889-6055-43cd-88f6-78e1eb8f5e11",
+      "bytes": 9202686,
+      "sha256": "b475bba215aff888a9a1fe50ed93243270c6b5af5ab9d73cf426237286a65835",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/a_shepherd_leads_his_sheep.png",
+      "url": "https://openbibleimages.org/image/f4b1b3ea-6d86-4b15-861a-4f3c33cdf0c9",
+      "bytes": 6111466,
+      "sha256": "96f50022641569b6e512018e767b360aff020f855536f8b4253914719b9a728d",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/abraham_prepares_to_sacrifice_isaac.png",
+      "url": "https://openbibleimages.org/image/d10a384e-e6dc-40d1-b441-4fa236c4af9b",
+      "bytes": 6912867,
+      "sha256": "6cb4600db0f9f9bd8c8681e359a4f841defd1dd64a826442f353702b854e3dec",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/alabaster_jar(1).png",
+      "url": "https://openbibleimages.org/image/ede74077-b475-44c2-990e-d1181e2a089f",
+      "bytes": 7113437,
+      "sha256": "b7af9ad78fd9983c66ae24d4c891404ebe0a34c0fb2c3c91bce8fa6e90bedf16",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/alabaster_jar.png",
+      "url": "https://openbibleimages.org/image/f0549ac9-1502-4a6d-b199-318c8b2059d5",
+      "bytes": 8077014,
+      "sha256": "193ea6512df159d415520569e82bb84888102c0e3622c3eb93a74d7ef82f058e",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/an_ancient_vineyard(1).png",
+      "url": "https://openbibleimages.org/image/1b41c2bb-f732-42dd-96be-d90687ced780",
+      "bytes": 8582590,
+      "sha256": "c164320a03d53c388b63e27d497fc094ae7e1071730d5a8ba61d84d6dc413d1f",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/an_ancient_vineyard.png",
+      "url": "https://openbibleimages.org/image/aca8dead-33dc-4b5f-80b9-4c18418df53a",
+      "bytes": 9884352,
+      "sha256": "e15d778cb9535256e5d392c317cc855adda5105dd7bd39509380ea819671ef4c",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/an_open_treasure_chest_filled_with_golden_jewelry_and_vessels.png",
+      "url": "https://openbibleimages.org/image/57f223c9-9fbb-44ed-a084-317d94d2d87a",
+      "bytes": 4832038,
+      "sha256": "b51ad3abd35a73b3c9ad984fef682e701450eeb0097c4c2efd6f50f736411b32",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_clay_oil_lamp_illuminated_at_night.png",
+      "url": "https://openbibleimages.org/image/e5d7cac5-de31-46e7-bb68-ee2a60b17e35",
+      "bytes": 5474037,
+      "sha256": "6d0d56af04fac2cd911ddd4f6417b4854e1013040a87e69c5084fdd7b4b103aa",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_egyptian_river_boat_with_sail_and_oar(1).png",
+      "url": "https://openbibleimages.org/image/af604e5f-079f-4165-b11e-f0315b96e817",
+      "bytes": 3603105,
+      "sha256": "aa41baa2e3add99dc79ffb3e91e7153315c02dd3338ef8856df44bee074e6a9f",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_egyptian_river_boat_with_sail_and_oar.png",
+      "url": "https://openbibleimages.org/image/10dafe5a-b3d1-4642-9ffd-ec5d98949d39",
+      "bytes": 4944525,
+      "sha256": "d8e1af66c3217bd66351f99a3f53216309759375b2910563d940cd85c9328766",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_israelite_house_with_rooftop_and_outdoor_fire_pit.png",
+      "url": "https://openbibleimages.org/image/df58bd9b-5ec0-4d43-9243-79e86a5e6b8d",
+      "bytes": 8457582,
+      "sha256": "1e54767b83c4e8504d06a2dd6203074d0aadcd11f3f775ba6491af5c16bbcf78",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_israelite_soldier_with_spear_and_shield(1).png",
+      "url": "https://openbibleimages.org/image/0ddb3ebe-4039-4f26-8e89-b5653e23e8cb",
+      "bytes": 6884032,
+      "sha256": "2a8e3a0e3139e04f151c786e661b91c9075c0ca466e83e0560349d59f2d64f2f",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_israelite_soldier_with_spear_and_shield.png",
+      "url": "https://openbibleimages.org/image/400d1065-4d38-4344-8557-6e8987f9a8b3",
+      "bytes": 9387921,
+      "sha256": "d8245b6ec818ff9b76c7453742130eb6e57b41531c90c47771da819b45f37b97",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_israelite_two_story_house_with_courtyard(1).png",
+      "url": "https://openbibleimages.org/image/2d2fc0b7-4c69-4735-883b-b63c0f1df687",
+      "bytes": 8378953,
+      "sha256": "bf0297554654d1c93b6bd5ed0056f90a5030f0bffb55558736ee0e1dade09902",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_israelite_two_story_house_with_courtyard.png",
+      "url": "https://openbibleimages.org/image/47c12a50-2f46-49b4-a313-713de5b01b70",
+      "bytes": 10223167,
+      "sha256": "f8dbf095c2afb222a931fa9f6df75ae383815bda2c7040ae68fc51188862c505",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_oared_warship(1).png",
+      "url": "https://openbibleimages.org/image/3c90f566-bc7c-4a75-b7e0-41523bd4df5d",
+      "bytes": 6980392,
+      "sha256": "194b752d00e6b7d5397e2dc9e523fed9e73a89e243f6136b44a695c6247778af",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_oared_warship.png",
+      "url": "https://openbibleimages.org/image/a54075ad-04df-434b-8ff1-ac142c9289a3",
+      "bytes": 8942000,
+      "sha256": "c7e59e47b038df2b4044b64420c43d80ee9fd0afaf2d417efd93ede21f9abe26",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_pottery_and_ornate_vessels(1).png",
+      "url": "https://openbibleimages.org/image/7b6fdcad-0f67-4ac6-89a9-cc03fb137bf6",
+      "bytes": 4076487,
+      "sha256": "13a81aaccfa6976288121cb1172ce36e3f45fe0bd05a666d91ee051bd357f3e7",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_pottery_and_ornate_vessels.png",
+      "url": "https://openbibleimages.org/image/d1b27337-e8fe-4a60-903f-6facaac28dd3",
+      "bytes": 3788898,
+      "sha256": "b5f358ec302e2fa583181f9e8716f686b58986cc986a339a3197bf89370ce572",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_scribe_s_table_with_scrolls_pen_and_inkwell.png",
+      "url": "https://openbibleimages.org/image/7e1aeae2-95fd-4683-aeb8-948bfd99638e",
+      "bytes": 8975799,
+      "sha256": "c9274ec22f00dabe3bdaffb3641fbfec3e55be21dd3faeb58beb172f368d63d8",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ancient_scroll.png",
+      "url": "https://openbibleimages.org/image/2f48ba18-1137-4684-8791-3d9e3ce2b3fe",
+      "bytes": 9573607,
+      "sha256": "741ca3b21706423540820ede43757b289e08ea09626c78b92b8e77a7ab56b970",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/animal_sacrifice_burning_on_a_stone_altar(1).png",
+      "url": "https://openbibleimages.org/image/3422092f-8d95-46d4-9384-b6888a8ad2b6",
+      "bytes": 5616371,
+      "sha256": "deadfbadd7dc39796fbc0c03c214785f2ac4581a9a717604d9bbcc1d89ea91f9",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/animal_sacrifice_burning_on_a_stone_altar.png",
+      "url": "https://openbibleimages.org/image/ca6eeaea-a861-4670-9cd9-a2710a7451b3",
+      "bytes": 6724383,
+      "sha256": "69e5c179cb0a337e2877be9588812541d1d7b0f3f7eeba7469d0f63016a777d5",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ark_of_the_covenant_carried_in_procession(1).png",
+      "url": "https://openbibleimages.org/image/463285b7-fe39-44c8-ba87-e5b65c4df4c2",
+      "bytes": 5132756,
+      "sha256": "f7b969440684bd129a238f990034da3e7cf411526fe9380135fd1adf1dc0832d",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ark_of_the_covenant_carried_in_procession.png",
+      "url": "https://openbibleimages.org/image/b82aa31b-eab7-4eba-a32c-93d52b8a2b58",
+      "bytes": 8164812,
+      "sha256": "4be97f8b92afbfd635b2356350b956095d027dbfcefb753014ce0885a8901bf4",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/baptism_of_jesus_by_john_the_baptist_spirit_descends_as_a_dove.png",
+      "url": "https://openbibleimages.org/image/19f8cfe8-3bb4-4445-b8c3-1ff588014907",
+      "bytes": 8393655,
+      "sha256": "4aa71674f48d2958a31b54be9d80f152287672e655dce89616fca62d750b5780",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/bustling_port_of_thessalonica(2).png",
+      "url": "https://openbibleimages.org/image/c7cef79d-fc7a-4837-a747-f624f6f60a9e",
+      "bytes": 8094557,
+      "sha256": "12fdfe51b886b73e1f0f203de408b791527f73089e34def1531cb4360492982c",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/bustling_port_of_thessalonica.png",
+      "url": "https://openbibleimages.org/image/d66b8562-1401-4d0d-b266-de1d620fafeb",
+      "bytes": 9860470,
+      "sha256": "807514706db688b97eaa51fe6c80feb813849109dbd9c0ec032f4ff6ab2ce221",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/daily_life_on_a_flat_roofed_house_in_ancient_israel(1).png",
+      "url": "https://openbibleimages.org/image/87458c19-2ce7-4c51-a197-ebac46acd924",
+      "bytes": 7221965,
+      "sha256": "a31f193de5e4d60611a75c745d8368b0bf1cb421bf20cef8a2232ee64feecc41",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/daily_life_on_a_flat_roofed_house_in_ancient_israel.png",
+      "url": "https://openbibleimages.org/image/f152d53d-5139-4eed-bd5b-074d547cd263",
+      "bytes": 6933011,
+      "sha256": "14d2ebbe8f813ff8088d552b830d801bb4f2f8d7bfc4191de017afc42526e69b",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/david_s_ceremonial_crown_atarah_diadem(1).png",
+      "url": "https://openbibleimages.org/image/a86d8ecc-c257-4e7d-b9ac-226b16e9cfbd",
+      "bytes": 2505500,
+      "sha256": "3dc3479a0bcb9d91e72aecca76784605152a3dec7e679b776586b1c4466fca7e",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/david_s_ceremonial_crown_atarah_diadem.png",
+      "url": "https://openbibleimages.org/image/a4fc1439-8140-49a7-99df-9156a9e6d04c",
+      "bytes": 4965227,
+      "sha256": "9129fd7836486bc99b370ba8718206ee0afa63eb8ed79198e6ffcdaa61c310a6",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/disciples_in_boat_in_storm_jesus_walks_to_them(1).png",
+      "url": "https://openbibleimages.org/image/b871b22b-ae0e-4aae-853c-5c7cf6ae4fdf",
+      "bytes": 8248873,
+      "sha256": "43515f68e7820396444df9192f1590cf1dc34622c5e03412fbc084571ceae2e7",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/disciples_in_boat_in_storm_jesus_walks_to_them(2).png",
+      "url": "https://openbibleimages.org/image/c6d203ff-3d3d-4c20-8989-a3766fca8ad3",
+      "bytes": 9166807,
+      "sha256": "d3cf895ad9b2f5889bb9f0487799bf600a4c7831390ac1064a14ae810ac428b7",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/disciples_in_boat_in_storm_jesus_walks_to_them(3).png",
+      "url": "https://openbibleimages.org/image/94338e6f-e32c-4745-8bfc-76ae10149edd",
+      "bytes": 8542424,
+      "sha256": "3d82c0be6de345d25d647b8f00503d67367a61dab66a1bf82bc5a474b451e095",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/disciples_in_boat_in_storm_jesus_walks_to_them.png",
+      "url": "https://openbibleimages.org/image/b4aebab2-c662-4416-9f31-ccf2b5ac7077",
+      "bytes": 9367658,
+      "sha256": "2aebb79e18aa8f1b1d7860894b9347b250c1bce1e61e7ee1ec90efe29dedf5b5",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/farmer_threshing_grain_with_oxen.png",
+      "url": "https://openbibleimages.org/image/b84426df-7cc9-44ba-8ae8-446e163f1145",
+      "bytes": 7767045,
+      "sha256": "3723ed2fb5d258fb92dbd9ccf4005cdfd6866a4da27c9774c46c89e4178ee1a0",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/farmer_winnowing_grain_in_ancient_israel(1).png",
+      "url": "https://openbibleimages.org/image/f2fc58ff-7efd-42b6-a507-6b311784b3b8",
+      "bytes": 5909678,
+      "sha256": "a586d7d88c19844b26538069632e7c59689228d80f07dc63fc15482c7a165c29",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/farmer_winnowing_grain_in_ancient_israel.png",
+      "url": "https://openbibleimages.org/image/98b6db7e-d75e-4f30-ad2d-7d17be6e1df2",
+      "bytes": 9282850,
+      "sha256": "0de943b9fba949eebb52b52c90cb7230d1e01cf243fc0032e978e5788ddfaf7d",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/first_century_galileean_house(1).png",
+      "url": "https://openbibleimages.org/image/36b685ff-24ee-46e1-a8d1-e17867c0c366",
+      "bytes": 9283279,
+      "sha256": "4baec30b0a769eaa06c7c7f2382e7b87b00609b6cb7544e0eb7825874b07fe87",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/first_century_galileean_house(2).png",
+      "url": "https://openbibleimages.org/image/1b3dc972-cbfd-4bfd-95b3-5544c2b7780b",
+      "bytes": 8697798,
+      "sha256": "d0e264a05809aba0061a87d97bc400a96bcb1949cf0fa6fd0e81ec5a086cbc94",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/first_century_galileean_house.png",
+      "url": "https://openbibleimages.org/image/0de480ce-4c38-4385-bfbe-255d313f1232",
+      "bytes": 9099939,
+      "sha256": "10f209230ec6ad9f9a4c6a35b99e85235ca46dd83b938a643188838b052e1eab",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/first_century_woman_in_greek_attire(1).png",
+      "url": "https://openbibleimages.org/image/78bb4c14-6e86-454a-939e-1c47e74d8c3b",
+      "bytes": 8423268,
+      "sha256": "7aa8ee65c5584dc656930bae07be20b3489b89a41d39383d5bfe335a334dbf98",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/first_century_woman_in_greek_attire.png",
+      "url": "https://openbibleimages.org/image/aa61c949-c216-4c33-84db-453d6d8bd1c5",
+      "bytes": 9273302,
+      "sha256": "9b9ac6a65d9a39c44222530bb08905f40d55f59129310684d96a9ee79b3e3939",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/fishermen_casting_nets_from_a_boat_on_the_sea_of_galilee(1).png",
+      "url": "https://openbibleimages.org/image/997bc2f7-0be5-4ca6-b7e6-48a19b5ba197",
+      "bytes": 7342188,
+      "sha256": "23d83b3449065532a0e01bfaa98d14c0cf4b24e4dec88f2d9e6433dcad36c76d",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/fishermen_casting_nets_from_a_boat_on_the_sea_of_galilee.png",
+      "url": "https://openbibleimages.org/image/46d5fcc2-b057-4f51-9c84-67f6279525e3",
+      "bytes": 5358108,
+      "sha256": "5a55addeec8d0e2c916799d51553b398b5bdda5cbed42156cfac95ca31994d90",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/galilean_fishing_boat(1).png",
+      "url": "https://openbibleimages.org/image/3b008245-df3a-4792-8dcc-eac0fe1b21a8",
+      "bytes": 3387699,
+      "sha256": "8858478a3ff08fb6b6f2f8ef4aa4cf1f214e847693cf64de1982562dd8cfb072",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/galilean_fishing_boat.png",
+      "url": "https://openbibleimages.org/image/d4223abe-6619-486c-8073-b89fd3536c10",
+      "bytes": 3809122,
+      "sha256": "b21d310e68a1235d6e69907fc6151556d30a2210b03b94a9c353b8eb3e3a49d0",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/golden_wheat_field_ready_for_harvest.png",
+      "url": "https://openbibleimages.org/image/a889c9ec-d517-4a74-a38d-5d68f9bd12a6",
+      "bytes": 7187075,
+      "sha256": "3293e1dd04d39478292e12e04f80241104ed925077026abf0d857c7365aabec1",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/grain_sheaves_in_a_field_at_sunset.png",
+      "url": "https://openbibleimages.org/image/4a258717-29bb-431a-8c81-073f6b31e4ec",
+      "bytes": 7909238,
+      "sha256": "4a61683b4c823922b7a1ee9c8552dbc8847b559cafa37437d359a9970c52c72c",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/grape_vine_on_a_trellis(1).png",
+      "url": "https://openbibleimages.org/image/01a6e6bb-6397-4ec7-a6a6-64e6e2407300",
+      "bytes": 10344846,
+      "sha256": "b15466152dd24e0af9e33b5470a9dd8e9f59b5a433133b55d13f7de40b28b7bd",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/grape_vine_on_a_trellis.png",
+      "url": "https://openbibleimages.org/image/e1838514-ab02-4ed0-91e6-ce80f7cbfe44",
+      "bytes": 6890816,
+      "sha256": "ab3cf954b6063107b88cb98c49627e34272dfe00e83ff739572324df976580a6",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/grapes_on_a_vine.png",
+      "url": "https://openbibleimages.org/image/85190fea-316f-4d8c-92ef-f00907217b4a",
+      "bytes": 9020607,
+      "sha256": "1f82ca5f72697543024822a7161e7779a44411fff8b4abaeebf8e6ed2eed8f8f",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/high_priest_s_breastplate_and_turban.png",
+      "url": "https://openbibleimages.org/image/5f24ae86-f3b0-4e52-acfd-7d12cbc8e73e",
+      "bytes": 9844053,
+      "sha256": "1462ce7aa3079326569afdcb1dff60019c4e919cb1445f224bce11878e5a4d07",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/high_priest_wearing_the_tzitz_golden_plate(1).png",
+      "url": "https://openbibleimages.org/image/f107a284-b525-47c6-b477-45500d6695f1",
+      "bytes": 6378192,
+      "sha256": "c59284f3ce8dfa0bebf43b68937abfec75d7c1a71a363149e1c60a51aed6173b",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/high_priest_wearing_the_tzitz_golden_plate.png",
+      "url": "https://openbibleimages.org/image/c698bb22-e180-43f7-b67c-1d4dc56a83fa",
+      "bytes": 3581000,
+      "sha256": "df7468994ec681ab119f131b2d897fc4b7b7ae058cc881c7ec664b6934727e4a",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/high_priest_with_ephod_breastpiece_and_censer.png",
+      "url": "https://openbibleimages.org/image/b6cb4d9a-831c-4122-9520-ffa4b7a09b9f",
+      "bytes": 6366828,
+      "sha256": "c4fb71059d8a9d073ab00068239832807886e4f0da1662532f15dc55ef4726d2",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/hyssop_plant.png",
+      "url": "https://openbibleimages.org/image/a03dab29-0798-4a65-8149-290425191ad4",
+      "bytes": 8949159,
+      "sha256": "4b5580f690b719da976d67a5dccb67879d2f11f5db44f1625c1a0d4675ee19c0",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ishtar_gate_and_processional_way_of_babylon(1).png",
+      "url": "https://openbibleimages.org/image/f6023879-c335-4e72-b5f2-846d248ce176",
+      "bytes": 9044366,
+      "sha256": "bff3f80ecdf9a1acb35f37eaf0d6866e0d5e1d5214c456bd1ed5402839d835ce",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/ishtar_gate_and_processional_way_of_babylon.png",
+      "url": "https://openbibleimages.org/image/8f9bd6e9-a22e-42b2-89f1-138717ad9cb8",
+      "bytes": 9305989,
+      "sha256": "84a2e35d8e1dc46064151c9d2d287fbb8f4fda091f8dca09a6712a6d96d7a548",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jacob_has_a_dream_and_sees_an_angel_stairway(1).png",
+      "url": "https://openbibleimages.org/image/232df867-4912-4079-bca2-6085325d3b73",
+      "bytes": 8189904,
+      "sha256": "7b755ddd29803192ecde1b5ceb03aa77a33a6db481cfd3a3b11c34c097b23c0c",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jacob_has_a_dream_and_sees_an_angel_stairway.png",
+      "url": "https://openbibleimages.org/image/86f0351d-d852-4031-b49b-27afb14cfca6",
+      "bytes": 7629169,
+      "sha256": "787f84e64a5d2aa3472e63d1c047eafa75db2e47ff80268fd94dad5afbd4b746",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jesus_calls_andrew_and_peter.png",
+      "url": "https://openbibleimages.org/image/8fe6733a-f388-480e-a1c7-3078a88600a0",
+      "bytes": 7828747,
+      "sha256": "aa1fe858981657dc4607fcb2633803d07e2686f6d33d0d605e4f527e52cbd85d",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jesus_drives_merchants_from_the_temple(1).png",
+      "url": "https://openbibleimages.org/image/16f31b86-482f-49ba-9dc7-09a932e1311c",
+      "bytes": 7793860,
+      "sha256": "ae40877fa797d409e2a1d3c931affa7983856072758ff3e04afd2922727f26bb",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jesus_drives_merchants_from_the_temple.png",
+      "url": "https://openbibleimages.org/image/73417b3f-93e9-4970-889b-8e8184f4dc9f",
+      "bytes": 8209847,
+      "sha256": "65d157f1f25c3105cc20ca37c47d21788bdd5c2d760c953f7a52410858d5eda0",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jesus_heals_a_blind_man.png",
+      "url": "https://openbibleimages.org/image/09cdf440-fccb-4f7a-8247-419c528637bb",
+      "bytes": 10295714,
+      "sha256": "ea7d491e82e43d2f7410f0a3d7cb5895d3cea21a3a096c2d1d75c69a008bb434",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jesus_heals_a_paralytic_lowered_through_a_roof.png",
+      "url": "https://openbibleimages.org/image/db14b71f-bbc2-4a1d-b138-17d8a339e747",
+      "bytes": 8538195,
+      "sha256": "5cede5240c44c8c11963c1f313bf1e990bc4164424d60e7de3e6020226871f0c",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jesus_is_born(1).png",
+      "url": "https://openbibleimages.org/image/5ef3da69-b88c-4a07-9e49-7ed4cb9cb1ee",
+      "bytes": 6319468,
+      "sha256": "84c220dbec76e994145184fd987d1e3d54ecbf10b1df464945ccd841c1077f1a",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jesus_is_born.png",
+      "url": "https://openbibleimages.org/image/e7cde317-db91-4e28-878e-8845eea0055f",
+      "bytes": 10452315,
+      "sha256": "e70ce90f535083e6c52a0551acc6d6e22865ad4f7a69cef968780797c1dc395d",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jesus_saves_peter_from_sinking(1).png",
+      "url": "https://openbibleimages.org/image/0bc3ce2f-71a8-42ef-a68e-3d6a23413ff8",
+      "bytes": 8035549,
+      "sha256": "222696b37b048d25f1f8aba13d5e7b765c718bda2df2ef0ed1cafc3730dca980",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jesus_saves_peter_from_sinking(2).png",
+      "url": "https://openbibleimages.org/image/55dfd25d-6e4d-4f5e-bf09-2fb9bcbffb3b",
+      "bytes": 8737302,
+      "sha256": "bb5f698e920a80f7e52cda287d88a3a211adf71a318ffcd3ab44a2a91225ee68",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jesus_saves_peter_from_sinking.png",
+      "url": "https://openbibleimages.org/image/1e73af86-1a04-42d3-83a3-59bed3b443d8",
+      "bytes": 10177629,
+      "sha256": "93d2511e0304a2a9067c8119489805ace6949ae42966e682f189b15fd1174fb2",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jesus_trial_before_priests(1).png",
+      "url": "https://openbibleimages.org/image/b8f72d9a-b32b-4eb0-af12-90f0711dc4c1",
+      "bytes": 10018790,
+      "sha256": "d7f49fa12cef7331b5661a325bce77c9e99608de874702ee8ae9c58944f116a8",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jesus_trial_before_priests.png",
+      "url": "https://openbibleimages.org/image/f6545c85-4f88-4f62-92b8-3e8af9a150ed",
+      "bytes": 10492891,
+      "sha256": "69700c291f1a265be332a6bf67460f96ee12276da46c43b8f9ae4ccdb2d9d247",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/jesus_with_disciples_calming_the_storm.png",
+      "url": "https://openbibleimages.org/image/e4435883-0aef-4ad3-b631-72bd9ba00dc3",
+      "bytes": 9948425,
+      "sha256": "d1c3d97f5439c5d24177ee32c8fd5046c706ae69cd9648cd8d19d534c3704a6a",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/job_and_his_comforters(1).png",
+      "url": "https://openbibleimages.org/image/05272373-d0ba-4b11-8d13-08e86b4fc34b",
+      "bytes": 6764186,
+      "sha256": "c226aecad98e81c481c8cf72b152c4f27ca2dc41b34d65526f1eb3bede693372",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/job_and_his_comforters.png",
+      "url": "https://openbibleimages.org/image/6c845503-e526-4eca-958d-87a54dce1ca6",
+      "bytes": 8833175,
+      "sha256": "3dc779d9015d9a676cc27d23cb423c1b3a2cb0772aabf5ccb85a3cd8dedbb107",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/john_on_patmos_overseeing_a_harbor.png",
+      "url": "https://openbibleimages.org/image/d0b7f144-9a7f-45ec-a772-2c7840a05773",
+      "bytes": 8256690,
+      "sha256": "54b705e36ae2e635043f470d071af276957874b5ea0b5f1fe9c586cf82ed1163",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/john_the_baptist(1).png",
+      "url": "https://openbibleimages.org/image/2b30180d-3858-48d3-9c58-b4ce363a4dc8",
+      "bytes": 8095379,
+      "sha256": "537ae8cc6af652fa3689d908bb465338f0f0eddef5aa3e88f0c7ea9f43c1eeaf",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/john_the_baptist.png",
+      "url": "https://openbibleimages.org/image/6243100d-ad15-4fdf-8c80-41dff1c45d48",
+      "bytes": 7455370,
+      "sha256": "9bf02bc4b1dbfb7eb936f0e91510ccacae57f9bc0f0b9baeca5fc05218fac36a",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/lamp_giving_light.png",
+      "url": "https://openbibleimages.org/image/6a8c57a9-8664-4ff4-9289-2b1bf636f715",
+      "bytes": 9322029,
+      "sha256": "a8724accacd8e6c668f325a65c99a2299f826b0bcc1359bbd67a8f499b1406bc",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/lazarus_comes_alive(1).png",
+      "url": "https://openbibleimages.org/image/e02f057b-c6cb-477a-9375-853a524389d8",
+      "bytes": 6340808,
+      "sha256": "8c5cff1c150874fd9f2e2a623c9349140e5454d9827679ce8709dea95ec1f657",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/lazarus_comes_alive(2).png",
+      "url": "https://openbibleimages.org/image/02f88a2f-08fb-43e1-b4c5-fe9b62ecbb9c",
+      "bytes": 6846085,
+      "sha256": "094222aa8c37251c1531953fe30c594e3138d4da6685a57c89c54165a23c7dd2",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/lazarus_comes_alive.png",
+      "url": "https://openbibleimages.org/image/ee3388e7-4177-4797-a342-dd542a174bc3",
+      "bytes": 7518496,
+      "sha256": "25ed06ea1d843a5d575dcc156df41f5df49a8d5849b69533b6ac7717e1961f13",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/man_blowing_a_trumpet_in_a_desert_encampment.png",
+      "url": "https://openbibleimages.org/image/58bcccc9-53d4-4bac-9d62-43ea5d252466",
+      "bytes": 10329814,
+      "sha256": "b3304de8afe457a64ec5536c3952c8be37e2d6ad9bb042944a28afdd4176f704",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/man_reading_an_ancient_scroll_in_a_library(1).png",
+      "url": "https://openbibleimages.org/image/eb44934d-864e-4b7a-baea-bce75a2fe9b5",
+      "bytes": 8460335,
+      "sha256": "7d994638b8db0a8ff114c33e7c235160ce22326c68c2fb219a26f13d1e12555d",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/man_reading_an_ancient_scroll_in_a_library.png",
+      "url": "https://openbibleimages.org/image/d577a2ac-8bc7-4cc7-987f-7d9c7d67dec6",
+      "bytes": 9781143,
+      "sha256": "2096abab164eba6c498450211b5cea51c8cd9a4f17d4c6da7f149cd2801d880a",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/man_wearing_a_laurel_wreath.png",
+      "url": "https://openbibleimages.org/image/6d5835ff-a636-4308-8ce6-5c16bc964e31",
+      "bytes": 9379546,
+      "sha256": "b30427a1c1ee96334a0e12df3d4d2c36e5d2c63ea8c8645981f33b63187c00d9",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/mary_of_bethany_holding_a_small_alabaster_perfume_jar.png",
+      "url": "https://openbibleimages.org/image/3fcf0042-65e6-4bed-abb6-00f4ed14604d",
+      "bytes": 8797192,
+      "sha256": "4ec86a51b5b15645c7e4f17ea01486b5d8e1cf77a21be86407709efafa4d40f2",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/moses_basket_papyrus_river_skiff(1).png",
+      "url": "https://openbibleimages.org/image/284d5ea2-5e17-47e6-8f13-04bc8862512e",
+      "bytes": 7412572,
+      "sha256": "28051e5af690493d5a368d02cd386944e1a0f459576f8876c43d5cd948a181a5",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/moses_basket_papyrus_river_skiff.png",
+      "url": "https://openbibleimages.org/image/1c47d147-0f8f-4ead-a9a2-77cf59963fcf",
+      "bytes": 4203544,
+      "sha256": "4176c1a63c474be4939b4fceb0e5d5c0e6efb2905f7dd70cdf2c45255e8f7824",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/noah_s_ark_tebah_barge(1).png",
+      "url": "https://openbibleimages.org/image/1bc3726e-56a8-4dc4-9cbf-57b4a3f509b0",
+      "bytes": 6867669,
+      "sha256": "b441f7b04ba4a4abc714095042ccdea9fc2e4013d532a4ed71172f6dfb2568cf",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/noah_s_ark_tebah_barge(2).png",
+      "url": "https://openbibleimages.org/image/5a8b2f25-73a3-469c-8211-17ca498dcde1",
+      "bytes": 9805567,
+      "sha256": "8464bc040a5d709ade7b4932de8c6552163cce1478208d0bb9e7e0daa64b7ca7",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/noah_s_ark_tebah_barge(3).png",
+      "url": "https://openbibleimages.org/image/24445a4e-f632-428b-ae07-e54ea0a10466",
+      "bytes": 8086691,
+      "sha256": "fe5f819a7e2dbaed814350d108800f1560091fd65e770c14a4ef0c0449438087",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/noah_s_ark_tebah_barge.png",
+      "url": "https://openbibleimages.org/image/b909d25e-bf2b-4e3a-b5f8-001dddde0ccf",
+      "bytes": 6922563,
+      "sha256": "06843059febda5d48841a7e39ef1ae3c2be5b42cea44735a171eb18484979604",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/paul_is_lowered_in_a_basket_outside_the_wall.png",
+      "url": "https://openbibleimages.org/image/06f08bdc-6261-429d-87d8-b2501b77f0dd",
+      "bytes": 7208528,
+      "sha256": "d9886b56b594743d539d15759e1f2955bc11eb3142ef53408464c3cabfee6cbc",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/pentecost_tongues_of_fire.png",
+      "url": "https://openbibleimages.org/image/4c715fc6-75b1-423c-a647-5353ba36fdb2",
+      "bytes": 10336821,
+      "sha256": "91e808cf5ddfefdd1769d1d938096788daf71492e3951f1d3cc887bcfa736f02",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/pilgrims_gather_in_herod_s_temple_colonnade.png",
+      "url": "https://openbibleimages.org/image/d9a65cb5-33ee-4562-856e-a36d0c5f4f83",
+      "bytes": 7421959,
+      "sha256": "ff76939080531f952f3fcc0df4fce2eca99910e2e2b9201353f4a7f946a5d05a",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/pottery_in_the_potter_s_hands(1).png",
+      "url": "https://openbibleimages.org/image/3717d3ef-1458-4299-9e40-efac13f5b3fa",
+      "bytes": 8767714,
+      "sha256": "e2ab1e77e26bf67996f31762f066fcc7b7c823bec21acfb790c0447502cd7b85",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/pottery_in_the_potter_s_hands.png",
+      "url": "https://openbibleimages.org/image/93203ccc-3081-4823-bf87-ad7a92dfd97b",
+      "bytes": 8815891,
+      "sha256": "eb2519b6eec1cc18a87ad623992bd1490fd09850fe1ed93bf52e045137992aec",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/quail_in_the_desert.png",
+      "url": "https://openbibleimages.org/image/5a394c95-1d4a-4f56-b104-97a9b669ba5e",
+      "bytes": 3442056,
+      "sha256": "1b5ef9c61c41d41e824de3c9a177ae9cfde605392b20411dd4cced593622ebec",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/roman_greek_royal_diadem_band_of_kingship.png",
+      "url": "https://openbibleimages.org/image/e138347d-879a-4f90-8eaf-9f09f243582a",
+      "bytes": 8788883,
+      "sha256": "bb74f3f1e8d817733f9fffa274927f978cb31db0423a584bc49dd4491eb4b857",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/roman_mediterranean_merchantman_alexandrian_grain_ship.png",
+      "url": "https://openbibleimages.org/image/1352c8e4-c88f-4f16-b440-e8051c85e556",
+      "bytes": 7748726,
+      "sha256": "ae8364d9b477395de1be7601e9fa9addafc38b1858ba0eb76333b5164b4a1ed7",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/roman_soldiers.png",
+      "url": "https://openbibleimages.org/image/0a4c682c-2826-4fc8-b7e7-86f76184c592",
+      "bytes": 8476048,
+      "sha256": "8f91c2299abc45988c24f10e2c7565e980e1386e0c19972999bf0cb9c9951bd4",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/roman_soldiers_in_armor(1).png",
+      "url": "https://openbibleimages.org/image/9b713f3e-b818-4fc7-bbe3-9e78d4ffa6d9",
+      "bytes": 7414755,
+      "sha256": "391ca111a62c845704f9333d8cb7f5b4ed5e4b87551bec38d9ce3caef7365eb7",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/roman_soldiers_in_armor(2).png",
+      "url": "https://openbibleimages.org/image/a3e65707-8959-465d-b858-9ffc8ba1d47c",
+      "bytes": 9624223,
+      "sha256": "b3cffff2f6264394c42fd44ee2a9aaaf1c49324aac12df20ce8ec3e680cd8bc5",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/roman_soldiers_in_armor.png",
+      "url": "https://openbibleimages.org/image/7764a0c4-87dd-49ad-91ea-a06e249a8bb1",
+      "bytes": 7065205,
+      "sha256": "4bb1863e9e62bbeedbb934532aafb02860b7dd13e428c49b73c6e295a7bafcff",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/scorpion.png",
+      "url": "https://openbibleimages.org/image/85835bd5-a15f-42f0-bf2e-b963162fae8f",
+      "bytes": 4831961,
+      "sha256": "6a4d7f126f970d96f516dfd81c801b85203e328c6d6b9171dc1a6af5221e5922",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/sermon_on_the_mount.png",
+      "url": "https://openbibleimages.org/image/45fdb525-e0c0-42ca-8ffe-bd93523335fd",
+      "bytes": 9979569,
+      "sha256": "2a0c55a7b9d1921c48e1f8d862092cadd9ab00020e0f8af70c4f0d785ff98c2f",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/servants_filling_water_pots_before_the_wedding_at_cana(1).png",
+      "url": "https://openbibleimages.org/image/347f16da-66dd-45f9-bb27-c9688f053967",
+      "bytes": 9886671,
+      "sha256": "33ee245ecc8c919dbe35ea02d89d18413e786e4a06b6da3a3031a06c1ae9a6d5",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/servants_filling_water_pots_before_the_wedding_at_cana.png",
+      "url": "https://openbibleimages.org/image/69f5eb7f-1c2b-4a81-8e06-320d19725fc0",
+      "bytes": 8154390,
+      "sha256": "233a254f8ce7966433211ff7141c7e1ff0d7d08887118cc33ea8ca3294e310e5",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/shepherds_watching_their_flocks_by_night.png",
+      "url": "https://openbibleimages.org/image/66ee3b59-4d88-4e61-b10f-e8c7276b181b",
+      "bytes": 9898760,
+      "sha256": "a42e8c0e8d9fef70980ff38e0b68c10269546bcfb145894ea5736dafa5efdc66",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/shipwreck_survivors_clinging_to_debris_in_stormy_seas(1).png",
+      "url": "https://openbibleimages.org/image/eb7f659b-0727-4dd2-8e73-ab0f2e7e9e54",
+      "bytes": 10157657,
+      "sha256": "8ffe54348831d6f4416b5d9633ae49b74ebb07845c51cc38ca17ac2040b942e3",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/shipwreck_survivors_clinging_to_debris_in_stormy_seas(2).png",
+      "url": "https://openbibleimages.org/image/87b45cc3-86b8-4fca-8e12-397528d03bd4",
+      "bytes": 7362001,
+      "sha256": "cf0e93cd8902a33af87dc5a234b42d5f21083a5b1f98f9b3db1e25a19592ec69",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/shipwreck_survivors_clinging_to_debris_in_stormy_seas.png",
+      "url": "https://openbibleimages.org/image/965bbb55-d572-4061-9092-3e9e786b87f8",
+      "bytes": 7883432,
+      "sha256": "cca53e27aba0d0bd005b74acd41850ee246659fcb5000aebf309a7f3a7c96a31",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/shofar_ram_s_horn(1).png",
+      "url": "https://openbibleimages.org/image/52ddb35e-c577-4880-8520-cd5c1be30d97",
+      "bytes": 5733140,
+      "sha256": "96e96070cbff762911162be6d775a28eee8291934044f90214b2907e8a8c6819",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/shofar_ram_s_horn.png",
+      "url": "https://openbibleimages.org/image/6026e7e1-2928-42b9-b7f6-ec752c244add",
+      "bytes": 6443767,
+      "sha256": "aaa271b5acc28e3cd3794f57ebc538df7fa199b5edcea8c916142b9e38163eb7",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/small_jordan_river_ferry_crossing_boat(1).png",
+      "url": "https://openbibleimages.org/image/23369dcf-eedc-41c6-b8b9-8f8976f03d20",
+      "bytes": 9680336,
+      "sha256": "5ffd5dc626a2ec8604c6dfd6759e053935798fa286bfc60a9bb17d19068595f5",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/small_jordan_river_ferry_crossing_boat.png",
+      "url": "https://openbibleimages.org/image/96b477e3-4493-4bc5-b0e6-2d126fd1e2e7",
+      "bytes": 6701243,
+      "sha256": "9bc57fd32cf944905d5e239fff8f0e3cb4d00b2b30cbf6d8470ddf3770a14cb5",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/solomon_s_red_sea_ophir_sewn_plank_trade_ship.png",
+      "url": "https://openbibleimages.org/image/454534f3-69e4-4fc2-8ddc-906020ff2982",
+      "bytes": 7757293,
+      "sha256": "53820cdc3db3670067877b66588674293daa1500fdad6fc288cfa712371de80e",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/stone_altar_with_fire_at_twilight.png",
+      "url": "https://openbibleimages.org/image/087eaf57-26b1-4ce0-a3e9-1085a8dcbe63",
+      "bytes": 3449289,
+      "sha256": "a6ad3cf8d6cb77f50466b57bb4cac54457764b0d2426a7546bb7975af70e1976",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/syrian_brown_bear_in_arid_landscape.png",
+      "url": "https://openbibleimages.org/image/717ef971-0863-477a-bf34-21c177f0df3e",
+      "bytes": 6284191,
+      "sha256": "6d17951749403b6e7cc2efa5b63ef5f0edaff9f73e00024f3101a4cc2119bf88",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_ark_of_the_covenant.png",
+      "url": "https://openbibleimages.org/image/2c8a4a01-08dc-41bf-a79a-f0943c939484",
+      "bytes": 7148441,
+      "sha256": "30d9baa8a8063b172b6e9fbd3087ad1429918adef0d345993b6ed849735692de",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_ascension_of_jesus_christ(1).png",
+      "url": "https://openbibleimages.org/image/2f6df5ac-713d-489e-832b-9fde4e3a5c67",
+      "bytes": 9497573,
+      "sha256": "ec9c03e95a19ec2e98fc418200d7f10c373d88a08b56a5292573293342007023",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_ascension_of_jesus_christ.png",
+      "url": "https://openbibleimages.org/image/63269b3d-dea2-4d6e-92f3-71ad8bcca879",
+      "bytes": 8995276,
+      "sha256": "adc712a23b06282dd2141e511345db8f62e51ad6d57e97b8e4a3bdefdd4801bf",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_boy_s_loaves_and_fish_for_jesus.png",
+      "url": "https://openbibleimages.org/image/8b695d79-0082-4cdc-b8ea-2a6f5d02df78",
+      "bytes": 8571290,
+      "sha256": "2ea8b13eef21eaaa138d61ce069c9dfb0b9c11da9dc5fa7c02ac0954fd817d3d",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_crucifixion_of_jesus_christ(1).png",
+      "url": "https://openbibleimages.org/image/b1edb32b-e3a7-4ae2-8c61-4b00031f5f65",
+      "bytes": 8635179,
+      "sha256": "1a9000e964bfd3ff1f860df2abb3e90f8ed475ac4611540e59e53f80cd0050af",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_crucifixion_of_jesus_christ(2).png",
+      "url": "https://openbibleimages.org/image/cadabfb5-63bc-454a-aa81-0d3c8f3b7592",
+      "bytes": 9517953,
+      "sha256": "561041ce76ed72d77dc12a177ee5cec29c24e98e3ad7ad814b3b3912ff470f9d",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_crucifixion_of_jesus_christ(3).png",
+      "url": "https://openbibleimages.org/image/e2bf8cea-66f6-4439-88f5-aecf55c7a5f7",
+      "bytes": 8767289,
+      "sha256": "52bb6326bd8a32ee320612d4f22a9aea96ece0a9c5587b870d174ea73ec9543c",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_crucifixion_of_jesus_christ.png",
+      "url": "https://openbibleimages.org/image/77006f5c-13e9-42c9-9acb-99159c9fedf1",
+      "bytes": 7897789,
+      "sha256": "c43a9d0ac1b705af61521307628cc62251dfe1a118353acef29a68d032f89650",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_golden_lampstand_in_the_tabernacle.png",
+      "url": "https://openbibleimages.org/image/3f1f5096-bbf6-4e99-a575-e63e097e1b69",
+      "bytes": 6373521,
+      "sha256": "834cd86b6cb93fdb789bed8cbe3ce248f93583823dc8e456bc08091342035a27",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_last_supper(1).png",
+      "url": "https://openbibleimages.org/image/53882f30-66f0-4171-99a8-b5ea1eccdb5d",
+      "bytes": 6717637,
+      "sha256": "fe93bede22e7e2ccbdf0dff45c04405642d9143ed08c481038cd09c60dd51e64",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_last_supper.png",
+      "url": "https://openbibleimages.org/image/6001c28a-4bc7-4848-8535-912b13754eea",
+      "bytes": 10130434,
+      "sha256": "2c7e442f20181c42746d9facfcb095b1b05ea4a41fd424f26c13d8de41f70580",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_shepherd_finds_the_lost_sheep(1).png",
+      "url": "https://openbibleimages.org/image/5940724e-ee5c-4241-a97f-62e98a251895",
+      "bytes": 5132227,
+      "sha256": "c8c295beb231ce87b617012eaa09775dbbb308f716d34533fdf1b8678f5520e4",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_shepherd_finds_the_lost_sheep(2).png",
+      "url": "https://openbibleimages.org/image/39b6c93d-a4d4-4a1b-adf3-7aae0bd0c442",
+      "bytes": 8769495,
+      "sha256": "1b5e45afaf1dda1b04b0f888028cb125763bd63ff6a264c877991f46cc81c9df",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_shepherd_finds_the_lost_sheep.png",
+      "url": "https://openbibleimages.org/image/72f3b21f-6b20-4b90-9d7b-e0ca5af043a9",
+      "bytes": 7131519,
+      "sha256": "fdfb33808680f30848e896ff35ac97ab3fe4810c1b95d014bbb065c1bf17a0db",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_table_of_the_presence(1).png",
+      "url": "https://openbibleimages.org/image/f1100448-cb2b-4c81-8dd3-f3a3e46a479c",
+      "bytes": 9949338,
+      "sha256": "9fc3b9967eef9dbc57aa40af9cf7a8e7a7593749f0e695b221138cf09d684e0e",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_table_of_the_presence.png",
+      "url": "https://openbibleimages.org/image/f2b3de75-9271-4e44-be1d-545f6452de70",
+      "bytes": 9092223,
+      "sha256": "c80bf077d899ad18e7dcbf6ace675cc01f51195b6f98991eee3a84d9c7d84ce4",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_torn_temple_curtain.png",
+      "url": "https://openbibleimages.org/image/50bd8b55-efd9-4fec-8280-a12209924d71",
+      "bytes": 7139938,
+      "sha256": "d208ee029521c8a4cba48c93ca37e53045259357f07e83d9d703bf43ba39268b",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_triumphal_entry_into_jerusalem(1).png",
+      "url": "https://openbibleimages.org/image/497ad859-1fad-4f33-8298-337f93d804b1",
+      "bytes": 9486279,
+      "sha256": "2a8d4bf8cd4d675deb35088dcac3d1f5c5f307746103fde0a1ed41f93a7866db",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_triumphal_entry_into_jerusalem.png",
+      "url": "https://openbibleimages.org/image/f6970c04-823f-42b2-bd6b-3775113c6887",
+      "bytes": 8323326,
+      "sha256": "371a7041aa51f50074b2c3f0fbc815a60217ee54f12127eb40a4d99722b21584",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_wise_men_follow_the_star_to_the_town(1).png",
+      "url": "https://openbibleimages.org/image/0d30948b-6bf3-4e1d-af05-bfe6571593c4",
+      "bytes": 10136494,
+      "sha256": "0953a2592bce73a9df7fcd551ea35d17e7ef530350261bab5c8ed6c70f19d126",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_wise_men_follow_the_star_to_the_town(2).png",
+      "url": "https://openbibleimages.org/image/cdec2aa6-76e8-4af3-9760-443b292017cc",
+      "bytes": 10184210,
+      "sha256": "e707baf592d62533cebbc0ace90096a40c26e43cfac2904621be5ca90a090088",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/the_wise_men_follow_the_star_to_the_town.png",
+      "url": "https://openbibleimages.org/image/42d44c29-a4e5-4387-96ae-04f6a318e059",
+      "bytes": 7841659,
+      "sha256": "7f20f82631f59cb8d96a080770f25b1bbc85dfcff1095db5784b2bfecfbfb129",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/transfiguration.png",
+      "url": "https://openbibleimages.org/image/ce3d98cd-4e56-47fc-b929-a2b2d2eb2e3f",
+      "bytes": 10160989,
+      "sha256": "ed07e290dde7eaadc3f609b4a2e9d97c72095e81881580c45b9f55912dd92bae",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/unripe_figs_on_a_branch.png",
+      "url": "https://openbibleimages.org/image/116d173a-e072-48ba-8e27-6999226233dd",
+      "bytes": 4227266,
+      "sha256": "6126a82feed312d9a78f2f9c3503d3d7761dfb3432f5e5bc2afc315c11f4c027",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/victor_s_crown_laurel_wreath(1).png",
+      "url": "https://openbibleimages.org/image/a09dc847-e4e5-444a-8e11-ff8baa8e3ef2",
+      "bytes": 8432839,
+      "sha256": "25944a8e8170f9cbd113faa87d4473f2b6e8e609010a61a03939b49d779b9e3f",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/victor_s_crown_laurel_wreath.png",
+      "url": "https://openbibleimages.org/image/eb7401f5-1c63-4afa-b638-3ac7e41deb3f",
+      "bytes": 8161338,
+      "sha256": "0462cc11dc0904a02a798e419f59c43c93f8e2574faa2f60d31d33af257f263c",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/vultures_eat_a_carcass(1).png",
+      "url": "https://openbibleimages.org/image/e7d662bb-b736-45dd-8d2f-bb3d3e7f1485",
+      "bytes": 8927612,
+      "sha256": "ac6a353792e10da5bb0d16c1fa9fa9d292012b6d438568d6fbb14e5155a30f9c",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/vultures_eat_a_carcass.png",
+      "url": "https://openbibleimages.org/image/a3f3fe2a-0d05-450b-bd69-949c583111fb",
+      "bytes": 8019515,
+      "sha256": "32e98e234a80bc43e2d0f188545cc2fe87ee91c2ce0e64bb68272f5d48307da0",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/wineskins.png",
+      "url": "https://openbibleimages.org/image/7eff29b1-87ca-432e-9736-bd245bb3c251",
+      "bytes": 3484238,
+      "sha256": "993ea8e4bc79df184f77923acd466adbd1a311cf44eff3c8e38a59684ad8a56b",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/workers_harvesting_wheat_with_sickles(1).png",
+      "url": "https://openbibleimages.org/image/7c547636-1896-4ecd-b090-2fece9e46c43",
+      "bytes": 6962995,
+      "sha256": "280feaa98fe75355042f90c0e6877360d8df20e575eeb42048c5bc75b059afb9",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/workers_harvesting_wheat_with_sickles(2).png",
+      "url": "https://openbibleimages.org/image/298a654c-a4e3-4b32-9cb9-6cd310168c21",
+      "bytes": 6763996,
+      "sha256": "ba55988d8624c7b32103848505d873b2dda1f7e024c7b1048124397e6333a1dc",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/workers_harvesting_wheat_with_sickles.png",
+      "url": "https://openbibleimages.org/image/185a17ee-0268-47d5-89f6-e0a907b9e0c0",
+      "bytes": 7338261,
+      "sha256": "537488dda377c7367fc22cb19175dc5b382922ee55a45f9a124f974581985001",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "openbibleimages/images/zacchaeus_climbs_a_tree.png",
+      "url": "https://openbibleimages.org/image/4f6d6594-1d3c-4081-8e43-465982e8b91d",
+      "bytes": 8864627,
+      "sha256": "67f997931a3139865f3141f45b5df3ac3b9f4246c5494a62d97711a8c11fb765",
+      "record": "openbibleimages/SOURCE.md",
+      "status": "first recorded here",
+      "retrieved": "2026-12-06"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/DavidDefeatsPhilistinesA_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidDefeatsPhilistinesA_high.jpg",
+      "bytes": 6272152,
+      "sha256": "9d3a389a7939de5eae8964d13fbdcade28b0eb20e2b9e164f3bdc4e961ef5223",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/DavidDefeatsPhilistinesA_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/DavidDefeatsPhilistinesB_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidDefeatsPhilistinesB_high.jpg",
+      "bytes": 6364655,
+      "sha256": "50bbd31fad6a15516cdbf6b2801c969119604d276b2ac7e2c12a28d55b1eac9e",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/DavidDefeatsPhilistinesB_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/EasternTribes_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/EasternTribes_high.jpg",
+      "bytes": 6618670,
+      "sha256": "71e99d21c2606e480f2c821f413ec6a942ca7b08484dcea69694686c7fcd03b7",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/EasternTribes_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/Economy-Israel_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Economy-Israel_high.jpg",
+      "bytes": 7469090,
+      "sha256": "e904d1bbc9c321f5d0f256fa48b6d229b1f33adba30412f3cec2f1713b4e1992",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/Economy-Israel_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/ExodusRouteDistances_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ExodusRouteDistances_high.jpg",
+      "bytes": 7351052,
+      "sha256": "5d16daebd611a580a5b526ea1da27196195c25f7bb80134f0729c37084a21719",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/ExodusRouteDistances_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/IsraelBattlesBenjamin_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/IsraelBattlesBenjamin_high.jpg",
+      "bytes": 7679481,
+      "sha256": "68d265d2ac332b05551f1ec58404cfa977b7ed9facd59b6eeadf55d7500b9302",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/IsraelBattlesBenjamin_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/Jabez_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Jabez_high.jpg",
+      "bytes": 8148450,
+      "sha256": "a4247fa0c34325ac26e949232503319c08a95d298fbe1fe64326042b2599105c",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/Jabez_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/JudahDetailed_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JudahDetailed_high.jpg",
+      "bytes": 8002377,
+      "sha256": "8904bce1f006aea16fe093768ee9e87147bce6626d32f6b67d944b1621148816",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/JudahDetailed_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/Kadeshbarnea_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Kadeshbarnea_high.jpg",
+      "bytes": 7795463,
+      "sha256": "1722ca30e4929572d48c8dcf7e8a94d2f59f741ef5497486e88e81b8d058178a",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/Kadeshbarnea_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/LandUnconqueredBySaulsTime_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/LandUnconqueredBySaulsTime_high.jpg",
+      "bytes": 7852132,
+      "sha256": "3ea924ef739687726dc6a601c5a03716803e43de3d9d104d6765f35fc23c25e7",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/LandUnconqueredBySaulsTime_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/ManassehWest_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ManassehWest_high.jpg",
+      "bytes": 6244364,
+      "sha256": "9eb0d67b32733634b0eac9b1314db7861a68583eb4eb9880e546ea76d1c7bc2f",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/ManassehWest_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/NebuchadnezzarAttacksJudah_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/NebuchadnezzarAttacksJudah_high.jpg",
+      "bytes": 7747490,
+      "sha256": "1ca8ac2cb8a94af5f3d35511d6b4f22b5bcb1f04d8192924378a249a88f0fc93",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/NebuchadnezzarAttacksJudah_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/Nicopolis_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Nicopolis_high.jpg",
+      "bytes": 7640185,
+      "sha256": "30adc91ada399b7cc2c35b13863f7643b2e47d816e236f96a58157f6b576acb9",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/Nicopolis_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/Omri_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Omri_high.jpg",
+      "bytes": 7841488,
+      "sha256": "0eadf61b8b1ca88d040977085c7446e81c689acdf5f7be38364eac45de64d5af",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/Omri_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/SolomonAdminDistricts_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SolomonAdminDistricts_high.jpg",
+      "bytes": 7597321,
+      "sha256": "3749bb604587b785c7a0a68da91a00300473e33ad239484a04f56686ccbfddff",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/SolomonAdminDistricts_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/jr/JehoshaphatTrustsGodSimple_high.jpg",
+      "url": "https://biblemapper.com/jr/images/hi-res/JehoshaphatTrustsGodSimple_high.jpg",
+      "bytes": 8730353,
+      "sha256": "83145f2c49b1423ab4a8f127be78f6f0065ec8e1b1c78f8c2976d7fea331b26b",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/jr/JehoshaphatTrustsGodSimple_high.jpg",
+      "retrieved": "2026-12-05"
     }
   ]
 }

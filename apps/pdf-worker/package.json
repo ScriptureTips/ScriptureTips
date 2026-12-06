@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@scripturetips/book": "workspace:*",
+    "@scripturetips/designer": "workspace:*",
     "@scripturetips/storage": "workspace:*",
     "bullmq": "6.5.0",
     "ioredis": "5.11.1"

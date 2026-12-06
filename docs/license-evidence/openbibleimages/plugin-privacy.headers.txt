@@ -1,0 +1,16 @@
+200 https://openbibleimages.org/plugin-privacy.html
+alt-svc: h3=":443"; ma=86400
+cf-cache-status: DYNAMIC
+cf-ray: a651bf71bc9201ae-AKL
+content-encoding: zstd
+content-security-policy: frame-ancestors 'self'
+content-type: text/html; charset=utf-8
+date: Sat, 05 Dec 2026 08:40:45 GMT
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+referrer-policy: strict-origin-when-cross-origin
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=StJkvZm2dVxvoE5leCdr8gqkwJ0n22aEOndVrCY4Q41AfNT7KJf4TvXpzrdioNc2giGxUKNXsaCIqbqQEmc0vpX2znUi8jm3MjRuwIMXgeiIRuiRM1A%2B8V511rjHODqmMwIzZaDu"}]}
+server: cloudflare
+strict-transport-security: max-age=31536000; includeSubDomains
+vary: accept-encoding
+x-content-type-options: nosniff
+x-deployment-id: psr2.0da2d599-3d32-582d-8849-a03ac4fcf3ca.1797064845.O376PgkfXR2kWQkKug0U2KXHA_pzQm4_t6CVh4q9QGY

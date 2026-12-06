@@ -66,6 +66,16 @@ The data server needs only the translations (`translation`, `translation_book`, 
 
 Never copy the development database itself: it holds test accounts and compilations.
 
+## Default pictures
+
+An app instance's users share a library of pictures (`apps/api/src/library`): the Open Bible Images watercolors and the BibleMapper maps, about 5 GB. Copy `openbibleimages/` and `biblemapper/` of `source-texts/` to the server, migrate, and load them from the stack's folder, with the stack up:
+
+```bash
+docker compose -f compose.app.yaml --env-file app.env run --rm --no-deps -v /path/to/source-texts:/source-texts:ro api node dist/library/cli.js /source-texts
+```
+
+Running it again adds what's new and updates titles and credits; it never deletes. The PDF worker then makes the thumbnails.
+
 ## Test accounts
 
 On an app instance, the API image seeds test accounts, one per address given, each as a persona with compilations and a year of study: hundreds of annotations and links, in collections by theme and by book read, dated through the past year (`apps/api/src/seed`, from v1.4.1 or the first release with migration 0027). An address that already has an account is refused. They sign in with a code emailed to the address, as everyone does. Run from the stack's folder, with the stack up:

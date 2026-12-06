@@ -41,6 +41,7 @@ import {
   type EditionView,
   mayPrint,
 } from "./editions.service.ts";
+import { copyDesigns } from "./page-designs.ts";
 import type { ReleaseNoteSource } from "./release-content.ts";
 
 /** What a release keeps beside its chapters' text. */
@@ -169,9 +170,10 @@ export class ReleasesService {
 
   /**
    * A copy of a release, published or not (book-designer.md §8, *Make a copy*): a new draft in
-   * the same edition, named, with its content and every checkpoint's settings and print settings.
-   * Not its PDFs, previews or arrangements: the copy is built again. Refused when the edition has
-   * a release of that name.
+   * the same edition, named, with its content and every checkpoint's settings and print settings,
+   * and its page designs, each as its latest version, placed nowhere (docs/designer.md §9). Not
+   * its PDFs, previews or arrangements: the copy is built again. Refused when the edition has a
+   * release of that name.
    */
   async copy(owner: User, releaseId: string, name: string): Promise<ReleaseView> {
     const { release, edition: e } = await this.own(owner, releaseId);
@@ -190,6 +192,7 @@ export class ReleasesService {
         insert into ${releaseCheckpoint} (release_id, settings, key, print, created_at)
           select ${made.id}, settings, key, print, created_at from ${releaseCheckpoint}
             where release_id = ${release.id}`);
+      await copyDesigns(tx, { releaseId: release.id }, made.id);
       return made;
     });
     const row = await write.catch((error: unknown) => {

@@ -436,3 +436,27 @@ async function fileOf(documentId: string) {
   if (!row) throw new Error(`no document ${documentId}`);
   return row.file;
 }
+
+describe("domain-model §8.1: the library", () => {
+  it("is read by everyone and changed by no one", async () => {
+    const [file] = await db
+      .insert(storedFile)
+      .values({ key: "library/abc", sha256: "abc", type: "png", size: 9, fileName: "map.png" })
+      .returning();
+    const [doc] = await db
+      .insert(document)
+      .values({ fileId: file?.id ?? "", title: "A library map" })
+      .returning();
+    const url = `/api/documents/${doc?.id}`;
+    for (const cookie of [owner, other])
+      expect((await call("GET", cookie, url)).json()).toMatchObject({ library: true });
+    expect((await call("PATCH", owner, url, { title: "Mine" })).statusCode).toBe(404);
+    expect((await call("PUT", owner, `${url}/collections`, { collections: [] })).statusCode).toBe(
+      404,
+    );
+    expect((await call("POST", owner, `${url}/copies`, { collections: [] })).statusCode).toBe(404);
+    expect((await call("DELETE", owner, `${url}?from=default`)).statusCode).toBe(404);
+    const all = (await call("GET", owner, "/api/documents?in=all")).json();
+    expect(all.documents.map((d: { id: string }) => d.id)).not.toContain(doc?.id);
+  });
+});

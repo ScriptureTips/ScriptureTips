@@ -220,6 +220,9 @@ importers:
       '@scripturetips/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@scripturetips/designer':
+        specifier: workspace:*
+        version: link:../../packages/designer
       '@scripturetips/licenses':
         specifier: workspace:*
         version: link:../../packages/licenses
@@ -281,6 +284,9 @@ importers:
       '@scripturetips/book':
         specifier: workspace:*
         version: link:../../packages/book
+      '@scripturetips/designer':
+        specifier: workspace:*
+        version: link:../../packages/designer
       '@scripturetips/storage':
         specifier: workspace:*
         version: link:../../packages/storage
@@ -308,12 +314,18 @@ importers:
       '@dnd-kit/utilities':
         specifier: ^3.2.2
         version: 3.2.2(react@19.3.0)
+      '@scripturetips/book':
+        specifier: workspace:*
+        version: link:../../packages/book
       '@scripturetips/canon':
         specifier: workspace:*
         version: link:../../packages/canon
       '@scripturetips/countries':
         specifier: workspace:*
         version: link:../../packages/countries
+      '@scripturetips/designer':
+        specifier: workspace:*
+        version: link:../../packages/designer
       '@scripturetips/dialogs':
         specifier: workspace:*
         version: link:../../packages/dialogs
@@ -370,6 +382,9 @@ importers:
 
   packages/book:
     dependencies:
+      '@scripturetips/designer':
+        specifier: workspace:*
+        version: link:../designer
       '@scripturetips/reference':
         specifier: workspace:*
         version: link:../reference
@@ -394,6 +409,12 @@ importers:
       drizzle-kit:
         specifier: 0.31.11
         version: 0.31.11
+
+  packages/designer:
+    dependencies:
+      lit:
+        specifier: 3.3.3
+        version: 3.3.3
 
   packages/dialogs: {}
 

@@ -7,12 +7,12 @@ import {
   boundaryAfter,
   boundaryAfterBookPage,
   insertPageNumbers,
+  isDesigned,
   newInsertId,
   pageBefore,
-  printedDpi,
   withBookletSize,
-  withDesign,
   withInsert,
+  withVersion,
 } from "./arrangement.ts";
 
 const silk = { kind: "silk", gsm: 150 } as const;
@@ -79,23 +79,15 @@ describe("book-designer §6.6: the arrange modal's rules", () => {
 });
 
 describe("book-designer §6.6, page design: the picture pages' designs", () => {
-  const design = {
-    document: "d",
-    documentPage: 1,
-    fit: "fit" as const,
-    area: "margins" as const,
-    caption: "",
-  };
-
-  it("sets and takes off one page's design, leaving the insert's other pages", () => {
-    const a = withDesign({ fixed: {}, inserts: [insert("p1", 1)] }, "p1", 1, design);
-    expect(a.inserts[0]?.designs).toEqual({ "1": design });
-    const two = withDesign(a, "p1", 0, { ...design, caption: "Map" });
-    expect(Object.keys(two.inserts[0]?.designs ?? {})).toEqual(["0", "1"]);
-    const cleared = withDesign(withDesign(two, "p1", 1, null), "p1", 0, null);
-    expect(cleared.inserts[0]).not.toHaveProperty("designs");
+  it("places and takes off one page's version, leaving the insert's other pages (designer §9)", () => {
+    const a = withVersion({ fixed: {}, inserts: [insert("p1", 1)] }, "p1", 1, "v1");
+    expect(a.inserts[0]?.pages).toEqual({ "1": "v1" });
+    const two = withVersion(a, "p1", 0, "v2");
+    expect(Object.keys(two.inserts[0]?.pages ?? {})).toEqual(["0", "1"]);
+    const cleared = withVersion(withVersion(two, "p1", 1, null), "p1", 0, null);
+    expect(cleared.inserts[0]).not.toHaveProperty("pages");
     // An insert that isn't there is left alone.
-    expect(withDesign(two, "nope", 0, design)).toBe(two);
+    expect(withVersion(two, "nope", 0, "v1")).toBe(two);
   });
 
   it("lists an insert's pages with their places in the book", () => {
@@ -118,12 +110,18 @@ describe("book-designer §6.6, page design: the picture pages' designs", () => {
     ]);
   });
 
-  it("works out the resolution a picture prints at, whole or covering the area", () => {
-    // 1800 × 1200 px in a 100 × 100 mm box: whole, its long side across the box prints at 457 dpi; covering, the box is filled by
-    // its short side and the picture cropped, so 305.
-    const image = { width: 1800, height: 1200 };
-    expect(printedDpi(image, { width: 100, height: 100 }, "fit")).toBe(457);
-    expect(printedDpi(image, { width: 100, height: 100 }, "fill")).toBe(305);
+  it("marks a page that has something on it, a single document or layers", () => {
+    const design = {
+      document: "d",
+      documentPage: 1,
+      fit: "fit" as const,
+      area: "margins" as const,
+      caption: "",
+    };
+    expect(isDesigned(undefined)).toBe(false);
+    expect(isDesigned({ ...design, document: null })).toBe(false);
+    expect(isDesigned(design)).toBe(true);
+    expect(isDesigned({ version: 1, layers: [] })).toBe(false);
   });
 });
 

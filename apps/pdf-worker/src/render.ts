@@ -19,6 +19,7 @@ import {
   EMPTY_ARRANGEMENT,
   type FirstPage,
   innerExtra,
+  type PageDesign,
   type PageVerses,
   type Plan,
   type PreviewChapters,
@@ -28,6 +29,7 @@ import {
   templatePath,
   withPrint,
 } from "@scripturetips/book";
+import { type Design, designAssets, isDesign } from "@scripturetips/designer";
 
 const run = promisify(execFile);
 
@@ -205,30 +207,84 @@ export interface ArrangedDocument {
   readonly bytes: Uint8Array;
   readonly type: "pdf" | "png" | "jpeg";
   readonly pages: number;
+  readonly credit?: string;
 }
 
 /** The file name a document is written to in the work directory: the ID is a UUID. */
 export const documentFile = (id: string, type: ArrangedDocument["type"]) =>
   `doc-${id}.${type === "jpeg" ? "jpg" : type}`;
 
+/** The file of a placed document and the page of it used; no file where none is chosen or it's gone. */
+function placed(
+  documents: Readonly<Record<string, ArrangedDocument>>,
+  id: string | null,
+  documentPage: number,
+) {
+  const doc = id ? documents[id] : undefined;
+  return {
+    file: id && doc ? documentFile(id, doc.type) : null,
+    page: Math.min(documentPage, doc?.pages ?? 1),
+  };
+}
+
+/** A design of layers for stamp.typ, in order (back to front): its pictures' files named. */
+function layersOf(design: Design, documents: Readonly<Record<string, ArrangedDocument>>) {
+  return {
+    layers: design.layers.map((l) => {
+      if (l.type === "text") return l;
+      const { type, box, fit, zoom, focus, rotation } = l;
+      return {
+        type,
+        box,
+        ...placed(documents, l.asset, l.assetPage),
+        fit,
+        zoom,
+        focus,
+        ...(rotation ? { rotation } : {}),
+      };
+    }),
+  };
+}
+
+/** The credit lines a page's pictures ask for, each once. */
+function creditsOf(design: PageDesign, documents: Readonly<Record<string, ArrangedDocument>>) {
+  const ids = isDesign(design) ? designAssets(design) : [design.document];
+  return [...new Set(ids.flatMap((id) => (id ? (documents[id]?.credit ?? []) : [])))];
+}
+
 /**
- * A picture page's design for stamp.typ: the file to place, how it fits, where, and its caption
- * (data in stamp.json, never Typst source); null where no design or its document is gone, which
- * leaves the page blank.
+ * A picture page's design for stamp.typ (data in stamp.json, never Typst source): its layers,
+ * or for a design of one document the file to place, how it fits, where, and its caption. Null
+ * where there's no design; a document that's gone is not drawn.
  */
 function designOf(
   arrangement: Arrangement,
+  designs: Readonly<Record<string, PageDesign>>,
   documents: Readonly<Record<string, ArrangedDocument>>,
   page: { readonly insert: string; readonly page: number },
+  spreads: ReadonlySet<string>,
+  bleed: number,
 ) {
-  const design = arrangement.inserts.find((i) => i.id === page.insert)?.designs?.[
-    String(page.page)
-  ];
+  const pages = arrangement.inserts.find((i) => i.id === page.insert)?.pages;
+  const own = pages?.[String(page.page)];
+  // The page after a spread shows its right half (designer.md §5.1), wherever it now falls.
+  const before = page.page > 0 ? pages?.[String(page.page - 1)] : undefined;
+  const half = own && spreads.has(own) ? "left" : before && spreads.has(before) ? "right" : null;
+  const version = half === "right" ? before : own;
+  const design = version ? designs[version] : undefined;
   if (!design) return null;
-  const doc = design.document ? documents[design.document] : undefined;
+  // A spread's credit is printed once, on its right-hand page.
+  const credits = half === "left" ? [] : creditsOf(design, documents);
+  const printed = credits.length > 0 ? { credits } : {};
+  if (isDesign(design))
+    return {
+      ...layersOf(design, documents),
+      ...(half ? { spread: { half, bleed } } : {}),
+      ...printed,
+    };
   return {
-    file: design.document && doc ? documentFile(design.document, doc.type) : null,
-    page: Math.min(design.documentPage, doc?.pages ?? 1),
+    ...printed,
+    ...placed(documents, design.document, design.documentPage),
     fit: design.fit,
     area: design.area,
     caption: design.caption,
@@ -244,9 +300,14 @@ export function stampPages(
   map: readonly PageVerses[],
   arrangement: Arrangement = EMPTY_ARRANGEMENT,
   documents: Readonly<Record<string, ArrangedDocument>> = {},
+  designs: Readonly<Record<string, PageDesign>> = {},
+  spreads: readonly string[] = [],
+  bleed = 0,
 ) {
+  const spread = new Set(spreads);
   return plan.pages.map((p) => {
-    if (p.kind === "picture") return { ...p, design: designOf(arrangement, documents, p) };
+    if (p.kind === "picture")
+      return { ...p, design: designOf(arrangement, designs, documents, p, spread, bleed) };
     if (p.kind !== "text") return p;
     const page = map[p.text - 1];
     return { ...p, number: page?.numbered ? p.number : null, books: page?.books ?? [] };
@@ -311,6 +372,8 @@ export async function renderFull(
       map,
       arrangement,
       documents: {},
+      designs: {},
+      spreads: [],
     });
     const renderer = (await run("typst", ["--version"])).stdout.trim().replace(/ \(.*\)$/, "");
     return {
@@ -353,6 +416,8 @@ async function arrangeIn(
     readonly map: readonly PageVerses[];
     readonly arrangement: Arrangement;
     readonly documents: Readonly<Record<string, ArrangedDocument>>;
+    readonly designs: Readonly<Record<string, PageDesign>>;
+    readonly spreads: readonly string[];
   },
 ): Promise<Arranged> {
   const saddle = book.format.binding === "saddle";
@@ -368,7 +433,17 @@ async function arrangeIn(
     await writeFile(join(dir, documentFile(id, doc.type)), doc.bytes);
   await writeFile(
     join(dir, "stamp.json"),
-    JSON.stringify({ pages: stampPages(plan, text.map, text.arrangement, text.documents) }),
+    JSON.stringify({
+      pages: stampPages(
+        plan,
+        text.map,
+        text.arrangement,
+        text.documents,
+        text.designs,
+        text.spreads,
+        book.format.bleed,
+      ),
+    }),
   );
   const margin = ["--input", `inner-extra=${text.extra}`];
   await typst([...margin, "--input", "source=text.pdf", "stamp.typ", "print.pdf"]);
@@ -431,6 +506,8 @@ export async function renderArranged(
   extra: number,
   print: PrintSettings,
   documents: Readonly<Record<string, ArrangedDocument>> = {},
+  designs: Readonly<Record<string, PageDesign>> = {},
+  spreads: readonly string[] = [],
 ): Promise<Arranged> {
   // The print settings now, over the format the text was described with: they change the sheets
   // and the cover (cover.typ reads book.json), not the text.
@@ -444,7 +521,15 @@ export async function renderArranged(
     const textPages = await pageCount(dir, "text.pdf");
     if (textPages !== map.length)
       throw new Error(`the text has ${textPages} pages, its page map ${map.length}`);
-    return arrangeIn(dir, typst, book, { textPages, extra, map, arrangement, documents });
+    return arrangeIn(dir, typst, book, {
+      textPages,
+      extra,
+      map,
+      arrangement,
+      documents,
+      designs,
+      spreads,
+    });
   });
 }
 

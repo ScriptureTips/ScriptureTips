@@ -33,6 +33,9 @@ const pageImage = (page: Page, n: number) => page.getByRole("img", { name: `Page
 test("book-designer.md §8: an account in inches sees the page's margins in inches", async ({
   page,
 }) => {
+  // Making the edition copies the compilation's whole text: over 30 seconds while the other
+  // workers build PDFs.
+  test.setTimeout(120_000);
   await signUp(page);
   await page.goto("/account");
   await page
@@ -42,7 +45,11 @@ test("book-designer.md §8: an account in inches sees the page's margins in inch
   const saved = page.waitForResponse(
     (r) => r.url().endsWith("/api/account") && r.request().method() === "PUT",
   );
-  await page.getByRole("button", { name: "Save" }).click();
+  // Saving reloads the page: wait for that, or the next navigation can be cut off by it.
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.getByRole("button", { name: "Save" }).click(),
+  ]);
   expect((await saved).ok()).toBe(true);
   await page.goto(await firstRelease(page));
   const area = await openTool(page, "Design", "Page");
@@ -68,7 +75,8 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   const builds = test.info().project.name === "desktop";
   // The phone is under 72rem: its tools are a menu, each opening in a modal.
   const narrow = test.info().project.name === "phone";
-  test.setTimeout(builds ? 720_000 : 300_000);
+  // The picture page at the end of the build makes the PDFs a second time.
+  test.setTimeout(builds ? 1_020_000 : 300_000);
   await signUp(page);
   const editor = await firstRelease(page);
 
@@ -449,6 +457,11 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(page.getByRole("dialog")).toHaveCount(0);
   // It carries on when the page is left.
   await page.goto(editor);
+  // The tools wait, disabled, until the whole book is built: once the editor has found the
+  // build (they're enabled for a moment as it loads), until it's done.
+  const generating = page.getByRole("status").filter({ hasText: "Generating your pages" });
+  await expect(generating).toBeVisible();
+  await expect(generating).toBeHidden({ timeout: 600_000 });
   // Built: *Export PDF* has *Arrange pages* and *Download*, which holds the PDFs.
   await openTool(page, "Export PDF", "Download", "Download", "Export tools");
   const results = page.locator(".build-results dd").first();
@@ -457,6 +470,9 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(page.locator(".build-results")).toContainText("Inside margin as printed");
   await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeDisabled();
   await page.screenshot(shot("build-editor-built"));
+
+  // A picture page is designed with elements, then taken out again before publishing.
+  await designPicturePage(page);
 
   // The three PDFs are listed with their sizes, each with a download icon, *Publish* under them.
   // Downloading the print PDF lets it be published (the cover alone doesn't).
@@ -518,6 +534,229 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(deleting).toContainText("the edition goes with it");
   await page.screenshot(shot("published-release-delete"));
   await deleting.getByRole("button", { name: "Cancel" }).click();
+});
+
+/**
+ * book-designer.md §3.3, designer.md §4, §9: on a built book, a leaf of pictures is added and its
+ * first page designed in the designer widget from a template, with text added, changed, dragged,
+ * nudged, deleted, and the delete undone and redone. The insert's second page is made a spread with its third (designer.md §5.1), and one page
+ * again. Then the leaves are removed and the PDFs made again. For the wide layout.
+ */
+async function designPicturePage(page: Page): Promise<void> {
+  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  await page.getByRole("button", { name: "Add pictures" }).click();
+  const adding = page.getByRole("dialog", { name: "Add pictures" });
+  // Two leaves: their second and third pages face, for a spread.
+  await adding.getByRole("combobox", { name: /^Leaves/ }).selectOption("2");
+  await adding.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(adding).toBeHidden();
+  await page
+    .getByRole("group", { name: "Pages" })
+    .getByRole("button", { name: /^Page \d+$/ })
+    .first()
+    .click();
+
+  const editor = page.locator(".page-editor");
+  const canvas = editor.locator("st-designer-canvas");
+  const controls = page.locator(".toolbox");
+  await expect(canvas).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page editor" })).toBeVisible();
+  const saved = () =>
+    page.waitForResponse(
+      (r) =>
+        /\/(arrangement|pages\/[^/]+\/\d+)$/.test(r.url()) &&
+        r.request().method() === "PUT" &&
+        r.ok(),
+    );
+  // The templates: a square card for each, under their heading (no *Image* or *Page design* one).
+  const templates = controls.getByRole("region", { name: "Templates" });
+  await expect(templates.getByRole("button")).toHaveText([
+    "Title page",
+    "Picture with caption",
+    "Full-page picture",
+    "Two pictures",
+  ]);
+  await expect(controls.getByRole("heading", { name: "Image" })).toHaveCount(0);
+  let put = saved();
+  await templates.getByRole("button", { name: "Title page" }).click();
+  await put;
+  await expect(canvas.getByRole("button", { name: /^Text \d/ })).toHaveCount(2);
+
+  put = saved();
+  await controls.getByRole("button", { name: "Caption", exact: true }).click();
+  await put;
+  // Typed in place (designer.md §7): pressed twice, it opens; Escape closes it, saved.
+  // A quarter of the way across: clear of its pencil, at its middle (which takes a double click
+  // too), and of the handles on its corners.
+  const added = canvas.getByRole("button", { name: /^Text \d: Caption$/ });
+  const addedBox = await added.boundingBox();
+  if (!addedBox) throw new Error("no caption");
+  await added.dblclick({ position: { x: addedBox.width / 4, y: addedBox.height / 2 } });
+  const typing = canvas.getByRole("textbox", { name: "Text" });
+  await expect(typing).toBeFocused();
+  put = saved();
+  await typing.fill("A map of the journeys");
+  await typing.press("Escape");
+  await put;
+  await expect(typing).toHaveCount(0);
+  // Its font size and alignment, from its pencil's menu.
+  await canvas
+    .getByRole("button", { name: /^Text options: Text \d: A map of the journeys/ })
+    .click();
+  await canvas.getByRole("menuitem", { name: "Font size and alignment" }).click();
+  put = saved();
+  await canvas
+    .getByRole("group", { name: "Font size and alignment" })
+    .getByRole("button", { name: "Left" })
+    .click();
+  await put;
+  await page.keyboard.press("Escape");
+  // Dragged by pointer, and nudged by the keyboard.
+  // The layer itself, not its pencil ("Text options: …").
+  const caption = canvas.getByRole("button", { name: /^Text \d: A map of the journeys/ });
+  await caption.scrollIntoViewIfNeeded();
+  const before = await caption.boundingBox();
+  if (!before) throw new Error("no caption");
+  put = saved();
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(before.x + before.width / 2, before.y - 60, { steps: 5 });
+  await page.mouse.up();
+  await put;
+  expect((await caption.boundingBox())?.y).toBeLessThan(before.y);
+  put = saved();
+  await caption.press("ArrowDown");
+  await put;
+  await page.screenshot(shot("build-editor-page-design"));
+  // A tablet's width, under 72rem: the toolbox is under the page.
+  const wide = page.viewportSize();
+  await page.setViewportSize({ width: 1000, height: 1300 });
+  await expect(editor.locator("st-designer-toolbox")).toBeVisible();
+  await page.screenshot(shot("build-editor-page-design-narrow"));
+  if (wide) await page.setViewportSize(wide);
+  await expect(editor.locator("st-designer-toolbox")).toHaveCount(0);
+
+  // designer.md §7: the layers, front first, reordered by their handles (the keyboard, then a
+  // drag), and deleted by their trash buttons at once, with no question: Undo puts them back.
+  await controls.getByRole("tab", { name: "Layers" }).click();
+  // The templates are in the *Elements* tab: hidden with it.
+  await expect(controls.getByRole("region", { name: "Templates" })).toBeHidden();
+  const rows = controls.locator(".row .item");
+  await expect(rows.first()).toHaveText(/A map of the journeys/);
+  put = saved();
+  await controls
+    .getByRole("button", { name: /^Move Text \d: A map of the journeys/ })
+    .press("ArrowDown");
+  await put;
+  await expect(rows.nth(1)).toHaveText(/A map of the journeys/);
+  await expect(controls.locator("st-designer-toolbox").getByRole("status")).toHaveText(
+    /A map of the journeys: 2 of 3/,
+  );
+  const grip = controls.getByRole("button", { name: /^Move Text \d: A map of the journeys/ });
+  const from = await grip.boundingBox();
+  const top = await rows.first().boundingBox();
+  if (!from || !top) throw new Error("no layer rows");
+  put = saved();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(from.x + from.width / 2, top.y - 4, { steps: 6 });
+  await page.mouse.up();
+  await put;
+  await expect(rows.first()).toHaveText(/A map of the journeys/);
+  await page.screenshot(shot("build-editor-page-layers"));
+
+  put = saved();
+  await controls.getByRole("button", { name: /^Delete Text \d: A map of the journeys/ }).click();
+  await put;
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(caption).toHaveCount(0);
+  // Undone and redone, each saved.
+  put = saved();
+  await controls.getByRole("button", { name: "Undo", exact: true }).click();
+  await put;
+  await expect(caption).toBeVisible();
+  put = saved();
+  await controls.getByRole("button", { name: "Redo", exact: true }).click();
+  await put;
+  await expect(caption).toHaveCount(0);
+  await page.screenshot(shot("build-editor-page-designs"));
+
+  // The insert's second page, a left-hand one, spread across it and the next.
+  // The toolbox's *Arrange pages* closes the page (the editor has no button of its own for it).
+  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  await expect(page.getByRole("heading", { name: "Arrange the pages" })).toBeVisible();
+  // Once the arrangement has loaded again: the designed first page marked (its ✓ widens it, which
+  // moves the pages after it). The leaves are at the front, so their second page is the book's 2nd.
+  const insertPages = page.getByRole("group", { name: "Pages" }).getByRole("button");
+  await expect(insertPages.first()).toHaveAttribute("data-designed", "");
+  await insertPages.getByText("Page 2", { exact: true }).click();
+  // The page chosen (its button, hidden now under the page editor).
+  await expect(page.locator(".arrange-page").nth(1)).toHaveAttribute("aria-pressed", "true");
+  // The page itself, inside the canvas element (which fills the column either way).
+  const paper = canvas.locator(".page");
+  const single = await paper.boundingBox();
+  const spreading = page.waitForResponse(
+    (r) => r.url().endsWith("/spread") && r.request().method() === "PUT" && r.ok(),
+  );
+  await controls.getByRole("button", { name: /^Spread across pages \d+ and \d+$/ }).click();
+  await page
+    // Not destructive here: the next page has no design of its own.
+    .getByRole("dialog", { name: "Spread this design across two pages?" })
+    .getByRole("button", { name: /^Spread across/ })
+    .click();
+  await spreading;
+  await expect(controls.getByText(/This design spreads across pages/)).toBeVisible();
+  // The canvas is two pages wide now, with the fold between them.
+  await expect
+    .poll(async () => (await paper.boundingBox())?.width ?? 0)
+    .toBeGreaterThan((single?.width ?? 0) * 1.5);
+  put = saved();
+  await controls.getByRole("button", { name: "Heading", exact: true }).click();
+  await put;
+  await page.screenshot(shot("build-editor-page-spread"));
+  // Emptied, it's still a spread, and the editor stays on it.
+  await controls.getByRole("tab", { name: "Layers" }).click();
+  put = saved();
+  await controls.getByRole("button", { name: /^Delete Text \d/ }).click();
+  await put;
+  await expect(canvas.getByRole("button", { name: /^Text \d/ })).toHaveCount(0);
+  await expect(controls.getByText(/This design spreads across pages/)).toBeVisible();
+  await expect(controls.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+  const onePageAgain = page.waitForResponse(
+    (r) => r.url().endsWith("/spread") && r.request().method() === "PUT" && r.ok(),
+  );
+  await controls.getByRole("button", { name: "Make it one page again" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Make this spread one page again?" })
+    .getByRole("button", { name: "Make it one page again" })
+    .click();
+  await onePageAgain;
+  await expect(controls.getByText(/This design spreads across pages/)).toHaveCount(0);
+
+  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  put = saved();
+  await page
+    .getByRole("alertdialog", { name: "Remove these picture leaves?" })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await put;
+  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  await page.getByRole("button", { name: "Generate pages" }).click();
+  // The tools wait, disabled, while the PDFs are made again: tried until they're back.
+  await expect(async () => {
+    await openTool(page, "Export PDF", "Download", "Download", "Export tools");
+  }).toPass({ timeout: 300_000 });
+  await expect(page.getByRole("list", { name: "Download PDF" })).toBeVisible({ timeout: 300_000 });
+}
+
+test("designer.md §9: the page designs of the user's releases are listed for copying in", async ({
+  page,
+}) => {
+  await signUp(page);
+  const listed = await page.request.get("/api/page-designs");
+  expect(listed.ok()).toBe(true);
+  expect(await listed.json()).toEqual({ releases: [] });
 });
 
 /**

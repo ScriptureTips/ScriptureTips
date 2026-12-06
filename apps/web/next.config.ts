@@ -16,7 +16,9 @@ const config: NextConfig = {
   // every screenshot). Errors still reach the browser console.
   devIndicators: false,
   transpilePackages: [
+    "@scripturetips/book",
     "@scripturetips/canon",
+    "@scripturetips/designer",
     "@scripturetips/licenses",
     "@scripturetips/passage",
     "@scripturetips/reference",
@@ -55,6 +57,7 @@ const config: NextConfig = {
     { source: "/api/editions", destination: `${API}/editions` },
     { source: "/api/editions/:path*", destination: `${API}/editions/:path*` },
     { source: "/api/releases/:path*", destination: `${API}/releases/:path*` },
+    { source: "/api/page-designs", destination: `${API}/page-designs` },
   ],
   // The opt-out page's address holds a token: never cached, never sent on as a referrer, never
   // indexed.

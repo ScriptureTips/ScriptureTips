@@ -97,7 +97,13 @@ export async function buildArranged(
   const documents: Record<string, ArrangedDocument> = {};
   for (const [id, doc] of Object.entries(job.documents)) {
     const file = await store.get(doc.key);
-    if (file) documents[id] = { bytes: file.body, type: doc.type, pages: doc.pages };
+    if (file)
+      documents[id] = {
+        bytes: file.body,
+        type: doc.type,
+        pages: doc.pages,
+        ...(doc.credit ? { credit: doc.credit } : {}),
+      };
   }
   const out = await renderArranged(
     await description(store, prefix, job.checkpointId),
@@ -107,6 +113,8 @@ export async function buildArranged(
     job.innerExtra,
     job.print,
     documents,
+    job.designs,
+    job.spreads ?? [],
   );
   await store.put(`${prefix}print.pdf`, out.print, BUILD_FILES["print.pdf"]);
   await store.put(`${prefix}cover.pdf`, out.cover, BUILD_FILES["cover.pdf"]);

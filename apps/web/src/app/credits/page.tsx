@@ -40,6 +40,16 @@ export default async function Credits() {
               cldr: (chunks) => <a href="https://cldr.unicode.org">{chunks}</a>,
             })}
           </li>
+          <li>
+            {t.rich("pictures", {
+              obi: (chunks) => <a href="https://openbibleimages.org">{chunks}</a>,
+            })}
+          </li>
+          <li>
+            {t.rich("maps", {
+              mapper: (chunks) => <a href="https://biblemapper.com">{chunks}</a>,
+            })}
+          </li>
           <li>{t("translations")}</li>
           <li>
             {t.rich("originalLanguage", {

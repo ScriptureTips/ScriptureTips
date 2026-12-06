@@ -1,0 +1,2 @@
+# No certificate: the sites are served over plain HTTP to a proxy in front (`./dev up --host`),
+# which serves HTTPS.

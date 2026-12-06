@@ -1138,7 +1138,13 @@ export function BuildEditor({
               </button>
             ))}
           </div>
-          <section className="toolbox account-form" aria-labelledby="toolbox-heading">
+          <section
+            className="toolbox account-form"
+            // The *Image* panel has no heading (the owner's call): the designer's tabs start it.
+            {...(panel === "image"
+              ? { "aria-label": t(`tool.${panel}`) }
+              : { "aria-labelledby": "toolbox-heading" })}
+          >
             {!isSingle(tool) ? (
               <div role="toolbar" aria-label={t(`subTools.${tool}`)} className="design-tools">
                 {SUB_TOOLS[tool].map((k) => (
@@ -1161,14 +1167,18 @@ export function BuildEditor({
                       (k === "download" && downloadOff) ||
                       (k === "image" && imageOff)
                     }
-                    onClick={() => setSubTool((s) => ({ ...s, [tool]: k }))}
+                    onClick={() => {
+                      // *Arrange pages* closes the page open in the page editor.
+                      if (k === "arrange") setPicture(null);
+                      setSubTool((s) => ({ ...s, [tool]: k }));
+                    }}
                   >
                     <ToolIcon tool={k} />
                   </button>
                 ))}
               </div>
             ) : null}
-            <h2 id="toolbox-heading">{t(`tool.${panel}`)}</h2>
+            {panel === "image" ? null : <h2 id="toolbox-heading">{t(`tool.${panel}`)}</h2>}
             {panelContent(panel)}
           </section>
         </div>
@@ -1193,6 +1203,8 @@ export function BuildEditor({
               designSlot={designSlot}
               selected={picture}
               onSelect={choosePicture}
+              designing={panel === "image"}
+              unit={unit}
             />
           )
         ) : null}
@@ -1266,6 +1278,8 @@ export function BuildEditor({
                                 setToolsOpen(false);
                                 // *Arrange pages* also fills the main column, behind its modal.
                                 if (sk === "arrange" || sk === "image") {
+                                  // *Arrange pages* closes the page open in the page editor.
+                                  if (sk === "arrange") setPicture(null);
                                   setTool(k);
                                   setSubTool((s) => ({ ...s, [k]: sk }));
                                 }

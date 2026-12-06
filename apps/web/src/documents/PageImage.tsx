@@ -13,12 +13,15 @@ export function DocumentPageImage({
   page,
   className,
   style,
+  onSize,
 }: {
   id: string;
   /** The page, from 1. */
   page: number;
   className?: string;
   style?: CSSProperties;
+  /** The image's own pixels, once loaded: its shape is the page's. */
+  onSize?: (size: { width: number; height: number }) => void;
 }) {
   const t = useTranslations("printing");
   const [state, setState] = useState<"waiting" | "done" | "failed">("waiting");
@@ -50,6 +53,18 @@ export function DocumentPageImage({
       : `/api/documents/${id}/thumbnail`;
   return (
     // biome-ignore lint/performance/noImgElement: a private, per-user image the API serves.
-    <img src={src} alt="" className={className} style={style} />
+    <img
+      src={src}
+      alt=""
+      className={className}
+      style={style}
+      draggable={false}
+      onLoad={(e) =>
+        onSize?.({
+          width: e.currentTarget.naturalWidth,
+          height: e.currentTarget.naturalHeight,
+        })
+      }
+    />
   );
 }

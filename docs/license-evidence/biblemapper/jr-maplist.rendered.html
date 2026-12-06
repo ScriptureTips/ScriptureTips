@@ -1,0 +1,76 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd"><html><head>
+		<title>Bible Mapper, Jr. Maps</title>
+
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+
+		<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
+		<style>
+			.container {
+			display: flex;
+/*			align-items: left; */
+/*			justify-content: left; */
+		  }
+		  
+		  img {
+			max-width: 100%;
+			max-height:100%;
+		  }
+		  
+		  .text {
+			font-size: 20px;
+			padding-left: 20px;
+		  }
+			#divMain {
+				/* background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 1) 33%), url('JonathanAndDavidSimple_cropped.gif'); */
+				background-image: linear-gradient(to left, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 1) 60%), url('JonathanAndDavidSimple_cropped.gif');
+				background-color: #cccccc;
+				background-size: contain;
+				background-repeat: no-repeat;
+  				background-position: center;
+			}
+
+		</style>
+	<link href="maplist.css" type="text/css" rel="stylesheet"></head>
+	<body>
+		<script src="https://biblemapper.com/lib/jquery/jquery-3.2.1.min.js"></script>
+				
+		<div style="width: 800px; margin-top: 12pt; margin-bottom: 6px; margin-left: 42px; font-weight: bold; font-family:'Trebuchet MS', Arial; color: darkgreen;">
+
+			<div class="container" style="margin-left: 0px;">
+				<div class="image" style="margin-left: 0px;">
+					<img width="70" height="70" src="https://biblemapper.com/jr/wp-content/uploads/2026/01/BibleMapper_jr_1_small.png" class="custom-logo" alt="Bible Mapper, Jr.">
+				</div>
+				<div class="text">
+					<div onclick="javascript:window.open('https://biblemapper.com/jr');" style="margin-top: 0pt; margin-bottom: 0px; font-weight: bold; font-size: 24pt;">Bible Mapper, Jr.</div>
+					<div onclick="javascript:window.open('https://biblemapper.com/jr');" style="margin-top: -4pt; margin-bottom: 6px; font-style: italic; font-weight: bold; font-size: 16pt;">Map Lessons</div>
+				</div>
+			</div>
+		  
+				<!-- <br/>		
+				Total: <span id='totalMaps'>0</span>
+				<br/>
+				<input type="text" id="tbRefSearch" placeholder="Search text or Bible reference (chapters only; no verses)" style="width: 520px; margin-top: 12px; font-size: 1.2em; padding: 4px;" onchange="searchBoxChanged();"></input>
+				<br/> -->
+
+			<div class="row" style="margin-top: 24pt;">
+				<h3>Welcome to Bible Mapper, Jr.!</h3>
+				<div style="color: black; font-size: 12pt;">
+					<div>Here you will find a growing collection of resources to help kids understand where the stories of the Bible happened and why it matters.</div>
+					<div style="margin-top: 12pt; font-weight: normal;">Unless otherwise noted, you are welcome to use any resources you find here for any non-commercial purposes. The only requirement is that you cite biblemapper.com as the source of the map or resource, and if you are including it in an online resource, provide a hyperlink back to biblemapper.com. For any projects that are for profit, please contact us first at the contact information provided here: biblemapper.com/contact.html.</div>
+					<div style="margin-top: 12pt; font-weight: normal;">Be sure to check back often to see what great resources have been added!</div>
+
+				</div>
+			</div>
+			<div id="divMain" class="row">
+				<div id="divChronoListContent" class="col-md-7"><br><div style="font-weight: normal; font-style: italic; color: #333333">Note: All dates should be considered estimates for general understanding.</div><br><div class="mapitem" style=""><a href="https://biblemapper.com/jr/index.php/2026/01/16/the-israelites-remind-themselves-of-their-promise-to-obey-god/" target="_blank">The Israelites Remind Themselves of Their Promise to Obey God</a><br><div class="tagline">We should remind ourselves of the promises we have made to God and others.</div><span style="font-weight: normal; color: #333333;"> (c.&nbsp;1398&nbsp;B.C.)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<button id="div_img_evs_0" onclick="toggleImageDisplay(1, 0);" style="border: none;">thumbnail</button><img title="click to hide" class="img_evs_0" id="img_evs_0" onclick="turnOffMapDisplay(this);" src="https://biblemapper.com/jr/images/lo-res/CovenantRenewalSimple_low.jpg" width="500" style="display: none; margin-bottom: 12px;"><br></div><div class="mapitem" style=""><a href="https://biblemapper.com/jr/index.php/2026/01/01/the-ark-of-the-covenant-is-captured-and-returned/" target="_blank">The Ark of the Covenant Is Captured and Returned</a><br><div class="tagline">God is in charge, and we are not.</div><span style="font-weight: normal; color: #333333;"> (c.&nbsp;1080&nbsp;B.C.)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<button id="div_img_evs_1" onclick="toggleImageDisplay(1, 1);" style="border: none;">thumbnail</button><img title="click to hide" class="img_evs_1" id="img_evs_1" onclick="turnOffMapDisplay(this);" src="https://biblemapper.com/jr/images/lo-res/ArksTravelsSimple_low.jpg" width="500" style="display: none; margin-bottom: 12px;"><br></div><div class="mapitem" style=""><a href="https://biblemapper.com/jr/index.php/2026/01/10/david-runs-away-from-saul/" target="_blank">David Runs Away from Saul</a><br><div class="tagline">God is with us even in hard times.</div><span style="font-weight: normal; color: #333333;"> (c.&nbsp;1018&nbsp;B.C.)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<button id="div_img_evs_2" onclick="toggleImageDisplay(1, 2);" style="border: none;">thumbnail</button><img title="click to hide" class="img_evs_2" id="img_evs_2" onclick="turnOffMapDisplay(this);" src="https://biblemapper.com/jr/images/lo-res/JonathanAndDavidSimple_low.jpg" width="500" style="display: none; margin-bottom: 12px;"><br></div><div class="mapitem" style=""><a href="https://biblemapper.com/jr/index.php/2026/01/29/jehoshaphat-prays-to-god-when-he-is-afraid/" target="_blank">Jehoshaphat Prays to God When He Is Afraid</a><br><div class="tagline">We can always pray to God for help and know that he can do anything.</div><span style="font-weight: normal; color: #333333;"> (c.&nbsp;853&nbsp;B.C.)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<button id="div_img_evs_3" onclick="toggleImageDisplay(1, 3);" style="border: none;">thumbnail</button><img title="click to hide" class="img_evs_3" id="img_evs_3" onclick="turnOffMapDisplay(this);" src="https://biblemapper.com/jr/images/lo-res/JehoshaphatTrustsGodSimple_low.jpg" width="500" style="display: none; margin-bottom: 12px;"><br></div><div class="mapitem" style=""><a href="https://biblemapper.com/jr/index.php/2026/01/18/naaman-is-healed-of-leprosy/" target="_blank">Naaman Is Healed of Leprosy</a><br><div class="tagline">Following God’s instructions is always best, even when we don’t understand them.</div><span style="font-weight: normal; color: #333333;"> (c.&nbsp;835&nbsp;B.C.)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<button id="div_img_evs_4" onclick="toggleImageDisplay(1, 4);" style="border: none;">thumbnail</button><img title="click to hide" class="img_evs_4" id="img_evs_4" onclick="turnOffMapDisplay(this);" src="https://biblemapper.com/jr/images/lo-res/NaamanIsHealedSimple_low.jpg" width="500" style="display: none; margin-bottom: 12px;"><br></div><div class="mapitem" style=""><a href="https://biblemapper.com/jr/index.php/2026/01/17/following-god-in-faraway-lands/" target="_blank">Following God in Faraway Lands</a><br><div class="tagline">We can keep following God even when people around us do not.</div><span style="font-weight: normal; color: #333333;"> (c.&nbsp;605&nbsp;B.C.)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<button id="div_img_evs_5" onclick="toggleImageDisplay(1, 5);" style="border: none;">thumbnail</button><img title="click to hide" class="img_evs_5" id="img_evs_5" onclick="turnOffMapDisplay(this);" src="https://biblemapper.com/jr/images/lo-res/FarawayLandsSimple_low.jpg" width="500" style="display: none; margin-bottom: 12px;"><br></div><div class="mapitem" style=""><a href="https://biblemapper.com/jr/index.php/2026/02/25/nehemiah-leads-people-to-rebuild-jerusalems-walls/" target="_blank">Nehemiah Leads People to Rebuild Jerusalem's Walls</a><br><div class="tagline">We can do great things for God when we work together.</div><span style="font-weight: normal; color: #333333;"> (c.&nbsp;445&nbsp;B.C.)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<button id="div_img_evs_6" onclick="toggleImageDisplay(1, 6);" style="border: none;">thumbnail</button><img title="click to hide" class="img_evs_6" id="img_evs_6" onclick="turnOffMapDisplay(this);" src="https://biblemapper.com/jr/images/lo-res/NehemiahWallsSimple_low.jpg" width="500" style="display: none; margin-bottom: 12px;"><br></div><div class="mapitem" style=""><a href="https://biblemapper.com/jr/index.php/2026/01/06/jesus-speaks-with-a-woman-in-samaria/" target="_blank">Jesus Speaks with a Woman in Samaria</a><br><div class="tagline">We can obey God in everyday life.</div><span style="font-weight: normal; color: #333333;"> (c.&nbsp;A.D.&nbsp;28)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<button id="div_img_evs_7" onclick="toggleImageDisplay(1, 7);" style="border: none;">thumbnail</button><img title="click to hide" class="img_evs_7" id="img_evs_7" onclick="turnOffMapDisplay(this);" src="https://biblemapper.com/jr/images/lo-res/WomanAtTheWellSimple_low.jpg" width="500" style="display: none; margin-bottom: 12px;"><br></div><div class="mapitem" style=""><a href="https://biblemapper.com/jr/index.php/2026/01/31/peter-helps-both-jews-and-gentiles/" target="_blank">Peter Helps Both Jews and Gentiles</a><br><div class="tagline">We should welcome anyone who wants to follow Jesus.</div><span style="font-weight: normal; color: #333333;"> (c.&nbsp;A.D.&nbsp;45)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<button id="div_img_evs_8" onclick="toggleImageDisplay(1, 8);" style="border: none;">thumbnail</button><img title="click to hide" class="img_evs_8" id="img_evs_8" onclick="turnOffMapDisplay(this);" src="https://biblemapper.com/jr/images/lo-res/PetersMinistrySimple_low.jpg" width="500" style="display: none; margin-bottom: 12px;"><br></div><div class="mapitem" style=""><a href="https://biblemapper.com/jr/index.php/2026/01/19/paul-and-silas-praise-god-in-jail/" target="_blank">Paul and Silas Praise God in Prison</a><br><div class="tagline">It is good to praise God even when life is hard.</div><span style="font-weight: normal; color: #333333;"> (c.&nbsp;A.D.&nbsp;50)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<button id="div_img_evs_9" onclick="toggleImageDisplay(1, 9);" style="border: none;">thumbnail</button><img title="click to hide" class="img_evs_9" id="img_evs_9" onclick="turnOffMapDisplay(this);" src="https://biblemapper.com/jr/images/lo-res/PaulAtPhilippiSimple_low.jpg" width="500" style="display: none; margin-bottom: 12px;"><br></div><div class="mapitem" style=""><a href="https://biblemapper.com/jr/index.php/2026/01/11/john-writes-letters-to-some-churches/" target="_blank">John Writes Letters to Churches</a><br><div class="tagline">We can learn from spiritual leaders.</div><span style="font-weight: normal; color: #333333;"> (c.&nbsp;A.D.&nbsp;96)</span>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<button id="div_img_evs_10" onclick="toggleImageDisplay(1, 10);" style="border: none;">thumbnail</button><img title="click to hide" class="img_evs_10" id="img_evs_10" onclick="turnOffMapDisplay(this);" src="https://biblemapper.com/jr/images/lo-res/RevelationChurchesSimple_low.jpg" width="500" style="display: none; margin-bottom: 12px;"><br></div><br></div>
+				<div id="divRefsContent" class="col-md-3" style="margin-top: 12pt; font-weight: normal; color:#111111;">&nbsp;</div>
+			</div>
+		</div>
+		<script type="text/javascript" src="MapList.js"></script>
+
+		<script src="https://cdn.jsdelivr.net/npm/@popperjs/core@2.9.2/dist/umd/popper.min.js" integrity="sha384-IQsoLXl5PILFhosVNubq5LC7Qb9DXgDA9i+tQ8Zj3iwWAwPtgFTxbJ8NT4GN1R8p" crossorigin="anonymous"></script>
+		<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.min.js" integrity="sha384-cVKIPhGWiC2Al4u+LWgxfKTRIcfu0JTxR+EQDz/bgldoEyl4H0zUF0QKbrJ0EcQF" crossorigin="anonymous"></script>
+	
+
+</body></html>

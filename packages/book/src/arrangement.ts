@@ -14,8 +14,10 @@
  *   never share a sheet.
  */
 
+import { checkDesign, type Design, designAssets, isDesign } from "@scripturetips/designer";
 import type { Binding } from "./book.ts";
 import { BOOKLET_SHEETS } from "./booklet.ts";
+import { PAGE_LIMITS } from "./page.ts";
 
 /** The paper picture leaves are printed on. */
 export const PICTURE_PAPERS = ["gloss", "silk", "matt", "uncoated"] as const;
@@ -44,10 +46,11 @@ export const CAPTION_MAX = 300;
 export const MAX_INSERT_PAGES = 8;
 
 /**
- * How one picture page is laid out (book-designer.md §6.6, page design): a document of the
- * user's (a PDF's page, or an image), how it fits, where on the page, and a caption.
+ * A page with one document, as picture pages were designed before layers (1.7): a PDF's page or
+ * an image, how it fits, where on the page, and a caption. Checkpoints still hold these, and they
+ * print as they did; the editor turns one into layers when it's changed.
  */
-export interface PageDesign {
+export interface SingleDesign {
   /** The document's ID; null where none is chosen (the page stays blank). */
   readonly document: string | null;
   /** The PDF's page used, from 1 (an image has one). */
@@ -58,13 +61,15 @@ export interface PageDesign {
   readonly caption: string;
 }
 
-export const DEFAULT_PAGE_DESIGN: PageDesign = {
-  document: null,
-  documentPage: 1,
-  fit: "fit",
-  area: "margins",
-  caption: "",
-};
+/** How one picture page is laid out (book-designer.md §6.6, page design; §3.3). */
+export type PageDesign = SingleDesign | Design;
+
+/** The documents a design places, each once. */
+export const designDocuments = (d: PageDesign): string[] =>
+  isDesign(d) ? designAssets(d) : d.document ? [d.document] : [];
+
+/** The most characters a page design may take, as JSON. */
+export const MAX_DESIGN_CHARS = 500_000;
 
 /** Picture leaves inserted at a boundary between text leaves. */
 export interface LeafInsert {
@@ -82,10 +87,11 @@ export interface LeafInsert {
    */
   readonly anchor: string | null;
   /**
-   * The design of each of its pages, by the page's place in the insert (from 0, as a planned
-   * picture page's `page`); a page without one is blank.
+   * The page design placed on each of its pages, by the page's place in the insert (from 0, as a
+   * planned picture page's `page`): a version of one of the release's page designs, by ID
+   * (designer.md §9). A page without one is blank.
    */
-  readonly designs?: Readonly<Record<string, PageDesign>>;
+  readonly pages?: Readonly<Record<string, string>>;
 }
 
 /** The user's arrangement of one built checkpoint. */
@@ -484,40 +490,53 @@ export type ArrangementProblem =
   | "design-invalid"
   | "booklet-size-invalid";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 /**
- * An insert's page designs as the API takes them: pages from 0 to `MAX_INSERT_PAGES`, each
- * with a document ID (or none), a page from 1, a fit, an area and a caption. Null when one is
- * wrong; absent is none.
+ * A picture page's design as the API takes it: layers within a picture page's limits
+ * (`PAGE_LIMITS`), or a single document (a document ID or none, a page from 1, a fit, an area and
+ * a caption), at most `MAX_DESIGN_CHARS` as JSON. Null when it's wrong.
  */
-function checkDesigns(value: unknown): Record<string, PageDesign> | null {
+export function checkPageDesign(value: unknown): PageDesign | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  if (JSON.stringify(value).length > MAX_DESIGN_CHARS) return null;
+  const x = value as Record<string, unknown>;
+  if (isDesign(x)) return checkDesign(x, PAGE_LIMITS);
+  const id = x["document"];
+  if (id !== null && !(typeof id === "string" && UUID.test(id))) return null;
+  const documentPage = x["documentPage"];
+  if (
+    !Number.isInteger(documentPage) ||
+    (documentPage as number) < 1 ||
+    (documentPage as number) > 10000
+  )
+    return null;
+  if (!(PAGE_FITS as readonly unknown[]).includes(x["fit"])) return null;
+  if (!(PAGE_AREAS as readonly unknown[]).includes(x["area"])) return null;
+  const caption = x["caption"];
+  if (typeof caption !== "string" || caption.length > CAPTION_MAX || caption.includes("\0"))
+    return null;
+  return {
+    document: id as string | null,
+    documentPage: documentPage as number,
+    fit: x["fit"] as PageFit,
+    area: x["area"] as PageArea,
+    caption,
+  };
+}
+
+/**
+ * An insert's placed designs as the API takes them: pages from 0 to `MAX_INSERT_PAGES`, each a
+ * page design version's ID (whose release the API checks). Null when one is wrong; absent is none.
+ */
+function checkPages(value: unknown): Record<string, string> | null {
   if (value === undefined) return {};
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const out: Record<string, PageDesign> = {};
-  for (const [k, d] of Object.entries(value)) {
-    const page = Number(k);
-    if (!/^\d$/.test(k) || page >= MAX_INSERT_PAGES) return null;
-    if (typeof d !== "object" || d === null) return null;
-    const x = d as Record<string, unknown>;
-    const id = x["document"];
-    if (id !== null && !(typeof id === "string" && /^[0-9a-f-]{36}$/.test(id))) return null;
-    const documentPage = x["documentPage"];
-    if (
-      !Number.isInteger(documentPage) ||
-      (documentPage as number) < 1 ||
-      (documentPage as number) > 10000
-    )
-      return null;
-    if (!(PAGE_FITS as readonly unknown[]).includes(x["fit"])) return null;
-    if (!(PAGE_AREAS as readonly unknown[]).includes(x["area"])) return null;
-    const caption = x["caption"];
-    if (typeof caption !== "string" || caption.length > CAPTION_MAX) return null;
-    out[k] = {
-      document: id as string | null,
-      documentPage: documentPage as number,
-      fit: x["fit"] as PageFit,
-      area: x["area"] as PageArea,
-      caption,
-    };
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (!/^\d$/.test(k) || Number(k) >= MAX_INSERT_PAGES) return null;
+    if (typeof v !== "string" || !UUID.test(v)) return null;
+    out[k] = v;
   }
   return out;
 }
@@ -567,15 +586,15 @@ export function checkArrangement(
       !whole(paper["gsm"], PAPER_GSM.min, PAPER_GSM.max)
     )
       return { problem: "paper-invalid" };
-    const designs = checkDesigns(x["designs"]);
-    if (designs === null) return { problem: "design-invalid" };
+    const pages = checkPages(x["pages"]);
+    if (pages === null) return { problem: "design-invalid" };
     inserts.push({
       id: x["id"],
       at: x["at"],
       leaves: x["leaves"],
       paper: { kind: paper["kind"] as PicturePaperKind, gsm: paper["gsm"] },
       anchor: anchorAt(x["at"], book.map),
-      ...(Object.keys(designs).length > 0 ? { designs } : {}),
+      ...(Object.keys(pages).length > 0 ? { pages } : {}),
     });
   }
   return { arrangement: { fixed, inserts } };

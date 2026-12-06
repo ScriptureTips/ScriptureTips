@@ -148,13 +148,17 @@ test("the handle at the top right opens a menu: profile, compilations, annotatio
   // The bottom left corner of the screen: on a phone the open menu covers the page's heading.
   await page.mouse.click(2, (page.viewportSize()?.height ?? 600) - 2);
   await expect(menu).toBeHidden();
-  // The items go where they say; Settings is the canon choice on the account page.
-  await openMenu();
-  await menu.getByRole("menuitem", { name: "Settings" }).click();
-  await expect(page).toHaveURL(/\/account#settings$/);
-  await openMenu();
-  await menu.getByRole("menuitem", { name: "Compilations" }).click();
-  await expect(page).toHaveURL(/\/compilations$/);
+  // The items go where they say; Settings is the canon choice on the account page. The page
+  // just opened can draw its header again as it loads, taking the open menu with it: each step,
+  // opening the menu and choosing the item, is tried again until it gets there.
+  const choose = (name: string, url: RegExp) =>
+    expect(async () => {
+      await openMenu();
+      await menu.getByRole("menuitem", { name }).click({ timeout: 5_000 });
+      await expect(page).toHaveURL(url, { timeout: 5_000 });
+    }).toPass();
+  await choose("Settings", /\/account#settings$/);
+  await choose("Compilations", /\/compilations$/);
   // Sign out is in the footer.
   await openMenu();
   await menu.getByRole("menuitem", { name: "Sign out" }).click();

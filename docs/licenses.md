@@ -162,8 +162,30 @@ Other points on the page:
 |---|---|---|
 | **OpenBible.info Bible geocoding** | CC BY 4.0 (some OpenStreetMap data under its own license) | Credit OpenBible.info. KML/KMZ downloads and GitHub |
 | **Ancient World Mapping Center (AWMC)** | Mostly CC BY-NC (some CC BY-NC-ND) | **Non-commercial:** OK on ScriptureTips, but not in editions users sell. License varies per map |
-| **BibleMapper.com** | Non-commercial use welcomed; all rights reserved | Same limitation |
-| **OpenBibleImages.org** | CC BY-SA 4.0 | Share-alike |
+| **BibleMapper.com** (Atlas and Jr. maps) | Any non-commercial purpose; all rights otherwise reserved | Cite biblemapper.com, with a link online; same limitation ([evidence](license-evidence/biblemapper/SOURCE.md)). **Chosen** for default maps |
+| **OpenBibleImages.org** | **Per image:** CC BY 4.0, CC BY-SA 4.0, CC BY-NC-SA 4.0, CC0 or a legacy free license | Check each image page. Curated collections: CC0 1,327, CC BY-SA 44, CC BY 17. AI-assisted images ([evidence](license-evidence/openbibleimages/SOURCE.md)). **Chosen** for default images |
+
+### 6.1 Candidates for default image collections (surveyed 2026-12-05)
+
+**The owner chose OpenBibleImages and BibleMapper (2026-12-05).** BibleMapper's terms are captured ([evidence](license-evidence/biblemapper/SOURCE.md)). 233 of BibleMapper's map images and 166 of OpenBibleImages' CC0 watercolors are held; no other image files are. The other candidates' terms are **not captured** as license evidence. They're captured, and each file's own license read, before any file is taken. Sizes and licenses marked *sample* are from the first 50 Wikimedia Commons search results, not the whole set. Open choices and what's still unread or unverified: [sources.md](sources.md) §8, item 43.
+
+| Candidate | Collection | License | Credit | Typical size (px) | Count | Notes |
+|---|---|---|---|---|---|---|
+| Photochrom views of the Holy Land (about 1890-1900), Commons copies | Landscapes | Public domain (*sample*: 50 of 50) | None required | 3730 × 2808 | 149 in the main Commons category | Color |
+| David Roberts, *The Holy Land* lithographs (1842-49), Commons copies | Landscapes | Mixed by file: CC0, public domain, CC BY 4.0, CC BY-SA 4.0 | By file | 3400 × 2391 | About 1,100 files in the volume categories, not all plates | 21 of 50 sampled are TIFF, which documents don't accept |
+| Doré, Bible wood engravings (1866), Commons copies | Characters | Public domain (*sample*: 49 of 50) | None required | 2304 × 2895 | The series has 241 | Black and white line art. 2 of 50 sampled are over the 50 MP limit |
+| Tissot, Old Testament paintings, Commons copies | Characters | Public domain (*sample*: 49 of 50) | None required | 2393 × 3000 | Not counted | Color. The Jewish Museum's own site restricts its content to non-commercial use except images it marks public domain |
+| Tissot, *The Life of Jesus Christ*, Commons copies | Characters | Public domain (*sample*: 49 of 50) | None required | 463 × 768 | 444 | Color. Too small for print in the sample |
+| Schnorr von Carolsfeld, *Die Bibel in Bildern* (1860), Commons | Characters | Public domain (*sample*: 50 of 50) | None required | 1115 × 903 | 250 | Line art; about 94 mm wide at 300 dpi |
+| Sweet Publishing illustrations, Commons and Open Bible Stories | Characters | CC BY-SA 3.0 | Sweet Publishing, with a link | 831 × 610 | Over 700 across the Commons categories seen | Color, modern style |
+| Natural Earth | Maps (base data) | Public domain | None required | Vector and raster data | World | We would draw our own maps |
+| OpenBible.info geocoding | Maps (places) | CC BY 4.0; some OpenStreetMap data under its own license; photos by item | OpenBible.info | Data (KML) | Places of the whole Bible | Its ESV quotations aren't covered |
+| Biblica Open Bible Maps | Maps (ready made) | CC BY-SA | Biblica, Inc / open.bible | JPEG about 1024 wide (from a file name); also PDF | Not counted | FreeBibleimages' download terms forbid reposting full sets elsewhere: so they'd come from Biblica |
+| George Adam Smith (1915) and other old atlases | Maps (historical) | Reported public domain | None required | — | 57 maps in Smith's atlas | Scholarship is dated |
+
+**Terms forbid re-hosting:** Unsplash (compiling its images into a similar service), Pixabay (standalone distribution) and FreeBibleimages' full sets.
+
+**Allowed with limits:** the Ancient World Mapping Center (CC BY-NC) and BibleMapper (chosen; §6): not for editions users sell.
 
 ## 7. Reference websites: terms of use
 

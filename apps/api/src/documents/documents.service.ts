@@ -26,6 +26,7 @@ import {
   documentCollectionItem,
   eq,
   inArray,
+  isNull,
   sql,
   storedFile,
 } from "@scripturetips/db";
@@ -33,6 +34,7 @@ import type { User } from "../auth/session.ts";
 import { DATABASE, type Database } from "../database.ts";
 import type { BuildSettings } from "../pdf-builds/settings.ts";
 import { BUILD_SETTINGS } from "../pdf-builds/tokens.ts";
+import { readableBy } from "./access.ts";
 import { DOCUMENT_SETTINGS, type DocumentSettings } from "./settings.ts";
 import { readUpload, safeFileName } from "./upload.ts";
 
@@ -49,6 +51,8 @@ export type Rights = (typeof RIGHTS)[number];
 
 /** A document as the documents page lists it: its file's metadata, and the collections it's in. */
 export interface DocumentView {
+  /** One of ScriptureTips' library: read-only. */
+  readonly library: boolean;
   readonly id: string;
   readonly title: string | null;
   readonly caption: string | null;
@@ -156,6 +160,7 @@ export class DocumentsService {
    */
   async collections(owner: User): Promise<{
     collections: DocumentCollectionView[];
+    library: DocumentCollectionView[];
     unsorted: number;
     total: number;
     used: number;
@@ -177,7 +182,17 @@ export class DocumentsService {
           and not exists (select 1 from ${documentCollectionItem} i where i.document_id = d.id))
           as unsorted,
         (select count(*)::int from ${document} d where d.owner_id = ${owner.id}) as total`);
+    const library = await this.db
+      .select({
+        id: documentCollection.id,
+        title: documentCollection.title,
+        count: sql<number>`(select count(*)::int from ${documentCollectionItem} i where i.collection_id = "document_collection"."id")`,
+      })
+      .from(documentCollection)
+      .where(isNull(documentCollection.ownerId))
+      .orderBy(asc(documentCollection.title));
     return {
+      library: library.map((r) => ({ id: r.id, title: r.title, count: Number(r.count) })),
       collections: rows.map((r) => ({ id: r.id, title: r.title, count: Number(r.count) })),
       unsorted: Number(counts?.unsorted ?? 0),
       total: Number(counts?.total ?? 0),
@@ -232,6 +247,7 @@ export class DocumentsService {
   /**
    * A page of the owner's documents (`PAGE` from `from`), newest first: in a collection, by when
    * they were put in it; otherwise by when they were made. `more` when there are more after it.
+   * A collection of the library is listed by title; `all` and `default` are the owner's only.
    */
   async list(
     owner: User,
@@ -239,7 +255,19 @@ export class DocumentsService {
     from = 0,
   ): Promise<{ documents: DocumentView[]; more: boolean }> {
     let ids: string[];
-    if (typeof filter === "object") {
+    if (typeof filter === "object" && (await this.inLibrary(filter.collection))) {
+      const rows = await this.db
+        .select({ id: document.id })
+        .from(documentCollectionItem)
+        .innerJoin(document, eq(document.id, documentCollectionItem.documentId))
+        .where(
+          and(eq(documentCollectionItem.collectionId, filter.collection), isNull(document.ownerId)),
+        )
+        .orderBy(asc(document.title), asc(document.id))
+        .limit(PAGE + 1)
+        .offset(from);
+      ids = rows.map((r) => r.id);
+    } else if (typeof filter === "object") {
       await this.ownCollections(owner, [filter.collection]);
       const rows = await this.db
         .select({ id: document.id })
@@ -280,9 +308,9 @@ export class DocumentsService {
     };
   }
 
-  /** One of the owner's documents, or a 404. */
+  /** One of the owner's documents or the library's, or a 404. */
   async one(owner: User, id: string): Promise<DocumentView> {
-    await this.owned(owner, id);
+    await this.readable(owner, id);
     const view = (await this.views([id])).get(id);
     if (!view) throw new NotFoundException({ code: "unknown-document" });
     return view;
@@ -534,13 +562,13 @@ export class DocumentsService {
     return Number(row?.bytes ?? 0);
   }
 
-  /** The stored file of one of the owner's documents, or a 404. */
+  /** The stored file of one of the owner's documents or the library's, or a 404. */
   private async fileOf(owner: User, id: string): Promise<FileRow> {
     const [row] = await this.db
       .select({ file: storedFile })
       .from(document)
       .innerJoin(storedFile, eq(storedFile.id, document.fileId))
-      .where(and(eq(document.id, id), eq(document.ownerId, owner.id)));
+      .where(and(eq(document.id, id), readableBy(owner.id)));
     if (!row) throw new NotFoundException({ code: "unknown-document" });
     return row.file;
   }
@@ -614,6 +642,7 @@ export class DocumentsService {
       const file = fresh.get(was.id) ?? was;
       found.set(doc.id, {
         id: doc.id,
+        library: doc.ownerId === null,
         title: doc.title,
         caption: doc.caption,
         rights: doc.rights,
@@ -670,6 +699,24 @@ export class DocumentsService {
       .where(and(eq(documentCollection.ownerId, owner.id), inArray(documentCollection.id, unique)));
     if (rows.length !== unique.length) throw new NotFoundException({ code: "unknown-collection" });
     return unique;
+  }
+
+  /** Whether a collection is one of the library's. */
+  private async inLibrary(id: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: documentCollection.id })
+      .from(documentCollection)
+      .where(and(eq(documentCollection.id, id), isNull(documentCollection.ownerId)));
+    return Boolean(row);
+  }
+
+  /** A 404 unless the document is the owner's or the library's. */
+  private async readable(owner: User, id: string): Promise<void> {
+    const [row] = await this.db
+      .select({ id: document.id })
+      .from(document)
+      .where(and(eq(document.id, id), readableBy(owner.id)));
+    if (!row) throw new NotFoundException({ code: "unknown-document" });
   }
 
   /** A 404 unless the document is the owner's. */

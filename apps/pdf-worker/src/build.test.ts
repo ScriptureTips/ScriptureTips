@@ -29,6 +29,9 @@ const fontPath = process.env["FONT_PATH"] ?? "/fonts";
 
 const run = promisify(execFile);
 const PT = 72 / 25.4;
+/** Page design versions an arrangement places (designer.md §9). */
+const V0 = "00000000-0000-4000-8000-0000000000a0";
+const V1 = "00000000-0000-4000-8000-0000000000a1";
 
 /** A stored PDF's page size in mm, as pdfinfo reports it: what the printer gets, not the settings. */
 async function pageSize(bytes: Uint8Array): Promise<{ width: number; height: number }> {
@@ -444,6 +447,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
         print: printOf(DEFAULT_FORMAT),
         innerExtra: 0,
         documents: {},
+        designs: {},
         arrangement: {
           fixed: {},
           inserts: [{ id: "p", at: 1, leaves: 2, paper: { kind: "silk", gsm: 150 }, anchor: null }],
@@ -495,12 +499,13 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
               leaves: 1,
               paper: { kind: "silk", gsm: 150 },
               anchor: null,
-              designs: {
-                "0": design("bleed", "Seen at the bleed"),
-                "1": design("margins", "In the margins"),
-              },
+              pages: { "0": V0, "1": V1 },
             },
           ],
+        },
+        designs: {
+          [V0]: design("bleed", "Seen at the bleed"),
+          [V1]: design("margins", "In the margins"),
         },
       },
       store,
@@ -524,6 +529,224 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     expect(await pageText(pdf, 3)).toContain("Seen at the bleed");
     expect(await pageText(pdf, 4)).toContain("In the margins");
     expect(await pageText(pdf, 3)).not.toMatch(/\b3\b/);
+  }, 120_000);
+
+  it("draws a designed page's layers, a PDF's chosen page among them, its text printed as written (book-designer.md §3.3)", async () => {
+    const { store } = await made("elements", ruth);
+    const prefix = checkpointPrefix("elements");
+    // A two-page PDF to place: the text's own pages will do.
+    const source = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
+    await store.put("documents/u/pdf", source, "application/pdf");
+    const id = "22222222-2222-4222-8222-222222222222";
+    const picture = (asset: string | null) => ({
+      type: "image" as const,
+      id: asset ? "picture" : "empty",
+      box: { x: 0, y: 0, w: 1, h: 0.5 },
+      asset,
+      assetPage: 2,
+      fit: "fit" as const,
+      zoom: 1,
+      focus: { x: 0.5, y: 0.5 },
+    });
+    const words = {
+      type: "text" as const,
+      id: "words",
+      box: { x: 0.1, y: 0.6, w: 0.8, h: 0.1 },
+      text: "#pagebreak() *as* $written$\nsecond line",
+      size: 12,
+      align: "left" as const,
+      bold: false,
+      italic: false,
+      color: "#336699",
+    };
+    const arranged = await buildArranged(
+      {
+        checkpointId: "elements",
+        revision: 1,
+        print: printOf(DEFAULT_FORMAT),
+        innerExtra: 0,
+        documents: { [id]: { key: "documents/u/pdf", type: "pdf", pages: 2 } },
+        arrangement: {
+          fixed: {},
+          inserts: [
+            {
+              id: "p",
+              at: 1,
+              leaves: 1,
+              paper: { kind: "silk", gsm: 150 },
+              anchor: null,
+              pages: { "0": V0, "1": V1 },
+            },
+          ],
+        },
+        designs: {
+          [V0]: { version: 1, layers: [picture(null), picture(id), words] },
+          [V1]: { version: 1, layers: [] },
+        },
+      },
+      store,
+      { fontPath },
+    );
+    const pdf = (await store.get(`${prefix}print.pdf`))?.body ?? new Uint8Array();
+    expect(Number((await pdfInfo(pdf)).match(/^Pages:\s+(\d+)/m)?.[1])).toBe(arranged.pages);
+    const text = await pageText(pdf, 3);
+    expect(text).toMatch(/#pagebreak\(\) \*as\* \$written\$\s*\n\s*second line/);
+    // The placed PDF page's own words come with it.
+    const placedWords = (await pageText(source, 2)).trim().split(/\s+/)[0] ?? "";
+    expect(placedWords).not.toBe("");
+    expect(text).toContain(placedWords);
+    expect((await pageText(pdf, 4)).trim()).toBe("");
+  }, 120_000);
+
+  it("turns a layer clockwise about its box's center (designer.md §3, §10)", async () => {
+    const { store } = await made("turned", ruth);
+    const prefix = checkpointPrefix("turned");
+    // A PDF to place, turned: the text's own pages will do.
+    const source = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
+    await store.put("documents/u/turned", source, "application/pdf");
+    const id = "33333333-3333-4333-8333-333333333333";
+    const picture = {
+      type: "image" as const,
+      id: "picture",
+      box: { x: 0, y: 0, w: 1, h: 0.3 },
+      asset: id,
+      assetPage: 2,
+      fit: "fill" as const,
+      zoom: 1.5,
+      focus: { x: 0.2, y: 0.8 },
+      rotation: 30,
+    };
+    const words = (rotation?: number) => ({
+      type: "text" as const,
+      id: "words",
+      // A short word at the left of a wide box, in the page's middle.
+      box: { x: 0.1, y: 0.45, w: 0.8, h: 0.1 },
+      text: "Turned",
+      size: 12,
+      align: "left" as const,
+      bold: false,
+      italic: false,
+      color: "#000000",
+      ...(rotation ? { rotation } : {}),
+    });
+    await buildArranged(
+      {
+        checkpointId: "turned",
+        revision: 1,
+        print: printOf(DEFAULT_FORMAT),
+        innerExtra: 0,
+        documents: { [id]: { key: "documents/u/turned", type: "pdf", pages: 2 } },
+        arrangement: {
+          fixed: {},
+          inserts: [
+            {
+              id: "p",
+              at: 1,
+              leaves: 1,
+              paper: { kind: "silk", gsm: 150 },
+              anchor: null,
+              pages: { "0": V0, "1": V1 },
+            },
+          ],
+        },
+        designs: {
+          [V0]: { version: 1, layers: [words()] },
+          [V1]: { version: 1, layers: [picture, words(90)] },
+        },
+      },
+      store,
+      { fontPath },
+    );
+    const pdf = (await store.get(`${prefix}print.pdf`))?.body ?? new Uint8Array();
+    const size = (await pdfInfo(pdf)).match(/^Page size:\s+([\d.]+) x ([\d.]+) pts/m);
+    // The page's center, which is the box's: in mm, as the word boxes are.
+    const cx = Number(size?.[1]) / PT / 2;
+    const cy = Number(size?.[2]) / PT / 2;
+    const word = async (page: number) => {
+      const w = (await wordBoxes(pdf, page)).find((x) => x.text === "Turned");
+      if (!w) throw new Error(`no word on page ${page}`);
+      return { ...w, w: w.right - w.left, h: w.bottom - w.top };
+    };
+    const flat = await word(3);
+    const turned = await word(4);
+    // Flat: wider than tall, at the box's top left. A quarter turn clockwise takes the box's left
+    // end to the top and its top edge to the right: taller than wide, running down from the top,
+    // just right of the center line (counterclockwise, it would be below and left of it).
+    expect(flat.w).toBeGreaterThan(flat.h);
+    expect(flat.right).toBeLessThan(cx);
+    expect(flat.top).toBeLessThan(cy);
+    expect(turned.h).toBeGreaterThan(turned.w);
+    expect(turned.left).toBeGreaterThan(cx);
+    expect(turned.right).toBeLessThan(cx + (cy - flat.top) + 1);
+    expect(turned.bottom).toBeLessThan(cy);
+    expect(cy - turned.top).toBeCloseTo(cx - flat.left, 0);
+  }, 120_000);
+
+  it("prints a spread across two facing pages, each its half, continuous across the fold (designer.md §5.1)", async () => {
+    const format = formatOf({ bleed: 3 });
+    const { store } = await made("spread", describeRuth(format));
+    const prefix = checkpointPrefix("spread");
+    const W = format.width;
+    const C = 2 * W + 2 * 3;
+    // A word 30 mm into the left-hand page, and one 20 mm into the right-hand page from its trim.
+    const word = (id: string, text: string, at: number) => ({
+      type: "text" as const,
+      id,
+      box: { x: at / C, y: 0.5, w: 40 / C, h: 0.05 },
+      text,
+      size: 12,
+      align: "left" as const,
+      bold: false,
+      italic: false,
+      color: "#000000",
+    });
+    await buildArranged(
+      {
+        checkpointId: "spread",
+        revision: 1,
+        print: printOf(format),
+        innerExtra: 0,
+        documents: {},
+        arrangement: {
+          fixed: {},
+          inserts: [
+            {
+              id: "p",
+              at: 1,
+              leaves: 2,
+              paper: { kind: "silk", gsm: 150 },
+              anchor: null,
+              pages: { "1": V0 },
+            },
+          ],
+        },
+        designs: {
+          [V0]: {
+            version: 1,
+            layers: [word("l", "Leftward", 30), word("r", "Rightward", W + 6 + 20)],
+          },
+        },
+        spreads: [V0],
+      },
+      store,
+      { fontPath },
+    );
+    const print = (await store.get(`${prefix}print.pdf`))?.body ?? new Uint8Array();
+    const read = (await store.get(`${prefix}read.pdf`))?.body ?? new Uint8Array();
+    const find = async (pdf: Uint8Array, page: number, text: string) =>
+      (await wordBoxes(pdf, page)).find((w) => w.text === text);
+    // The insert's second page is the book's 4th, a left-hand page; its third the 5th.
+    for (const [pdf, bleed] of [
+      [print, 3],
+      [read, 0],
+    ] as const) {
+      const left = await find(pdf, 4, "Leftward");
+      const right = await find(pdf, 5, "Rightward");
+      expect(left?.left).toBeCloseTo(bleed + 30, 0);
+      expect(right?.left).toBeCloseTo(bleed + 20, 0);
+      expect(await find(pdf, 5, "Leftward")).toBeUndefined();
+      expect(await find(pdf, 4, "Rightward")).toBeUndefined();
+    }
   }, 120_000);
 
   it("makes page images of the kept text a block at a time, none past its end (book-designer.md §6.6)", async () => {
@@ -571,6 +794,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
       print: printOf(DEFAULT_FORMAT),
       innerExtra: 0,
       documents: {},
+      designs: {},
       arrangement: { fixed: {}, inserts: [] },
     };
     await expect(buildArranged(job, memoryStore(), { fontPath })).rejects.toThrow("text-missing");

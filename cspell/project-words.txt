@@ -261,3 +261,7 @@ hrefs
 unticked
 unticking
 emph
+biblemapper
+openbibleimages
+nesw
+maxlength

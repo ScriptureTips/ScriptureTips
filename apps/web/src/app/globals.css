@@ -6907,28 +6907,128 @@ button.edition-card:disabled {
   content: " ✓";
 }
 
-/* The design of the chosen page, in the toolbox. */
+/* The design of the chosen page, in the toolbox: no heading or rule above it (the designer's tabs start it). */
 .arrange-design {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--rule);
-}
-
-.arrange-design h3 {
-  margin: 0;
-}
-
-.arrange-design-document {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
 }
 
 .arrange-design-hint {
   margin: 0;
   font-size: 0.9rem;
+}
+
+/* A picture page being designed (book-designer.md §3.3), in place of the arrangement's cards. */
+.arrange-body[hidden] {
+  display: none;
+}
+
+.page-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+/* The host's section in the widget's toolbox: the templates. */
+.page-host {
+  max-width: none;
+  margin-top: 0.5rem;
+}
+
+.page-templates h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.page-templates[hidden] {
+  display: none;
+}
+
+/* A square card for each template, its icon drawn from it over its name, as the designer's tiles. */
+.template-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.template-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  aspect-ratio: 1;
+  padding: 0.5rem;
+  font: inherit;
+  font-size: 0.85rem;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.template-card:hover {
+  border-color: var(--deep);
+  background: #f3f7fb;
+}
+
+.template-card:focus-visible {
+  outline: 2px solid var(--deep);
+  outline-offset: 2px;
+}
+
+.template-icon {
+  height: 55%;
+  width: auto;
+}
+
+.template-page {
+  fill: #fff;
+  stroke: var(--rule);
+  stroke-width: 1.5;
+}
+
+.template-picture rect {
+  fill: #d7e6f4;
+}
+
+.template-picture circle {
+  fill: #fff7c7;
+}
+
+.template-picture path {
+  fill: var(--deep);
+  opacity: 0.55;
+}
+
+.template-text {
+  fill: var(--ink);
+  opacity: 0.7;
+}
+
+.template-text.light {
+  fill: #fff;
+  opacity: 1;
+}
+
+/* The page's version is behind its design's latest, or other pages' differ (designer.md §9). */
+.page-version {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.page-version p {
+  margin: 0;
 }
 
 /* Choosing a document: a list of buttons with their thumbnails. */
@@ -6965,6 +7065,12 @@ button.edition-card:disabled {
   cursor: default;
 }
 
+.document-library {
+  font-size: 0.8em;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
 /* Flipping through a booklet: two pages facing each other. */
 .flip {
   display: flex;
@@ -6997,7 +7103,7 @@ button.edition-card:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  aspect-ratio: 2 / 3;
+  aspect-ratio: var(--page-shape, 2 / 3);
   background: #fff;
   border: 1px solid var(--rule);
   font-size: 0.9rem;
@@ -7018,6 +7124,7 @@ button.edition-card:disabled {
 
 .flip-page-picture {
   position: relative;
+  overflow: hidden;
   background: #eef2f7;
 }
 
@@ -7095,4 +7202,17 @@ button.edition-card:disabled {
 .flip-pick:focus-visible {
   outline: 3px solid var(--deep);
   outline-offset: -3px;
+}
+
+/* A picture page's layers in the flip view, over the whole page (docs/designer.md §7). */
+.flip-page .design-view {
+  position: absolute;
+  inset: 0;
+}
+
+/* A page of a spread: the spread drawn whole, wider than the page, its part in view (§5.1). */
+.flip-page .design-half {
+  position: absolute;
+  top: 0;
+  height: 100%;
 }

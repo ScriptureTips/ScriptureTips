@@ -1395,9 +1395,8 @@ export const storedFile = pgTable(
   "stored_file",
   {
     id: id(),
-    ownerId: uuid("owner_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /** Null for ScriptureTips' library: read by everyone, changed by no one through the API. */
+    ownerId: uuid("owner_id").references(() => user.id, { onDelete: "cascade" }),
     key: text("key").notNull().unique(),
     sha256: text("sha256").notNull(),
     /** `pdf`, `png` or `jpeg` (packages/book `DOCUMENT_TYPES`), found from the file's bytes. */
@@ -1434,9 +1433,8 @@ export const document = pgTable(
   "document",
   {
     id: id(),
-    ownerId: uuid("owner_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /** Null for ScriptureTips' library: read by everyone, changed by no one through the API. */
+    ownerId: uuid("owner_id").references(() => user.id, { onDelete: "cascade" }),
     fileId: uuid("file_id")
       .notNull()
       .references(() => storedFile.id, { onDelete: "cascade" }),
@@ -1462,9 +1460,8 @@ export const documentCollection = pgTable(
   "document_collection",
   {
     id: id(),
-    ownerId: uuid("owner_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /** Null for ScriptureTips' library: read by everyone, changed by no one through the API. */
+    ownerId: uuid("owner_id").references(() => user.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     ...timestamps,
   },
@@ -1491,4 +1488,43 @@ export const documentCollectionItem = pgTable(
     unique().on(t.collectionId, t.documentId),
     index("document_collection_item_document_idx").on(t.documentId),
   ],
+);
+
+/**
+ * A picture page's design (docs/designer.md §9): the release's own, placed on its checkpoints'
+ * picture pages by version (`release_checkpoint.arrangement`, packages/book `LeafInsert.pages`).
+ * One no page places stays in the release until the user deletes it. `spread` is a design that
+ * spans two facing pages (§5.1). Deleted with its release.
+ */
+export const pageDesign = pgTable(
+  "page_design",
+  {
+    id: id(),
+    releaseId: uuid("release_id")
+      .notNull()
+      .references(() => editionRelease.id, { onDelete: "cascade" }),
+    spread: boolean("spread").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("page_design_release_idx").on(t.releaseId, t.createdAt)],
+);
+
+/**
+ * A version of a page design: its content (packages/book `PageDesign`: the designer's layers, or
+ * a single document as 1.7 designed pages) and the page width, in mm, its text sizes are for. The
+ * design's latest version is the one changed last. A version no page places is deleted unless
+ * it's the latest. Deleted with its design.
+ */
+export const pageDesignVersion = pgTable(
+  "page_design_version",
+  {
+    id: id(),
+    designId: uuid("design_id")
+      .notNull()
+      .references(() => pageDesign.id, { onDelete: "cascade" }),
+    content: jsonb("content").notNull(),
+    width: real("width").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("page_design_version_design_idx").on(t.designId, t.updatedAt)],
 );

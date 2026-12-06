@@ -1,0 +1,17 @@
+200 https://openbibleimages.org/image/the-triumphal-entry-into-jerusalem-historical-realism-44c3132d
+alt-svc: h3=":443"; ma=86400
+cache-control: no-cache, must-revalidate, max-age=0
+cf-cache-status: DYNAMIC
+cf-ray: a651bff0eac501ae-AKL
+content-encoding: zstd
+content-security-policy: frame-ancestors 'self'
+content-type: text/html; charset=utf-8
+date: Sat, 05 Dec 2026 08:41:05 GMT
+nel: {"report_to":"cf-nel","success_fraction":0.0,"max_age":604800}
+referrer-policy: strict-origin-when-cross-origin
+report-to: {"group":"cf-nel","max_age":604800,"endpoints":[{"url":"https://a.nel.cloudflare.com/report/v4?s=VGFMWPYPpXSxMwR4VZE9pCHv9CcYnqHNIAhIb0MbGiEfRqH7yA9QTrn8OAfw%2B%2Fsc1Xf1vOfcfpnAQW9L4TeJljJK2MpQovXbpVos0cOWyTtf66Tfo0t%2FthRWdLcH%2Fe5z%2BdcDD4Yz"}]}
+server: cloudflare
+strict-transport-security: max-age=31536000; includeSubDomains
+vary: accept-encoding
+x-content-type-options: nosniff
+x-deployment-id: psr2.0da2d599-3d32-582d-8849-a03ac4fcf3ca.1797064865.uCi0pWBfz0jIOuupoZuiFAMlyyiC83-7FELaTB-YEK8

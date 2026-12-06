@@ -6,9 +6,11 @@ export {
   boundaryAt,
   CAPTION_MAX,
   checkArrangement,
-  DEFAULT_PAGE_DESIGN,
+  checkPageDesign,
+  designDocuments,
   EMPTY_ARRANGEMENT,
   type LeafInsert,
+  MAX_DESIGN_CHARS,
   MAX_INSERT_PAGES,
   MAX_INSERTS,
   type Moved,
@@ -31,6 +33,7 @@ export {
   picturePapers,
   planBook,
   reanchor,
+  type SingleDesign,
   textNumbers,
 } from "./arrangement.ts";
 export {
@@ -150,6 +153,13 @@ export {
   settingsKey,
   withPrint,
 } from "./layout.ts";
+export {
+  PAGE_LIMITS,
+  PAGE_TEMPLATES,
+  pictureDpi,
+  scaleText,
+  TEMPLATE_WIDTH,
+} from "./page.ts";
 export {
   gatherPageSizes,
   largestPaperWithin,
