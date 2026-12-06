@@ -37,6 +37,7 @@ The repo is mounted at `/workspace` and commands run as your own user ID, so fil
 | [.claude/skills/modals](.claude/skills/modals/SKILL.md) | Any modal, dialog, confirm or prompt, and its buttons' styles and layout |
 | [.claude/skills/forms](.claude/skills/forms/SKILL.md) | Any form or field in the web app, on a page or in a modal |
 | [docs/book-designer.md](docs/book-designer.md) | Editions and print/PDF output. **Before changing editions, releases, checkpoints or PDF builds, read §8**, which has the owner's explanation of how they fit together, its revision and the build editor (not all of it built) |
+| [docs/designer.md](docs/designer.md) | The designer widget (planned): layered page designs, engine, elements, host callbacks |
 | [docs/study-mode.md](docs/study-mode.md) | Study mode: the study window, marked words, search, selection tooltip, links |
 | [docs/branding.md](docs/branding.md) | Logo, palette, artwork and its rights, type |
 | [docs/licenses.md](docs/licenses.md), [docs/sources.md](docs/sources.md) | Translation and data licensing, ingestion |
