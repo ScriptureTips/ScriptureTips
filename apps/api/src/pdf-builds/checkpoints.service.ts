@@ -50,6 +50,7 @@ import {
   withinRelease,
   withPrint,
 } from "@scripturetips/book";
+import { PAGE_LIMITS, spreadClash, spreadFaces, takenPages } from "@scripturetips/book/page";
 import {
   and,
   asc,
@@ -70,7 +71,7 @@ import {
   sql,
   storedFile,
 } from "@scripturetips/db";
-import { isDesign } from "@scripturetips/designer";
+import { checkDesign, EMPTY_DESIGN, isDesign } from "@scripturetips/designer";
 import type { User } from "../auth/session.ts";
 import { DATABASE, type Database, isUuidShaped } from "../database.ts";
 import { readableBy } from "../documents/access.ts";
@@ -83,6 +84,7 @@ import {
   placementsOf,
   releaseDesigns,
   releasePlacements,
+  spreadsOf,
   type VersionView,
   versionsOf,
   withoutVersions,
@@ -640,6 +642,24 @@ export class CheckpointsService {
       const versions = await versionsOf(tx, release.id, placed, format.width);
       if (placed.some((v) => !versions[v]))
         throw new BadRequestException({ code: "design-invalid" });
+      // A spread takes the page after its own, which can hold nothing else; one newly placed
+      // must fall on facing pages (designer.md §5.1). One whose pages stopped facing stays, split.
+      const spreads = spreadsOf(versions);
+      if (spreadClash(checked.arrangement.inserts, spreads))
+        throw new BadRequestException({ code: "design-invalid" });
+      const [before] = await tx
+        .select({ arrangement: releaseCheckpoint.arrangement })
+        .from(releaseCheckpoint)
+        .where(eq(releaseCheckpoint.id, row.id));
+      const was = (before?.arrangement as Arrangement | null) ?? EMPTY;
+      const plan = this.plan(row, map, checked.arrangement);
+      for (const i of checked.arrangement.inserts)
+        for (const [page, v] of Object.entries(i.pages ?? {})) {
+          if (!spreads.has(v)) continue;
+          if (was.inserts.find((x) => x.id === i.id)?.pages?.[page] === v) continue;
+          if (!spreadFaces(plan.pages, i.id, Number(page)))
+            throw new ConflictException({ code: "spread-not-facing" });
+        }
       const [updated] = await tx
         .update(releaseCheckpoint)
         .set({
@@ -680,9 +700,9 @@ export class CheckpointsService {
     if (target.page >= MAX_INSERT_PAGES) throw new NotFoundException({ code: "unknown-page" });
     const content = body === null ? null : checkPageDesign(body);
     if (body !== null && !content) throw new BadRequestException({ code: "design-invalid" });
-    const design = content && !(isDesign(content) && content.layers.length === 0) ? content : null;
-    if (design) {
-      const found = await this.documentsOf(owner.id, [design]);
+    const given = content && !(isDesign(content) && content.layers.length === 0) ? content : null;
+    if (given) {
+      const found = await this.documentsOf(owner.id, [given]);
       if ("problem" in found) throw new BadRequestException({ code: found.problem });
     }
     const map = await this.pageMap(row);
@@ -700,10 +720,16 @@ export class CheckpointsService {
       const insertPages = this.plan(current, map, arrangement).insertPages[insert.id] ?? 0;
       if (target.page >= insertPages) throw new NotFoundException({ code: "unknown-page" });
       const key = String(target.page);
+      const here = await versionsOf(tx, release.id, Object.values(insert.pages ?? {}), width);
+      // The page after a spread is the spread's (designer.md §5.1).
+      if (takenPages([insert], spreadsOf(here)).get(insert.id)?.has(target.page))
+        throw new ConflictException({ code: "page-taken" });
       const placed = insert.pages?.[key];
+      const owned = placed ? here[placed] : undefined;
+      // A spread emptied stays a spread, with nothing on it.
+      const design = given === null && owned?.spread ? EMPTY_DESIGN : given;
       let version: string | null = null;
       if (design) {
-        const owned = placed ? (await versionsOf(tx, release.id, [placed], width))[placed] : null;
         if (!owned || !placed) version = (await newDesign(tx, release.id, design, width)).version;
         else {
           const elsewhere = (await releasePlacements(tx, release.id)).some(
@@ -744,6 +770,88 @@ export class CheckpointsService {
         .where(eq(releaseCheckpoint.id, row.id))
         .returning();
       if (!updated) throw new NotFoundException({ code: "unknown-checkpoint" });
+      await cleanUp(tx, release.id);
+      return updated;
+    });
+    return this.arrangementView(saved, map);
+  }
+
+  /**
+   * Makes a picture page a spread across it and the page after, or one page again (designer.md
+   * §5.1), with the design converted for its new canvas (`design`, by the editor: packages/book
+   * `toSpread`, `toPage`). It becomes a new design, placed on the page; a spread takes the page
+   * after, whose own design is taken off it (and kept in the release's list). The design the page
+   * had is deleted when this page was its only one, so going back and forth leaves nothing behind.
+   * A spread needs the two pages to face.
+   */
+  async setSpread(
+    owner: User,
+    releaseId: string,
+    id: string,
+    target: { readonly insert: string; readonly page: number },
+    body: unknown,
+  ): Promise<ArrangementView> {
+    const { release } = await this.draft(owner, releaseId);
+    const [row] = await this.refresh([await this.row(release.id, id)]);
+    if (!row) throw new NotFoundException({ code: "unknown-checkpoint" });
+    if (pending(row.arrangeStatus)) throw new ConflictException({ code: "arrange-in-progress" });
+    if (target.page >= MAX_INSERT_PAGES) throw new NotFoundException({ code: "unknown-page" });
+    const x = body as { spread?: unknown; design?: unknown } | null;
+    const design = checkDesign(x?.design, PAGE_LIMITS);
+    if (typeof x?.spread !== "boolean" || !design)
+      throw new BadRequestException({ code: "design-invalid" });
+    const spread = x.spread;
+    const found = await this.documentsOf(owner.id, [design]);
+    if ("problem" in found) throw new BadRequestException({ code: found.problem });
+    const map = await this.pageMap(row);
+    const width = formatOfRow(row).width;
+    const saved = await this.db.transaction(async (tx) => {
+      await lockRelease(tx, release.id);
+      const [current] = await tx
+        .select()
+        .from(releaseCheckpoint)
+        .where(eq(releaseCheckpoint.id, row.id));
+      if (!current) throw new NotFoundException({ code: "unknown-checkpoint" });
+      const arrangement = (current.arrangement as Arrangement | null) ?? EMPTY;
+      const insert = arrangement.inserts.find((i) => i.id === target.insert);
+      if (!insert) throw new NotFoundException({ code: "unknown-insert" });
+      const plan = this.plan(current, map, arrangement);
+      if (target.page >= (plan.insertPages[insert.id] ?? 0))
+        throw new NotFoundException({ code: "unknown-page" });
+      const here = await versionsOf(tx, release.id, Object.values(insert.pages ?? {}), width);
+      if (takenPages([insert], spreadsOf(here)).get(insert.id)?.has(target.page))
+        throw new ConflictException({ code: "page-taken" });
+      if (spread && !spreadFaces(plan.pages, insert.id, target.page))
+        throw new ConflictException({ code: "spread-not-facing" });
+      const key = String(target.page);
+      const old = insert.pages?.[key];
+      const made = await newDesign(tx, release.id, design, width, spread);
+      const pages: Record<string, string> = { ...insert.pages, [key]: made.version };
+      if (spread) delete pages[String(target.page + 1)];
+      const [updated] = await tx
+        .update(releaseCheckpoint)
+        .set({
+          arrangement: {
+            ...arrangement,
+            inserts: arrangement.inserts.map((i) => (i.id === insert.id ? { ...i, pages } : i)),
+          },
+          arrangementRevision: sql`${releaseCheckpoint.arrangementRevision} + 1`,
+          downloadedAt: null,
+        })
+        .where(eq(releaseCheckpoint.id, row.id))
+        .returning();
+      if (!updated) throw new NotFoundException({ code: "unknown-checkpoint" });
+      // The page's old design, when this page was all it was on.
+      const oldDesign = old ? here[old]?.design : undefined;
+      if (oldDesign) {
+        const versions = await tx
+          .select({ id: pageDesignVersion.id })
+          .from(pageDesignVersion)
+          .where(eq(pageDesignVersion.designId, oldDesign));
+        const ids = new Set(versions.map((v) => v.id));
+        if (!(await releasePlacements(tx, release.id)).some((p) => ids.has(p.version)))
+          await tx.delete(pageDesign).where(eq(pageDesign.id, oldDesign));
+      }
       await cleanUp(tx, release.id);
       return updated;
     });
@@ -1330,6 +1438,7 @@ export class CheckpointsService {
       formatOfRow(row).width,
     );
     const designs = Object.fromEntries(Object.entries(versions).map(([id, v]) => [id, v.content]));
+    const spreads = [...spreadsOf(versions)];
     // A document deleted since it was placed fails the job: its page must not print blank while
     // the book reads as made.
     const found = owner
@@ -1351,6 +1460,7 @@ export class CheckpointsService {
       print: printOfRow(row),
       documents,
       designs,
+      ...(spreads.length > 0 ? { spreads } : {}),
       arrangement,
       innerExtra: Math.max(0, Math.round(widened / INNER_STEP) * INNER_STEP),
     };

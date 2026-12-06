@@ -108,6 +108,8 @@ export interface VersionView {
   readonly updatedAt: string;
   /** It's its design's latest version (the one changed last). */
   readonly latest: boolean;
+  /** Its design spans two facing pages (designer.md §5.1). */
+  readonly spread: boolean;
 }
 
 /** A design's content for a page `to` mm wide, from one `from` mm wide: text sizes follow. */
@@ -145,7 +147,7 @@ export async function versionsOf(
   const wanted = [...new Set(ids)];
   if (wanted.length === 0) return {};
   const rows = await db
-    .select({ version: pageDesignVersion })
+    .select({ version: pageDesignVersion, spread: pageDesign.spread })
     .from(pageDesignVersion)
     .innerJoin(pageDesign, eq(pageDesign.id, pageDesignVersion.designId))
     .where(and(eq(pageDesign.releaseId, releaseId), inArray(pageDesignVersion.id, wanted)));
@@ -154,7 +156,7 @@ export async function versionsOf(
     rows.map((r) => r.version.designId),
   );
   return Object.fromEntries(
-    rows.map(({ version: v }) => [
+    rows.map(({ version: v, spread }) => [
       v.id,
       {
         id: v.id,
@@ -162,6 +164,7 @@ export async function versionsOf(
         content: sizedFor(v.content as PageDesign, v.width, width),
         updatedAt: v.updatedAt.toISOString(),
         latest: latest.get(v.designId) === v.id,
+        spread,
       },
     ]),
   );
@@ -224,6 +227,14 @@ export async function releaseDesigns(db: Db, releaseId: string): Promise<PageDes
     ];
   });
 }
+
+/** The versions among these that are of spread designs. */
+export const spreadsOf = (versions: Readonly<Record<string, VersionView>>): Set<string> =>
+  new Set(
+    Object.values(versions)
+      .filter((v) => v.spread)
+      .map((v) => v.id),
+  );
 
 /** A new design in the release with one version: its version's ID. */
 export async function newDesign(

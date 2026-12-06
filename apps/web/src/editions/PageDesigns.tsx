@@ -48,6 +48,7 @@ export function useDesignName() {
  */
 export function PageDesigns({
   empty,
+  spread,
   page,
   releaseId,
   designs,
@@ -60,6 +61,8 @@ export function PageDesigns({
 }: {
   /** The page has nothing on it now. */
   empty: boolean;
+  /** The page is a spread: the templates, made for one page, aren't offered. */
+  spread: boolean;
   page: PageFormat;
   releaseId: string;
   /** The release's page designs; null while they load. */
@@ -70,8 +73,8 @@ export function PageDesigns({
   where: (p: Placement) => string;
   /** A template's copy, to save as this page's design. */
   onApply: (design: Design) => void;
-  /** Place a version of the release's on this page. */
-  onPlace: (version: string) => void;
+  /** Place a version of the release's on this page (a spread's taking the page after). */
+  onPlace: (version: string, spread: boolean) => void;
   onDeleteDesign: (design: string) => void;
   /** Copy a design of another release in, placed on this page. */
   onCopyIn: (design: string) => void;
@@ -109,7 +112,7 @@ export function PageDesigns({
 
   return (
     <>
-      <fieldset className="page-group">
+      <fieldset className="page-group" hidden={spread}>
         <legend>{t("templatesLegend")}</legend>
         <div className="actions">
           {PAGE_TEMPLATES.map((template) => (
@@ -138,6 +141,7 @@ export function PageDesigns({
               <li key={d.id}>
                 <span>{label}</span>
                 <small>
+                  {d.spread ? `${t("designSpread")} ` : ""}
                   {here
                     ? t("designHere", { count: d.placements.length })
                     : t("designUsed", { count: d.placements.length })}
@@ -149,7 +153,7 @@ export function PageDesigns({
                     aria-label={t("placeNamed", { name: label })}
                     disabled={here}
                     onClick={async () => {
-                      if (await replaceOk()) onPlace(d.latest.id);
+                      if (await replaceOk()) onPlace(d.latest.id, d.spread);
                     }}
                   >
                     {t("place")}

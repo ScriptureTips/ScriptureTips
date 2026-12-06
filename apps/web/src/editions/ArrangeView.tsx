@@ -1,5 +1,6 @@
 "use client";
 
+import { spreadFaces } from "@scripturetips/book/page";
 import type { Design } from "@scripturetips/designer";
 import { confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
@@ -23,6 +24,7 @@ import {
   type PageDesignInfo,
   PICTURE_PAPERS,
   pageBefore,
+  spreadOn,
   versionOn,
   withBookletSize,
   withInsert,
@@ -191,6 +193,7 @@ export function ArrangeView({
                 content: design,
                 updatedAt: new Date().toISOString(),
                 latest: true,
+                spread: old?.spread ?? false,
               },
             }
           : s.versions,
@@ -200,9 +203,23 @@ export function ArrangeView({
       request(`${at}/pages/${encodeURIComponent(insert)}/${page}`, "PUT", { design }),
     );
   };
-  /** Places a version of the release's designs on a page (its latest, or a design's). */
-  const placeVersion = (insert: string, page: number, version: string) =>
-    send((a) => withVersion(a, insert, page, version));
+  /**
+   * Places a version of the release's designs on a page (its latest, or a design's); a spread's
+   * takes the page after too (designer.md §5.1).
+   */
+  const placeVersion = (insert: string, page: number, version: string, spread: boolean) =>
+    send((a) => {
+      const placed = withVersion(a, insert, page, version);
+      return spread ? withVersion(placed, insert, page + 1, null) : placed;
+    });
+  /** Makes a page a spread with the page after, or one page again, with its design converted. */
+  const setSpread = (insert: string, page: number, spread: boolean, design: Design) =>
+    enqueue(() =>
+      request(`${at}/pages/${encodeURIComponent(insert)}/${page}/spread`, "PUT", {
+        spread,
+        design,
+      }),
+    );
   /** Places one version on every page that has its design. */
   const spreadVersion = (design: string, version: string) =>
     enqueue(() => request(`${api}/page-designs/${design}/placements`, "PUT", { version }, true));
@@ -221,11 +238,10 @@ export function ArrangeView({
       const list = (await res.json()) as PageDesignInfo[];
       const made = list.at(-1);
       if (!made || !latest.current) return { error: "unavailable" };
-      return request(
-        `${at}/arrangement`,
-        "PUT",
-        withVersion(latest.current, insert, page, made.latest.id),
-      );
+      const placed = withVersion(latest.current, insert, page, made.latest.id);
+      // A spread takes the page after (designer.md §5.1).
+      const body = made.spread ? withVersion(placed, insert, page + 1, null) : placed;
+      return request(`${at}/arrangement`, "PUT", body);
     });
   useEffect(() => {
     if (designing) void loadDesigns();
@@ -256,34 +272,47 @@ export function ArrangeView({
     : null;
   const afterOk = Number.isInteger(pageNumber) && pageNumber >= 0 && boundary !== null;
 
-  const picked =
-    designing && state && selected
-      ? insertPageNumbers(state.plan, selected.insert).find((p) => p.page === selected.page)
-      : undefined;
-  const pickedInsert = state?.arrangement.inserts.find((i) => i.id === selected?.insert);
+  // The page after a spread opens the spread, on its first page (designer.md §5.1).
+  const part = state && selected ? spreadOn(state, selected.insert, selected.page) : undefined;
+  const target = selected && part ? { insert: selected.insert, page: part.first } : selected;
+  const numbers = state && target ? insertPageNumbers(state.plan, target.insert) : [];
+  const picked = designing && target ? numbers.find((p) => p.page === target.page) : undefined;
+  const pickedInsert = state?.arrangement.inserts.find((i) => i.id === target?.insert);
+  const nextPage = target ? numbers.find((p) => p.page === target.page + 1) : undefined;
   const editor =
-    picked && pickedInsert && selected && state ? (
+    picked && pickedInsert && target && state ? (
       <PageEditor
-        key={`${selected.insert}-${selected.page}`}
-        design={versionOn(state, selected.insert, selected.page)?.content}
-        version={versionOn(state, selected.insert, selected.page)}
+        key={`${target.insert}-${target.page}-${part ? "spread" : "page"}`}
+        design={versionOn(state, target.insert, target.page)?.content}
+        version={versionOn(state, target.insert, target.page)}
+        spread={{
+          on: !!part,
+          faces: spreadFaces(state.plan.pages, target.insert, target.page),
+          next: nextPage?.at ?? null,
+          nextDesigned: isDesigned(versionOn(state, target.insert, target.page + 1)?.content),
+        }}
+        onMakeSpread={(spread, design) =>
+          void setSpread(target.insert, target.page, spread, design)
+        }
         designs={designs}
         checkpointId={checkpoint.id}
         releaseId={api.split("/").at(-1) ?? ""}
         pageAt={(insert, page) =>
           insertPageNumbers(state.plan, insert).find((p) => p.page === page)?.at ?? null
         }
-        onPlace={(version) => void placeVersion(selected.insert, selected.page, version)}
+        onPlace={(version, spread) =>
+          void placeVersion(target.insert, target.page, version, spread)
+        }
         onSpread={(design, version) => void spreadVersion(design, version)}
         onDeleteDesign={(design) => void deleteDesign(design)}
-        onCopyIn={(from) => void copyIn(from, selected.insert, selected.page)}
+        onCopyIn={(from) => void copyIn(from, target.insert, target.page)}
         format={checkpoint.settings.format}
         inner={checkpoint.innerMargin ?? checkpoint.settings.format.margins.inner}
         number={picked.at}
         unit={unit}
         slot={designSlot}
         error={error}
-        onSave={(design) => saveDesign(selected.insert, selected.page, design)}
+        onSave={(design) => saveDesign(target.insert, target.page, design)}
         onBack={() => onSelect(null)}
       />
     ) : null;
@@ -402,7 +431,14 @@ export function ArrangeView({
                             className="arrange-page"
                             aria-pressed={chosen}
                             data-designed={
-                              isDesigned(versionOn(state, i.id, pg.page)?.content) ? "" : undefined
+                              isDesigned(
+                                (
+                                  spreadOn(state, i.id, pg.page)?.version ??
+                                  versionOn(state, i.id, pg.page)
+                                )?.content,
+                              )
+                                ? ""
+                                : undefined
                             }
                             onClick={() => onSelect({ insert: i.id, page: pg.page })}
                           >
@@ -411,6 +447,19 @@ export function ArrangeView({
                         );
                       })}
                     </fieldset>
+                    {Object.entries(i.pages ?? {}).map(([page, v]) =>
+                      state.versions[v]?.spread &&
+                      !spreadFaces(state.plan.pages, i.id, Number(page)) ? (
+                        <p key={page} className="warning">
+                          {t("spreadSplit", {
+                            first:
+                              insertPageNumbers(state.plan, i.id).find(
+                                (p) => p.page === Number(page),
+                              )?.at ?? 0,
+                          })}
+                        </p>
+                      ) : null,
+                    )}
                     <button
                       type="button"
                       className="action-button secondary"

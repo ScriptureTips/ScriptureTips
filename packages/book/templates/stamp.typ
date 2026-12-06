@@ -17,7 +17,9 @@
 // `box` in fractions of the trimmed page: `{type: "image", box, file, page, fit, zoom, focus}`
 // (nothing drawn where `file` is none) and `{type: "text", box, text, size, align, bold, italic,
 // color}` (`size` in pt, lines 1.2 of it apart); either may have a `rotation`, in degrees
-// clockwise about its box's center. A design may carry `credits`, lines printed at the page's
+// clockwise about its box's center. A design of layers with `spread: {half, bleed}` is a
+// spread's (docs/designer.md §5.1): its boxes are fractions of both pages with their inner bleeds
+// (`bleed` mm each) between them, and the page shows its `half`, "left" or "right". A design may carry `credits`, lines printed at the page's
 // foot. All read as data: no user text is ever Typst source.
 
 #import "page.typ": *
@@ -39,6 +41,16 @@
   none
 }
 
+// Where a design's canvas lies across the page: its left edge, from the sheet's, and its width.
+// A spread's is both trimmed pages with both inner bleeds between them; the left-hand page shows
+// it out to its inner bleed edge, the right-hand page from its own (the next column of pixels).
+#let canvas-of(d) = {
+  let s = d.at("spread", default: none)
+  if s == none { return (ox: b, cw: W) }
+  let beta = s.bleed * 1mm
+  (ox: if s.half == "left" { b } else { b - W - 2 * beta }, cw: 2 * W + 2 * beta)
+}
+
 // A layer's turn: degrees clockwise, none for 0.
 #let turn(e) = e.at("rotation", default: 0) * 1deg
 
@@ -55,13 +67,13 @@
 // A picture layer: its frame, carried out to the bleed edge on each side its box reaches the
 // page's edge (the reading PDF has no bleed; nor is a turned frame), the picture drawn in it as
 // the designer's `drawnPicture` does, cropped to it, and then the frame turned.
-#let picture-layer(e) = context {
+#let picture-layer(e, c) = context {
   let r = e.box
   // Sums of fractions fall short of 1 now and then (0.7 + 0.3).
   let near = 1e-9
-  let x0 = b + r.x * W
+  let x0 = c.ox + r.x * c.cw
   let y0 = b + r.y * H
-  let x1 = x0 + r.w * W
+  let x1 = x0 + r.w * c.cw
   let y1 = y0 + r.h * H
   let flat = turn(e) == 0deg
   if flat and r.x <= near { x0 = calc.min(x0, 0mm) }
@@ -86,8 +98,8 @@
 
 // A text layer: wrapped in its box's width, as tall as it needs, its line breaks kept; turned
 // about its box's center.
-#let text-layer(e) = turned(e, b + e.box.x * W, b + e.box.y * H, e.box.w * W, e.box.h * H, block(
-  width: e.box.w * W,
+#let text-layer(e, c) = turned(e, c.ox + e.box.x * c.cw, b + e.box.y * H, e.box.w * c.cw, e.box.h * H, block(
+  width: e.box.w * c.cw,
   height: if turn(e) == 0deg { auto } else { e.box.h * H },
   breakable: false,
   {
@@ -108,8 +120,11 @@
 ))
 
 // A page of layers, back to front.
-#let layers(d) = for l in d.layers {
-  if l.type == "text" { text-layer(l) } else if l.file != none { picture-layer(l) }
+#let layers(d) = {
+  let c = canvas-of(d)
+  for l in d.layers {
+    if l.type == "text" { text-layer(l, c) } else if l.file != none { picture-layer(l, c) }
+  }
 }
 
 // The credit lines a page's pictures ask for, small and centered at the foot of the page (clear of

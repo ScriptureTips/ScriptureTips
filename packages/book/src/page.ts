@@ -9,6 +9,7 @@
  * Its assets are documents, by ID.
  */
 import {
+  BOX_LIMITS,
   type Box,
   DEFAULT_LIMITS,
   DESIGN_VERSION,
@@ -141,3 +142,97 @@ export const PAGE_TEMPLATES: readonly { readonly id: string; readonly design: De
     },
   },
 ];
+
+/**
+ * Spreads (docs/designer.md §5.1): one design across two facing pages, an even (left-hand) page
+ * and the odd page after it. Its canvas is the two trimmed pages with both inner bleeds between
+ * them, `2 × width + 2 × bleed` wide: the band of `2 × bleed` at the middle is the fold, which the
+ * binding takes, and the two halves are continuous across it. It's placed on its first page in
+ * the insert (`LeafInsert.pages`); the insert's next page is taken by it.
+ */
+
+/** A spread's canvas width, in mm, for pages `width` mm wide with `bleed` mm of bleed. */
+export const spreadWidth = (width: number, bleed: number) => 2 * width + 2 * bleed;
+
+/** The pages of the book a spread's planning needs: picture pages by insert and page. */
+type PlanPage =
+  | { readonly kind: "picture"; readonly insert: string; readonly page: number }
+  | { readonly kind: "text" | "blank" };
+
+/** Where an insert's page falls in the book: its index in the plan's pages (from 0), or -1. */
+export function pageIndex(pages: readonly PlanPage[], insert: string, page: number): number {
+  return pages.findIndex((p) => p.kind === "picture" && p.insert === insert && p.page === page);
+}
+
+/**
+ * Whether a spread on an insert's page faces as designed: that page is a left-hand one (an even
+ * page of the book; the first is a right-hand one) and the insert's next page comes right after it.
+ */
+export function spreadFaces(pages: readonly PlanPage[], insert: string, page: number): boolean {
+  const k = pageIndex(pages, insert, page);
+  if (k < 0 || k % 2 === 0) return false;
+  const next = pages[k + 1];
+  return next?.kind === "picture" && next.insert === insert && next.page === page + 1;
+}
+
+/** The pages spreads take, by insert: each the page after a spread's. */
+export function takenPages(
+  inserts: readonly { readonly id: string; readonly pages?: Readonly<Record<string, string>> }[],
+  spreads: ReadonlySet<string>,
+): Map<string, Set<number>> {
+  const out = new Map<string, Set<number>>();
+  for (const i of inserts) {
+    const taken = new Set(
+      Object.entries(i.pages ?? {})
+        .filter(([, v]) => spreads.has(v))
+        .map(([p]) => Number(p) + 1),
+    );
+    if (taken.size > 0) out.set(i.id, taken);
+  }
+  return out;
+}
+
+/** Whether some page a spread takes has a design of its own placed on it. */
+export function spreadClash(
+  inserts: readonly { readonly id: string; readonly pages?: Readonly<Record<string, string>> }[],
+  spreads: ReadonlySet<string>,
+): boolean {
+  const taken = takenPages(inserts, spreads);
+  return inserts.some((i) =>
+    Object.keys(i.pages ?? {}).some((p) => taken.get(i.id)?.has(Number(p))),
+  );
+}
+
+/** A layer's box scaled across: `x` and `w` times `k`. */
+const across = (box: Box, k: number): Box => ({ ...box, x: box.x * k, w: box.w * k });
+
+/**
+ * A page's design as the left-hand half of a spread: each box where it was on the page, as
+ * fractions of the spread's canvas.
+ */
+export function toSpread(design: Design, width: number, bleed: number): Design {
+  const k = width / spreadWidth(width, bleed);
+  return {
+    version: DESIGN_VERSION,
+    layers: design.layers.map((l) => ({ ...l, box: across(l.box, k) })),
+  };
+}
+
+/**
+ * A spread's design as one page, its left-hand one: each box where it was on that page; what lay
+ * only on the fold or the right-hand page is left out, and a box reaching too far past the page's
+ * edges is cut to the most a box can reach.
+ */
+export function toPage(design: Design, width: number, bleed: number): Design {
+  const k = spreadWidth(width, bleed) / width;
+  const { position, size } = BOX_LIMITS;
+  const layers = design.layers.flatMap((l) => {
+    const b = across(l.box, k);
+    const x = Math.max(b.x, position.min);
+    const w = Math.min(b.x + b.w - x, size.max);
+    // Starting at the page's edge or past it (to rounding): on the fold or the other page.
+    if (x >= 1 - 1e-9 || w < size.min) return [];
+    return [{ ...l, box: { ...b, x, w } }];
+  });
+  return { version: DESIGN_VERSION, layers };
+}

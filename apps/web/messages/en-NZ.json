@@ -499,6 +499,8 @@
     "unknown-page": "That picture page is no longer in the arrangement. Please reload the page.",
     "unknown-insert": "That leaf of pictures is no longer in the arrangement. Please reload the page.",
     "unknown-page-design": "That page design is no longer in this release. Please reload the page.",
+    "page-taken": "That page is part of a spread: open the page before it to change the spread.",
+    "spread-not-facing": "A spread needs two pages that face each other: a left-hand page and the right-hand page after it.",
     "one-passage": "Give one passage to link to.",
     "not-in-canon": "That passage isn't in the canon, so it can't be linked.",
     "bad-passage": "That isn't a passage we can link.",
@@ -891,6 +893,7 @@
       "invalid": "That change couldn't be made.",
       "pickFailed": "The document couldn't be chosen. Try again."
     },
+    "spreadSplit": "The picture spread from page {first} no longer falls on facing pages, so it prints split, each page with its half. Open it to adjust it.",
     "pageEditor": {
       "back": "Back to arranging",
       "below": "The page and its settings are on the page itself, behind this panel.",
@@ -935,7 +938,17 @@
       "copyIn": "Copy to this page",
       "copyInNamed": "Copy {name} to this page",
       "copyInUnnamed": "Unnamed release",
-      "copyInVersion": "version {version}"
+      "copyInVersion": "version {version}",
+      "twoPages": "Spread across pages {first} and {second}",
+      "twoPagesTitle": "Spread this design across two pages?",
+      "twoPagesMessage": "The design becomes one picture across pages {first} and {second}, as the book opens to them. What's on page {first} stays where it is, on the left-hand page.",
+      "twoPagesReplaces": "Page {second}'s own design is taken off it, and stays in the list of page designs.",
+      "onePage": "Make it one page again",
+      "onePageTitle": "Make this spread one page again?",
+      "onePageMessage": "Page {first} keeps its half of the design. What's on page {second}, or only on the fold between them, is removed, and page {second} is left blank.",
+      "spreadHere": "This design spreads across pages {first} and {second}. The guide in the middle marks the fold, which the binding takes: keep words clear of it.",
+      "spreadSplit": "Pages {first} and {second} no longer face each other, so this spread prints split, each page with its half. You'll want to adjust it.",
+      "designSpread": "Across two pages."
     },
     "designDocumentsFailed": "Your documents couldn't be loaded.",
     "designNoDocuments": "You have no documents yet. Upload them under Documents in the account menu.",

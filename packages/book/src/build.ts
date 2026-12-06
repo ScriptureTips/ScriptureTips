@@ -53,6 +53,8 @@ export interface ArrangeJob {
    * sized for the checkpoint's page (designer.md §9).
    */
   readonly designs: Readonly<Record<string, PageDesign>>;
+  /** The versions among them that are spreads, placed on their first page (designer.md §5.1). */
+  readonly spreads?: readonly string[];
 }
 
 /** A document a picture page places: its stored file (the file store's key) and what it is. */

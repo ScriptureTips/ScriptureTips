@@ -1592,3 +1592,107 @@ describe("designer.md §9: page designs belong to the release, placed by version
     expect(await designs()).toHaveLength(1);
   });
 });
+
+describe("designer.md §5.1: spreads across two facing pages", () => {
+  const text = (words: string) => ({
+    version: 1,
+    layers: [
+      {
+        type: "text",
+        id: "t",
+        box: { x: 0.1, y: 0.1, w: 0.8, h: 0.1 },
+        text: words,
+        size: 12,
+        align: "center",
+        bold: false,
+        italic: false,
+        color: "#000000",
+      },
+    ],
+  });
+  // Two leaves after the first text leaf: the insert's pages 1 and 2 face (book pages 4 and 5).
+  const leaf = { id: "p", at: 1, leaves: 2, paper: { kind: "gloss", gsm: 170 } };
+  let release: string;
+  let c: string;
+  const at = () => `/api/releases/${release}/checkpoints/${c}`;
+  const view = async () => (await call("GET", `${at()}/arrangement`)).json();
+  const save = (page: number, design: object | null) =>
+    call("PUT", `${at()}/pages/p/${page}`, { design });
+  const spread = (page: number, on: boolean, design: object) =>
+    call("PUT", `${at()}/pages/p/${page}/spread`, { spread: on, design });
+  const designs = async () => (await call("GET", `/api/releases/${release}/page-designs`)).json();
+
+  it("makes a page a spread with the next: the next page's own design is taken off it, the page's old one deleted", async () => {
+    release = await newRelease();
+    c = await builtCheckpoint(release, settings({}));
+    await call("PUT", `${at()}/arrangement`, { fixed: {}, inserts: [leaf] });
+    await save(1, text("Left page"));
+    await save(2, text("Right page"));
+    expect(await designs()).toHaveLength(2);
+    const res = await spread(1, true, text("Across"));
+    expect(res.statusCode).toBe(200);
+    const pages = res.json().arrangement.inserts[0].pages;
+    expect(Object.keys(pages)).toEqual(["1"]);
+    expect(res.json().versions[pages["1"]]).toMatchObject({
+      spread: true,
+      content: { layers: [{ text: "Across" }] },
+    });
+    // Page 2's design is kept, unplaced; page 1's, placed nowhere else, is gone.
+    const list = await designs();
+    expect(list.map((d: { spread: boolean }) => d.spread).sort()).toEqual([false, true]);
+    expect(list.find((d: { spread: boolean }) => !d.spread).latest.content.layers[0].text).toBe(
+      "Right page",
+    );
+  });
+
+  it("keeps the page after for the spread, and a spread emptied stays one", async () => {
+    const taken = await save(2, text("Mine"));
+    expect([taken.statusCode, taken.json().code]).toEqual([409, "page-taken"]);
+    const emptied = await save(1, null);
+    expect(emptied.statusCode).toBe(200);
+    const v = emptied.json().arrangement.inserts[0].pages["1"];
+    expect(emptied.json().versions[v]).toMatchObject({ spread: true, content: { layers: [] } });
+  });
+
+  it("refuses a spread on pages that don't face, and a design on a page a spread takes", async () => {
+    const notFacing = await spread(0, true, text("Wrong way"));
+    expect([notFacing.statusCode, notFacing.json().code]).toEqual([409, "spread-not-facing"]);
+    const { arrangement } = await view();
+    const v = arrangement.inserts[0].pages["1"];
+    const other = (await designs()).find((d: { spread: boolean }) => !d.spread).latest.id;
+    const clash = await call("PUT", `${at()}/arrangement`, {
+      fixed: {},
+      inserts: [{ ...leaf, pages: { "1": v, "2": other } }],
+    });
+    expect([clash.statusCode, clash.json().code]).toEqual([400, "design-invalid"]);
+    // Moved onto a right-hand page by hand: refused, as it would print split.
+    const moved = await call("PUT", `${at()}/arrangement`, {
+      fixed: {},
+      inserts: [{ ...leaf, pages: { "2": v } }],
+    });
+    expect([moved.statusCode, moved.json().code]).toEqual([409, "spread-not-facing"]);
+  });
+
+  it("tells the worker which versions are spreads", async () => {
+    await save(1, text("Across again"));
+    const { arrangement } = await view();
+    const arranged = await call("POST", `${at()}/arrange`);
+    expect(arranged.statusCode).toBe(201);
+    const job = builds.queues.arrange.added.at(-1)?.job;
+    expect(job).toMatchObject({ spreads: [arrangement.inserts[0].pages["1"]] });
+    const revision = (job as { revision: number }).revision;
+    builds.queues.arrange.finish(arrangeJobId({ checkpointId: c, revision }), {
+      revision,
+      pages: 12,
+      spine: 0.9,
+    });
+  });
+
+  it("makes a spread one page again, deleting the spread design it was alone on", async () => {
+    const res = await spread(1, false, text("One page"));
+    expect(res.statusCode).toBe(200);
+    const v = res.json().arrangement.inserts[0].pages["1"];
+    expect(res.json().versions[v]).toMatchObject({ spread: false });
+    expect((await designs()).map((d: { spread: boolean }) => d.spread)).toEqual([false, false]);
+  });
+});

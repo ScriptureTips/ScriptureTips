@@ -682,6 +682,73 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     expect(cy - turned.top).toBeCloseTo(cx - flat.left, 0);
   }, 120_000);
 
+  it("prints a spread across two facing pages, each its half, continuous across the fold (designer.md §5.1)", async () => {
+    const format = formatOf({ bleed: 3 });
+    const { store } = await made("spread", describeRuth(format));
+    const prefix = checkpointPrefix("spread");
+    const W = format.width;
+    const C = 2 * W + 2 * 3;
+    // A word 30 mm into the left-hand page, and one 20 mm into the right-hand page from its trim.
+    const word = (id: string, text: string, at: number) => ({
+      type: "text" as const,
+      id,
+      box: { x: at / C, y: 0.5, w: 40 / C, h: 0.05 },
+      text,
+      size: 12,
+      align: "left" as const,
+      bold: false,
+      italic: false,
+      color: "#000000",
+    });
+    await buildArranged(
+      {
+        checkpointId: "spread",
+        revision: 1,
+        print: printOf(format),
+        innerExtra: 0,
+        documents: {},
+        arrangement: {
+          fixed: {},
+          inserts: [
+            {
+              id: "p",
+              at: 1,
+              leaves: 2,
+              paper: { kind: "silk", gsm: 150 },
+              anchor: null,
+              pages: { "1": V0 },
+            },
+          ],
+        },
+        designs: {
+          [V0]: {
+            version: 1,
+            layers: [word("l", "Leftward", 30), word("r", "Rightward", W + 6 + 20)],
+          },
+        },
+        spreads: [V0],
+      },
+      store,
+      { fontPath },
+    );
+    const print = (await store.get(`${prefix}print.pdf`))?.body ?? new Uint8Array();
+    const read = (await store.get(`${prefix}read.pdf`))?.body ?? new Uint8Array();
+    const find = async (pdf: Uint8Array, page: number, text: string) =>
+      (await wordBoxes(pdf, page)).find((w) => w.text === text);
+    // The insert's second page is the book's 4th, a left-hand page; its third the 5th.
+    for (const [pdf, bleed] of [
+      [print, 3],
+      [read, 0],
+    ] as const) {
+      const left = await find(pdf, 4, "Leftward");
+      const right = await find(pdf, 5, "Rightward");
+      expect(left?.left).toBeCloseTo(bleed + 30, 0);
+      expect(right?.left).toBeCloseTo(bleed + 20, 0);
+      expect(await find(pdf, 5, "Leftward")).toBeUndefined();
+      expect(await find(pdf, 4, "Rightward")).toBeUndefined();
+    }
+  }, 120_000);
+
   it("makes page images of the kept text a block at a time, none past its end (book-designer.md §6.6)", async () => {
     const { store, result } = await made("flipped", ruth);
     const first = await buildFlip({ checkpointId: "flipped", block: 0 }, store);

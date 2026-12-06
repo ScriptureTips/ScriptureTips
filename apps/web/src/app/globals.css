@@ -7081,6 +7081,7 @@ button.edition-card:disabled {
 
 .flip-page-picture {
   position: relative;
+  overflow: hidden;
   background: #eef2f7;
 }
 
@@ -7164,4 +7165,11 @@ button.edition-card:disabled {
 .flip-page .design-view {
   position: absolute;
   inset: 0;
+}
+
+/* A page of a spread: the spread drawn whole, wider than the page, its part in view (§5.1). */
+.flip-page .design-half {
+  position: absolute;
+  top: 0;
+  height: 100%;
 }

@@ -86,6 +86,8 @@ export interface VersionView {
   updatedAt: string;
   /** It's its design's latest version (the one changed last). */
   latest: boolean;
+  /** Its design spans two facing pages (designer.md §5.1). */
+  spread: boolean;
 }
 
 /** A picture page placing a version of a design: a checkpoint's insert and its page (from 0). */
@@ -125,6 +127,27 @@ export function versionOn(
 ): VersionView | undefined {
   const id = state.arrangement.inserts.find((i) => i.id === insert)?.pages?.[String(page)];
   return id ? state.versions[id] : undefined;
+}
+
+/**
+ * The spread a picture page shows part of (designer.md §5.1): placed on the insert's page
+ * `first`, it takes the page after, whose half is the right one.
+ */
+export interface SpreadPart {
+  readonly version: VersionView;
+  readonly first: number;
+  readonly half: "left" | "right";
+}
+
+export function spreadOn(
+  state: ArrangementState,
+  insert: string,
+  page: number,
+): SpreadPart | undefined {
+  const own = versionOn(state, insert, page);
+  if (own?.spread) return { version: own, first: page, half: "left" };
+  const before = page > 0 ? versionOn(state, insert, page - 1) : undefined;
+  return before?.spread ? { version: before, first: page - 1, half: "right" } : undefined;
 }
 
 /** The boundary after the leaf holding text page `page`; page 0 is the front of the book. */

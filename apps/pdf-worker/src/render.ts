@@ -262,13 +262,26 @@ function designOf(
   designs: Readonly<Record<string, PageDesign>>,
   documents: Readonly<Record<string, ArrangedDocument>>,
   page: { readonly insert: string; readonly page: number },
+  spreads: ReadonlySet<string>,
+  bleed: number,
 ) {
-  const version = arrangement.inserts.find((i) => i.id === page.insert)?.pages?.[String(page.page)];
+  const pages = arrangement.inserts.find((i) => i.id === page.insert)?.pages;
+  const own = pages?.[String(page.page)];
+  // The page after a spread shows its right half (designer.md §5.1), wherever it now falls.
+  const before = page.page > 0 ? pages?.[String(page.page - 1)] : undefined;
+  const half = own && spreads.has(own) ? "left" : before && spreads.has(before) ? "right" : null;
+  const version = half === "right" ? before : own;
   const design = version ? designs[version] : undefined;
   if (!design) return null;
-  const credits = creditsOf(design, documents);
+  // A spread's credit is printed once, on its right-hand page.
+  const credits = half === "left" ? [] : creditsOf(design, documents);
   const printed = credits.length > 0 ? { credits } : {};
-  if (isDesign(design)) return { ...layersOf(design, documents), ...printed };
+  if (isDesign(design))
+    return {
+      ...layersOf(design, documents),
+      ...(half ? { spread: { half, bleed } } : {}),
+      ...printed,
+    };
   return {
     ...printed,
     ...placed(documents, design.document, design.documentPage),
@@ -288,9 +301,13 @@ export function stampPages(
   arrangement: Arrangement = EMPTY_ARRANGEMENT,
   documents: Readonly<Record<string, ArrangedDocument>> = {},
   designs: Readonly<Record<string, PageDesign>> = {},
+  spreads: readonly string[] = [],
+  bleed = 0,
 ) {
+  const spread = new Set(spreads);
   return plan.pages.map((p) => {
-    if (p.kind === "picture") return { ...p, design: designOf(arrangement, designs, documents, p) };
+    if (p.kind === "picture")
+      return { ...p, design: designOf(arrangement, designs, documents, p, spread, bleed) };
     if (p.kind !== "text") return p;
     const page = map[p.text - 1];
     return { ...p, number: page?.numbered ? p.number : null, books: page?.books ?? [] };
@@ -356,6 +373,7 @@ export async function renderFull(
       arrangement,
       documents: {},
       designs: {},
+      spreads: [],
     });
     const renderer = (await run("typst", ["--version"])).stdout.trim().replace(/ \(.*\)$/, "");
     return {
@@ -399,6 +417,7 @@ async function arrangeIn(
     readonly arrangement: Arrangement;
     readonly documents: Readonly<Record<string, ArrangedDocument>>;
     readonly designs: Readonly<Record<string, PageDesign>>;
+    readonly spreads: readonly string[];
   },
 ): Promise<Arranged> {
   const saddle = book.format.binding === "saddle";
@@ -415,7 +434,15 @@ async function arrangeIn(
   await writeFile(
     join(dir, "stamp.json"),
     JSON.stringify({
-      pages: stampPages(plan, text.map, text.arrangement, text.documents, text.designs),
+      pages: stampPages(
+        plan,
+        text.map,
+        text.arrangement,
+        text.documents,
+        text.designs,
+        text.spreads,
+        book.format.bleed,
+      ),
     }),
   );
   const margin = ["--input", `inner-extra=${text.extra}`];
@@ -480,6 +507,7 @@ export async function renderArranged(
   print: PrintSettings,
   documents: Readonly<Record<string, ArrangedDocument>> = {},
   designs: Readonly<Record<string, PageDesign>> = {},
+  spreads: readonly string[] = [],
 ): Promise<Arranged> {
   // The print settings now, over the format the text was described with: they change the sheets
   // and the cover (cover.typ reads book.json), not the text.
@@ -500,6 +528,7 @@ export async function renderArranged(
       arrangement,
       documents,
       designs,
+      spreads,
     });
   });
 }

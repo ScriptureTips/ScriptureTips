@@ -8,6 +8,7 @@ import {
   type ArrangementState,
   type PlannedBooklet,
   type PlannedPage,
+  spreadOn,
   versionOn,
 } from "./arrangement.ts";
 import { DesignView } from "./DesignView.tsx";
@@ -78,7 +79,9 @@ function FlipPage({
   if (!page) return <div className="flip-page flip-page-none" aria-hidden="true" />;
   if (page.kind === "picture") {
     // Its layers, or the single document chosen for it, fitted as it is printed.
-    const design = versionOn(state, page.insert, page.page)?.content;
+    // A spread's page shows its half (designer.md §5.1).
+    const part = spreadOn(state, page.insert, page.page);
+    const design = (part?.version ?? versionOn(state, page.insert, page.page))?.content;
     const chosen = selected?.insert === page.insert && selected.page === page.page;
     return (
       <div className="flip-page flip-page-picture" data-selected={chosen ? "" : undefined}>
@@ -91,7 +94,7 @@ function FlipPage({
           onClick={() => onSelect({ insert: page.insert, page: page.page })}
         />
         {design && isDesign(design) && design.layers.length > 0 ? (
-          <DesignView design={design} format={format} />
+          <DesignView design={design} format={format} half={part?.half} />
         ) : design && !isDesign(design) && design.document ? (
           <>
             <DocumentPageImage

@@ -1,6 +1,6 @@
 "use client";
 
-import { PAGE_LIMITS } from "@scripturetips/book/page";
+import { PAGE_LIMITS, toPage, toSpread } from "@scripturetips/book/page";
 import {
   type AssetChoice,
   type Design,
@@ -10,13 +10,13 @@ import {
 } from "@scripturetips/designer";
 import { confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Doc } from "../documents/documents.ts";
 import { useMediaQuery } from "../useMediaQuery.ts";
 import type { PageDesign, PageDesignInfo, Placement, VersionView } from "./arrangement.ts";
 import { DocumentPicker } from "./DocumentPicker.tsx";
-import { bibleHost, chosen } from "./designerHost.ts";
+import { bibleHost, canvasWidth, chosen } from "./designerHost.ts";
 import { useDesignerStrings } from "./designerStrings.ts";
 import type { MeasureUnit } from "./measure.tsx";
 import { PageDesigns } from "./PageDesigns.tsx";
@@ -46,6 +46,7 @@ export function PageEditor({
   slot,
   error,
   version,
+  spread,
   designs,
   releaseId,
   checkpointId,
@@ -56,6 +57,7 @@ export function PageEditor({
   onSpread,
   onDeleteDesign,
   onCopyIn,
+  onMakeSpread,
 }: {
   /** As stored; undefined for a page with none. */
   design: PageDesign | undefined;
@@ -70,6 +72,17 @@ export function PageEditor({
   error: string | null;
   /** The version the page places, if any. */
   version: VersionView | undefined;
+  /**
+   * The page as a spread's first page (designer.md §5.1): whether it is one, whether it and the
+   * insert's next page face, that page's number in the book (null when the insert has none), and
+   * whether it has a design of its own.
+   */
+  spread: {
+    readonly on: boolean;
+    readonly faces: boolean;
+    readonly next: number | null;
+    readonly nextDesigned: boolean;
+  };
   /** The release's page designs; null while they load. */
   designs: PageDesignInfo[] | null;
   releaseId: string;
@@ -79,12 +92,14 @@ export function PageEditor({
   /** Save the page's design; null leaves it blank. */
   onSave: (design: Design | null) => void;
   onBack: () => void;
-  /** Place one of the release's versions on the page. */
-  onPlace: (version: string) => void;
+  /** Place one of the release's versions on the page (a spread's taking the next page too). */
+  onPlace: (version: string, spread: boolean) => void;
   /** Place a version on every page with its design. */
   onSpread: (design: string, version: string) => void;
   onDeleteDesign: (design: string) => void;
   onCopyIn: (design: string) => void;
+  /** Make the page a spread with the next, or one page again, with its design converted. */
+  onMakeSpread: (spread: boolean, design: Design) => void;
 }) {
   const t = useTranslations("printing.pageEditor");
   const tp = useTranslations("printing");
@@ -118,13 +133,14 @@ export function PageEditor({
       if (gone) return;
       const engine = configureDesigner(NAME, {
         design: first.current,
-        canvas: { width: format.width, height: format.height, unit: "mm" },
+        canvas: { width: canvasWidth(format, spread.on), height: format.height, unit: "mm" },
         limits: PAGE_LIMITS,
         pickAsset: () => new Promise((resolve) => setPicking(() => resolve)),
         host: bibleHost(elements, NAME, {
           format,
           inner,
           right,
+          spread: spread.on,
           strings,
           unit,
           editing: true,
@@ -184,9 +200,9 @@ export function PageEditor({
       cancelLabel: tp("cancel"),
       danger: true,
     });
-    if (sure) onPlace(mine.latest.id);
+    if (sure) onPlace(mine.latest.id, mine.spread);
   };
-  const spread = async () => {
+  const spreadVersion = async () => {
     if (!mine || !saved) return;
     const sure = await confirmDialog({
       title: t("spreadTitle"),
@@ -198,9 +214,75 @@ export function PageEditor({
     if (sure) onSpread(mine.id, saved.id);
   };
 
+  const pages = { first: number, second: spread.next ?? number + 1 };
+  // What's only shown is saved, then the design goes over to its new canvas, and the editor
+  // opens again on it (its undo history was of the other canvas).
+  const makeSpread = async () => {
+    if (!engine) return;
+    const sure = await confirmDialog({
+      title: t("twoPagesTitle"),
+      message: spread.nextDesigned
+        ? `${t("twoPagesMessage", pages)} ${t("twoPagesReplaces", pages)}`
+        : t("twoPagesMessage", pages),
+      confirmLabel: t("twoPages", pages),
+      cancelLabel: tp("cancel"),
+      danger: spread.nextDesigned,
+    });
+    if (!sure) return;
+    engine.flush();
+    onMakeSpread(true, toSpread(engine.state.committed, format.width, format.bleed));
+  };
+  const makePage = async () => {
+    if (!engine) return;
+    const sure = await confirmDialog({
+      title: t("onePageTitle"),
+      message: t("onePageMessage", pages),
+      confirmLabel: t("onePage"),
+      cancelLabel: tp("cancel"),
+      danger: true,
+    });
+    if (!sure) return;
+    engine.flush();
+    onMakeSpread(false, toPage(engine.state.committed, format.width, format.bleed));
+  };
+  /** Placing a spread takes the next page, whose own design, if any, is asked about first. */
+  const place = async (v: string, isSpread: boolean) => {
+    if (isSpread && !spread.on && spread.nextDesigned) {
+      const sure = await confirmDialog({
+        title: t("twoPagesTitle"),
+        message: t("twoPagesReplaces", pages),
+        confirmLabel: t("place"),
+        cancelLabel: tp("cancel"),
+        danger: true,
+      });
+      if (!sure) return;
+    }
+    engine?.flush();
+    onPlace(v, isSpread);
+  };
+
   const controls = (
     <div className="arrange-design account-form">
       <h3>{tp("designHeading")}</h3>
+      {spread.on ? (
+        <div className="page-version">
+          <p>{t("spreadHere", pages)}</p>
+          {spread.faces ? null : <p className="warning">{t("spreadSplit", pages)}</p>}
+          <button type="button" className="action-button secondary" onClick={() => void makePage()}>
+            {t("onePage")}
+          </button>
+        </div>
+      ) : spread.faces && spread.next !== null ? (
+        <div className="page-version">
+          <button
+            type="button"
+            className="action-button secondary"
+            onClick={() => void makeSpread()}
+          >
+            {t("twoPages", pages)}
+          </button>
+        </div>
+      ) : null}
       {saved && mine && !saved.latest ? (
         <div className="page-version">
           <p>{t("olderVersion")}</p>
@@ -212,7 +294,11 @@ export function PageEditor({
       {saved && mine && others.length > 0 ? (
         <div className="page-version">
           <p>{t("othersDiffer", { count: others.length })}</p>
-          <button type="button" className="action-button secondary" onClick={() => void spread()}>
+          <button
+            type="button"
+            className="action-button secondary"
+            onClick={() => void spreadVersion()}
+          >
             {t("spread")}
           </button>
         </div>
@@ -222,16 +308,14 @@ export function PageEditor({
           <div className="page-host account-form">
             <PageDesigns
               empty={count === 0}
+              spread={spread.on}
               page={format}
               releaseId={releaseId}
               designs={designs}
               current={version?.design ?? null}
               where={where}
               onApply={(next) => engine.apply(next)}
-              onPlace={(v) => {
-                engine.flush();
-                onPlace(v);
-              }}
+              onPlace={(v, isSpread) => void place(v, isSpread)}
               onDeleteDesign={onDeleteDesign}
               onCopyIn={(d) => {
                 engine.flush();
@@ -261,7 +345,12 @@ export function PageEditor({
         </button>
         <strong>{tp("designPage", { number })}</strong>
       </div>
-      {engine ? <st-designer-canvas instance={NAME} /> : null}
+      {engine ? (
+        <st-designer-canvas
+          instance={NAME}
+          style={spread.on ? ({ "--st-designer-max-width": "72rem" } as CSSProperties) : undefined}
+        />
+      ) : null}
       {error ? (
         <p role="alert" className="error">
           {error}

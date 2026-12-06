@@ -1,3 +1,4 @@
+import { spreadWidth } from "@scripturetips/book/page";
 import type { AssetChoice, Design, ImageLayer, Layer } from "@scripturetips/designer";
 import type { AssetImage, DesignerHost, Guide, Strings } from "@scripturetips/designer/elements";
 import type { Doc } from "../documents/documents.ts";
@@ -41,9 +42,49 @@ async function documentPage(id: string, page: number) {
 }
 
 /** The resolution a picture layer prints at; null for a PDF, which has no pixels of its own. */
-export function dpiOf(page: PageFormat, layer: ImageLayer, doc: Doc | null | undefined) {
+export function dpiOf(
+  page: PageFormat,
+  layer: ImageLayer,
+  doc: Doc | null | undefined,
+  spread = false,
+) {
   if (!doc || doc.file.type === "pdf" || !doc.file.width || !doc.file.height) return null;
-  return imageDpi(page, page.bleed, { width: doc.file.width, height: doc.file.height }, layer);
+  const canvas = { width: canvasWidth(page, spread), height: page.height };
+  return imageDpi(canvas, page.bleed, { width: doc.file.width, height: doc.file.height }, layer);
+}
+
+/** The canvas's width in mm: the page's, or a spread's (designer.md §5.1). */
+export const canvasWidth = (format: PageFormat, spread: boolean) =>
+  spread ? spreadWidth(format.width, format.bleed) : format.width;
+
+/**
+ * A spread's guides: each page's margins (the inside ones at the fold), the fold, which the
+ * binding takes (both pages' inner bleed), and the outer bleed.
+ */
+export function spreadGuides(format: PageFormat, inner: number): Guide[] {
+  const { width, height, bleed, margins } = format;
+  const c = spreadWidth(width, bleed);
+  const top = margins.top / height;
+  const h = (height - margins.top - margins.bottom) / height;
+  const text = width - margins.outer - inner;
+  return [
+    { kind: "margin", box: { x: margins.outer / c, y: top, w: text / c, h } },
+    { kind: "margin", box: { x: (width + 2 * bleed + inner) / c, y: top, w: text / c, h } },
+    { kind: "fold", box: { x: width / c, y: 0, w: (2 * bleed) / c, h: 1 } },
+    ...(bleed > 0
+      ? [
+          {
+            kind: "bleed" as const,
+            box: {
+              x: -bleed / c,
+              y: -bleed / height,
+              w: (c + 2 * bleed) / c,
+              h: (height + 2 * bleed) / height,
+            },
+          },
+        ]
+      : []),
+  ];
 }
 
 /** The margins (the inside one on the left of a right-hand page) and the bleed, as guides. */
@@ -83,6 +124,8 @@ export interface BibleHostOptions {
   readonly inner: number;
   /** A right-hand (odd) page: its inside margin is on the left. */
   readonly right: boolean;
+  /** A spread across this left-hand page and the next (designer.md §5.1). */
+  readonly spread?: boolean;
   readonly strings: Partial<Strings>;
   readonly unit: "mm" | "in";
   /** The heading, subheading and caption buttons' labels and starting words. */
@@ -124,22 +167,26 @@ export function bibleHost(elements: Elements, name: string, o: BibleHostOptions)
     },
     overlays: (design) => {
       const lines = credits(design);
+      // A spread's credit is printed once, at the foot of its right-hand page.
+      const { width, bleed } = o.format;
+      const x = o.spread ? (1.5 * width + 2 * bleed) / spreadWidth(width, bleed) : 0.5;
       return lines.length === 0
         ? []
-        : [{ text: lines.join(" · "), x: 0.5, bottom: 4 / o.format.height, size: 6 }];
+        : [{ text: lines.join(" · "), x, bottom: 4 / o.format.height, size: 6 }];
     },
     strings: o.strings,
     ...(o.editing
       ? {
           notes: (layer: Layer) => {
             if (layer.type !== "image" || !layer.asset) return [];
-            const dpi = dpiOf(o.format, layer, docOf(layer.asset));
+            const dpi = dpiOf(o.format, layer, docOf(layer.asset), o.spread);
             if (dpi === null) return [];
             return dpi < MIN_DPI
               ? [{ text: o.lowDpi(dpi), warning: true }]
               : [{ text: o.dpi(dpi) }];
           },
-          guides: () => pageGuides(o.format, o.inner, o.right),
+          guides: () =>
+            o.spread ? spreadGuides(o.format, o.inner) : pageGuides(o.format, o.inner, o.right),
           displayUnit: o.unit,
           textPresets: TEXT_KINDS.map((kind) => {
             const {

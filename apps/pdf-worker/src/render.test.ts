@@ -116,4 +116,53 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
       ],
     });
   });
+
+  it("gives a spread's two pages their halves, its credit on the right-hand one only (designer.md §5.1)", () => {
+    const credit = "Map © David P. Barrett, biblemapper.com";
+    const arrangement: Arrangement = {
+      fixed: {},
+      inserts: [
+        {
+          id: "p",
+          at: 1,
+          leaves: 2,
+          paper: { kind: "silk", gsm: 150 },
+          anchor: null,
+          pages: { "1": VERSION },
+        },
+      ],
+    };
+    const design: PageDesign = {
+      version: 1,
+      layers: [
+        {
+          type: "image" as const,
+          id: "a",
+          box: { x: 0, y: 0, w: 1, h: 1 },
+          asset: ID,
+          assetPage: 1,
+          fit: "fill" as const,
+          zoom: 1,
+          focus: { x: 0.5, y: 0.5 },
+        },
+      ],
+    };
+    const plan = planBook({ binding: "perfect", textPages: 2, sheets: 1, arrangement });
+    const pages = stampPages(
+      plan,
+      [],
+      arrangement,
+      { [ID]: { bytes: new Uint8Array(), type: "jpeg", pages: 1, credit } },
+      { [VERSION]: design },
+      [VERSION],
+      3,
+    );
+    const designs = pages.map((p) => ("design" in p ? p.design : undefined));
+    // The insert's pages 0 to 3 follow the two text pages.
+    expect(designs[2]).toBeNull();
+    expect(designs[3]).toMatchObject({ spread: { half: "left", bleed: 3 } });
+    expect(designs[3]).not.toHaveProperty("credits");
+    expect(designs[4]).toMatchObject({ spread: { half: "right", bleed: 3 }, credits: [credit] });
+    expect(designs[5]).toBeNull();
+  });
 });

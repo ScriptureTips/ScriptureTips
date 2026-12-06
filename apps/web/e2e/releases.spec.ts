@@ -529,12 +529,15 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
  * first page designed in the designer widget from a template, with text added, changed, dragged,
  * nudged, deleted, and the delete undone and redone; the release's page design it makes is listed,
  * nothing is offered to copy in from another release, and the design is deleted, leaving the page
- * blank; then the leaf is removed and the PDFs made again. For the wide layout.
+ * blank. The insert's second page is made a spread with its third (designer.md §5.1), and one page
+ * again. Then the leaves are removed and the PDFs made again. For the wide layout.
  */
 async function designPicturePage(page: Page): Promise<void> {
   await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
   await page.getByRole("button", { name: "Add pictures" }).click();
   const adding = page.getByRole("dialog", { name: "Add pictures" });
+  // Two leaves: their second and third pages face, for a spread.
+  await adding.getByRole("combobox", { name: /^Leaves/ }).selectOption("2");
   await adding.getByRole("button", { name: "Add", exact: true }).click();
   await expect(adding).toBeHidden();
   await page
@@ -620,7 +623,47 @@ async function designPicturePage(page: Page): Promise<void> {
   await expect(controls.getByText("No page designs yet.", { exact: false })).toBeVisible();
   await expect(canvas.getByRole("button", { name: /^Text \d/ })).toHaveCount(0);
 
+  // The insert's second page, a left-hand one, spread across it and the next.
   await editor.getByRole("button", { name: "Back to arranging" }).click();
+  await page
+    .getByRole("group", { name: "Pages" })
+    .getByRole("button", { name: /^Page \d+$/ })
+    .nth(1)
+    .click();
+  // The page itself, inside the canvas element (which fills the column either way).
+  const paper = canvas.locator(".page");
+  const single = await paper.boundingBox();
+  const spreading = page.waitForResponse(
+    (r) => r.url().endsWith("/spread") && r.request().method() === "PUT" && r.ok(),
+  );
+  await controls.getByRole("button", { name: /^Spread across pages \d+ and \d+$/ }).click();
+  await page
+    // Not destructive here: the next page has no design of its own.
+    .getByRole("dialog", { name: "Spread this design across two pages?" })
+    .getByRole("button", { name: /^Spread across/ })
+    .click();
+  await spreading;
+  await expect(controls.getByText(/This design spreads across pages/)).toBeVisible();
+  // The canvas is two pages wide now, with the fold between them.
+  await expect
+    .poll(async () => (await paper.boundingBox())?.width ?? 0)
+    .toBeGreaterThan((single?.width ?? 0) * 1.5);
+  put = saved();
+  await controls.getByRole("button", { name: "Heading", exact: true }).click();
+  await put;
+  await page.screenshot(shot("build-editor-page-spread"));
+  const onePageAgain = page.waitForResponse(
+    (r) => r.url().endsWith("/spread") && r.request().method() === "PUT" && r.ok(),
+  );
+  await controls.getByRole("button", { name: "Make it one page again" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Make this spread one page again?" })
+    .getByRole("button", { name: "Make it one page again" })
+    .click();
+  await onePageAgain;
+  await expect(controls.getByText(/This design spreads across pages/)).toHaveCount(0);
+
+  await page.locator(".page-editor").getByRole("button", { name: "Back to arranging" }).click();
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   put = saved();
   await page

@@ -62,6 +62,9 @@ const CollectionBody = z.object({ collection: Id }).strict();
 const InsertId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
 const InsertPage = z.coerce.number().int().min(0).max(7);
 /** A picture page's design (checked in packages/book `checkPageDesign`), or null for none. */
+/** A page made a spread, or one page again: the design converted (checked by the service). */
+const SpreadBody = z.object({ spread: z.boolean(), design: z.unknown() }).strict();
+
 const PageBody = z.object({ design: z.unknown() }).strict();
 const CopyDesignBody = z.object({ from: Id }).strict();
 const VersionBody = z.object({ version: Id }).strict();
@@ -339,6 +342,28 @@ export class ReleasesController {
       checkpoint,
       { insert, page },
       body.design ?? null,
+    );
+  }
+
+  /**
+   * Makes a picture page a spread across it and the page after, or one page again (designer.md
+   * §5.1): `{spread, design}`, the design converted for its canvas.
+   */
+  @Put(":id/checkpoints/:checkpoint/pages/:insert/:page/spread")
+  async setSpread(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
+    @Param("insert", new ZodPipe(InsertId)) insert: string,
+    @Param("page", new ZodPipe(InsertPage)) page: number,
+    @Body(new ZodPipe(SpreadBody)) body: z.infer<typeof SpreadBody>,
+  ): Promise<ArrangementView> {
+    return this.checkpoints.setSpread(
+      await this.user(headers),
+      id,
+      checkpoint,
+      { insert, page },
+      body,
     );
   }
 
