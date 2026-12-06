@@ -290,15 +290,18 @@ export function ArrangeView({
         slot={designSlot}
         error={error}
         onSave={(design) => saveDesign(target.insert, target.page, design)}
-        onBack={() => onSelect(null)}
       />
     ) : null;
 
   return (
-    <section className="arrange account-form" aria-label={t("arrangeTitle")}>
-      <h2>{t("arrangeTitle")}</h2>
+    <section
+      className="arrange account-form"
+      aria-label={editor ? t("pageEditorTitle") : t("arrangeTitle")}
+    >
+      {/* While a page is open, the toolbox's *Arrange pages* goes back to the arrangement. */}
+      <h2>{editor ? t("pageEditorTitle") : t("arrangeTitle")}</h2>
       {editor}
-      {/* Kept while a page is designed, so *Back* finds the cards, or the flipping, as left. */}
+      {/* Kept while a page is designed, so going back finds the cards, or the flipping, as left. */}
       <div className="arrange-body" hidden={!!editor}>
         {!state ? (
           error ? (

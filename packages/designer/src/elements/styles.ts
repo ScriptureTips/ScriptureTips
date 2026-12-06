@@ -182,6 +182,33 @@ export const canvasStyles = css`
     outline-offset: -2px;
   }
 
+  /* A text being typed in place: the text under it hidden, the box over it drawn as it prints. */
+  .pick.typing .text {
+    visibility: hidden;
+  }
+
+  .text-edit {
+    z-index: 1;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    outline: 2px solid var(--_accent);
+    outline-offset: 0;
+    background: rgb(255 255 255 / 0.55);
+    font-family: "st-designer-text", var(--st-designer-text-font, Georgia, serif);
+    line-height: 1.2;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    overflow: hidden;
+    resize: none;
+    cursor: text;
+  }
+
+  .text-edit[data-justify] {
+    white-space: pre-line;
+  }
+
   .guide {
     position: absolute;
     box-sizing: border-box;
@@ -202,10 +229,10 @@ export const canvasStyles = css`
   }
 
   /*
-   * A chosen picture's button, at its middle, over its corners: opens its place, size and document.
-   * Hidden rather than removed (canvas.ts), and dragged as the picture's frame.
+   * The chosen layer's button (a picture's, a text's pencil), at its middle, over its corners: opens
+   * its menu. Hidden rather than removed (canvas.ts), and dragged as the layer's frame.
    */
-  .open-picture {
+  .open-layer {
     position: absolute;
     z-index: 2;
     display: inline-flex;
@@ -224,25 +251,25 @@ export const canvasStyles = css`
     touch-action: none;
   }
 
-  .open-picture[hidden] {
+  .open-layer[hidden] {
     display: none;
   }
 
-  .open-picture:hover {
+  .open-layer:hover {
     background: #eef2f5;
   }
 
-  .open-picture:focus-visible {
+  .open-layer:focus-visible {
     outline: 2px solid var(--_accent);
     outline-offset: 2px;
   }
 
-  .open-picture .icon {
+  .open-layer .icon {
     width: 1.5rem;
     height: 1.5rem;
   }
 
-  /* What the picture's button opens: a menu under it, or a bar centered over it. */
+  /* What the layer's button opens: a menu under it, or a bar centered over it. */
   .popup {
     position: absolute;
     z-index: 3;
@@ -261,7 +288,7 @@ export const canvasStyles = css`
     flex: none;
   }
 
-  .picture-menu,
+  .layer-menu,
   .submenu,
   .pages {
     display: flex;
@@ -269,12 +296,12 @@ export const canvasStyles = css`
     padding: 0.25rem;
   }
 
-  .picture-menu {
+  .layer-menu {
     min-width: 12rem;
     transform: translate(-50%, 1.6rem);
   }
 
-  .picture-menu button,
+  .layer-menu button,
   .submenu button,
   .pages button {
     display: flex;
@@ -291,9 +318,9 @@ export const canvasStyles = css`
     cursor: pointer;
   }
 
-  .picture-menu button:hover,
-  .picture-menu button:focus-visible,
-  .picture-menu button[aria-expanded="true"],
+  .layer-menu button:hover,
+  .layer-menu button:focus-visible,
+  .layer-menu button[aria-expanded="true"],
   .submenu button:hover,
   .submenu button:focus-visible,
   .pages button:hover,
@@ -302,16 +329,16 @@ export const canvasStyles = css`
     outline: none;
   }
 
-  .picture-menu .icon,
+  .layer-menu .icon,
   .submenu .icon {
     color: var(--_accent);
   }
 
-  .picture-menu .has-sub span {
+  .layer-menu .has-sub span {
     flex: 1;
   }
 
-  .picture-menu .has-sub .icon:last-child {
+  .layer-menu .has-sub .icon:last-child {
     color: var(--_muted);
   }
 
@@ -335,8 +362,11 @@ export const canvasStyles = css`
     font-weight: 600;
   }
 
-  /* The place and size bar: a word over each field, the unit after them. */
-  .place {
+  /*
+   * A bar over the button: a word over each field (the place and size, the unit after them; a
+   * text's size), and buttons for a text's alignment, bold and italic.
+   */
+  .bar {
     display: flex;
     align-items: flex-end;
     gap: 0.4rem;
@@ -347,13 +377,13 @@ export const canvasStyles = css`
     white-space: nowrap;
   }
 
-  .place label {
+  .bar label {
     display: flex;
     flex-direction: column;
     gap: 0.1rem;
   }
 
-  .place input {
+  .bar input {
     width: 4.75rem;
     padding: 0.25rem 0.35rem;
     font: inherit;
@@ -365,8 +395,49 @@ export const canvasStyles = css`
     box-sizing: border-box;
   }
 
-  .place .unit {
+  .bar input[type="color"] {
+    width: 3rem;
+    height: 2rem;
+    padding: 0.15rem;
+    cursor: pointer;
+  }
+
+  .bar .unit {
     padding-bottom: 0.35rem;
+  }
+
+  .toggles {
+    display: flex;
+    gap: 0.15rem;
+  }
+
+  .toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    color: var(--_ink);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--_radius);
+    cursor: pointer;
+  }
+
+  .toggle:hover {
+    background: #eef2f5;
+  }
+
+  .toggle:focus-visible {
+    outline: 2px solid var(--_accent);
+    outline-offset: 1px;
+  }
+
+  .toggle[aria-pressed="true"] {
+    color: var(--_accent);
+    background: #e3edf7;
+    border-color: var(--_accent);
   }
 
   /* The document bar: its name (opening its pages) and the pencil. */

@@ -1167,7 +1167,11 @@ export function BuildEditor({
                       (k === "download" && downloadOff) ||
                       (k === "image" && imageOff)
                     }
-                    onClick={() => setSubTool((s) => ({ ...s, [tool]: k }))}
+                    onClick={() => {
+                      // *Arrange pages* closes the page open in the page editor.
+                      if (k === "arrange") setPicture(null);
+                      setSubTool((s) => ({ ...s, [tool]: k }));
+                    }}
                   >
                     <ToolIcon tool={k} />
                   </button>
@@ -1274,6 +1278,8 @@ export function BuildEditor({
                                 setToolsOpen(false);
                                 // *Arrange pages* also fills the main column, behind its modal.
                                 if (sk === "arrange" || sk === "image") {
+                                  // *Arrange pages* closes the page open in the page editor.
+                                  if (sk === "arrange") setPicture(null);
                                   setTool(k);
                                   setSubTool((s) => ({ ...s, [k]: sk }));
                                 }

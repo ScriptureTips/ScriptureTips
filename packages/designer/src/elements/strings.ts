@@ -28,6 +28,10 @@ export interface Strings {
   readonly choose: string;
   readonly change: string;
   readonly openPicture: string;
+  readonly openText: string;
+  readonly fontSizeAlign: string;
+  readonly styleColor: string;
+  readonly sizeShort: string;
   readonly placeSize: string;
   readonly placeSizeOf: string;
   readonly left: string;
@@ -51,11 +55,9 @@ export interface Strings {
   readonly alignCenter: string;
   readonly alignRight: string;
   readonly alignJustify: string;
-  readonly style: string;
   readonly bold: string;
   readonly italic: string;
   readonly color: string;
-  readonly rotateHint: string;
   readonly boxX: string;
   readonly boxY: string;
   readonly boxW: string;
@@ -90,6 +92,10 @@ export const DEFAULT_STRINGS: Strings = {
   choose: "Choose a picture",
   change: "Change the picture",
   openPicture: "Picture options: {name}",
+  openText: "Text options: {name}",
+  fontSizeAlign: "Font size and alignment",
+  styleColor: "Style and colour",
+  sizeShort: "Size",
   placeSize: "Size and position",
   placeSizeOf: "Size and position ({unit})",
   left: "Left",
@@ -113,11 +119,9 @@ export const DEFAULT_STRINGS: Strings = {
   alignCenter: "Centre",
   alignRight: "Right",
   alignJustify: "Justified",
-  style: "Style",
   bold: "Bold",
   italic: "Italic",
   color: "Colour",
-  rotateHint: "R turns it 5° clockwise, Shift+R anticlockwise; with Ctrl, 1°.",
   boxX: "From the left ({unit})",
   boxY: "From the top ({unit})",
   boxW: "Width ({unit})",

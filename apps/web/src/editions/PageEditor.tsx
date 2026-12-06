@@ -51,7 +51,6 @@ export function PageEditor({
   checkpointId,
   pageAt,
   onSave,
-  onBack,
   onPlace,
   onSpread,
   onMakeSpread,
@@ -87,7 +86,6 @@ export function PageEditor({
   pageAt: (insert: string, page: number) => number | null;
   /** Save the page's design; null leaves it blank. */
   onSave: (design: Design | null) => void;
-  onBack: () => void;
   /** Place one of the release's versions on the page (a spread's taking the next page too). */
   onPlace: (version: string, spread: boolean) => void;
   /** Place a version on every page with its design. */
@@ -311,19 +309,6 @@ export function PageEditor({
 
   return (
     <div className="page-editor">
-      <div className="flip-bar">
-        <button
-          type="button"
-          className="action-button secondary"
-          onClick={() => {
-            engine?.flush();
-            onBack();
-          }}
-        >
-          {t("back")}
-        </button>
-        <strong>{tp("designPage", { number })}</strong>
-      </div>
       {engine ? (
         <st-designer-canvas
           inert={switching}

@@ -1,23 +1,14 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { DesignerEngine } from "../engine.ts";
-import { type Layer, TEXT_ALIGNS, TEXT_SIZE, type TextAlign, type TextLayer } from "../format.ts";
+import type { Layer } from "../format.ts";
 import { DesignerElement } from "./base.ts";
-import { boxFields, numberField } from "./fields.ts";
 import { assetInfo, hostOf, type LayerNote } from "./host.ts";
 import { drawIcon, type ElementIcon } from "./icons.ts";
 import { historyKey, layerNames } from "./model.ts";
-import { fill, type Strings } from "./strings.ts";
+import { fill } from "./strings.ts";
 import { tokens, toolboxStyles } from "./styles.ts";
 import { tabList } from "./tabs.ts";
-
-const ALIGN_WORDS: Record<TextAlign, keyof Strings> = {
-  left: "alignLeft",
-  center: "alignCenter",
-  right: "alignRight",
-  justify: "alignJustify",
-};
 
 type Tab = "elements" | "layers";
 
@@ -352,107 +343,18 @@ export class StDesignerToolbox extends DesignerElement {
     );
   }
 
+  /**
+   * A layer's fields are all on the canvas (its button's menu, dragging it, Shift and the wheel, R,
+   * typing a text in place): here it has only the host's notes, if any.
+   */
   private properties(
     engine: DesignerEngine,
     layer: Layer,
     name: string,
   ): TemplateResult | typeof nothing {
-    const strings = this.strings;
-    const { design, limits } = engine.state;
-    const notes = hostOf(this.instance).notes?.(layer, design) ?? [];
-    // A picture's fields are all on the canvas (its button's menu, dragging it, Shift and the
-    // wheel, R): here it has only the host's notes, if any.
-    if (layer.type === "image")
-      return notes.length
-        ? html`<fieldset part="properties" aria-label=${name}>${this.notes(notes)}</fieldset>`
-        : nothing;
-    return html`<fieldset part="properties">
-      <legend class="name">${name}</legend>
-      ${this.textFields(engine, layer)} ${this.notes(notes)}
-      <div class="boxes">
-        ${boxFields(engine, layer, strings, hostOf(this.instance).displayUnit)}
-      </div>
-      ${
-        // Turned with the R key on the canvas (canvas.ts).
-        limits.properties.includes("rotation")
-          ? html`<p class="hint">${strings.rotateHint}</p>`
-          : nothing
-      }
-    </fieldset>`;
-  }
-
-  private textFields(engine: DesignerEngine, layer: TextLayer): TemplateResult {
-    const strings = this.strings;
-    const { canvas, limits } = engine.state;
-    return html`<label
-        ><span>${strings.text}</span
-        ><textarea
-          rows="3"
-          maxlength=${limits.maxText}
-          .value=${live(layer.text)}
-          @input=${(e: Event) =>
-            engine.update(
-              layer.id,
-              { text: (e.currentTarget as HTMLTextAreaElement).value.replaceAll("\0", "") },
-              { draft: true },
-            )}
-          @change=${() => engine.flush()}
-        ></textarea
-      ></label>
-      ${numberField(
-        canvas.unit === "mm" ? strings.sizePt : strings.sizePx,
-        layer.size,
-        TEXT_SIZE,
-        (size) => engine.update(layer.id, { size }),
-      )}
-      <label
-        ><span>${strings.align}</span
-        ><select
-          .value=${live(layer.align)}
-          @change=${(e: Event) =>
-            engine.update(layer.id, {
-              align: (e.currentTarget as HTMLSelectElement).value as TextAlign,
-            })}
-        >
-          ${TEXT_ALIGNS.map(
-            (a) =>
-              html`<option value=${a} ?selected=${layer.align === a}>
-                ${strings[ALIGN_WORDS[a]]}
-              </option>`,
-          )}
-        </select></label
-      >
-      <fieldset>
-        <legend>${strings.style}</legend>
-        <label class="choice"
-          ><input
-            type="checkbox"
-            .checked=${live(layer.bold)}
-            @change=${(e: Event) =>
-              engine.update(layer.id, { bold: (e.currentTarget as HTMLInputElement).checked })}
-          /><span>${strings.bold}</span></label
-        >
-        <label class="choice"
-          ><input
-            type="checkbox"
-            .checked=${live(layer.italic)}
-            @change=${(e: Event) =>
-              engine.update(layer.id, { italic: (e.currentTarget as HTMLInputElement).checked })}
-          /><span>${strings.italic}</span></label
-        >
-      </fieldset>
-      <label
-        ><span>${strings.color}</span
-        ><input
-          type="color"
-          .value=${live(layer.color)}
-          @input=${(e: Event) =>
-            engine.update(
-              layer.id,
-              { color: (e.currentTarget as HTMLInputElement).value },
-              { draft: true },
-            )}
-          @change=${() => engine.flush()}
-      /></label>`;
+    const notes = hostOf(this.instance).notes?.(layer, engine.state.design) ?? [];
+    return notes.length
+      ? html`<fieldset part="properties" aria-label=${name}>${this.notes(notes)}</fieldset>`
+      : nothing;
   }
 }

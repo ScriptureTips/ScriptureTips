@@ -548,6 +548,7 @@ async function designPicturePage(page: Page): Promise<void> {
   const canvas = editor.locator("st-designer-canvas");
   const controls = page.locator(".toolbox");
   await expect(canvas).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page editor" })).toBeVisible();
   const saved = () =>
     page.waitForResponse(
       (r) =>
@@ -572,10 +573,27 @@ async function designPicturePage(page: Page): Promise<void> {
   put = saved();
   await controls.getByRole("button", { name: "Caption", exact: true }).click();
   await put;
+  // Typed in place (designer.md §7): pressed twice, it opens; Escape closes it, saved.
+  await canvas.getByRole("button", { name: /^Text \d: Caption$/ }).dblclick();
+  const typing = canvas.getByRole("textbox", { name: "Text" });
+  await expect(typing).toBeFocused();
   put = saved();
-  await controls.getByRole("textbox", { name: "Text" }).fill("A map of the journeys");
-  await controls.getByRole("textbox", { name: "Text" }).blur();
+  await typing.fill("A map of the journeys");
+  await typing.press("Escape");
   await put;
+  await expect(typing).toHaveCount(0);
+  // Its font size and alignment, from its pencil's menu.
+  await canvas
+    .getByRole("button", { name: /^Text options: Text \d: A map of the journeys/ })
+    .click();
+  await canvas.getByRole("menuitem", { name: "Font size and alignment" }).click();
+  put = saved();
+  await canvas
+    .getByRole("group", { name: "Font size and alignment" })
+    .getByRole("button", { name: "Left" })
+    .click();
+  await put;
+  await page.keyboard.press("Escape");
   // Dragged by pointer, and nudged by the keyboard.
   const caption = canvas.getByRole("button", { name: /A map of the journeys/ });
   await caption.scrollIntoViewIfNeeded();
@@ -644,7 +662,9 @@ async function designPicturePage(page: Page): Promise<void> {
   await page.screenshot(shot("build-editor-page-designs"));
 
   // The insert's second page, a left-hand one, spread across it and the next.
-  await editor.getByRole("button", { name: "Back to arranging" }).click();
+  // The toolbox's *Arrange pages* closes the page (the editor has no button of its own for it).
+  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  await expect(page.getByRole("heading", { name: "Arrange the pages" })).toBeVisible();
   await page
     .getByRole("group", { name: "Pages" })
     .getByRole("button", { name: /^Page \d+$/ })
@@ -691,7 +711,7 @@ async function designPicturePage(page: Page): Promise<void> {
   await onePageAgain;
   await expect(controls.getByText(/This design spreads across pages/)).toHaveCount(0);
 
-  await page.locator(".page-editor").getByRole("button", { name: "Back to arranging" }).click();
+  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   put = saved();
   await page

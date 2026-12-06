@@ -21,7 +21,15 @@ const BODIES: Record<
   | "cover"
   | "contain"
   | "move"
-  | "document",
+  | "document"
+  | "fontSize"
+  | "palette"
+  | "alignLeft"
+  | "alignCenter"
+  | "alignRight"
+  | "alignJustify"
+  | "bold"
+  | "italic",
   TemplateResult
 > = {
   picture: svg`<rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="15.5" cy="9" r="1.8" />
@@ -50,6 +58,16 @@ const BODIES: Record<
   contain: svg`<rect x="5" y="9" width="14" height="6" fill="currentColor" opacity="0.3" stroke="none" />
     <rect x="5" y="9" width="14" height="6" stroke-width="1.2" />
     <rect x="5" y="5" width="14" height="14" rx="1.5" />`,
+  /* A large T and a small one. */
+  fontSize: svg`<path d="M3 6h11M8.5 6v13M14 11h7M17.5 11v8" />`,
+  /* A drop of color. */
+  palette: svg`<path d="M12 3.5s6 6.4 6 10.6a6 6 0 0 1-12 0c0-4.2 6-10.6 6-10.6z" />`,
+  alignLeft: svg`<path d="M4 6h16M4 10h10M4 14h16M4 18h10" />`,
+  alignCenter: svg`<path d="M4 6h16M7 10h10M4 14h16M7 18h10" />`,
+  alignRight: svg`<path d="M4 6h16M10 10h10M4 14h16M10 18h10" />`,
+  alignJustify: svg`<path d="M4 6h16M4 10h16M4 14h16M4 18h16" />`,
+  bold: svg`<path d="M7 4.5h5.5a3.75 3.75 0 0 1 0 7.5H7zM7 12h6.5a3.75 3.75 0 0 1 0 7.5H7z" stroke-width="2.4" />`,
+  italic: svg`<path d="M10 4.5h8M6 19.5h8M14 4.5l-4 15" />`,
   trash: svg`<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />`,
 };
 
