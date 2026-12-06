@@ -22,14 +22,14 @@ import {
 } from "@scripturetips/designer";
 
 /**
- * What a picture page takes: 30 layers, 2,000 characters of text, documents by ID. Rotation
- * waits until stamp.typ draws it (designer.md §10).
+ * What a picture page takes: 30 layers, 2,000 characters of text, documents by ID, and a turn
+ * (stamp.typ draws it, designer.md §10).
  */
 export const PAGE_LIMITS: DesignLimits = {
   ...DEFAULT_LIMITS,
   maxLayers: 30,
   maxText: 2000,
-  properties: [],
+  properties: ["rotation"],
   asset: /^[0-9a-f-]{36}$/,
 };
 

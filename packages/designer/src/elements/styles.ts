@@ -188,16 +188,23 @@ export const canvasStyles = css`
     border-inline: 1px dashed rgb(0 84 165 / 0.45);
   }
 
+  /* The chosen layer's outline and corners, turned with it. */
+  .chosen {
+    position: absolute;
+    pointer-events: none;
+  }
+
   .selection {
     position: absolute;
+    inset: 0;
     border: 2px solid var(--_accent);
-    pointer-events: none;
   }
 
   /* A corner to resize by: a finger's width to press, a small square to see. */
   .handle {
     position: absolute;
     z-index: 1;
+    pointer-events: auto;
     width: 2rem;
     height: 2rem;
     transform: translate(-50%, -50%);

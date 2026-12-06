@@ -2,7 +2,7 @@ import { html, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import type { DesignerEngine } from "../engine.ts";
 import type { Box, Layer } from "../format.ts";
-import { CORNERS, type Corner, moveBox, resizeBox, tidyBox } from "../geometry.ts";
+import { CORNERS, type Corner, moveBox, resizeTurned, tidyBox } from "../geometry.ts";
 import { layerArt, layerStyle, overlays } from "./art.ts";
 import { DesignerElement } from "./base.ts";
 import { assetInfo, hostOf } from "./host.ts";
@@ -20,8 +20,6 @@ interface Drag {
   readonly y: number;
   moved: boolean;
 }
-
-const unit = (v: number) => Math.min(Math.max(v, 0), 1);
 
 /**
  * `<st-designer-canvas>` (designer.md §7): the design being edited, at the canvas's shape. Layers
@@ -85,7 +83,7 @@ export class StDesignerCanvas extends DesignerElement {
     if (!d.moved && Math.hypot(dx, dy) < DRAG_AFTER) return null;
     d.moved = true;
     return d.corner
-      ? resizeBox(d.layer.box, d.corner, dx / size.width, dy / size.height)
+      ? resizeTurned(d.layer.box, d.corner, dx, dy, d.layer.rotation ?? 0, size)
       : moveBox(d.layer.box, dx / size.width, dy / size.height);
   }
 
@@ -194,12 +192,8 @@ export class StDesignerCanvas extends DesignerElement {
       )}
       ${
         chosen
-          ? html`<span
-                class="selection"
-                part="selection"
-                aria-hidden="true"
-                style=${layerStyle(chosen)}
-              ></span>
+          ? html`<span class="chosen" style=${layerStyle(chosen)}
+              ><span class="selection" part="selection" aria-hidden="true"></span>
               ${CORNERS.map(
                 (corner) =>
                   html`<span
@@ -208,8 +202,8 @@ export class StDesignerCanvas extends DesignerElement {
                     data-corner=${corner}
                     aria-hidden="true"
                     style=${styleMap({
-                      left: `${unit(chosen.box.x + (corner.endsWith("e") ? chosen.box.w : 0)) * 100}%`,
-                      top: `${unit(chosen.box.y + (corner.startsWith("s") ? chosen.box.h : 0)) * 100}%`,
+                      left: corner.endsWith("e") ? "100%" : "0",
+                      top: corner.startsWith("s") ? "100%" : "0",
                     })}
                     @pointerdown=${(e: PointerEvent) => {
                       e.preventDefault();
@@ -219,7 +213,8 @@ export class StDesignerCanvas extends DesignerElement {
                     @pointerup=${this.up}
                     @pointercancel=${this.cancel}
                   ></span>`,
-              )}`
+              )}</span
+            >`
           : nothing
       }
     </div>`;

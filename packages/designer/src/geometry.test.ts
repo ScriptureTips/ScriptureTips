@@ -5,6 +5,7 @@ import {
   newLayerId,
   reordered,
   resizeBox,
+  resizeTurned,
   tidyBox,
   tidyRotation,
   withLayer,
@@ -52,6 +53,31 @@ describe("designer §5: boxes on the canvas", () => {
     expect(resizeBox(box, "se", -1, -1)).toEqual({ x: 0.1, y: 0.1, w: 0.01, h: 0.01 });
     expect(resizeBox(box, "nw", -0.09, -0.09)).toEqual({ x: 0, y: 0, w: 0.4, h: 0.4 });
     expect(tidyBox({ x: -3, y: 0, w: 9, h: 1 })).toMatchObject({ x: -0.5, w: 2 });
+  });
+
+  it("resizes a turned box along its own sides, its opposite corner staying put", () => {
+    const size = { width: 200, height: 400 };
+    const box = { x: 0.3, y: 0.4, w: 0.4, h: 0.1 };
+    // A corner of a box turned `deg` clockwise about its center, in pixels on the canvas.
+    const at = (b: typeof box, deg: number, right: boolean, bottom: boolean) => {
+      const a = (deg * Math.PI) / 180;
+      const cx = (b.x + b.w / 2) * size.width;
+      const cy = (b.y + b.h / 2) * size.height;
+      const x = (right ? b.w / 2 : -b.w / 2) * size.width;
+      const y = (bottom ? b.h / 2 : -b.h / 2) * size.height;
+      return [cx + x * Math.cos(a) - y * Math.sin(a), cy + x * Math.sin(a) + y * Math.cos(a)];
+    };
+    // Turned a quarter: the box's right side faces down, so dragging its bottom-right corner
+    // down 20 px makes it 20 px wider.
+    const r = resizeTurned(box, "se", 0, 20, 90, size);
+    expect(r.w * size.width).toBeCloseTo(box.w * size.width + 20, 1);
+    expect(r.h).toBeCloseTo(box.h, 3);
+    const [x0, y0] = at(box, 90, false, false);
+    const [x1, y1] = at(r, 90, false, false);
+    expect(x1).toBeCloseTo(x0 ?? 0, 0);
+    expect(y1).toBeCloseTo(y0 ?? 0, 0);
+    // Unturned, it's an ordinary resize.
+    expect(resizeTurned(box, "se", 20, 0, 0, size)).toEqual(resizeBox(box, "se", 0.1, 0));
   });
 
   it("keeps a rotation from 0 up to 360, to a hundredth", () => {

@@ -84,6 +84,41 @@ export function resizeBox(box: Box, corner: Corner, dx: number, dy: number): Box
   return tidyBox({ x: left, y: top, w: right - left, h: bottom - top });
 }
 
+/**
+ * A turned box resized by one corner (§3: turned clockwise about its center), the pointer moved
+ * `dx`, `dy` CSS pixels on a canvas `size` pixels across: the move is taken along the box's own
+ * sides, and the box moved so that the opposite corner stays where it is on the canvas.
+ */
+export function resizeTurned(
+  box: Box,
+  corner: Corner,
+  dx: number,
+  dy: number,
+  rotation: number,
+  size: { readonly width: number; readonly height: number },
+): Box {
+  if (!rotation) return resizeBox(box, corner, dx / size.width, dy / size.height);
+  const a = (rotation * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const r = resizeBox(
+    box,
+    corner,
+    (dx * cos + dy * sin) / size.width,
+    (-dx * sin + dy * cos) / size.height,
+  );
+  // How far the center moved, unturned, in pixels; turned, it must move this far instead.
+  const cx = (r.x + r.w / 2 - box.x - box.w / 2) * size.width;
+  const cy = (r.y + r.h / 2 - box.y - box.h / 2) * size.height;
+  const tx = cx * cos - cy * sin;
+  const ty = cx * sin + cy * cos;
+  return tidyBox({
+    ...r,
+    x: r.x + (tx - cx) / size.width,
+    y: r.y + (ty - cy) / size.height,
+  });
+}
+
 /** A rotation in degrees as stored: from 0 up to 360, to a hundredth; 0 is none. */
 export function tidyRotation(degrees: number): number {
   if (!Number.isFinite(degrees)) return 0;

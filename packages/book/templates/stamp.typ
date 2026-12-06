@@ -16,8 +16,9 @@
 // is `{layers}` (the designer's format, docs/designer.md §3), drawn back to front, each with its
 // `box` in fractions of the trimmed page: `{type: "image", box, file, page, fit, zoom, focus}`
 // (nothing drawn where `file` is none) and `{type: "text", box, text, size, align, bold, italic,
-// color}` (`size` in pt,
-// lines 1.2 of it apart). A design may carry `credits`, lines printed at the page's foot. All read as data: no user text is ever Typst source.
+// color}` (`size` in pt, lines 1.2 of it apart); either may have a `rotation`, in degrees
+// clockwise about its box's center. A design may carry `credits`, lines printed at the page's
+// foot. All read as data: no user text is ever Typst source.
 
 #import "page.typ": *
 #let plan = json("stamp.json")
@@ -38,9 +39,22 @@
   none
 }
 
+// A layer's turn: degrees clockwise, none for 0.
+#let turn(e) = e.at("rotation", default: 0) * 1deg
+
+// Content placed at a box's top-left corner, turned about the box's center.
+#let turned(e, x, y, w, h, body) = {
+  let a = turn(e)
+  if a == 0deg {
+    place(top + left, dx: x, dy: y, body)
+  } else {
+    place(top + left, dx: x, dy: y, box(width: w, height: h, rotate(a, origin: center + horizon, reflow: false, body)))
+  }
+}
+
 // A picture layer: its frame, carried out to the bleed edge on each side its box reaches the
-// page's edge (the reading PDF has no bleed), the picture drawn in it as page.ts `drawnPicture`
-// does, and cropped to it.
+// page's edge (the reading PDF has no bleed; nor is a turned frame), the picture drawn in it as
+// the designer's `drawnPicture` does, cropped to it, and then the frame turned.
 #let picture-layer(e) = context {
   let r = e.box
   // Sums of fractions fall short of 1 now and then (0.7 + 0.3).
@@ -49,10 +63,11 @@
   let y0 = b + r.y * H
   let x1 = x0 + r.w * W
   let y1 = y0 + r.h * H
-  if r.x <= near { x0 = calc.min(x0, 0mm) }
-  if r.y <= near { y0 = calc.min(y0, 0mm) }
-  if r.x + r.w >= 1 - near { x1 = calc.max(x1, W + 2 * b) }
-  if r.y + r.h >= 1 - near { y1 = calc.max(y1, H + 2 * b) }
+  let flat = turn(e) == 0deg
+  if flat and r.x <= near { x0 = calc.min(x0, 0mm) }
+  if flat and r.y <= near { y0 = calc.min(y0, 0mm) }
+  if flat and r.x + r.w >= 1 - near { x1 = calc.max(x1, W + 2 * b) }
+  if flat and r.y + r.h >= 1 - near { y1 = calc.max(y1, H + 2 * b) }
   let fw = x1 - x0
   let fh = y1 - y0
   let source = measure(image(e.file, page: e.page))
@@ -61,7 +76,7 @@
   let scale = (if e.fit == "fill" { calc.max(across, down) } else { calc.min(across, down) }) * e.zoom
   let width = source.width * scale
   let height = source.height * scale
-  place(top + left, dx: x0, dy: y0, box(width: fw, height: fh, clip: true, place(
+  turned(e, x0, y0, fw, fh, box(width: fw, height: fh, clip: true, place(
     top + left,
     dx: (fw - width) * e.focus.x,
     dy: (fh - height) * e.focus.y,
@@ -69,9 +84,11 @@
   )))
 }
 
-// A text layer: wrapped in its box's width, as tall as it needs, its line breaks kept.
-#let text-layer(e) = place(top + left, dx: b + e.box.x * W, dy: b + e.box.y * H, block(
+// A text layer: wrapped in its box's width, as tall as it needs, its line breaks kept; turned
+// about its box's center.
+#let text-layer(e) = turned(e, b + e.box.x * W, b + e.box.y * H, e.box.w * W, e.box.h * H, block(
   width: e.box.w * W,
+  height: if turn(e) == 0deg { auto } else { e.box.h * H },
   breakable: false,
   {
     set text(

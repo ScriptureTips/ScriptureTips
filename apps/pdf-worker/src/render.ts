@@ -232,8 +232,16 @@ function layersOf(design: Design, documents: Readonly<Record<string, ArrangedDoc
   return {
     layers: design.layers.map((l) => {
       if (l.type === "text") return l;
-      const { type, box, fit, zoom, focus } = l;
-      return { type, box, ...placed(documents, l.asset, l.assetPage), fit, zoom, focus };
+      const { type, box, fit, zoom, focus, rotation } = l;
+      return {
+        type,
+        box,
+        ...placed(documents, l.asset, l.assetPage),
+        fit,
+        zoom,
+        focus,
+        ...(rotation ? { rotation } : {}),
+      };
     }),
   };
 }

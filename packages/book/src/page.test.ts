@@ -30,11 +30,13 @@ describe("book-designer §3.3: designed pages", () => {
     }
   });
 
-  it("places documents by ID only, and no rotation until it prints (designer.md §10)", () => {
+  it("places documents by ID only, turned as stamp.typ prints it (designer.md §10)", () => {
     const design = (layer: object) => ({ version: 1, layers: [layer] });
     expect(checkDesign(design(image), PAGE_LIMITS)).toEqual(design(image));
     expect(checkDesign(design({ ...image, asset: "map.png" }), PAGE_LIMITS)).toBeNull();
-    expect(checkDesign(design({ ...image, rotation: 90 }), PAGE_LIMITS)).toBeNull();
+    expect(checkDesign(design({ ...image, rotation: 90 }), PAGE_LIMITS)).toEqual(
+      design({ ...image, rotation: 90 }),
+    );
   });
 
   it("scales text sizes with the page's width", () => {

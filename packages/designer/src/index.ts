@@ -50,6 +50,7 @@ export {
   newLayerId,
   reordered,
   resizeBox,
+  resizeTurned,
   tidyBox,
   tidyRotation,
   withLayer,

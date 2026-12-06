@@ -598,6 +598,90 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     expect((await pageText(pdf, 4)).trim()).toBe("");
   }, 120_000);
 
+  it("turns a layer clockwise about its box's center (designer.md §3, §10)", async () => {
+    const { store } = await made("turned", ruth);
+    const prefix = checkpointPrefix("turned");
+    // A PDF to place, turned: the text's own pages will do.
+    const source = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
+    await store.put("documents/u/turned", source, "application/pdf");
+    const id = "33333333-3333-4333-8333-333333333333";
+    const picture = {
+      type: "image" as const,
+      id: "picture",
+      box: { x: 0, y: 0, w: 1, h: 0.3 },
+      asset: id,
+      assetPage: 2,
+      fit: "fill" as const,
+      zoom: 1.5,
+      focus: { x: 0.2, y: 0.8 },
+      rotation: 30,
+    };
+    const words = (rotation?: number) => ({
+      type: "text" as const,
+      id: "words",
+      // A short word at the left of a wide box, in the page's middle.
+      box: { x: 0.1, y: 0.45, w: 0.8, h: 0.1 },
+      text: "Turned",
+      size: 12,
+      align: "left" as const,
+      bold: false,
+      italic: false,
+      color: "#000000",
+      ...(rotation ? { rotation } : {}),
+    });
+    await buildArranged(
+      {
+        checkpointId: "turned",
+        revision: 1,
+        print: printOf(DEFAULT_FORMAT),
+        innerExtra: 0,
+        documents: { [id]: { key: "documents/u/turned", type: "pdf", pages: 2 } },
+        arrangement: {
+          fixed: {},
+          inserts: [
+            {
+              id: "p",
+              at: 1,
+              leaves: 1,
+              paper: { kind: "silk", gsm: 150 },
+              anchor: null,
+              pages: { "0": V0, "1": V1 },
+            },
+          ],
+        },
+        designs: {
+          [V0]: { version: 1, layers: [words()] },
+          [V1]: { version: 1, layers: [picture, words(90)] },
+        },
+      },
+      store,
+      { fontPath },
+    );
+    const pdf = (await store.get(`${prefix}print.pdf`))?.body ?? new Uint8Array();
+    const size = (await pdfInfo(pdf)).match(/^Page size:\s+([\d.]+) x ([\d.]+) pts/m);
+    // The page's center, which is the box's: in mm, as the word boxes are.
+    const cx = Number(size?.[1]) / PT / 2;
+    const cy = Number(size?.[2]) / PT / 2;
+    const word = async (page: number) => {
+      const w = (await wordBoxes(pdf, page)).find((x) => x.text === "Turned");
+      if (!w) throw new Error(`no word on page ${page}`);
+      return { ...w, w: w.right - w.left, h: w.bottom - w.top };
+    };
+    const flat = await word(3);
+    const turned = await word(4);
+    // Flat: wider than tall, at the box's top left. A quarter turn clockwise takes the box's left
+    // end to the top and its top edge to the right: taller than wide, running down from the top,
+    // just right of the center line (counterclockwise, it would be below and left of it).
+    expect(flat.w).toBeGreaterThan(flat.h);
+    expect(flat.right).toBeLessThan(cx);
+    expect(flat.top).toBeLessThan(cy);
+    expect(turned.h).toBeGreaterThan(turned.w);
+    expect(turned.left).toBeGreaterThan(cx);
+    expect(turned.right).toBeLessThan(cx + (cy - flat.top) + 1);
+    expect(turned.bottom).toBeLessThan(cy);
+    expect(cy - turned.top).toBeCloseTo(cx - flat.left, 0);
+  }, 120_000);
+
   it("makes page images of the kept text a block at a time, none past its end (book-designer.md §6.6)", async () => {
     const { store, result } = await made("flipped", ruth);
     const first = await buildFlip({ checkpointId: "flipped", block: 0 }, store);
