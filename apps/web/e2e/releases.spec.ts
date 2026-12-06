@@ -621,6 +621,8 @@ async function designPicturePage(page: Page): Promise<void> {
   // designer.md §7: the layers, front first, reordered by their handles (the keyboard, then a
   // drag), and deleted by their trash buttons at once, with no question: Undo puts them back.
   await controls.getByRole("tab", { name: "Layers" }).click();
+  // The templates are in the *Elements* tab: hidden with it.
+  await expect(controls.getByRole("region", { name: "Templates" })).toBeHidden();
   const rows = controls.locator(".row .item");
   await expect(rows.first()).toHaveText(/A map of the journeys/);
   put = saved();

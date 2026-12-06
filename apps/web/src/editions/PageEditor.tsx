@@ -292,7 +292,8 @@ export function PageEditor({
       ) : null}
       {engine ? (
         <st-designer-toolbox instance={NAME} inert={switching}>
-          <div className="page-host account-form">
+          {/* In the *Elements* tab, shown only with it. */}
+          <div slot="elements" className="page-host account-form">
             <PageTemplates
               empty={count === 0}
               spread={spread.on}

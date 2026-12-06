@@ -35,9 +35,10 @@ function frontFirst(layers: readonly Layer[], drag: Drag | null): Layer[] {
  * `<st-designer-toolbox>` (designer.md §7): two tabs, with undo and redo as icons at their right: *Elements*, a tile for
  * each kind of picture or text to add, and *Layers*, the layers front first, each dragged by its
  * handle (or moved with the arrow keys on it) to change the order, and deleted at once by its
- * trash button (Undo puts it back). Below them, everything about the chosen layer, so a design can
- * be made without dragging. Typing, sliders and colors are drafts, committed when they're left or
- * let go. It fills its container; a host's own sections go in its slot, below.
+ * trash button (Undo puts it back). Below them, the host's notes on the chosen layer (its fields
+ * are on the canvas). It fills its container. A host's own sections go in its slots: the
+ * `elements` slot, in the *Elements* tab below the tiles (shown only with that tab), and the
+ * default slot, below the tabs (shown with either).
  */
 export class StDesignerToolbox extends DesignerElement {
   static override styles = [tokens, toolboxStyles];
@@ -164,6 +165,8 @@ export class StDesignerToolbox extends DesignerElement {
           }
         </div>
         ${full ? html`<small>${fill(strings.full, { max: limits.maxLayers })}</small>` : nothing}
+        <!-- The host's sections for this tab (Bible printing's templates), shown with it. -->
+        <slot name="elements"></slot>
       </div>
       <div
         class="panel"
