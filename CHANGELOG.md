@@ -6,10 +6,26 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-07
+
 ### Added
 
-- Design picture pages in Bible printing: any number of pictures and text boxes on a page, dragged into place and resized. Pictures can be cropped and zoomed, and text has its own size, alignment, bold, italic and color. Start from a template, chosen from a card for each with a picture of its layout. A design used on several pages, or in several checkpoints, is kept in versions: changing one page never changes another until you choose to use that version on the others. Pictures and text can be turned to any angle, and print turned. A design can spread across two facing pages, such as a map across an opening of the book, printed continuous across the fold. Pages designed before print as they did. Undo and redo step back and forward through a page's changes. The page designer's tools are in two tabs: *Elements*, tiles for adding a picture, a heading, a subheading or a caption, and *Layers*, where each layer is dragged by its handle to put it in front of or behind the others, or deleted with its trash button. Dragging a picture moves it within its frame, Shift and a drag move the frame on the page, and Shift and the mouse wheel zoom the picture, 5% a click (1% with Ctrl+Shift). R turns the chosen picture or text 5° clockwise and Shift+R anticlockwise, 1° with Ctrl. Text is typed in place: double-click or double-tap it (or press Enter on it), and click away or press Escape when done. A pencil in the middle of a chosen text opens a menu for its font size and alignment, its style and color, and its size and position. The page designer's toolbox now holds only the elements and the layers. While a page is open the heading reads *Page editor*, and *Arrange pages* in the toolbar goes back to the arrangement. A button in the middle of a chosen picture opens a menu for its size and position, its fit (cover or contain) and its document and page, and dragging that button moves the frame. Remote PDF workers need updating.
+- Design picture pages in Bible printing: any number of pictures and text boxes on a page, dragged into place and resized, and turned to any angle (they print turned). Undo and redo step back and forward through a page's changes. Pages designed in earlier versions print as they did.
+- Templates to start a page from, in the page designer's *Elements* tab: a card for each, with a picture of its layout.
+- The page designer's tools are in two tabs: *Elements*, tiles for adding a picture, a heading, a subheading or a caption, and *Layers*, where each layer is dragged by its handle to put it in front of or behind the others, or deleted with its trash button (Undo puts it back).
+- Pictures on the page: dragging one moves it within its frame, Shift and a drag move the frame on the page, and Shift and the mouse wheel zoom it, 5% a click (1% with Ctrl+Shift). A button in the middle of a chosen picture opens a menu for its size and position, its fit (cover or contain) and its document and page, and dragging that button moves the frame.
+- Text on the page is typed in place: double-click or double-tap it (or press Enter on it), and click away or press Escape when done. A pencil in the middle of a chosen text opens a menu for its font size and alignment, its style (bold, italic) and color, and its size and position.
+- R turns the chosen picture or text 5° clockwise and Shift+R anticlockwise, 1° with Ctrl.
+- A design can spread across two facing pages, such as a map across an opening of the book, printed continuous across the fold.
+- A design used on several pages, or in several checkpoints, is kept in versions: changing one page never changes another until you choose to use that version on the others.
 - Pictures to start with: ScriptureTips' own collections of watercolor Bible illustrations and Bible maps, under *Documents* and when choosing a picture for a page. A page with one of the maps prints its credit.
+
+### Changed
+
+- While a page is being designed, the build editor's heading reads *Page editor*, and *Arrange pages* in the toolbar goes back to the arrangement.
+- Remote PDF workers need updating to this version, to print the new page designs.
+
+## [1.7.2] - 2026-12-05
 
 ### Fixed
 
@@ -308,7 +324,9 @@ The first tagged version: the extension release.
 ### Security
 - Next.js, nodemailer and NestJS upgraded for security advisories.
 
-[Unreleased]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.7.1...HEAD
+[Unreleased]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.8.0...HEAD
+[1.8.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.7.2...v1.8.0
+[1.7.2]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.7.1...v1.7.2
 [1.7.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.7.0...v1.7.1
 [1.7.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.6.0...v1.7.0
 [1.6.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.5.1...v1.6.0
