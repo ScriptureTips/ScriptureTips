@@ -26,6 +26,10 @@ Bible Mapper, Jr. (<https://biblemapper.com/jr/maplist/>):
 
 233 of 240 images. 16 are over 50 megapixels, more than a user's document may be. Not obtained: `RomanEmpire_high.jpg` and five of the maps shown beside the Atlas list (`BenjaminDetailedColor`, `Zebulun`, `Poster-Israel`, `Poster-IsraelNT`, `Poster-PaulsTravels`), each a 404 at the high-resolution address; and `MtSinaiJebelMusa_high.jpg`, which is served as a Windows bitmap under a `.jpg` name.
 
+## Reduced copies
+
+16 maps over 50 megapixels were reduced here on 2026-12-06 (JPEG, quality 90, just under 50 megapixels) for ScriptureTips' library, in `source-texts/biblemapper/reduced/`, listed with their hashes in the manifest. The originals are unchanged.
+
 ## Files in this folder
 
 | File | What it is | SHA-256 |

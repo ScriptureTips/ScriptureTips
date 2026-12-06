@@ -41,6 +41,35 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
     ).toEqual({ file: `doc-${ID}.jpg`, page: 1, fit: "fill", area: "bleed", caption: "A caption" });
   });
 
+  it("carries a library map's credit line, for the page to print", () => {
+    const credit = "Map © David P. Barrett, biblemapper.com";
+    const design = {
+      document: ID,
+      documentPage: 1,
+      fit: "fit",
+      area: "margins",
+      caption: "",
+    } as const;
+    const arrangement: Arrangement = {
+      fixed: {},
+      inserts: [
+        {
+          id: "p",
+          at: 0,
+          leaves: 1,
+          paper: { kind: "silk", gsm: 150 },
+          anchor: null,
+          designs: { "0": design },
+        },
+      ],
+    };
+    const plan = planBook({ binding: "perfect", textPages: 2, sheets: 1, arrangement });
+    const page = stampPages(plan, [], arrangement, {
+      [ID]: { bytes: new Uint8Array(), type: "jpeg", pages: 1, credit },
+    })[0];
+    expect(page).toMatchObject({ design: { credits: [credit] } });
+  });
+
   it("keeps the elements in order, names their files, and leaves a frame without its document empty", () => {
     const picture = {
       kind: "image" as const,

@@ -959,12 +959,27 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
       .returning();
     const refused = await put(stolen?.id ?? "");
     expect([refused.statusCode, refused.json().code]).toEqual([400, "design-document-missing"]);
+    // One of the library's is anyone's to print, and its job carries the credit it asks for.
+    const [shared] = await db
+      .insert(documentTable)
+      .values({ fileId: file?.id ?? "", rights: "licensed", credit: "Map © someone" })
+      .returning();
+    const both = await call("PUT", `${path()}/arrangement`, {
+      fixed: {},
+      inserts: [
+        { ...leaf("a", 2), anchor: null, designs: design(mine?.id ?? "") },
+        { ...leaf("b", 2), anchor: null, designs: design(shared?.id ?? "") },
+      ],
+    });
+    expect(both.statusCode).toBe(200);
     // Making the PDFs gives the worker where its documents are kept.
-    await put(mine?.id ?? "");
     const arranged = await call("POST", `${path()}/arrange`);
     expect(arranged.statusCode).toBe(201);
     expect(builds.queues.arrange.added.at(-1)?.job).toMatchObject({
-      documents: { [mine?.id ?? ""]: { key: "documents/test/map", type: "png", pages: 1 } },
+      documents: {
+        [mine?.id ?? ""]: { key: "documents/test/map", type: "png", pages: 1 },
+        [shared?.id ?? ""]: { credit: "Map © someone" },
+      },
     });
   });
 

@@ -16,7 +16,7 @@
 // is `{elements}` (packages/book page.ts), drawn back to front, each with its `box` in fractions of
 // the trimmed page: `{kind: "image", box, file, page, fit, zoom, focus}` (nothing drawn where
 // `file` is none) and `{kind: "text", box, text, size, align, bold, italic, color}` (`size` in pt,
-// lines 1.2 of it apart). All read as data: no user text is ever Typst source.
+// lines 1.2 of it apart). A design may carry `credits`, lines printed at the page's foot. All read as data: no user text is ever Typst source.
 
 #import "page.typ": *
 #let plan = json("stamp.json")
@@ -94,6 +94,14 @@
   if e.kind == "text" { text-element(e) } else if e.file != none { picture-element(e) }
 }
 
+// The credit lines a page's pictures ask for, small and centered at the foot of the page (clear of
+// the binding on either side), inside the trim, on white so they read over a picture.
+#let credit-lines(lines) = place(bottom + center, dy: -(b + 4mm), box(
+  fill: white,
+  inset: (x: 1.5pt, y: 1pt),
+  text(font: book.fonts.body, size: 6pt, fill: black, lines.join(" · ")),
+))
+
 #for (i, pg) in plan.pages.enumerate() {
   let p = i + 1
   let number = if pg.kind == "text" and pg.number != none { str(pg.number) } else { none }
@@ -101,7 +109,9 @@
   // A design of elements, or of one document.
   let designed = design != none and "elements" in design
   let single = design != none and not designed
+  let credits = if design != none { design.at("credits", default: ()) } else { () }
   page(
+    foreground: if credits.len() > 0 { credit-lines(credits) },
     background: if pg.kind == "text" {
       place(top + left, image(source, page: pg.text, width: W + 2 * b, height: H + 2 * b))
     } else if designed {

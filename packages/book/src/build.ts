@@ -56,6 +56,8 @@ export interface ArrangeDocument {
   readonly type: "pdf" | "png" | "jpeg";
   /** A PDF's pages; 1 for an image. */
   readonly pages: number;
+  /** A credit line each page placing it must print (its license asks for it). */
+  readonly credit?: string;
 }
 
 /** The text pages in a block of page images made at once. */

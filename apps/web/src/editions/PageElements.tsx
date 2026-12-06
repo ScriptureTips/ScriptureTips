@@ -11,6 +11,7 @@ import { useTranslations } from "next-intl";
 import { type CSSProperties, useState } from "react";
 import { DocumentPageImage } from "../documents/PageImage.tsx";
 import { type PageFormat, PT_MM } from "./pageDesign.ts";
+import { useDocuments } from "./useDocuments.ts";
 
 /**
  * A page's elements drawn as stamp.typ prints them, in a box of the trimmed page's shape that is a
@@ -93,6 +94,33 @@ export function ElementArt({ element, page }: { element: PageElement; page: Page
   );
 }
 
+/** The credit lines the page's library pictures ask for, at its foot as stamp.typ prints them. */
+export function PageCredits({ design, page }: { design: ElementsDesign; page: PageFormat }) {
+  const docs = useDocuments(
+    design.elements.flatMap((e) => (e.kind === "image" && e.document ? [e.document] : [])),
+  );
+  const lines = new Set(
+    design.elements.flatMap((e) => {
+      const doc = e.kind === "image" && e.document ? docs[e.document] : null;
+      return doc?.library && doc.rights === "licensed" && doc.credit ? [doc.credit] : [];
+    }),
+  );
+  if (lines.size === 0) return null;
+  return (
+    <span
+      className="page-credits"
+      style={{
+        left: "50%",
+        transform: "translateX(-50%)",
+        bottom: `${(4 / page.height) * 100}%`,
+        fontSize: `${((6 * PT_MM) / page.width) * 100}cqw`,
+      }}
+    >
+      {[...lines].join(" · ")}
+    </span>
+  );
+}
+
 /** A whole page's elements, back to front, to be looked at only (the flip view). */
 export function ElementsView({ design, page }: { design: ElementsDesign; page: PageFormat }) {
   return (
@@ -102,6 +130,7 @@ export function ElementsView({ design, page }: { design: ElementsDesign; page: P
           <ElementArt element={e} page={page} />
         </div>
       ))}
+      <PageCredits design={design} page={page} />
     </div>
   );
 }

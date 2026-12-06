@@ -4687,6 +4687,150 @@
       "record": "openbibleimages/SOURCE.md",
       "status": "first recorded here",
       "retrieved": "2026-12-06"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/DavidDefeatsPhilistinesA_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidDefeatsPhilistinesA_high.jpg",
+      "bytes": 6272152,
+      "sha256": "9d3a389a7939de5eae8964d13fbdcade28b0eb20e2b9e164f3bdc4e961ef5223",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/DavidDefeatsPhilistinesA_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/DavidDefeatsPhilistinesB_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/DavidDefeatsPhilistinesB_high.jpg",
+      "bytes": 6364655,
+      "sha256": "50bbd31fad6a15516cdbf6b2801c969119604d276b2ac7e2c12a28d55b1eac9e",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/DavidDefeatsPhilistinesB_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/EasternTribes_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/EasternTribes_high.jpg",
+      "bytes": 6618670,
+      "sha256": "71e99d21c2606e480f2c821f413ec6a942ca7b08484dcea69694686c7fcd03b7",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/EasternTribes_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/Economy-Israel_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Economy-Israel_high.jpg",
+      "bytes": 7469090,
+      "sha256": "e904d1bbc9c321f5d0f256fa48b6d229b1f33adba30412f3cec2f1713b4e1992",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/Economy-Israel_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/ExodusRouteDistances_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ExodusRouteDistances_high.jpg",
+      "bytes": 7351052,
+      "sha256": "5d16daebd611a580a5b526ea1da27196195c25f7bb80134f0729c37084a21719",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/ExodusRouteDistances_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/IsraelBattlesBenjamin_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/IsraelBattlesBenjamin_high.jpg",
+      "bytes": 7679481,
+      "sha256": "68d265d2ac332b05551f1ec58404cfa977b7ed9facd59b6eeadf55d7500b9302",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/IsraelBattlesBenjamin_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/Jabez_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Jabez_high.jpg",
+      "bytes": 8148450,
+      "sha256": "a4247fa0c34325ac26e949232503319c08a95d298fbe1fe64326042b2599105c",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/Jabez_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/JudahDetailed_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/JudahDetailed_high.jpg",
+      "bytes": 8002377,
+      "sha256": "8904bce1f006aea16fe093768ee9e87147bce6626d32f6b67d944b1621148816",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/JudahDetailed_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/Kadeshbarnea_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Kadeshbarnea_high.jpg",
+      "bytes": 7795463,
+      "sha256": "1722ca30e4929572d48c8dcf7e8a94d2f59f741ef5497486e88e81b8d058178a",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/Kadeshbarnea_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/LandUnconqueredBySaulsTime_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/LandUnconqueredBySaulsTime_high.jpg",
+      "bytes": 7852132,
+      "sha256": "3ea924ef739687726dc6a601c5a03716803e43de3d9d104d6765f35fc23c25e7",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/LandUnconqueredBySaulsTime_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/ManassehWest_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/ManassehWest_high.jpg",
+      "bytes": 6244364,
+      "sha256": "9eb0d67b32733634b0eac9b1314db7861a68583eb4eb9880e546ea76d1c7bc2f",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/ManassehWest_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/NebuchadnezzarAttacksJudah_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/NebuchadnezzarAttacksJudah_high.jpg",
+      "bytes": 7747490,
+      "sha256": "1ca8ac2cb8a94af5f3d35511d6b4f22b5bcb1f04d8192924378a249a88f0fc93",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/NebuchadnezzarAttacksJudah_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/Nicopolis_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Nicopolis_high.jpg",
+      "bytes": 7640185,
+      "sha256": "30adc91ada399b7cc2c35b13863f7643b2e47d816e236f96a58157f6b576acb9",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/Nicopolis_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/Omri_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/Omri_high.jpg",
+      "bytes": 7841488,
+      "sha256": "0eadf61b8b1ca88d040977085c7446e81c689acdf5f7be38364eac45de64d5af",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/Omri_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/atlas/SolomonAdminDistricts_high.jpg",
+      "url": "https://biblemapper.com/blog/images/hi-res/SolomonAdminDistricts_high.jpg",
+      "bytes": 7597321,
+      "sha256": "3749bb604587b785c7a0a68da91a00300473e33ad239484a04f56686ccbfddff",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/atlas/SolomonAdminDistricts_high.jpg",
+      "retrieved": "2026-12-05"
+    },
+    {
+      "path": "biblemapper/reduced/jr/JehoshaphatTrustsGodSimple_high.jpg",
+      "url": "https://biblemapper.com/jr/images/hi-res/JehoshaphatTrustsGodSimple_high.jpg",
+      "bytes": 8730353,
+      "sha256": "83145f2c49b1423ab4a8f127be78f6f0065ec8e1b1c78f8c2976d7fea331b26b",
+      "record": "biblemapper/SOURCE.md",
+      "status": "reduced here from biblemapper/jr/JehoshaphatTrustsGodSimple_high.jpg",
+      "retrieved": "2026-12-05"
     }
   ]
 }

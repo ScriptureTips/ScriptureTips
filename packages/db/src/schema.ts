@@ -1395,9 +1395,8 @@ export const storedFile = pgTable(
   "stored_file",
   {
     id: id(),
-    ownerId: uuid("owner_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /** Null for ScriptureTips' library: read by everyone, changed by no one through the API. */
+    ownerId: uuid("owner_id").references(() => user.id, { onDelete: "cascade" }),
     key: text("key").notNull().unique(),
     sha256: text("sha256").notNull(),
     /** `pdf`, `png` or `jpeg` (packages/book `DOCUMENT_TYPES`), found from the file's bytes. */
@@ -1434,9 +1433,8 @@ export const document = pgTable(
   "document",
   {
     id: id(),
-    ownerId: uuid("owner_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /** Null for ScriptureTips' library: read by everyone, changed by no one through the API. */
+    ownerId: uuid("owner_id").references(() => user.id, { onDelete: "cascade" }),
     fileId: uuid("file_id")
       .notNull()
       .references(() => storedFile.id, { onDelete: "cascade" }),
@@ -1462,9 +1460,8 @@ export const documentCollection = pgTable(
   "document_collection",
   {
     id: id(),
-    ownerId: uuid("owner_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /** Null for ScriptureTips' library: read by everyone, changed by no one through the API. */
+    ownerId: uuid("owner_id").references(() => user.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     ...timestamps,
   },

@@ -23,6 +23,7 @@
     "coverage",
     "**/*.cjs",
     "tools/source-conversion/src/jps1917/corrections.ts",
+    "apps/api/src/library/pictures.ts",
     "packages/reference/src/languages/**",
     "**/dist/**",
     "apps/web/public/widget/**",

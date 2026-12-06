@@ -143,6 +143,8 @@
     "background": "“Clouds And Birds” by Akira / Garcya.us, from FreeVector.com, licensed under CC BY-NC 4.0.",
     "reservedNames": "Reserved usernames from <big>The Big Username Blocklist</big> by Martin Sandström, and from <shouldbee>shouldbee/reserved-usernames</shouldbee>, both under the MIT Licence.",
     "countries": "The list of countries is from the <cldr>Unicode Common Locale Data Repository</cldr> (CLDR), Copyright © 1991-2024 Unicode, Inc., under the Unicode License v3.",
+    "pictures": "Watercolour illustrations from <obi>Open Bible Images</obi> (CC0, made with AI assistance).",
+    "maps": "Maps © David P. Barrett, <mapper>biblemapper.com</mapper>, for non-commercial use.",
     "translations": "Each translation is credited with its text.",
     "originalLanguage": "The Hebrew and Greek words, their morphology and the proper names come from <step>STEPBible-Data</step> by Tyndale House Cambridge, licensed under <cc>CC BY 4.0</cc> (STEP Bible, www.STEPBible.org); the descriptions of the names were written by an AI. Strong's Hebrew dictionary and Brown-Driver-Briggs come from the <oshb>Open Scriptures Hebrew Bible Project</oshb> (<cc>CC BY 4.0</cc>). Strong's Greek dictionary (1890, XML by Ulrik Petersen) and Abbott-Smith's Manual Greek Lexicon (1922) are in the public domain."
   },
@@ -908,6 +910,8 @@
     "designDocumentsFailed": "Your documents couldn't be loaded.",
     "designNoDocuments": "You have no documents yet. Upload them under Documents in the account menu.",
     "designMore": "Show more",
+    "designSource": "Choose from",
+    "designOwn": "Your documents",
     "arrangeAddTitle": "Add pictures",
     "arrangeAdd": "Add",
     "arrangeMake": "Make the PDFs",
@@ -1150,6 +1154,8 @@
   },
   "documents": {
     "title": "Documents",
+    "library": "(from ScriptureTips)",
+    "creditPrinted": "(printed on pages that use it)",
     "intro": "Your uploaded files (pictures, maps and pages to add), grouped by collection, for printing in your Bibles.",
     "introDrag": "Copy, link or move a document from one collection to another by dragging its handle: <handle></handle>.",
     "storage": "Using {used} of your {allowance}.",

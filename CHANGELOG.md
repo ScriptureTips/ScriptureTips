@@ -9,6 +9,7 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 ### Added
 
 - Design picture pages in Bible printing: any number of pictures and text boxes on a page, dragged into place and resized. Pictures can be cropped and zoomed, and text has its own size, alignment, bold, italic and color. Start from a base template, or save a page you've designed and use it again in any of your editions. Pages designed before print as they did. Remote PDF workers need updating.
+- Pictures to start with: ScriptureTips' own collections of watercolor Bible illustrations and Bible maps, under *Documents* and when choosing a picture for a page. A page with one of the maps prints its credit.
 
 ### Fixed
 

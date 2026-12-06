@@ -16,6 +16,7 @@ import { checkElementsDesign, type ElementsDesign, elementDocuments } from "@scr
 import { and, asc, desc, document, eq, inArray, savedPage, user } from "@scripturetips/db";
 import type { User } from "../auth/session.ts";
 import { DATABASE, type Database, isUniqueViolation, isUuidShaped } from "../database.ts";
+import { readableBy } from "../documents/access.ts";
 
 /** The most pages a user may keep saved. */
 export const MAX_SAVED_PAGES = 200;
@@ -145,14 +146,14 @@ export class SavedPagesService {
     if (gone.length === 0) throw new NotFoundException({ code: "unknown-saved-page" });
   }
 
-  /** Refuses a document that isn't the user's: another's is the same as none. */
+  /** Refuses a document that isn't the user's or the library's: another's is the same as none. */
   private async ownDocuments(ownerId: string, ids: readonly string[]): Promise<void> {
     if (ids.length === 0) return;
     const found = ids.every(isUuidShaped)
       ? await this.db
           .select({ id: document.id })
           .from(document)
-          .where(and(eq(document.ownerId, ownerId), inArray(document.id, [...ids])))
+          .where(and(readableBy(ownerId), inArray(document.id, [...ids])))
       : [];
     if (found.length !== ids.length) throw new BadRequestException({ code: "document-not-found" });
   }

@@ -1,6 +1,8 @@
 /** A document as the API lists it (apps/api `DocumentView`, domain-model §8.1). */
 export interface Doc {
   readonly id: string;
+  /** One of ScriptureTips' library: read-only. */
+  readonly library: boolean;
   readonly title: string | null;
   readonly caption: string | null;
   readonly rights: Rights | null;

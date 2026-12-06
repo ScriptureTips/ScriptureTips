@@ -68,6 +68,7 @@ import {
 } from "@scripturetips/db";
 import type { User } from "../auth/session.ts";
 import { DATABASE, type Database, isUuidShaped } from "../database.ts";
+import { readableBy } from "../documents/access.ts";
 import { type EditionContent, EditionContentService } from "./edition-content.service.ts";
 import {
   chosenBooks,
@@ -932,7 +933,8 @@ export class CheckpointsService {
 
   /**
    * The documents an arrangement's picture pages place, with where each is kept: the owner's own
-   * and read (`ready`), and for a PDF the page chosen exists. Or the problem.
+   * or the library's, and read (`ready`), and for a PDF the page chosen exists. A library picture
+   * whose license asks for credit carries its credit line, which its pages print. Or the problem.
    */
   private async documentsOf(
     ownerId: string,
@@ -958,19 +960,21 @@ export class CheckpointsService {
         type: storedFile.type,
         pages: storedFile.pages,
         status: storedFile.status,
+        ownerId: documentTable.ownerId,
+        rights: documentTable.rights,
+        credit: documentTable.credit,
       })
       .from(documentTable)
       .innerJoin(storedFile, eq(storedFile.id, documentTable.fileId))
-      .where(
-        and(eq(documentTable.ownerId, ownerId), inArray(documentTable.id, [...wanted.keys()])),
-      );
+      .where(and(readableBy(ownerId), inArray(documentTable.id, [...wanted.keys()])));
     const documents: Record<string, ArrangeDocument> = {};
     for (const [id, page] of wanted) {
       const row = rows.find((r) => r.id === id);
       if (!row || row.status !== "ready") return { problem: "design-document-missing" };
       const pages = row.type === "pdf" ? (row.pages ?? 1) : 1;
       if (page > pages) return { problem: "design-page-missing" };
-      documents[id] = { key: row.key, type: row.type, pages };
+      const credit = row.ownerId === null && row.rights === "licensed" ? row.credit : null;
+      documents[id] = { key: row.key, type: row.type, pages, ...(credit ? { credit } : {}) };
     }
     return { documents };
   }

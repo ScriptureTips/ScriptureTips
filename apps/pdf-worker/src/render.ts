@@ -21,6 +21,7 @@ import {
   type FirstPage,
   innerExtra,
   isElementsDesign,
+  type PageDesign,
   type PageVerses,
   type Plan,
   type PreviewChapters,
@@ -207,6 +208,7 @@ export interface ArrangedDocument {
   readonly bytes: Uint8Array;
   readonly type: "pdf" | "png" | "jpeg";
   readonly pages: number;
+  readonly credit?: string;
 }
 
 /** The file name a document is written to in the work directory: the ID is a UUID. */
@@ -237,6 +239,14 @@ function elementsOf(design: ElementsDesign, documents: Readonly<Record<string, A
   };
 }
 
+/** The credit lines a page's pictures ask for, each once. */
+function creditsOf(design: PageDesign, documents: Readonly<Record<string, ArrangedDocument>>) {
+  const ids = isElementsDesign(design)
+    ? design.elements.flatMap((e) => (e.kind === "image" ? [e.document] : []))
+    : [design.document];
+  return [...new Set(ids.flatMap((id) => (id ? (documents[id]?.credit ?? []) : [])))];
+}
+
 /**
  * A picture page's design for stamp.typ (data in stamp.json, never Typst source): its elements,
  * or for a design of one document the file to place, how it fits, where, and its caption. Null
@@ -251,8 +261,11 @@ function designOf(
     String(page.page)
   ];
   if (!design) return null;
-  if (isElementsDesign(design)) return elementsOf(design, documents);
+  const credits = creditsOf(design, documents);
+  const printed = credits.length > 0 ? { credits } : {};
+  if (isElementsDesign(design)) return { ...elementsOf(design, documents), ...printed };
   return {
+    ...printed,
     ...placed(documents, design.document, design.documentPage),
     fit: design.fit,
     area: design.area,

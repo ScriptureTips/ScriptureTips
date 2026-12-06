@@ -3,7 +3,7 @@
 import type { Box, ElementsDesign, PageElement } from "@scripturetips/book/page";
 import { useTranslations } from "next-intl";
 import { type CSSProperties, type PointerEvent, useRef } from "react";
-import { boxStyle, ElementArt } from "./PageElements.tsx";
+import { boxStyle, ElementArt, PageCredits } from "./PageElements.tsx";
 import {
   CORNERS,
   type Corner,
@@ -165,6 +165,7 @@ export function PageCanvas({
             <ElementArt element={element} page={page} />
           </button>
         ))}
+        <PageCredits design={design} page={page} />
       </div>
       {chosen ? (
         <>
