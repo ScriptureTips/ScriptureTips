@@ -6,6 +6,12 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+## [1.8.1] - 2026-12-07
+
+### Changed
+
+- Much smaller Bible-printing PDFs with pictures: each picture is cut down to the part its page shows, at 300 ppi in the print PDF and 150 ppi in the reading PDF, so a large map zoomed in on no longer carries all its pixels.
+
 ## [1.8.0] - 2026-12-07
 
 ### Added
@@ -324,7 +330,8 @@ The first tagged version: the extension release.
 ### Security
 - Next.js, nodemailer and NestJS upgraded for security advisories.
 
-[Unreleased]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.8.0...HEAD
+[Unreleased]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.8.1...HEAD
+[1.8.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.8.0...v1.8.1
 [1.8.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.7.2...v1.8.0
 [1.7.2]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.7.1...v1.7.2
 [1.7.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.7.0...v1.7.1
