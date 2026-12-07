@@ -145,7 +145,6 @@ export function PageEditor({
           editing: true,
           textKinds: {
             heading: { label: t("addText.heading"), words: t("words.heading") },
-            subheading: { label: t("addText.subheading"), words: t("words.subheading") },
             caption: { label: t("addText.caption"), words: t("words.caption") },
           },
           lowDpi: (dpi) => tp("designLowDpi", { dpi, min: 300 }),

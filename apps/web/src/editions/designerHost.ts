@@ -10,7 +10,7 @@ import { imageDpi, newText, type PageFormat, TEXT_KINDS, type TextKind } from ".
  * Bible printing as the designer widget's host (docs/designer.md §6): its pictures are the user's
  * documents and the library's, fetched from `/api/documents`; their names, a PDF's pages, the
  * 300 dpi warning, a library picture's credit at the page's foot, the margins and bleed as guides,
- * and the heading, subheading and caption buttons.
+ * and the heading and caption buttons.
  */
 
 /** The elements' own lookups (`@scripturetips/designer/elements`, loaded on demand). */
@@ -128,7 +128,7 @@ export interface BibleHostOptions {
   readonly spread?: boolean;
   readonly strings: Partial<Strings>;
   readonly unit: "mm" | "in";
-  /** The heading, subheading and caption buttons' labels and starting words. */
+  /** The heading and caption buttons' labels and starting words. */
   readonly textKinds: Readonly<Record<TextKind, { label: string; words: string }>>;
   readonly lowDpi: (dpi: number) => string;
   readonly dpi: (dpi: number) => string;

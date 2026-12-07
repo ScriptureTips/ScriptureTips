@@ -44,14 +44,13 @@ export function newPicture(layers: readonly Layer[], asset: string | null): Imag
   };
 }
 
-export const TEXT_KINDS = ["heading", "subheading", "caption"] as const;
+export const TEXT_KINDS = ["heading", "caption"] as const;
 export type TextKind = (typeof TEXT_KINDS)[number];
 
 /** Where each kind of text starts, and its size on a page `TEMPLATE_WIDTH` wide. */
 const TEXT_DEFAULTS: Record<TextKind, { box: Box; size: number; bold: boolean; italic: boolean }> =
   {
     heading: { box: { x: 0.1, y: 0.08, w: 0.8, h: 0.1 }, size: 28, bold: true, italic: false },
-    subheading: { box: { x: 0.1, y: 0.2, w: 0.8, h: 0.08 }, size: 16, bold: false, italic: true },
     caption: { box: { x: 0.1, y: 0.88, w: 0.8, h: 0.06 }, size: 10, bold: false, italic: false },
   };
 

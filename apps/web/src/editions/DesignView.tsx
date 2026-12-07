@@ -50,7 +50,6 @@ export function DesignView({
             editing: false,
             textKinds: {
               heading: { label: "", words: "" },
-              subheading: { label: "", words: "" },
               caption: { label: "", words: "" },
             },
             lowDpi: String,

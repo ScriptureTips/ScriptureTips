@@ -906,8 +906,8 @@
     "spreadSplit": "The picture spread from page {first} no longer falls on facing pages, so it prints split, each page with its half. Open it to adjust it.",
     "pageEditor": {
       "below": "The page and its settings are on the page itself, behind this panel.",
-      "addText": { "heading": "Heading", "subheading": "Subheading", "caption": "Caption" },
-      "words": { "heading": "Heading", "subheading": "Subheading", "caption": "Caption" },
+      "addText": { "heading": "Heading", "caption": "Caption" },
+      "words": { "heading": "Heading", "caption": "Caption" },
       "templatesHeading": "Templates",
       "templates": {
         "title": "Title page",

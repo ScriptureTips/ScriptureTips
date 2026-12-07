@@ -1,7 +1,7 @@
 import { svg, type TemplateResult } from "lit";
 
 /** The element tiles' icons: a picture, and the kinds of text a host's presets name. */
-export const ELEMENT_ICONS = ["picture", "text", "heading", "subheading", "caption"] as const;
+export const ELEMENT_ICONS = ["picture", "text", "heading", "caption"] as const;
 export type ElementIcon = (typeof ELEMENT_ICONS)[number];
 
 /** Drawn in the text color, 24 units square, hidden from assistive technology (the tile is named). */
@@ -38,7 +38,6 @@ const BODIES: Record<
     <path d="M3 17l5-5 4 4 3-3 6 6" />`,
   text: svg`<path d="M5 5h14M12 5v14M9 19h6" />`,
   heading: svg`<path d="M5 4v16M19 4v16M5 12h14" stroke-width="2.6" />`,
-  subheading: svg`<path d="M6 4v10M14 4v10M6 9h8" stroke-width="2.2" /><path d="M4 19h16" />`,
   caption: svg`<rect x="4" y="3" width="16" height="10" rx="1.5" /><path d="M5 17h14M7 21h10" />`,
   grip: svg`<g fill="currentColor" stroke="none"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" />
     <circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" />
