@@ -109,9 +109,27 @@ export function moveBox(box: Box, dx: number, dy: number): Box {
 export const CORNERS = ["nw", "ne", "sw", "se"] as const;
 export type Corner = (typeof CORNERS)[number];
 
-/** A box resized by one corner, the opposite one staying, snapping to the canvas's edges. */
-export function resizeBox(box: Box, corner: Corner, dx: number, dy: number): Box {
+/**
+ * A box resized by one corner, the opposite one staying, snapping to the canvas's edges. With
+ * `keep`, its proportions are kept (width and height scaled alike, which keeps them on the page
+ * too): by whichever of the two the pointer changes more, with no snapping.
+ */
+export function resizeBox(box: Box, corner: Corner, dx: number, dy: number, keep = false): Box {
   const { min, max } = BOX_LIMITS.size;
+  if (keep && box.w > 0 && box.h > 0) {
+    const across = (box.w + (corner.endsWith("w") ? -dx : dx)) / box.w;
+    const down = (box.h + (corner.startsWith("n") ? -dy : dy)) / box.h;
+    const by = Math.abs(across - 1) >= Math.abs(down - 1) ? across : down;
+    const k = clamp(by, Math.max(min / box.w, min / box.h), Math.min(max / box.w, max / box.h));
+    const w = box.w * k;
+    const h = box.h * k;
+    return tidyBox({
+      x: corner.endsWith("w") ? box.x + box.w - w : box.x,
+      y: corner.startsWith("n") ? box.y + box.h - h : box.y,
+      w,
+      h,
+    });
+  }
   const edge = (at: number) => (near(at, 0) ? 0 : near(at, 1) ? 1 : at);
   let left = box.x;
   let top = box.y;
@@ -127,7 +145,8 @@ export function resizeBox(box: Box, corner: Corner, dx: number, dy: number): Box
 /**
  * A turned box resized by one corner (§3: turned clockwise about its center), the pointer moved
  * `dx`, `dy` CSS pixels on a canvas `size` pixels across: the move is taken along the box's own
- * sides, and the box moved so that the opposite corner stays where it is on the canvas.
+ * sides, and the box moved so that the opposite corner stays where it is on the canvas. With
+ * `keep`, its proportions are kept.
  */
 export function resizeTurned(
   box: Box,
@@ -136,8 +155,9 @@ export function resizeTurned(
   dy: number,
   rotation: number,
   size: { readonly width: number; readonly height: number },
+  keep = false,
 ): Box {
-  if (!rotation) return resizeBox(box, corner, dx / size.width, dy / size.height);
+  if (!rotation) return resizeBox(box, corner, dx / size.width, dy / size.height, keep);
   const a = (rotation * Math.PI) / 180;
   const cos = Math.cos(a);
   const sin = Math.sin(a);
@@ -146,6 +166,7 @@ export function resizeTurned(
     corner,
     (dx * cos + dy * sin) / size.width,
     (-dx * sin + dy * cos) / size.height,
+    keep,
   );
   // How far the center moved, unturned, in pixels; turned, it must move this far instead.
   const cx = (r.x + r.w / 2 - box.x - box.w / 2) * size.width;

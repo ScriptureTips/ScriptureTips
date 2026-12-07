@@ -138,9 +138,16 @@ export function onHost(name: string, fn: () => void): () => void {
  */
 export const openTabs = new Map<string, string>();
 
+/**
+ * Each instance's layers whose proportions have been locked or unlocked (the size bar's chain), by
+ * layer ID: kept apart from the canvas element for the same reason, and forgotten with the host.
+ */
+export const ratioLocks = new Map<string, Map<string, boolean>>();
+
 /** Forgets an instance's host. */
 export function removeHost(name: string): void {
   openTabs.delete(name);
+  ratioLocks.delete(name);
   const e = entries().get(name);
   if (!e) return;
   for (const t of e.timers) clearTimeout(t);

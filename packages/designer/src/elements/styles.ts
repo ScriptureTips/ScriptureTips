@@ -406,6 +406,26 @@ export const canvasStyles = css`
     padding-bottom: 0.35rem;
   }
 
+  /* The place and size panel: position above size, a row each. */
+  .bar.place {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .bar.place .row {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.4rem;
+  }
+
+  /* The chain between width and height, and room the same size between left and top, so the
+     columns line up. */
+  .bar.place .chain,
+  .bar.place .chain-space {
+    flex: none;
+    width: 2rem;
+  }
+
   .toggles {
     display: flex;
     gap: 0.15rem;

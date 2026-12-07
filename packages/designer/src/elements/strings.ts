@@ -34,6 +34,7 @@ export interface Strings {
   readonly sizeShort: string;
   readonly placeSize: string;
   readonly placeSizeOf: string;
+  readonly keepRatio: string;
   readonly left: string;
   readonly top: string;
   readonly width: string;
@@ -98,6 +99,7 @@ export const DEFAULT_STRINGS: Strings = {
   sizeShort: "Size",
   placeSize: "Size and position",
   placeSizeOf: "Size and position ({unit})",
+  keepRatio: "Keep width and height in proportion",
   left: "Left",
   top: "Top",
   width: "Width",

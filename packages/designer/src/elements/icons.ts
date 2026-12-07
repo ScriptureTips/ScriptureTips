@@ -29,7 +29,9 @@ const BODIES: Record<
   | "alignRight"
   | "alignJustify"
   | "bold"
-  | "italic",
+  | "italic"
+  | "chain"
+  | "chainBroken",
   TemplateResult
 > = {
   picture: svg`<rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="15.5" cy="9" r="1.8" />
@@ -68,6 +70,8 @@ const BODIES: Record<
   alignJustify: svg`<path d="M4 6h16M4 10h16M4 14h16M4 18h16" />`,
   bold: svg`<path d="M7 4.5h5.5a3.75 3.75 0 0 1 0 7.5H7zM7 12h6.5a3.75 3.75 0 0 1 0 7.5H7z" stroke-width="2.4" />`,
   italic: svg`<path d="M10 4.5h8M6 19.5h8M14 4.5l-4 15" />`,
+  chain: svg`<path d="M9 15l6-6M11 6l.46-.54a5 5 0 0 1 7.08 7.08l-.54.46M13 18l-.4.53a5.07 5.07 0 0 1-7.12 0 4.97 4.97 0 0 1 0-7.07l.52-.46" />`,
+  chainBroken: svg`<path d="M11 6l.46-.54a5 5 0 0 1 7.08 7.08l-.54.46M13 18l-.4.53a5.07 5.07 0 0 1-7.12 0 4.97 4.97 0 0 1 0-7.07l.52-.46M16 21v-2M3 8h2M8 3v2M21 16h-2" />`,
   trash: svg`<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />`,
 };
 

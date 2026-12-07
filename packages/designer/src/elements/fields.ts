@@ -49,7 +49,8 @@ export function numberField(
 
 /**
  * A layer's place and size, in the host's unit, from the canvas's top left: four fields, named in
- * full ("From the left (mm)"), and with `short` shown by a word each ("Left").
+ * full ("From the left (mm)"), and with `short` shown by a word each ("Left"). With `keep`, a
+ * new width scales the height alike, and a new height the width: its proportions kept.
  */
 export function boxFields(
   engine: DesignerEngine,
@@ -57,6 +58,7 @@ export function boxFields(
   strings: Strings,
   display: "mm" | "in" | "px" | undefined,
   short = false,
+  keep = false,
 ): TemplateResult[] {
   const { canvas } = engine.state;
   const { unit } = fieldUnit(canvas, display);
@@ -71,7 +73,18 @@ export function boxFields(
       { min: f.shown(limits.min), max: f.shown(limits.max) },
       (v) => {
         const now = engine.layer(layer.id)?.box ?? layer.box;
-        engine.update(layer.id, { box: tidyBox({ ...now, [name]: f.fraction(v) }) });
+        const to = f.fraction(v);
+        if (keep && (name === "w" || name === "h") && now.w > 0 && now.h > 0) {
+          // Both scaled alike, as far as both stay within their limits.
+          const { min, max } = BOX_LIMITS.size;
+          const k = Math.min(
+            Math.max(to / now[name], Math.max(min / now.w, min / now.h)),
+            Math.min(max / now.w, max / now.h),
+          );
+          engine.update(layer.id, { box: tidyBox({ ...now, w: now.w * k, h: now.h * k }) });
+          return;
+        }
+        engine.update(layer.id, { box: tidyBox({ ...now, [name]: to }) });
       },
       short ? shortWords[name] : undefined,
     );

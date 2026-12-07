@@ -6,6 +6,10 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+### Changed
+
+- In the page designer, resizing a picture by its corners keeps its proportions; hold Ctrl to stretch it. The *Size and position* bar puts the position above the size, with a chain between width and height to keep them in proportion or not.
+
 ## [1.8.1] - 2026-12-07
 
 ### Changed

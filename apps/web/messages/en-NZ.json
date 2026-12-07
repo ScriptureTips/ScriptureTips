@@ -871,6 +871,7 @@
       "sizeShort": "Size",
       "placeSize": "Size and position",
       "placeSizeOf": "Size and position ({unit})",
+      "keepRatio": "Keep width and height in proportion",
       "left": "Left",
       "top": "Top",
       "width": "Width",

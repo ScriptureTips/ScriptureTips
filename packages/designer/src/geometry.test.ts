@@ -82,6 +82,24 @@ describe("designer §5: boxes on the canvas", () => {
     expect(resizeTurned(box, "se", 20, 0, 0, size)).toEqual(resizeBox(box, "se", 0.1, 0));
   });
 
+  it("keeps a box's proportions when asked, by whichever side the pointer changes more", () => {
+    const box = { x: 0.2, y: 0.2, w: 0.4, h: 0.2 };
+    // Dragged out across: twice as wide, so twice as tall, from the top left.
+    expect(resizeBox(box, "se", 0.4, 0.01, true)).toEqual({ x: 0.2, y: 0.2, w: 0.8, h: 0.4 });
+    // Dragged in by the bottom: half as tall, so half as wide.
+    expect(resizeBox(box, "se", 0, -0.1, true)).toEqual({ x: 0.2, y: 0.2, w: 0.2, h: 0.1 });
+    // By the top left, the bottom right stays.
+    const nw = resizeBox(box, "nw", -0.2, 0, true);
+    expect(nw).toEqual({ x: 0, y: 0.1, w: 0.6, h: 0.3 });
+    // No smaller than the least size on either side, still in proportion.
+    expect(resizeBox(box, "se", -1, -1, true)).toEqual({ x: 0.2, y: 0.2, w: 0.02, h: 0.01 });
+    // Turned, it's the same box size; unkept, it's free.
+    const size = { width: 200, height: 400 };
+    const turned = resizeTurned(box, "se", 40, 0, 30, size, true);
+    expect(turned.w / turned.h).toBeCloseTo(box.w / box.h, 3);
+    expect(resizeBox(box, "se", 0.4, 0.01)).toMatchObject({ w: 0.8, h: 0.21 });
+  });
+
   it("keeps a rotation from 0 up to 360, to a hundredth", () => {
     expect(tidyRotation(-90)).toBe(270);
     expect(tidyRotation(720.123)).toBe(0.12);

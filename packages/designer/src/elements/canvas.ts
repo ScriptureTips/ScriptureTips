@@ -23,7 +23,7 @@ import {
 import { layerArt, layerStyle, overlays } from "./art.ts";
 import { DesignerElement } from "./base.ts";
 import { boxFields, numberField } from "./fields.ts";
-import { assetImage, assetInfo, hostOf } from "./host.ts";
+import { assetImage, assetInfo, hostOf, ratioLocks } from "./host.ts";
 import { drawIcon } from "./icons.ts";
 import {
   arrowStep,
@@ -140,6 +140,23 @@ export class StDesignerCanvas extends DesignerElement {
   declare editing: string | null;
 
   private drag: Drag | null = null;
+
+  /**
+   * Whether a layer keeps its proportions as it's resized: as its size bar's chain was last set, or
+   * by default a picture's yes and a text's no. Not part of the design.
+   */
+  private keeps(layer: Layer): boolean {
+    return ratioLocks.get(this.instance)?.get(layer.id) ?? layer.type === "image";
+  }
+
+  /** The chain pressed: the layer's proportions locked, or unlocked. */
+  private toggleRatio(layer: Layer): void {
+    const locks = ratioLocks.get(this.instance) ?? new Map<string, boolean>();
+    locks.set(layer.id, !this.keeps(layer));
+    ratioLocks.set(this.instance, locks);
+    this.requestUpdate();
+  }
+
   /** The last press on a text that didn't move it: a second one soon after opens it for typing. */
   private lastPress: { readonly id: string; readonly at: number } | null = null;
   /** The last press moved what it pressed: the click that ends it isn't a press of the button. */
@@ -276,8 +293,19 @@ export class StDesignerCanvas extends DesignerElement {
     d.moved = true;
     const turned = d.layer.rotation ?? 0;
     if (d.mode === "pan") return { focus: panFocus(d.frame, d.source, d.layer, dx, dy, turned) };
+    // Ctrl held does the other: a picture stretched, a text kept in proportion.
     if (d.mode === "resize")
-      return { box: resizeTurned(d.layer.box, d.corner, dx, dy, turned, size) };
+      return {
+        box: resizeTurned(
+          d.layer.box,
+          d.corner,
+          dx,
+          dy,
+          turned,
+          size,
+          this.keeps(d.layer) !== e.ctrlKey,
+        ),
+      };
     return { box: moveBox(d.layer.box, dx / size.width, dy / size.height) };
   }
 
@@ -994,7 +1022,10 @@ export class StDesignerCanvas extends DesignerElement {
     </div>`;
   }
 
-  /** The layer's place and size, in a bar centered over its button. */
+  /**
+   * The layer's place and size, in a panel centered over its button: its position above its size,
+   * and between width and height a chain, locking its proportions or not.
+   */
   private placePanel(layer: Layer) {
     const engine = this.engine;
     if (!engine) return nothing;
@@ -1002,15 +1033,34 @@ export class StDesignerCanvas extends DesignerElement {
     const display = hostOf(this.instance).displayUnit;
     const { unit } = fieldUnit(engine.state.canvas, display);
     return html`<div
-      class="popup bar"
+      class="popup bar place"
       part="place"
       role="group"
       aria-label=${fill(strings.placeSizeOf, { unit })}
       style=${styleMap(this.middle(layer))}
       @keydown=${(e: KeyboardEvent) => this.popupKey(e)}
     >
-      ${boxFields(engine, layer, strings, display, true)}
-      <span class="unit" aria-hidden="true">${unit}</span>
+      ${(() => {
+        const keep = this.keeps(layer);
+        const [x, y, w, h] = boxFields(engine, layer, strings, display, true, keep);
+        return html`<div class="row">
+            ${x}<span class="chain-space"></span>${y}<span class="unit" aria-hidden="true"
+              >${unit}</span
+            >
+          </div>
+          <div class="row">
+            ${w}<button
+              type="button"
+              class="toggle chain"
+              aria-label=${strings.keepRatio}
+              aria-pressed=${keep ? "true" : "false"}
+              title=${strings.keepRatio}
+              @click=${() => this.toggleRatio(layer)}
+            >
+              ${drawIcon(keep ? "chain" : "chainBroken")}</button
+            >${h}<span class="unit" aria-hidden="true">${unit}</span>
+          </div>`;
+      })()}
     </div>`;
   }
 
