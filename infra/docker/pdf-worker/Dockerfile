@@ -6,11 +6,12 @@
 # where Node won't strip types), as in the API's image.
 FROM node:24.22.1-bookworm-slim@sha256:55fb5f5a527ea2c5c4a95f963e48ef90aa38c7b346054fdc8ee9957a2b55d205 AS runtime
 
-# poppler-utils counts a PDF's pages for the cover's spine.
+# poppler-utils counts a PDF's pages for the cover's spine; libvips-tools cuts placed pictures down
+# to what their pages show (apps/pdf-worker/src/crop.ts).
 ARG TYPST_VERSION=0.15.1
 ARG TYPST_SHA256=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates curl xz-utils unzip poppler-utils \
+  && apt-get install -y --no-install-recommends ca-certificates curl xz-utils unzip poppler-utils libvips-tools \
   && rm -rf /var/lib/apt/lists/* \
   && curl -fsSL -o /tmp/typst.tar.xz \
     "https://github.com/typst/typst/releases/download/v${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz" \

@@ -30,6 +30,7 @@ import {
   withPrint,
 } from "@scripturetips/book";
 import { type Design, designAssets, isDesign } from "@scripturetips/designer";
+import { cropCache, cropPictures, PRINT_PPI, READ_PPI, type Sheet } from "./crop.ts";
 
 const run = promisify(execFile);
 
@@ -431,22 +432,28 @@ async function arrangeIn(
   });
   for (const [id, doc] of Object.entries(text.documents))
     await writeFile(join(dir, documentFile(id, doc.type)), doc.bytes);
-  await writeFile(
-    join(dir, "stamp.json"),
-    JSON.stringify({
-      pages: stampPages(
-        plan,
-        text.map,
-        text.arrangement,
-        text.documents,
-        text.designs,
-        text.spreads,
-        book.format.bleed,
-      ),
-    }),
+  const pages = stampPages(
+    plan,
+    text.map,
+    text.arrangement,
+    text.documents,
+    text.designs,
+    text.spreads,
+    book.format.bleed,
   );
+  // Each PDF's pictures cut down to what its pages show of them, at its resolution: the print's
+  // pages have a bleed, the reading PDF's don't.
+  const { width, height, bleed } = book.format;
+  const cache = cropCache();
+  const stamp = async (sheet: Sheet, ppi: number) =>
+    writeFile(
+      join(dir, "stamp.json"),
+      JSON.stringify({ pages: await cropPictures(pages, dir, sheet, ppi, cache) }),
+    );
   const margin = ["--input", `inner-extra=${text.extra}`];
+  await stamp({ width, height, bleed }, PRINT_PPI);
   await typst([...margin, "--input", "source=text.pdf", "stamp.typ", "print.pdf"]);
+  await stamp({ width, height, bleed: 0 }, READ_PPI);
   await typst([
     ...margin,
     "--input",
@@ -456,7 +463,7 @@ async function arrangeIn(
     "stamp.typ",
     "read.pdf",
   ]);
-  const pages = plan.pages.length;
+  const count = plan.pages.length;
   let booklets: Uint8Array | null = null;
   if (booklet) {
     // The text's sheets, booklet by booklet; picture sheets are printed on their own paper.
@@ -481,14 +488,14 @@ async function arrangeIn(
   }
   // A coil or a saddle stitch has no spine: the cover is a plain spread.
   const hasSpine = book.format.binding !== "coil" && book.format.binding !== "saddle";
-  const spine = hasSpine ? Math.round(pages * book.format.caliper * 10) / 10 : 0;
-  await typst(["--input", `pages=${pages}`, "cover.typ", "cover.pdf"]);
+  const spine = hasSpine ? Math.round(count * book.format.caliper * 10) / 10 : 0;
+  await typst(["--input", `pages=${count}`, "cover.typ", "cover.pdf"]);
   return {
     print: await readFile(join(dir, "print.pdf")),
     cover: await readFile(join(dir, "cover.pdf")),
     read: await readFile(join(dir, "read.pdf")),
     booklets,
-    pages,
+    pages: count,
     spine,
   };
 }

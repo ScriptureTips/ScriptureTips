@@ -15,7 +15,8 @@
 // reading PDF) or "margins" (inside the page's margins), `caption` printed under it. Or the design
 // is `{layers}` (the designer's format, docs/designer.md §3), drawn back to front, each with its
 // `box` in fractions of the trimmed page: `{type: "image", box, file, page, fit, zoom, focus}`
-// (nothing drawn where `file` is none) and `{type: "text", box, text, size, align, bold, italic,
+// (nothing drawn where `file` is none; with `crop: {file, x, y, w, h, sw, sh}` the part of it
+// that shows, cut out by the worker: `x`..`h` fractions of the whole, `sw` × `sh` pixels) and `{type: "text", box, text, size, align, bold, italic,
 // color}` (`size` in pt, lines 1.2 of it apart); either may have a `rotation`, in degrees
 // clockwise about its box's center. A design of layers with `spread: {half, bleed}` is a
 // spread's (docs/designer.md §5.1): its boxes are fractions of both pages with their inner bleeds
@@ -82,18 +83,22 @@
   if flat and r.y + r.h >= 1 - near { y1 = calc.max(y1, H + 2 * b) }
   let fw = x1 - x0
   let fh = y1 - y0
-  let source = measure(image(e.file, page: e.page))
+  // A picture cut down to what the frame shows (apps/pdf-worker crop.ts): the whole picture is
+  // laid out by its size in pixels, and the crop drawn over the part of it that it is.
+  let crop = e.at("crop", default: none)
+  let source = if crop == none { measure(image(e.file, page: e.page)) } else { (width: crop.sw * 1pt, height: crop.sh * 1pt) }
   let across = fw / source.width
   let down = fh / source.height
   let scale = (if e.fit == "fill" { calc.max(across, down) } else { calc.min(across, down) }) * e.zoom
   let width = source.width * scale
   let height = source.height * scale
-  turned(e, x0, y0, fw, fh, box(width: fw, height: fh, clip: true, place(
-    top + left,
-    dx: (fw - width) * e.focus.x,
-    dy: (fh - height) * e.focus.y,
-    image(e.file, page: e.page, width: width, height: height, fit: "stretch"),
-  )))
+  let dx = (fw - width) * e.focus.x
+  let dy = (fh - height) * e.focus.y
+  turned(e, x0, y0, fw, fh, box(width: fw, height: fh, clip: true, if crop == none {
+    place(top + left, dx: dx, dy: dy, image(e.file, page: e.page, width: width, height: height, fit: "stretch"))
+  } else {
+    place(top + left, dx: dx + width * crop.x, dy: dy + height * crop.y, image(crop.file, width: width * crop.w, height: height * crop.h, fit: "stretch"))
+  }))
 }
 
 // A text layer: wrapped in its box's width, as tall as it needs, its line breaks kept; turned

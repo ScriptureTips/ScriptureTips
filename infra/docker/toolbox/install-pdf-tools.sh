@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Installs what the PDF tests need into a Debian-based image, as root: Typst, poppler-utils and
-# the fonts (in /fonts: set FONT_PATH=/fonts). Used by the toolbox image and by CI
+# Installs what the PDF tests need into a Debian-based image, as root: Typst, poppler-utils,
+# libvips-tools (the worker's picture crops) and the fonts (in /fonts: set FONT_PATH=/fonts). Used by the toolbox image and by CI
 # (scripts/ci/check.sh), so the versions are pinned in this one place.
 set -euo pipefail
 
@@ -8,7 +8,7 @@ TYPST_VERSION=0.15.1
 TYPST_SHA256=a6d077d0a95eed5a2eba715b2dae06be954f624ccbf85758a03f389ded33118c
 
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends ca-certificates curl xz-utils unzip poppler-utils
+apt-get install -y -qq --no-install-recommends ca-certificates curl xz-utils unzip poppler-utils libvips-tools
 rm -rf /var/lib/apt/lists/*
 
 work=$(mktemp -d)
