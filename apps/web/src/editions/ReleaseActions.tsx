@@ -2,15 +2,16 @@
 
 import { alertDialog, confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Modal } from "../annotations/Modal.tsx";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
 import { useHydrated } from "../hydrated.ts";
+import { DropMenu } from "../ui/DropMenu.tsx";
 import { HelpTip } from "../ui/HelpTip.tsx";
 import { releaseHref } from "./hrefs.ts";
 
 /**
- * What's done to a release in its editor (book-designer.md §8): *Rename* (the edition's name,
+ * What's done to a release in its editor (book-designer.md §8), in a cog menu: *Rename* (the edition's name,
  * which all its releases share, and the release's own), *Make a copy* (a new draft with its
  * content and settings) and *Delete*, after asking (a published release's PDFs go with it, and
  * the edition with its last release). A published release is locked: it isn't renamed.
@@ -60,36 +61,51 @@ export function ReleaseActions({
       okLabel: t("close"),
     });
   };
+  const toggle = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+  const closed = () => {
+    returnFocus.current = true;
+    setOpen(null);
+  };
+  useEffect(() => {
+    if (open || !returnFocus.current) return;
+    returnFocus.current = false;
+    toggle.current?.focus();
+  }, [open]);
   return (
     <div className="release-actions">
-      {published ? null : (
-        <button
-          type="button"
-          className="action-button secondary"
-          aria-haspopup="dialog"
-          disabled={!hydrated}
-          onClick={() => setOpen("rename")}
-        >
-          {t("rename")}
-        </button>
-      )}
-      <button
-        type="button"
-        className="action-button secondary"
-        aria-haspopup="dialog"
-        disabled={!hydrated}
-        onClick={() => setOpen("copy")}
-      >
-        {t("makeCopy")}
-      </button>
-      <button type="button" className="action-button danger" disabled={!hydrated} onClick={remove}>
-        {t("deleteRelease")}
-      </button>
+      <DropMenu
+        label={t("releaseMenu")}
+        toggle={toggle}
+        toggleClassName="book-menu-toggle page-menu-toggle"
+        icon={
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            {/* A cog. */}
+            <circle cx="12" cy="12" r="3" />
+            <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" />
+            <circle cx="12" cy="12" r="6.5" />
+          </svg>
+        }
+        items={[
+          ...(published ? [] : [{ label: t("rename"), onChoose: () => setOpen("rename") }]),
+          { label: t("makeCopy"), onChoose: () => setOpen("copy") },
+          { label: t("deleteRelease"), danger: true, onChoose: () => void remove() },
+        ]}
+      />
       {open === "rename" ? (
-        <Modal title={t("renameTitle")} closeLabel={t("close")} onClose={() => setOpen(null)}>
+        <Modal title={t("renameTitle")} closeLabel={t("close")} onClose={closed}>
           <NamesForm
             submitLabel={t("save")}
-            cancel={() => setOpen(null)}
+            cancel={closed}
             send={(form) =>
               fetch(`/api/releases/${id}`, {
                 method: "PATCH",
@@ -111,12 +127,12 @@ export function ReleaseActions({
         </Modal>
       ) : null}
       {open === "copy" ? (
-        <Modal title={t("makeCopy")} closeLabel={t("close")} onClose={() => setOpen(null)}>
+        <Modal title={t("makeCopy")} closeLabel={t("close")} onClose={closed}>
           <NamesForm
             intro={t("copyIntro")}
             submitLabel={t("create")}
             waiting={t("copyingRelease")}
-            cancel={() => setOpen(null)}
+            cancel={closed}
             send={(form) =>
               fetch(`/api/releases/${id}/copy`, {
                 method: "POST",

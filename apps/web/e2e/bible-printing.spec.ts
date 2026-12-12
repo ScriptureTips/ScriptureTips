@@ -10,6 +10,14 @@ import {
 
 arriveFromOwnAddress();
 
+/**
+ * Opens the release's cog menu (renaming, copying, deleting), at the top right of the build
+ * editor's header (the owner's design, 2026-12-09), the same on a phone.
+ */
+async function openActions(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Release actions", exact: true }).click();
+}
+
 async function makeCompilation(page: Page): Promise<void> {
   await page.goto("/compilations");
   await openNewCompilation(page);
@@ -145,7 +153,10 @@ test("book-designer.md §8: a release is renamed, copied and deleted in its edit
   await page.waitForLoadState("networkidle");
 
   // *Rename*: the edition's name, which its releases share, and the release's own.
-  await page.getByRole("button", { name: "Rename" }).click();
+  await openActions(page);
+  await expect(page.getByRole("menuitem")).toHaveText(["Rename", "Make a copy", "Delete release"]);
+  await page.screenshot(shot("release-menu"));
+  await page.getByRole("menuitem", { name: "Rename" }).click();
   const rename = page.getByRole("dialog", { name: "Rename" });
   await expect(rename.getByRole("textbox", { name: "Edition name" })).toHaveValue("Family Bible");
   await rename.getByRole("textbox", { name: "Edition name" }).fill("Pew Bible");
@@ -158,7 +169,8 @@ test("book-designer.md §8: a release is renamed, copied and deleted in its edit
 
   // *Make a copy*: a new release, named, which opens at once.
   await page.waitForLoadState("networkidle");
-  await page.getByRole("button", { name: "Make a copy" }).click();
+  await openActions(page);
+  await page.getByRole("menuitem", { name: "Make a copy" }).click();
   const copy = page.getByRole("dialog", { name: "Make a copy" });
   // The name's help icon says it's only for telling releases apart.
   await copy.getByRole("button", { name: "About the release name" }).hover();
@@ -195,14 +207,16 @@ test("book-designer.md §8: a release is renamed, copied and deleted in its edit
       if (await tryAgain.isVisible()) await tryAgain.click();
       await expect(page.getByRole("img", { name: "Page 1" })).toBeVisible({ timeout: 5_000 });
     }).toPass({ timeout: 120_000 });
-    await page.getByRole("button", { name: "Delete release" }).click();
+    await openActions(page);
+    await page.getByRole("menuitem", { name: "Delete release" }).click();
     return page.getByRole("alertdialog", { name: "Delete this release?" });
   };
   let question = await remove("Pocket");
   await expect(question).not.toContainText("only release");
   await question.getByRole("button", { name: "Cancel" }).click();
   await expect(question).toBeHidden();
-  await page.getByRole("button", { name: "Delete release" }).click();
+  await openActions(page);
+  await page.getByRole("menuitem", { name: "Delete release" }).click();
   await question.getByRole("button", { name: "Delete" }).click();
   await expect(page).toHaveURL(/\/bible-printing$/);
   question = await remove("Large print");

@@ -94,6 +94,18 @@ function TemplateIcon({ design, page }: { design: Design; page: PageFormat }) {
               />
             </g>
           );
+        if (layer.type === "border")
+          return (
+            <rect
+              key={layer.id}
+              className="template-border"
+              x={x}
+              y={y}
+              width={w}
+              height={h}
+              style={{ stroke: layer.color }}
+            />
+          );
         // A bar half the frame wide, as tall as the text is big, where the alignment puts it.
         const bar = Math.min(Math.max(layer.size / 4, 2), h * 0.8);
         const long = w * (layer.size >= 20 ? 0.7 : 0.5);

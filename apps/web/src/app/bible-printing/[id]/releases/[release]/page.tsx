@@ -57,9 +57,11 @@ export default async function ReleaseEditorPage({ params }: Props) {
     <EditionFrame
       edition={e}
       release={state.release}
-      layout={({ head, crumbs }) => (
+      layout={({ head, figure, actions, crumbs }) => (
         <BuildEditor
           head={head}
+          figure={figure}
+          actions={actions}
           crumbs={crumbs}
           state={state}
           options={options}

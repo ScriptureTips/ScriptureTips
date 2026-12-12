@@ -500,6 +500,13 @@ a.action-button {
   font-size: 1.25rem;
 }
 
+/* The title with its help icon just after it. */
+.modal-title {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
 .modal-close {
   font: inherit;
   font-size: 1.5rem;
@@ -5327,12 +5334,33 @@ button.edition-card:disabled {
   margin: 1.5rem 0 0;
 }
 
-/* Under the edition's name in a release's editor: *Rename*, *Make a copy* and *Delete*. */
+/* A release's cog menu (*Rename*, *Make a copy*, *Delete release*), under its name. */
 .release-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
   margin: 0.5rem 0 1rem;
+}
+
+/* In the build editor's header it's at the top right, the menu dropping from its right edge. */
+.toolbox-head {
+  position: relative;
+}
+
+.toolbox-head .toolbox-actions {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+
+.toolbox-head .release-actions {
+  margin: 0;
+}
+
+/* The cog is an outline: the menu button's icons are filled otherwise. */
+.release-actions .book-menu-toggle svg {
+  fill: none;
+}
+
+.toolbox-head .toolbox-names {
+  padding-right: 2.5rem;
 }
 
 /* A published release's editor: what it was published as, and its PDFs. */
@@ -5461,22 +5489,167 @@ button.edition-card:disabled {
 }
 
 /*
- * The build editor's toolbox: the tools as tabs along the top of one panel, the chosen tool's
- * tab joined to the panel below it, which holds that tool's heading and fields.
+ * The build editor's toolbox, the left column's full height (the owner's design, 2026-12-08):
+ * the edition's and the release's names as its header; under it, the tools as tabs down its left,
+ * the chosen tool's tab joined to the panel beside it, which holds that tool's second row of
+ * tools, its heading and its fields, and scrolls on its own.
  */
+.build-editor .edition-aside {
+  height: calc(100dvh - 2rem);
+}
+
 .toolbox-frame {
   display: flex;
   flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgb(0 30 60 / 0.12);
+  overflow: hidden;
+}
+
+.toolbox-head {
+  padding: 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* The logo beside the edition's name, the release's under it. */
+.toolbox-names {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.toolbox-logo {
+  width: 3.4em;
+  height: 3.4em;
+  flex: none;
+}
+
+/* The compilation's composition, under the header, outside it. */
+.toolbox-figure {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+/*
+ * The tool's own tools, tabs along the top of its panel, on the grey, outside the panel (the
+ * owner's design, 2026-12-08). Inset by the rail, in line with the panel's left edge: its padding
+ * either side of a tab's width, less the overlap.
+ */
+.toolbox-tabs {
+  position: relative;
+  z-index: 1;
+  padding: 0.5rem 0.5rem 0 calc(0.5rem + 2.75rem + 0.5rem - 1px);
+  background: #f6f8fa;
+}
+
+/* The tabs at the left, the preview's state at the right. */
+.toolbox-tabs {
+  display: flex;
+  align-items: flex-end;
+}
+
+/* A tool with no tabs (*History*) still has its state at the right. */
+.toolbox-tabs .preview-status {
+  margin-left: auto;
+}
+
+/* The preview's state (`PreviewStatus`): a deep blue refresh to press, turning; none when current. */
+.preview-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: auto;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.preview-status.stale {
+  color: var(--deep);
+  cursor: pointer;
+}
+
+.preview-status.stale:hover:not(:disabled) {
+  background: #eef1f4;
+}
+
+.preview-status.busy svg {
+  animation: spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .preview-status.busy svg {
+    animation: none;
+  }
+}
+
+/* Under 72rem it's before quick mode, the toolbox's tabs being away. */
+.preview-modes .preview-status {
+  display: none;
+}
+
+.toolbox-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: #f6f8fa;
 }
 
 .build-tools {
   display: flex;
+  flex-direction: column;
   gap: 0.25rem;
-  padding-left: 0.5rem;
-  /* The chosen tab covers the panel's top edge, joining them. */
-  margin-bottom: -1px;
+  /* The right padding is the room the chosen tab moves into (`left`), joining the panel. */
+  padding: 0.5rem;
+  /* The chosen tab covers the panel's left edge, joining them. */
+  margin-right: -1px;
   position: relative;
   z-index: 1;
+}
+
+/*
+ * The tools: bare at rest; hovered, a grey tab; chosen, the panel's white paper, moved right by
+ * the rail's padding so it joins the panel (the owner's design, 2026-12-08).
+ */
+.build-tools > .tool-button {
+  border-color: transparent;
+  border-radius: 6px 0 0 6px;
+  background: transparent;
+}
+
+.build-tools > .tool-button:hover:not(:disabled) {
+  border-color: var(--rule);
+  border-right-color: transparent;
+  background: #eef1f4;
+}
+
+.build-tools > .tool-button[aria-pressed="true"] {
+  position: relative;
+  left: 0.5rem;
+  border-color: var(--rule);
+  border-right-color: transparent;
+  background: #fff;
+}
+
+/* The tool's panel, inside a light grey border, which the chosen tab joins. */
+.build-editor .toolbox-body > .toolbox {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  margin: 0 0.5rem 0.5rem 0;
+  border: 1px solid var(--rule);
+  border-radius: 0 6px 6px 6px;
+  box-shadow: none;
 }
 
 .page-view,
@@ -5555,6 +5728,13 @@ button.edition-card:disabled {
   gap: 0.5rem;
 }
 
+/* What's printed, under the panel's heading: books, chapters and words, or the annotations' words. */
+.content-tool .content-size {
+  margin: -0.25rem 0 0.25rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .content-group {
   border-bottom: 1px solid var(--rule);
 }
@@ -5578,6 +5758,14 @@ button.edition-card:disabled {
   font-weight: 600;
   text-align: left;
   cursor: pointer;
+  /* In a narrow column the count goes under the name, rather than squeezing it a letter wide. */
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.content-group-name > :first-child {
+  flex: 1 1 7rem;
+  min-width: 0;
 }
 
 .content-group-count {
@@ -5722,53 +5910,10 @@ button.edition-card:disabled {
   cursor: default;
 }
 
-.content-import {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-.checkpoints {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.checkpoints button {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  padding: 0.5rem;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  text-align: left;
-  font: inherit;
-  cursor: pointer;
-}
-
-.checkpoints button[aria-current="true"] {
-  background: var(--pale);
-}
-
-.checkpoints button span {
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
 .build-actions {
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
-}
-
-/* *Generate pages*: its own width, centered, with its help icon just after it. */
-.build-button {
-  display: flex;
-  align-self: center;
-  align-items: center;
-  gap: 0.35rem;
 }
 
 /* A size field filled in by a common size: shown, but not typed in, as the account's are. */
@@ -5880,12 +6025,48 @@ button.edition-card:disabled {
  * The first page's side, as two buttons in the header, and *Design*'s own tools in its panel:
  * small buttons, not tabs as the tools are.
  */
+/*
+ * A tool's own tools as tabs (the owner's design, 2026-12-08): bare, finer icons in the muted ink
+ * at rest; a soft grey tab on hover; the chosen one the panel's white paper, deep blue, its edge
+ * joined to the panel's top.
+ */
 .design-tools {
   display: flex;
-  gap: 0.25rem;
+  gap: 0.125rem;
+  /* The chosen tab covers the panel's top edge, joining them. */
+  margin-bottom: -1px;
 }
 
-.design-tools .tool-button,
+/* The rail's tabs' size (2.75rem, `.tool-button`), its icons' too; their line finer. */
+.design-tools .tool-button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.design-tools .tool-button svg {
+  stroke-width: 1.5;
+}
+
+.design-tools .tool-button:hover:not(:disabled) {
+  border-color: var(--rule);
+  border-bottom-color: transparent;
+  background: #eef1f4;
+  color: var(--ink);
+}
+
+.design-tools .tool-button[aria-pressed="true"],
+.design-tools .tool-button[aria-pressed="true"]:hover {
+  border-color: var(--rule);
+  border-bottom-color: #fff;
+  background: #fff;
+  color: var(--deep);
+}
+
+/* The first page's side, in the preview's header: small boxed buttons. */
 .page-view .tool-button {
   width: 2.5rem;
   height: 2.25rem;
@@ -5894,7 +6075,6 @@ button.edition-card:disabled {
   background: #fff;
 }
 
-.design-tools .tool-button[aria-pressed="true"],
 .page-view .tool-button[aria-pressed="true"] {
   border-color: var(--deep);
   background: var(--deep);
@@ -5938,12 +6118,21 @@ button.edition-card:disabled {
     justify-self: end;
   }
 
+  /* Undo and redo before the book: kept on one line, closer together. */
   .preview-bar .preview-title {
     grid-area: 2 / 1 / 3 / 3;
+    gap: 0.75rem;
+    white-space: nowrap;
   }
 
   .preview-bar .boost-field {
     grid-area: 2 / 3;
+    justify-self: end;
+  }
+
+  /* The preview's state, beside the tools menu. */
+  .preview-bar .preview-status {
+    grid-area: 1 / 1;
     justify-self: end;
   }
 }
@@ -6114,6 +6303,29 @@ button.edition-card:disabled {
   background: #eef1f4;
   border-top: 1px solid var(--rule);
   border-radius: 0 0 8px 8px;
+}
+
+/* The page designer's footer, under its canvas: the grid's toggle and its size. */
+.designer-foot {
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+
+.grid-size {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.designer-foot .grid-size input {
+  width: 5rem;
+  min-height: 2.25rem;
+  padding: 0 0.4rem;
+  font: inherit;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
 }
 
 /* The footer's ruler buttons, at its left. */
@@ -6541,6 +6753,29 @@ button.edition-card:disabled {
   background: rgb(255 255 255 / 75%);
 }
 
+/* *Arrange pages*' in a modal: its state at the top right. */
+.modal-status {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.modal-status:empty {
+  display: none;
+}
+
+/* Over stale pages: faded only, the pages under it still used. */
+.preview-over.stale {
+  pointer-events: none;
+}
+
+/*
+ * The pages, picture pages and PDFs while a build is pending (book-designer.md §8): shown as the
+ * last build left them, faded as a stale preview is, and read-only (`inert`).
+ */
+[data-pending] {
+  opacity: 0.25;
+}
+
 .preview-over .spinner {
   width: 2rem;
   height: 2rem;
@@ -6568,33 +6803,13 @@ button.edition-card:disabled {
   height: 2rem;
 }
 
-.checkpoint-details {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-.checkpoint-details h3 {
-  margin: 0 0 0.25rem;
-  font-size: 1rem;
-}
-
-.checkpoint-details dl {
-  margin: 0;
-}
-
-.checkpoint-details dl div {
+/* Above what takes the preview's place (*Arrange pages*, the page editor, *Generate now*): its
+   undo and redo, and under 72rem its tools menu. */
+.main-tools {
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.checkpoint-details dt {
-  color: var(--muted);
-}
-
-.checkpoint-details dd {
-  margin: 0;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 
 /* The build editor's *Tools* menu (under 72rem, in place of the toolbox): two levels, each tool
@@ -6734,9 +6949,28 @@ button.edition-card:disabled {
     grid-row: 3;
   }
 
-  /* The build editor's tools: a menu in the preview's header, not a toolbox in the column. */
-  .build-editor .toolbox-frame {
+  /* The build editor's tools: a menu in the preview's header, not a toolbox in the column; its
+     header, the names, stays. */
+  .build-editor .edition-aside {
+    height: auto;
+  }
+
+  /* The tabs too: the tools menu has them (they were left showing when they moved out of the
+     body, 2026-12-08). */
+  .build-editor .toolbox-body,
+  .build-editor .toolbox-tabs {
     display: none;
+  }
+
+  .build-editor .preview-modes .preview-status {
+    display: inline-flex;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: 0;
+  }
+
+  .build-editor .toolbox-head {
+    border-bottom: 0;
   }
 
   .tools-menu {
@@ -6749,15 +6983,36 @@ button.edition-card:disabled {
   }
 }
 
-@media (max-width: 48rem) {
-  .checkpoint-details {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* Arranging a built print (book-designer.md §6.6): the booklets and the picture leaves. */
 .preview-pane[hidden] {
   display: none;
+}
+
+/* *Arrange pages* before there are pages to arrange: one card, centered in the preview's place. */
+.build-start {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  margin: 1rem 0;
+}
+
+.build-start-card {
+  width: min(100%, var(--card-width));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 2rem 1.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 30 60 / 0.12);
+  text-align: center;
+}
+
+.build-start-card p {
+  margin: 0;
 }
 
 .arrange {
@@ -6907,6 +7162,76 @@ button.edition-card:disabled {
   content: " ✓";
 }
 
+/* The *Images* tool's picture pages: a card for each, drawn as printed, and the + card (`PictureList`). */
+.picture-pages {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* A leaf of pictures: one bordered card holding its two sides. */
+.picture-leaf {
+  display: flex;
+  flex-direction: column;
+  padding: 0.35rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.picture-leaf ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  flex: 1;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.picture-leaf p {
+  margin: 0.25rem 0.35rem 0.15rem;
+  font-size: 0.85rem;
+  color: var(--muted, #5c6670);
+}
+
+.picture-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+  height: 100%;
+  padding: 0.3rem;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picture-card[aria-pressed="true"] {
+  border-color: var(--deep);
+}
+
+.picture-card small {
+  color: var(--muted, #5c6670);
+}
+
+.picture-add-card {
+  display: flex;
+  min-height: 8rem;
+}
+
+.picture-add-card .edition-card {
+  width: 100%;
+  min-height: 0;
+}
+
 /* The design of the chosen page, in the toolbox: no heading or rule above it (the designer's tabs start it). */
 .arrange-design {
   display: flex;
@@ -6929,6 +7254,176 @@ button.edition-card:disabled {
   flex-direction: column;
   gap: 1rem;
   margin-top: 1rem;
+}
+
+/* Previous and Next, with the page's number between them. */
+/* Arrange pages, Images and the page editor: a header like the preview's, over the section. */
+.arrange-bar {
+  margin: 0 0 0.75rem;
+  border-radius: 8px;
+}
+
+.arrange-bar h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+/*
+ * The page beside the one it faces in the open book: two equal halves, the pages meeting at the
+ * middle, the facing one drawn at the canvas page's size and the bleeds' distance (PageEditor).
+ */
+.page-pair {
+  display: flex;
+  align-items: flex-start;
+}
+
+.page-pair st-designer-canvas,
+.page-pair .page-facing {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.page-pair.facing-left st-designer-canvas {
+  justify-content: flex-start;
+}
+
+.page-pair.facing-left st-designer-canvas::part(page) {
+  margin-left: 0;
+}
+
+.page-pair.facing-right st-designer-canvas {
+  order: -1;
+  justify-content: flex-end;
+}
+
+.page-pair.facing-right st-designer-canvas::part(page) {
+  margin-right: 0;
+}
+
+.page-facing {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.75rem;
+}
+
+.page-pair.facing-left .page-facing {
+  align-items: flex-end;
+}
+
+.page-pair.facing-right .page-facing {
+  align-items: flex-start;
+}
+
+.page-facing-page {
+  position: relative;
+  display: block;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.page-facing-page .compare-page {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  box-shadow: 0 0 0 1px var(--muted, #5c6670);
+  opacity: 0.85;
+}
+
+.page-facing-page:hover .compare-page,
+.page-facing-page:focus-visible .compare-page {
+  opacity: 1;
+  outline: 2px solid var(--deep);
+}
+
+.page-facing small {
+  color: var(--muted, #5c6670);
+}
+
+/*
+ * The two pages closed up: no gap, no edge or shadow where they meet, and nothing of the bleed
+ * drawn over the facing page.
+ */
+.page-pair.touching st-designer-canvas {
+  --st-designer-bleed-line: transparent;
+  --st-designer-grid-clip: inset(0);
+}
+
+.page-pair.touching.facing-left st-designer-canvas::part(page) {
+  box-shadow:
+    1px 0 0 var(--muted, #5c6670),
+    0 -1px 0 var(--muted, #5c6670),
+    0 1px 0 var(--muted, #5c6670);
+}
+
+.page-pair.touching.facing-right st-designer-canvas::part(page) {
+  box-shadow:
+    -1px 0 0 var(--muted, #5c6670),
+    0 -1px 0 var(--muted, #5c6670),
+    0 1px 0 var(--muted, #5c6670);
+}
+
+.page-pair.touching .page-facing-page .compare-page {
+  opacity: 1;
+}
+
+.page-pair.touching.facing-left .page-facing-page .compare-page {
+  box-shadow:
+    -1px 0 0 var(--muted, #5c6670),
+    0 -1px 0 var(--muted, #5c6670),
+    0 1px 0 var(--muted, #5c6670);
+}
+
+.page-pair.touching.facing-right .page-facing-page .compare-page {
+  box-shadow:
+    1px 0 0 var(--muted, #5c6670),
+    0 -1px 0 var(--muted, #5c6670),
+    0 1px 0 var(--muted, #5c6670);
+}
+
+/* Where the two pages meet: dashed, so a picture running across both still shows. */
+.page-pair.touching .page-facing-page::after,
+.page-bound .compare-page:first-child::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  border-right: 1px dashed var(--muted, #5c6670);
+}
+
+.page-pair.touching.facing-right .page-facing-page::after {
+  right: auto;
+  left: 0;
+}
+
+/* A spread's two pages as they meet, under its canvas. */
+.page-bound {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+}
+
+.page-bound > div {
+  display: flex;
+  box-shadow: 0 0 0 1px var(--muted, #5c6670);
+}
+
+.page-bound .compare-page {
+  display: block;
+  border: 0;
+  box-shadow: none;
+}
+
+.page-bound figcaption {
+  color: var(--muted, #5c6670);
+  font-size: 0.875rem;
 }
 
 /* The host's section in the widget's toolbox: the templates. */
@@ -7014,6 +7509,11 @@ button.edition-card:disabled {
 .template-text.light {
   fill: #fff;
   opacity: 1;
+}
+
+.template-border {
+  fill: none;
+  stroke-width: 1.5;
 }
 
 /* The page's version is behind its design's latest, or other pages' differ (designer.md §9). */
@@ -7210,9 +7710,391 @@ button.edition-card:disabled {
   inset: 0;
 }
 
+.compare-page {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--rule);
+  box-shadow: 0 1px 4px rgb(0 30 60 / 0.15);
+}
+
+.compare-page .design-view {
+  position: absolute;
+  inset: 0;
+}
+
 /* A page of a spread: the spread drawn whole, wider than the page, its part in view (§5.1). */
-.flip-page .design-half {
+.flip-page .design-half,
+.compare-page .design-half {
   position: absolute;
   top: 0;
   height: 100%;
+}
+
+/* Undo and redo before the book's name in the preview's header: small boxed buttons. */
+.build-history {
+  display: flex;
+  gap: 0.25rem;
+  align-self: center;
+}
+
+.build-history .tool-button {
+  width: 2.5rem;
+  height: 2.25rem;
+  border-color: var(--rule);
+  border-radius: 4px;
+  background: #fff;
+}
+
+/*
+ * Settings at rest (`RestingSection`, the owner's convention, 2026-12-08; apps/web/AGENTS.md):
+ * each section its title and a summary of what's set, pressed to open its fields under it. The
+ * summary folds away and the fields unfold (grid rows 0fr to 1fr); resting fields are hidden.
+ */
+.rest-section {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 0.5rem;
+}
+
+.rest-section:last-child {
+  border-bottom: 0;
+}
+
+.rest-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.rest-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0 -0.5rem;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rest-toggle:hover:not(:disabled) {
+  background: #f3f5f7;
+}
+
+.rest-toggle:disabled {
+  cursor: default;
+}
+
+.rest-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* A chevron: down at rest, up when open. */
+.rest-title::after {
+  content: "";
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-right: 0.2rem;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: translateY(-0.15rem) rotate(45deg);
+  transition: transform 0.2s ease;
+}
+
+.rest-section[data-awake] .rest-title::after {
+  transform: translateY(0.1rem) rotate(225deg);
+}
+
+.rest-head > .help-tip {
+  margin-top: 0.45rem;
+}
+
+.rest-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.rest-section[data-awake] .rest-fold {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.rest-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.rest-summary > :first-child {
+  margin-top: 0.3rem;
+}
+
+.rest-line {
+  display: block;
+}
+
+.rest-fields {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 0.2s ease,
+    visibility 0s linear 0.2s;
+}
+
+.rest-section[data-awake] > .rest-fields {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows 0.2s ease,
+    visibility 0s;
+}
+
+/* The account form's spacing; room for the fields' focus rings inside the clip. */
+.rest-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-height: 0;
+  overflow: hidden;
+  margin: 0 -0.25rem;
+  padding: 0.5rem 0.25rem 0.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rest-fold,
+  .rest-fields,
+  .rest-section[data-awake] > .rest-fields,
+  .rest-title::after {
+    transition: none;
+  }
+}
+
+/* The margins at rest: an open book's two pages, the text block in two columns on each. */
+.margins-book {
+  display: flex;
+  justify-content: center;
+  max-width: 15rem;
+  margin: 0.4rem 0 0.2rem;
+  filter: drop-shadow(0 1px 2px rgb(0 30 60 / 0.15));
+}
+
+.book-page {
+  position: relative;
+  flex: 1;
+  background: #fff;
+  border: 1px solid var(--rule);
+}
+
+.book-page.left {
+  border-right-color: #c9cfd4;
+  border-radius: 3px 0 0 3px;
+}
+
+.book-page.right {
+  border-left: 0;
+  border-radius: 0 3px 3px 0;
+}
+
+.book-text {
+  position: absolute;
+  display: flex;
+}
+
+.book-column {
+  flex: 1;
+  background: repeating-linear-gradient(to bottom, rgb(0 84 165 / 0.16) 0 1px, transparent 1px 4px);
+}
+
+.book-label {
+  position: absolute;
+  padding: 0 0.15rem;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 0.9);
+  color: var(--deep);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.book-label.at-top {
+  top: 0.1rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.book-label.at-bottom {
+  bottom: 0.1rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+/* The side margins a little above and below the middle, so they don't meet in a narrow block. */
+.book-label.at-left {
+  top: 38%;
+  left: 0;
+  transform: translateY(-50%);
+}
+
+.book-label.at-right {
+  top: 62%;
+  right: 0;
+  transform: translateY(-50%);
+}
+
+/* The printer compensation: X, Y and their unit in a row (measure.tsx). */
+.compensation {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.compensation legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.compensation input,
+.compensation select {
+  width: 100%;
+  min-width: 0;
+}
+
+/* A single page at its trim size: no bleed drawn round it (*Trim off*). */
+.page-single.touching st-designer-canvas {
+  --st-designer-bleed-line: transparent;
+  --st-designer-grid-clip: inset(0);
+}
+
+/* The page views, two toggle buttons joined as one (the owner, 2026-12-10). */
+.view-toggle {
+  display: flex;
+}
+
+.view-toggle .ruler-button:first-child {
+  border-radius: 4px 0 0 4px;
+}
+
+.view-toggle .ruler-button:last-child {
+  margin-left: -1px;
+  border-radius: 0 4px 4px 0;
+}
+
+.view-toggle .ruler-button[aria-pressed="true"] {
+  position: relative;
+}
+
+/* *Full sheet*: the paper in its own shape, within the column and the screen's height. */
+.page-sheet {
+  position: relative;
+  width: min(100%, calc(75vh * var(--sheet-ratio)));
+  aspect-ratio: var(--sheet-ratio);
+  margin: 0.75rem auto;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--muted, #5c6670),
+    0 1px 8px rgb(0 30 60 / 0.25);
+}
+
+/* The canvas lies where its page prints (placed by PageEditor), exactly its page's width. */
+.page-sheet st-designer-canvas {
+  position: absolute;
+  display: block;
+  --st-designer-bleed-line: transparent;
+  --st-designer-grid-clip: inset(0);
+}
+
+.page-sheet st-designer-canvas::part(page) {
+  width: 100%;
+  margin: 0;
+}
+
+.sheet-page {
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+  padding: 0;
+  border: 0;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--muted, #5c6670);
+}
+
+button.sheet-page {
+  cursor: pointer;
+}
+
+.sheet-page .compare-page,
+.sheet-page.compare-page {
+  border: 0;
+}
+
+button.sheet-page .compare-page {
+  display: block;
+  width: 100%;
+  height: 100%;
+  box-shadow: none;
+  opacity: 0.85;
+}
+
+button.sheet-page:hover .compare-page,
+button.sheet-page:focus-visible .compare-page {
+  opacity: 1;
+}
+
+.sheet-other {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f4f6f8;
+  color: var(--muted, #5c6670);
+}
+
+/* A saddle stitch's fold, between its two pages. */
+.sheet-fold {
+  position: absolute;
+  z-index: 1;
+  border-left: 1px dashed var(--muted, #5c6670);
+  pointer-events: none;
+}
+
+.sheet-caption {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--muted, #5c6670);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+/* A spread's two sheets, side by side where there's room. */
+.spread-sheets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.spread-sheets figure {
+  flex: 1 1 16rem;
+  margin: 0;
 }

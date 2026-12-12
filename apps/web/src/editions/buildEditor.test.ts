@@ -1,23 +1,37 @@
 import { describe, expect, it } from "vitest";
-import type { Checkpoint, LayoutSettings } from "./api.ts";
+import type { Build, LayoutSettings } from "./api.ts";
 import {
+  annotationWords,
   BLEED_MM,
   bookOrder,
-  checkpointFor,
+  buildPending,
   contentChoice,
+  contentLeftOut,
+  contentPutBack,
   controlsOf,
+  countWords,
   DEFAULT_VIEW,
+  fineFromMm,
+  fineToMm,
+  flipEdge,
   formIs,
   formOf,
+  includedBooks,
   inUnit,
   keepSpread,
   keyOf,
   lastSpread,
+  leafFits,
   leftOut,
+  noteWords,
+  OPEN_SECTIONS,
+  pageWords,
   paperFits,
   phaseOf,
   presetOf,
+  printFormOf,
   readCalibration,
+  readOpenSections,
   readView,
   settingsOf,
   sheetOf,
@@ -44,10 +58,9 @@ const SETTINGS: LayoutSettings = {
   fonts: { body: "Gentium", hebrew: "Ezra SIL" },
 };
 
-const checkpoint = (over: Partial<Checkpoint> = {}): Checkpoint => ({
-  id: "c1",
+const build = (over: Partial<Build> = {}): Build => ({
   settings: SETTINGS,
-  createdAt: "2026-11-28T00:00:00Z",
+  builtSettings: null,
   status: "none",
   pages: null,
   spine: null,
@@ -59,6 +72,7 @@ const checkpoint = (over: Partial<Checkpoint> = {}): Checkpoint => ({
   ready: true,
   print: { binding: "perfect", caliper: 0.0399 },
   needsBuild: false,
+  moved: [],
   ...over,
 });
 
@@ -83,7 +97,6 @@ describe("book-designer.md §8, build editor: the settings form", () => {
     expect(keyOf(reordered)).toBe(keyOf(SETTINGS));
     expect(formIs(formOf(SETTINGS), SETTINGS)).toBe(true);
     expect(formIs({ ...formOf(SETTINGS), gutter: "7" }, SETTINGS)).toBe(false);
-    expect(checkpointFor([checkpoint()], reordered)?.id).toBe("c1");
   });
 
   it("names the common size a width and height make, else custom", () => {
@@ -125,7 +138,7 @@ describe("book-designer.md §8, build editor: the Content tool's ticks", () => {
     expect(settingsOf(form)?.content).toEqual({ order: ["Ruth", "Gen"] });
   });
 
-  it("leaves an import out of settings made before it, as the API does their checkpoints", () => {
+  it("leaves an import out of settings made before it, as the API does", () => {
     const before = { ...SETTINGS, content: { books: ["Ruth"] } };
     expect(withLeftOut(before, { notes: { net: ["Gen"] } }).content).toEqual({
       books: ["Ruth"],
@@ -181,6 +194,58 @@ describe("book-designer.md §4, build editor: a saddle-stitched book's sheet pap
   });
 });
 
+describe("book-designer.md §6.6, build editor: a book of single leaves on sheets (the owner, 2026-12-10)", () => {
+  const coil = { ...formOf(SETTINGS), width: "148", height: "210", binding: "coil" as const };
+  const a4 = { leafPaper: "a4", leafWidth: "210", leafHeight: "297" };
+
+  it("sends no sheet until a paper is chosen, then the paper and the position off center", () => {
+    expect(settingsOf(coil)?.format.sheet).toBeUndefined();
+    expect(settingsOf({ ...coil, ...a4 })?.format.sheet).toEqual({
+      paper: "a4",
+      width: 210,
+      height: 297,
+    });
+    const placed = settingsOf({ ...coil, ...a4, place: "top-right" });
+    expect(placed?.format.sheet?.at).toBe("top-right");
+    expect(formOf(placed as LayoutSettings)).toMatchObject({ ...a4, place: "top-right" });
+    expect(settingsOf({ ...coil, ...a4, leafWidth: "" })).toBeNull();
+    // A saddle stitch has its booklet's paper instead, with the position on it.
+    const saddle = settingsOf({
+      ...coil,
+      ...a4,
+      binding: "saddle",
+      paper: "a4",
+      sheetWidth: "210",
+      sheetHeight: "297",
+      place: "bottom-left",
+    });
+    expect(saddle?.format.sheet).toBeUndefined();
+    expect(saddle?.format.booklet?.at).toBe("bottom-left");
+  });
+
+  it("keeps the sheet out of the settings compared, and puts it back from the print settings", () => {
+    const plain = settingsOf(coil) as LayoutSettings;
+    const withSheet = settingsOf({ ...coil, ...a4 }) as LayoutSettings;
+    expect(keyOf(withSheet)).toBe(keyOf(plain));
+    const print = {
+      binding: "coil" as const,
+      caliper: 0.1,
+      sheet: { paper: "a4", width: 210, height: 297, at: "top-left" as const },
+    };
+    expect(printFormOf(print)).toMatchObject({ ...a4, place: "top-left", paper: "" });
+  });
+
+  it("tells whether the page fits, and which edge to flip the sheets on", () => {
+    expect(leafFits({ width: 148, height: 210 }, 148, 210)).toBe(true);
+    expect(leafFits({ width: 220, height: 150 }, 148, 210)).toBe(true);
+    expect(leafFits({ width: 147, height: 300 }, 148, 210)).toBe(false);
+    expect(flipEdge({ ...coil, ...a4 })).toBe("long");
+    // A page too wide for the paper as given turns it, and a saddle stitch's is always landscape.
+    expect(flipEdge({ ...coil, ...a4, width: "220", height: "148" })).toBe("short");
+    expect(flipEdge({ ...coil, binding: "saddle" })).toBe("short");
+  });
+});
+
 describe("book-designer.md §8, build editor: the preview's facing pages", () => {
   it("puts a first page on the right beside a blank one", () => {
     expect(spreadOf(0, "right", 5)).toEqual({ left: null, right: 1 });
@@ -224,7 +289,7 @@ describe("book-designer.md §8, build editor: its states", () => {
   const controls = (over: Partial<Parameters<typeof controlsOf>[0]> = {}) =>
     controlsOf({
       phase: "current",
-      checkpoint: checkpoint(),
+      build: build(),
       boost: false,
       spread: 0,
       first: "right",
@@ -244,16 +309,16 @@ describe("book-designer.md §8, build editor: its states", () => {
     expect(controls()).toMatchObject({ buildOff: false, boostOff: false, hasPdf: false });
   });
 
-  it("publishes once the checkpoint's PDF is built and downloaded", () => {
-    expect(controls({ checkpoint: checkpoint({ status: "done" }) }).publishOff).toBe(true);
-    const ready = controls({ checkpoint: checkpoint({ status: "done", downloaded: true }) });
+  it("publishes once the PDF is built and downloaded", () => {
+    expect(controls({ build: build({ status: "done" }) }).publishOff).toBe(true);
+    const ready = controls({ build: build({ status: "done", downloaded: true }) });
     expect([ready.hasPdf, ready.publishOff]).toEqual([true, false]);
-    expect(controls({ checkpoint: checkpoint({ status: "failed" }) }).buildFailed).toBe(true);
+    expect(controls({ build: build({ status: "failed" }) }).buildFailed).toBe(true);
   });
 
   it("holds the PDFs back while they're made again with a new arrangement (book-designer.md §6.6)", () => {
-    const arranging = checkpoint({ status: "done", downloaded: true, ready: false });
-    expect(controls({ checkpoint: arranging })).toMatchObject({ hasPdf: false, publishOff: true });
+    const arranging = build({ status: "done", downloaded: true, ready: false });
+    expect(controls({ build: arranging })).toMatchObject({ hasPdf: false, publishOff: true });
   });
 
   it("turns pages only out of quick mode, within the book", () => {
@@ -357,5 +422,161 @@ describe("book-designer.md §6.6, build editor: where the page number and runnin
     expect(moved?.format.numbers).toBe("top-center");
     expect(moved?.format.head).toBe("top-outer");
     expect(formOf(moved as LayoutSettings).numbers).toBe("top-center");
+  });
+});
+
+describe("build editor: Books' open sections, remembered on this device", () => {
+  it("opens the Old and New Testaments to begin with, the others closed", () => {
+    expect(readOpenSections(null)).toEqual({ ot: true, nt: true });
+    expect("additional" in OPEN_SECTIONS).toBe(false);
+  });
+
+  it("keeps what was chosen over the defaults, and ignores what isn't a choice", () => {
+    expect(readOpenSections(JSON.stringify({ ot: false, additional: true }))).toEqual({
+      ot: false,
+      nt: true,
+      additional: true,
+    });
+    expect(readOpenSections(JSON.stringify({ nt: "no", ot: false }))).toEqual({
+      ot: false,
+      nt: true,
+    });
+    expect(readOpenSections("not json")).toEqual({ ot: true, nt: true });
+    expect(readOpenSections("[true]")).toEqual({ ot: true, nt: true });
+  });
+});
+
+describe("build editor: what's printed, counted under Books' and Annotations' headings", () => {
+  it("counts words as the API does: runs with a letter or a number", () => {
+    expect(countWords("In the beginning — God created 2 lights.")).toBe(7);
+    expect(countWords("  ")).toBe(0);
+  });
+
+  it("counts the books not left out, their chapters and words", () => {
+    const books = [
+      { osis: "Gen", chapters: 50, words: 38_000 },
+      { osis: "Exod", chapters: 40, words: 32_000 },
+      { osis: "Ruth", chapters: 4, words: 2_500 },
+    ];
+    expect(includedBooks(books, undefined)).toEqual({ books: 3, chapters: 94, words: 72_500 });
+    expect(includedBooks(books, ["Exod"])).toEqual({ books: 2, chapters: 54, words: 40_500 });
+  });
+
+  it("counts the words of the annotations not left out, a link as a word with its note's", () => {
+    const collections = [
+      {
+        key: "a",
+        items: [
+          { id: "1", kind: "annotation" as const, text: "Grace upon grace" },
+          { id: "2", kind: "link" as const, text: null },
+          { id: "3", kind: "annotation" as const, text: "Left out" },
+        ],
+      },
+      {
+        key: "b",
+        items: [
+          { id: "4", kind: "annotation" as const, text: "One more" },
+          { id: "5", kind: "link" as const, text: "See also" },
+        ],
+      },
+    ];
+    expect(annotationWords(collections, { a: ["3"] })).toBe(9);
+    // Only a link with no note: one word.
+    expect(annotationWords(collections, { a: ["1", "3"], b: ["4", "5"] })).toBe(1);
+    expect(annotationWords([], undefined)).toBe(0);
+  });
+});
+
+describe("build editor: a collection or translation's notes ticked in from the list", () => {
+  it("leaves all of an import out, then prints what was ticked to import it", () => {
+    const base = contentLeftOut({ books: ["Ruth"] }, { annotations: { c1: ["a", "b", "c"] } });
+    expect(base).toEqual({ books: ["Ruth"], annotations: { c1: ["a", "b", "c"] } });
+    expect(contentPutBack(base, { annotations: { c1: ["b"] } })).toEqual({
+      books: ["Ruth"],
+      annotations: { c1: ["a", "c"] },
+    });
+    // All of it ticked: nothing of it left out.
+    expect(contentPutBack(base, { annotations: { c1: ["a", "b", "c"] } })).toEqual({
+      books: ["Ruth"],
+    });
+  });
+
+  it("counts the words of the notes printed, by source and book", () => {
+    const notes = [
+      { id: "kjv", books: ["Joel", "Amos"], words: { Joel: 120, Amos: 30 } },
+      { id: "own", books: ["Joel"], words: { Joel: 7 } },
+    ];
+    expect(noteWords(notes, undefined)).toBe(157);
+    expect(noteWords(notes, { kjv: ["Joel"] })).toBe(37);
+  });
+});
+
+describe("build editor: Notes on this page's words", () => {
+  it("counts each printed item once, a link as a word, and the notes not left out", () => {
+    const link = { id: "l", kind: "link" as const, text: null };
+    const note = { id: "a", kind: "annotation" as const, text: "Grace upon grace" };
+    const collections = [
+      { key: "c1", items: [link, note] },
+      // Held by two collections, one printing it: counted once.
+      { key: "c2", items: [note] },
+    ];
+    const sources = [
+      {
+        id: "kjv",
+        notes: [
+          { entry: "1:1:0", text: "Or, In the beginning" },
+          { entry: "1:2:0", text: "Heb. void" },
+        ],
+      },
+    ];
+    expect(pageWords(collections, sources, {}, "Gen")).toBe(1 + 3 + 4 + 2);
+    expect(pageWords(collections, sources, { annotations: { c1: ["a"] } }, "Gen")).toBe(10);
+    expect(
+      pageWords(
+        collections,
+        sources,
+        { annotations: { c1: ["a", "l"], c2: ["a"] }, entries: { Gen: ["1:2:0"] } },
+        "Gen",
+      ),
+    ).toBe(4);
+    expect(pageWords(collections, sources, { notes: { kjv: ["Gen"] } }, "Gen")).toBe(4);
+  });
+});
+
+describe("the printer compensation (the owner, 2026-12-10)", () => {
+  it("keeps a fraction of a point, a mm or an inch as it was typed", () => {
+    for (const [value, unit] of [
+      [0.25, "pt"],
+      [-1.5, "pt"],
+      [0.125, "mm"],
+      [0.0015, "in"],
+    ] as const)
+      expect(fineFromMm(fineToMm(value, unit), unit)).toBe(value);
+    expect(fineToMm(1, "pt")).toBe(0.3528);
+  });
+});
+
+describe("book-designer.md §8: a pending build leaves the pages read-only (the owner, 2026-12-10)", () => {
+  const form = formOf(SETTINGS);
+  const built = build({ status: "done", builtSettings: SETTINGS });
+
+  it("is pending until the pages are first generated, or after a build failed", () => {
+    expect(buildPending(build(), form)).toBe(true);
+    expect(buildPending(build({ status: "building", builtSettings: SETTINGS }), form)).toBe(true);
+    expect(buildPending(build({ status: "failed", builtSettings: SETTINGS }), form)).toBe(true);
+  });
+
+  it("isn't once the pages were generated with the form's settings", () => {
+    expect(buildPending(built, form)).toBe(false);
+    // Print settings changed at once (the paper thickness) need no build of their own.
+    expect(buildPending(built, { ...form, caliper: "0.05" })).toBe(false);
+  });
+
+  it("is pending while the form's settings differ from those the pages were made with", () => {
+    expect(buildPending(built, { ...form, top: "20" })).toBe(true);
+  });
+
+  it("is pending when the binding moved into the other group (the server says so)", () => {
+    expect(buildPending({ ...built, needsBuild: true }, form)).toBe(true);
   });
 });

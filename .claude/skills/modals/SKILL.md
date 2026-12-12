@@ -55,7 +55,7 @@ this skill covers the modal around it.
   dialog: the plugin's passage tooltip moves its host into the link's `dialog[open]`. Escape closes
   what's open in the modal first (a help tip, a list of suggestions, a passage's tooltip), not the
   modal: `Modal.tsx` prevents the dialog's default only when one of them closes on it.
-- The title is the `h2`, so tests find it with `getByRole("dialog", { name: title })`.
+- The title is the `h2`, so tests find it with `getByRole("dialog", { name: title })`. A help icon for the whole modal goes beside it: `<Modal help={<HelpTip …/>}>`.
 - Every way of closing (Escape, ×, the backdrop) ends in the dialog's `close` event; handle that one
   event (`onClose`) rather than each way.
 - **The backdrop closes it only when the press started there too** (remember the `pointerdown`

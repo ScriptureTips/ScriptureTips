@@ -110,6 +110,10 @@ container so its fields still look the same.
   (`src/annotations/itemModal.tsx`), and sign-in and account each by hand. There's no shared one
   yet: copy that shape, and mention the duplication to the owner rather than adding a fifth.
 
+- **Settings at rest** (optional, the owner's convention for a tool's tabs of settings): sections
+  shown as a summary of what's set, woken to their fields; `RestingSection` (`src/ui/RestingSection.tsx`),
+  described in `apps/web/AGENTS.md`, UI conventions. The fields inside keep this skill's rules.
+
 ## 6. Not this pattern
 
 - The reader's search and passage forms (`SearchForm` `.search`, `HomeSearch` `.home-fallback`,

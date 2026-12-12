@@ -10,20 +10,26 @@ import {
 } from "@scripturetips/designer";
 import { confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Doc } from "../documents/documents.ts";
 import { useMediaQuery } from "../useMediaQuery.ts";
-import type { PageDesign, PageDesignInfo, Placement, VersionView } from "./arrangement.ts";
+import type { PageDesign } from "./arrangement.ts";
+import { DesignerFoot, type PageView } from "./DesignerFoot.tsx";
+import { DesignView } from "./DesignView.tsx";
 import { DocumentPicker } from "./DocumentPicker.tsx";
 import { bibleHost, canvasWidth, chosen } from "./designerHost.ts";
 import { useDesignerStrings } from "./designerStrings.ts";
 import type { MeasureUnit } from "./measure.tsx";
+import { setOpenDesigner } from "./openDesigner.ts";
 import { PageTemplates } from "./PageTemplates.tsx";
 import { asLayers, type PageFormat } from "./pageDesign.ts";
+import { Sheet, type SheetDrawn, sheetStyle } from "./SheetDrawing.tsx";
 
 /** The one picture page being designed: the widget's instance (designer.md §7). */
 const NAME = "bible-page";
+/** The page view chosen (`PageView`), remembered on this device. */
+const VIEW_KEY = "st-page-view";
 
 /**
  * The design of one picture page (book-designer.md §3.2, §3.3, §6.6, docs/designer.md §6): the
@@ -33,9 +39,13 @@ const NAME = "bible-page";
  * redo are the widget's own, for this visit to the page.
  *
  * A page designed with a single document opens as layers, and stays stored as it was until
- * something changes. The page places a version of one of the release's page designs (designer.md
- * §9): it says when that isn't the design's latest, and when other pages with the design differ,
- * offering to put them in step.
+ * something changes. With `readOnly` (a build pending: book-designer.md §8), it's shown faded and
+ * can't be changed.
+ *
+ * The header's arrows (ArrangeView) turn to the picture pages before and after it in the book, and the picture
+ * page facing it in the open book is drawn beside it, read-only, at the same scale and as far from
+ * it as printed (both inner bleeds, as across a spread's fold, §5.1), to line the two pages'
+ * designs up; choosing it designs it instead (the owner's design, 2026-12-10).
  */
 export function PageEditor({
   design,
@@ -45,15 +55,12 @@ export function PageEditor({
   unit,
   slot,
   error,
-  version,
+  readOnly,
   spread,
-  designs,
-  checkpointId,
-  pageAt,
   onSave,
-  onPlace,
-  onSpread,
   onMakeSpread,
+  facing,
+  sheets,
 }: {
   /** As stored; undefined for a page with none. */
   design: PageDesign | undefined;
@@ -66,8 +73,8 @@ export function PageEditor({
   /** The toolbox's *Image* panel. */
   slot: HTMLElement | null;
   error: string | null;
-  /** The version the page places, if any. */
-  version: VersionView | undefined;
+  /** The pages need generating again: shown, faded, but not changed. */
+  readOnly: boolean;
   /**
    * The page as a spread's first page (designer.md §5.1): whether it is one, whether it and the
    * insert's next page face, that page's number in the book (null when the insert has none), and
@@ -79,19 +86,23 @@ export function PageEditor({
     readonly next: number | null;
     readonly nextDesigned: boolean;
   };
-  /** The release's page designs; null while they load. */
-  designs: PageDesignInfo[] | null;
-  checkpointId: string;
-  /** An insert's page's place in this checkpoint's book, from 1. */
-  pageAt: (insert: string, page: number) => number | null;
   /** Save the page's design; null leaves it blank. */
   onSave: (design: Design | null) => void;
-  /** Place one of the release's versions on the page (a spread's taking the next page too). */
-  onPlace: (version: string, spread: boolean) => void;
-  /** Place a version on every page with its design. */
-  onSpread: (design: string, version: string) => void;
   /** Make the page a spread with the next, or one page again, with its design converted. */
   onMakeSpread: (spread: boolean, design: Design) => void;
+  /**
+   * The sheet sides this page (a spread's two) prints on, for *Full sheet*; empty with no sheet
+   * paper chosen.
+   */
+  sheets: SheetDrawn[];
+  /** The picture page facing this one in the open book, drawn beside it; null where none is. */
+  facing: {
+    design: Design;
+    half?: "left" | "right" | undefined;
+    number: number;
+    onOpen: () => void;
+  } | null;
+  /** The picture pages before and after this one in the book; null at either end. */
 }) {
   const t = useTranslations("printing.pageEditor");
   const tp = useTranslations("printing");
@@ -105,6 +116,8 @@ export function PageEditor({
   const [engine, setEngine] = useState<DesignerEngine | null>(null);
   // How many layers the page has now, for asking before a template replaces them.
   const [count, setCount] = useState(stored.layers.length);
+  // The design as last committed, for the view of a spread's pages touching.
+  const [live, setLive] = useState<Design>(stored);
   // The document picker, open while the widget waits for a choice.
   const [picking, setPicking] = useState<((choice: AssetChoice | null) => void) | null>(null);
   // Sent to become a spread or one page again: nothing more is changed until the editor opens
@@ -114,6 +127,54 @@ export function PageEditor({
   useEffect(() => {
     if (error) setSwitching(false);
   }, [error]);
+  // The facing page is drawn beside this one where there's room (not on a phone), sized and placed
+  // from the canvas's page as drawn.
+  const phone = useMediaQuery("(max-width: 48rem)");
+  // The page's view (the owner, 2026-12-10): with its bleed, at its trim size (facing pages
+  // closed up, to see them as they meet), or on its sheet of paper.
+  const [kept, setKept] = useState<PageView>("bleed");
+  useEffect(() => {
+    const stored = window.localStorage.getItem(VIEW_KEY);
+    if (stored === "trim" || stored === "sheet") setKept(stored);
+  }, []);
+  const choose = (view: PageView) => {
+    window.localStorage.setItem(VIEW_KEY, view);
+    setKept(view);
+  };
+  const view = kept === "sheet" && sheets.length === 0 ? "bleed" : kept;
+  const touching = view === "trim";
+  // One page is edited where it prints on its sheet; a spread's two print on sheets of their
+  // own, drawn under its canvas.
+  const onSheet = view === "sheet" && !spread.on ? sheets[0] : undefined;
+  const placed = onSheet?.pages.find((p) => p.current);
+  const besideOn = !!facing && !phone && !spread.on && !onSheet;
+  // A spread's canvas keeps the bleed at its fold, so its pages are shown touching under it.
+  const boundOn = touching && spread.on;
+  const measured = besideOn || boundOn;
+  const canvasEl = useRef<HTMLElement>(null);
+  const [drawn, setDrawn] = useState<{ width: number; height: number } | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: measured again once the canvas is there
+  useLayoutEffect(() => {
+    const host = canvasEl.current;
+    if (!measured || !host) return;
+    const measure = () => {
+      const page = host.shadowRoot?.querySelector<HTMLElement>('[part="page"]');
+      if (!page) return;
+      const { width, height } = page.getBoundingClientRect();
+      setDrawn((d) =>
+        d && Math.abs(d.width - width) < 0.5 && Math.abs(d.height - height) < 0.5
+          ? d
+          : { width, height },
+      );
+    };
+    const watch = new ResizeObserver(measure);
+    watch.observe(host);
+    measure();
+    // The page is drawn in the widget's shadow root once its engine is ready.
+    const page = host.shadowRoot?.querySelector<HTMLElement>('[part="page"]');
+    if (page) watch.observe(page);
+    return () => watch.disconnect();
+  }, [measured, engine]);
   const save = useRef(onSave);
   save.current = onSave;
   const first = useRef(stored);
@@ -157,10 +218,15 @@ export function PageEditor({
         engine.onCommit(({ design }) =>
           save.current(design.layers.length > 0 || isSpread ? design : null),
         ),
-        engine.subscribe((s) => setCount(s.committed.layers.length)),
+        engine.subscribe((s) => {
+          setCount(s.committed.layers.length);
+          setLive(s.committed);
+        }),
         () => elements.removeHost(NAME),
+        () => setOpenDesigner(null),
       ];
       setEngine(engine);
+      setOpenDesigner(engine);
     });
     return () => {
       gone = true;
@@ -171,49 +237,13 @@ export function PageEditor({
     };
   }, []);
 
-  // A design changed by the server (another version placed, a refused save) is loaded; the echo
+  // A design changed by the server (a refused save, a build carrying it over) is loaded; the echo
   // of a save made here is the design already committed.
   useEffect(() => {
     if (!engine || sameDesign(stored, engine.state.committed)) return;
     if (error) engine.revert(stored);
     else engine.setDesign(stored);
   }, [engine, stored, error]);
-
-  const where = (p: Placement): string => {
-    const at = p.checkpoint === checkpointId ? pageAt(p.insert, p.page) : null;
-    if (at !== null) return t("placedHere", { number: at });
-    return t("placedElsewhere", {
-      date: p.created
-        ? new Date(p.created).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
-        : "",
-    });
-  };
-  // Not yet saved: nothing to offer about it.
-  const saved = version && !version.id.startsWith("local:") ? version : undefined;
-  const mine = saved ? designs?.find((d) => d.id === saved.design) : undefined;
-  const others = mine?.placements.filter((p) => p.version !== saved?.id) ?? [];
-  const toLatest = async () => {
-    if (!mine) return;
-    const sure = await confirmDialog({
-      title: t("useLatestTitle"),
-      message: t("useLatestMessage"),
-      confirmLabel: t("useLatest"),
-      cancelLabel: tp("cancel"),
-      danger: true,
-    });
-    if (sure) onPlace(mine.latest.id, mine.spread);
-  };
-  const spreadVersion = async () => {
-    if (!mine || !saved) return;
-    const sure = await confirmDialog({
-      title: t("spreadTitle"),
-      message: t("spreadMessage", { pages: others.map(where).join("; ") }),
-      confirmLabel: t("spread"),
-      cancelLabel: tp("cancel"),
-      danger: true,
-    });
-    if (sure) onSpread(mine.id, saved.id);
-  };
 
   const pages = { first: number, second: spread.next ?? number + 1 };
   // What's only shown is saved, then the design goes over to its new canvas, and the editor
@@ -249,7 +279,11 @@ export function PageEditor({
     onMakeSpread(false, toPage(engine.state.committed, format.width, format.bleed));
   };
   const controls = (
-    <div className="arrange-design account-form">
+    <div
+      className="arrange-design account-form"
+      data-pending={readOnly ? "" : undefined}
+      inert={readOnly}
+    >
       {spread.on ? (
         <div className="page-version">
           <p>{t("spreadHere", pages)}</p>
@@ -266,26 +300,6 @@ export function PageEditor({
             onClick={() => void makeSpread()}
           >
             {t("twoPages", pages)}
-          </button>
-        </div>
-      ) : null}
-      {saved && mine && !saved.latest ? (
-        <div className="page-version">
-          <p>{t("olderVersion")}</p>
-          <button type="button" className="action-button secondary" onClick={() => void toLatest()}>
-            {t("useLatest")}
-          </button>
-        </div>
-      ) : null}
-      {saved && mine && others.length > 0 ? (
-        <div className="page-version">
-          <p>{t("othersDiffer", { count: others.length })}</p>
-          <button
-            type="button"
-            className="action-button secondary"
-            onClick={() => void spreadVersion()}
-          >
-            {t("spread")}
           </button>
         </div>
       ) : null}
@@ -308,13 +322,99 @@ export function PageEditor({
   );
 
   return (
-    <div className="page-editor">
+    <div className="page-editor" data-pending={readOnly ? "" : undefined} inert={readOnly}>
       {engine ? (
-        <st-designer-canvas
-          inert={switching}
-          instance={NAME}
-          style={spread.on ? ({ "--st-designer-max-width": "72rem" } as CSSProperties) : undefined}
-        />
+        <div
+          className={
+            onSheet
+              ? "page-sheet"
+              : `${
+                  besideOn ? `page-pair facing-${right ? "left" : "right"}` : "page-single"
+                }${touching ? " touching" : ""}`
+          }
+          style={onSheet ? sheetStyle(onSheet) : undefined}
+        >
+          {besideOn && facing ? (
+            <div className="page-facing">
+              {drawn ? (
+                <button
+                  type="button"
+                  className="page-facing-page"
+                  aria-label={t("facingOpen", { number: facing.number })}
+                  title={t("facingOpen", { number: facing.number })}
+                  disabled={switching}
+                  onClick={facing.onOpen}
+                  style={{
+                    width: drawn.width,
+                    height: drawn.height,
+                    // As far apart as printed, both pages' inner bleed (§5.1), unless closed up.
+                    [right ? "marginRight" : "marginLeft"]: touching
+                      ? 0
+                      : (2 * format.bleed * drawn.width) / format.width,
+                  }}
+                >
+                  <span className="compare-page">
+                    <DesignView design={facing.design} format={format} half={facing.half} />
+                  </span>
+                </button>
+              ) : null}
+              <small>{tp("designPage", { number: facing.number })}</small>
+            </div>
+          ) : onSheet ? (
+            <Sheet sheet={onSheet} format={format} live={live} editing />
+          ) : null}
+          <st-designer-canvas
+            ref={canvasEl}
+            inert={switching}
+            instance={NAME}
+            style={
+              onSheet && placed
+                ? {
+                    left: `${(100 * placed.x) / onSheet.width}%`,
+                    top: `${(100 * placed.y) / onSheet.height}%`,
+                    width: `${(100 * format.width) / onSheet.width}%`,
+                  }
+                : spread.on
+                  ? ({ "--st-designer-max-width": "72rem" } as CSSProperties)
+                  : undefined
+            }
+          />
+        </div>
+      ) : null}
+      {onSheet ? <p className="sheet-caption">{onSheet.caption}</p> : null}
+      {engine ? (
+        <DesignerFoot instance={NAME} views={{ view, choose, sheet: sheets.length > 0 }} />
+      ) : null}
+      {engine && view === "sheet" && spread.on ? (
+        <div className="spread-sheets">
+          {sheets.map((sheet) => (
+            <figure key={sheet.caption}>
+              <div className="page-sheet" style={sheetStyle(sheet)}>
+                <Sheet sheet={sheet} format={format} live={live} />
+              </div>
+              <figcaption className="sheet-caption">{sheet.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      ) : null}
+      {engine && boundOn && drawn ? (
+        <figure className="page-bound">
+          <div role="img" aria-label={t("bound", pages)}>
+            {(["left", "right"] as const).map((half) => (
+              <span
+                key={half}
+                className="compare-page"
+                style={{
+                  width: (drawn.width * format.width) / canvasWidth(format, true),
+                  height: drawn.height,
+                }}
+              >
+                <DesignView design={live} format={format} half={half} />
+              </span>
+            ))}
+          </div>
+          <figcaption>{t("bound", pages)}</figcaption>
+        </figure>
       ) : null}
       {error ? (
         <p role="alert" className="error">

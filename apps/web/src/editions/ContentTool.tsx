@@ -24,7 +24,20 @@ import { useTranslations } from "next-intl";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
 import type { ContentChoice, ImportChoices, PageNotes, ReleaseContentView } from "./api.ts";
-import { type BookChoice, bookOrder, leftOut, sortedInto, tickOf } from "./buildEditor.ts";
+import {
+  annotationWords,
+  type BookChoice,
+  bookOrder,
+  includedBooks,
+  leftOut,
+  noteWords,
+  OPEN_SECTIONS,
+  openSectionsKey,
+  pageWords,
+  readOpenSections,
+  sortedInto,
+  tickOf,
+} from "./buildEditor.ts";
 
 /** The *Content* tool's own tools. */
 export type ContentPanel = "books" | "annotations" | "notes" | "page";
@@ -70,6 +83,7 @@ export function ContentTool({
   disabled,
   draft,
   pages = { state: "waiting" },
+  handle,
 }: {
   panel: ContentPanel;
   /** The release's API path. */
@@ -78,15 +92,28 @@ export function ContentTool({
   view: ReleaseContentView | null;
   value: ContentChoice;
   onChange: (next: ContentChoice) => void;
-  /** After an import: the release's content now, and what the import added. */
-  onImported: (view: ReleaseContentView, added: Imported) => void;
+  /**
+   * After an import: the release's content now, what the import added, and what of it was ticked
+   * to import it (printed; the rest is left out).
+   */
+  onImported: (view: ReleaseContentView, added: Imported, ticked?: Imported) => void;
   disabled: boolean;
   /** Its content can be imported into. */
   draft: boolean;
   /** What the preview shows, for *Notes on this page*. */
   pages?: ShownPages;
+  /** The user's handle, for what's remembered on this device. */
+  handle: string;
 }) {
   const t = useTranslations("printing");
+  const [openSections, setOpenSections] = useOpenSections(handle);
+  const text = useErrorText();
+  const choices = useImportChoices(
+    api,
+    draft && (panel === "notes" || panel === "annotations"),
+    view,
+  );
+  const adding = useAdding(api);
   const names = new Map(sections.flatMap((s) => s.books.map((b) => [b.osis, b.name] as const)));
   const bookName = (osis: string) => names.get(osis) ?? osis;
   if (!view) return <p className="muted">{t("loadingContent")}</p>;
@@ -108,8 +135,10 @@ export function ContentTool({
     const order = bookOrder(value, held);
     return (
       <div className="content-tool">
-        <small>{t("content.help")}</small>
-        <small>{t("content.sortHelp")}</small>
+        <h2>{t("content.includedBooks")}</h2>
+        <p className="content-size">
+          {t("content.booksSize", includedBooks(view.books, value.books))}
+        </p>
         {sections
           .map((s) => {
             const own = new Set(s.books.map((b) => b.osis));
@@ -126,6 +155,8 @@ export function ContentTool({
               onTick={(ids, out) => onChange({ ...value, books: leftOut(value.books, ids, out) })}
               item={(osis) => bookName(osis)}
               toc
+              open={openSections[s.id] === true}
+              onOpen={(open) => setOpenSections(s.id, open)}
               sort={{
                 label: bookName,
                 onSort: (sorted) => onChange(sortedInto(value, held, s.ids, sorted)),
@@ -135,97 +166,190 @@ export function ContentTool({
       </div>
     );
   }
-  if (panel === "notes")
+  // A collection or a translation's notes not in the release yet is listed with those that are,
+  // unticked: ticking it, or any of its items, imports it (the owner's design, 2026-12-08).
+  const offered = (
+    kind: "collections" | "notes",
+    id: string,
+    ticked?: (view: ReleaseContentView) => Imported,
+  ) =>
+    void adding.add(kind, id).then((next) => {
+      if (!next) return;
+      const fresh =
+        kind === "notes"
+          ? next.notes.find((n) => n.id === id && !view.notes.some((m) => m.id === id))
+          : next.collections.find((c) => c.key === id);
+      const added: Imported = !fresh
+        ? {}
+        : "books" in fresh
+          ? { notes: { [fresh.id]: fresh.books } }
+          : fresh.items.length > 0
+            ? { annotations: { [fresh.key]: fresh.items.map((i) => i.id) } }
+            : {};
+      onImported(next, added, ticked?.(next));
+    });
+  const busy = adding.busy !== null;
+  const status = (
+    <>
+      {busy ? (
+        <p role="status" className="muted">
+          {t("content.importing")}
+        </p>
+      ) : null}
+      {adding.error ? (
+        <p role="alert" className="error">
+          {text(adding.error)}
+        </p>
+      ) : null}
+    </>
+  );
+  if (panel === "notes") {
+    const name = (n: { id: string; abbreviation: string; name: string }) =>
+      n.id === "own" ? t("content.own") : `${n.abbreviation} · ${n.name}`;
+    // The compilation's own first, then by abbreviation, whether in the release or not, so a row
+    // stays where it is when it's ticked in.
+    const rows = [
+      ...view.notes.map((n) => ({ ...n, held: true as const })),
+      ...(draft ? (choices?.translations ?? []) : [])
+        .filter((c) => !view.notes.some((n) => n.id === c.id))
+        .map((c) => ({ ...c, held: false as const })),
+    ].sort(
+      (a, b) =>
+        Number(b.id === "own") - Number(a.id === "own") ||
+        a.abbreviation.localeCompare(b.abbreviation),
+    );
+    // Translations whose notes it has on their own text, offered on the other translations' too.
+    const more = draft
+      ? (choices?.translations ?? []).filter((c) => view.notes.some((n) => n.id === c.id))
+      : [];
     return (
       <div className="content-tool">
-        <small>{t("content.help")}</small>
-        {view.notes.length === 0 ? <p className="muted">{t("content.noNotes")}</p> : null}
-        {view.notes.map((n) => (
-          <Group
-            key={n.id}
-            name={n.id === "own" ? t("content.own") : `${n.abbreviation} · ${n.name}`}
-            ids={n.books}
-            out={value.notes?.[n.id]}
-            disabled={disabled}
-            onTick={(ids, out) =>
-              onChange({
-                ...value,
-                notes: { ...value.notes, [n.id]: leftOut(value.notes?.[n.id], ids, out) },
-              })
-            }
-            item={(osis) => bookName(osis)}
-            toc
-          />
+        <h2>{t("content.notesHeading")}</h2>
+        <p className="content-size">
+          {t("content.annotationsSize", { words: noteWords(view.notes, value.notes) })}
+        </p>
+        {status}
+        {rows.length === 0 ? <p className="muted">{t("content.noNotes")}</p> : null}
+        {rows.map((n) =>
+          n.held ? (
+            <Group
+              key={n.id}
+              name={name(n)}
+              ids={n.books}
+              out={value.notes?.[n.id]}
+              disabled={disabled || busy}
+              onTick={(ids, out) =>
+                onChange({
+                  ...value,
+                  notes: { ...value.notes, [n.id]: leftOut(value.notes?.[n.id], ids, out) },
+                })
+              }
+              item={(osis) => bookName(osis)}
+              toc
+            />
+          ) : (
+            <div key={n.id} className="content-group content-offer">
+              <div className="content-group-head">
+                <Tick
+                  checked={false}
+                  disabled={disabled || busy || !n.allowed}
+                  onChange={(on) => {
+                    if (on)
+                      offered("notes", n.id, (next) => ({
+                        notes: { [n.id]: next.notes.find((m) => m.id === n.id)?.books ?? [] },
+                      }));
+                  }}
+                >
+                  <span className="content-item">
+                    {n.allowed ? name(n) : t("content.notAllowed", { name: name(n) })}
+                  </span>
+                </Tick>
+              </div>
+            </div>
+          ),
+        )}
+        {more.map((c) => (
+          <div key={`more-${c.id}`} className="content-group content-offer">
+            <div className="content-group-head">
+              <Tick
+                checked={false}
+                disabled={disabled || busy || !c.allowed}
+                onChange={(on) => {
+                  if (on) offered("notes", c.id);
+                }}
+              >
+                <span className="content-item">
+                  {t("content.notesElsewhere", { name: name(c) })}
+                </span>
+              </Tick>
+            </div>
+          </div>
         ))}
-        {draft ? (
-          <Import
-            api={api}
-            kind="notes"
-            disabled={disabled}
-            onImported={(next) => {
-              const added = next.notes.find((n) => !view.notes.some((m) => m.id === n.id));
-              onImported(next, added ? { notes: { [added.id]: added.books } } : {});
-            }}
-          />
-        ) : null}
       </div>
     );
+  }
+  const itemOf = (items: ReleaseContentView["collections"][number]["items"]) => {
+    const byId = new Map(items.map((i) => [i.id, i]));
+    return (id: string) => {
+      const i = byId.get(id);
+      if (!i) return id;
+      const text =
+        i.kind === "link" && i.target
+          ? (i.text ?? t("content.link", { target: label(i.target.start, i.target.end) }))
+          : i.text;
+      return (
+        <>
+          <strong>{label(i.source.start, i.source.end)}</strong> {text}
+        </>
+      );
+    };
+  };
+  // The user's collections not in the release yet, listed by title with those that are.
+  const collections = [
+    ...view.collections.map((c) => ({ ...c, held: true as const })),
+    ...(draft ? (choices?.collections ?? []) : [])
+      .filter((c) => !view.collections.some((d) => d.key === c.id))
+      .map((c) => ({ key: c.id, title: c.title, items: c.items, held: false as const })),
+  ].sort((a, b) => a.title.localeCompare(b.title) || a.key.localeCompare(b.key));
   return (
     <div className="content-tool">
-      <small>{t("content.annotationsPrinted")}</small>
-      {view.collections.length === 0 ? <p className="muted">{t("content.noAnnotations")}</p> : null}
-      {view.collections.map((c) => {
-        const items = new Map(c.items.map((i) => [i.id, i]));
-        return (
-          <Group
-            key={c.key}
-            name={c.title}
-            ids={c.items.map((i) => i.id)}
-            out={value.annotations?.[c.key]}
-            disabled={disabled}
-            onTick={(ids, out) =>
-              onChange({
+      <h2>{t("content.yourAnnotations")}</h2>
+      <p className="content-size">
+        {t("content.annotationsSize", {
+          words: annotationWords(view.collections, value.annotations),
+        })}
+      </p>
+      {status}
+      {collections.length === 0 ? <p className="muted">{t("content.noAnnotations")}</p> : null}
+      {collections.map((c) => (
+        <Group
+          key={c.key}
+          name={c.title}
+          ids={c.items.map((i) => i.id)}
+          out={c.held ? value.annotations?.[c.key] : c.items.map((i) => i.id)}
+          disabled={disabled || busy || (!c.held && c.items.length === 0)}
+          onTick={(ids, out) => {
+            if (c.held)
+              return onChange({
                 ...value,
                 annotations: {
                   ...value.annotations,
                   [c.key]: leftOut(value.annotations?.[c.key], ids, out),
                 },
-              })
-            }
-            item={(id) => {
-              const i = items.get(id);
-              if (!i) return id;
-              const text =
-                i.kind === "link" && i.target
-                  ? (i.text ?? t("content.link", { target: label(i.target.start, i.target.end) }))
-                  : i.text;
-              return (
-                <>
-                  <strong>{label(i.source.start, i.source.end)}</strong> {text}
-                </>
-              );
-            }}
-          />
-        );
-      })}
-      {draft ? (
-        <Import
-          api={api}
-          kind="collections"
-          disabled={disabled}
-          onImported={(next) => {
-            const added = next.collections.find(
-              (c) => !view.collections.some((d) => d.key === c.key),
-            );
-            onImported(
-              next,
-              added && added.items.length > 0
-                ? { annotations: { [added.key]: added.items.map((i) => i.id) } }
-                : {},
-            );
+              });
+            // Not in the release yet: ticking imports it, with what was ticked printed. Its items
+            // are as the release now has them, which may have changed since they were listed.
+            if (!out)
+              offered("collections", c.key, (next) => {
+                const now = next.collections.find((d) => d.key === c.key)?.items ?? [];
+                return {
+                  annotations: { [c.key]: now.filter((i) => ids.includes(i.id)).map((i) => i.id) },
+                };
+              });
           }}
+          item={itemOf(c.items)}
         />
-      ) : null}
+      ))}
     </div>
   );
 }
@@ -308,13 +432,14 @@ function OnThesePages({
   const sources = notes?.sources ?? [];
   return (
     <div className="content-tool">
-      <small>{t("content.pageHelp")}</small>
-      <strong>
-        {t("content.pageChapters", {
+      <h2>{t("tool.page")}</h2>
+      <p className="content-size">
+        {t("content.pageSize", {
           book: bookName(book),
           chapters: from === to ? String(from) : `${from}–${to}`,
+          words: pageWords(collections, sources, value, book),
         })}
-      </strong>
+      </p>
       {error ? (
         <p role="alert" className="error">
           {errorText(error)}
@@ -413,6 +538,7 @@ function Group({
   toc = false,
   sort,
   open: opened = false,
+  onOpen,
   headTick = true,
 }: {
   name: string;
@@ -426,14 +552,17 @@ function Group({
   toc?: boolean;
   /** Its items are sorted by a handle: each one's name, for the handle's, and the new order. */
   sort?: { label: (id: string) => string; onSort: (ids: string[]) => void };
-  /** Open to begin with. */
+  /** Open to begin with; or open, when `onOpen` is given (its parent holds it). */
   open?: boolean;
+  onOpen?: (open: boolean) => void;
   /** A tick beside its name for all its items (*Notes on this page* has none: they're ticked in
    * *Annotations* and *Translator's notes*). */
   headTick?: boolean;
 }) {
   const t = useTranslations("printing");
-  const [open, setOpen] = useState(opened);
+  const [own, setOwn] = useState(opened);
+  const open = onOpen ? opened : own;
+  const setOpen = (next: boolean) => (onOpen ? onOpen(next) : setOwn(next));
   const state = tickOf(ids, out);
   const row = (id: string) => (
     <Tick
@@ -462,7 +591,7 @@ function Group({
           className="content-group-name"
           aria-expanded={open}
           aria-label={t("content.open", { name })}
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => setOpen(!open)}
         >
           <span>{name}</span>
           <span className="content-group-count">
@@ -652,27 +781,36 @@ function Tick({
   );
 }
 
-/** Importing one of the user's collections, or another translation's notes, into a draft. */
-function Import({
-  api,
-  kind,
-  disabled,
-  onImported,
-}: {
-  api: string;
-  kind: "collections" | "notes";
-  disabled: boolean;
-  onImported: (view: ReleaseContentView) => void;
-}) {
-  const t = useTranslations("printing");
-  const text = useErrorText();
-  const [choices, setChoices] = useState<ImportChoices | null>(null);
-  const [chosen, setChosen] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [opened, setOpened] = useState(false);
+/**
+ * Which of *Books*' sections are open (`openSectionsKey`): the defaults until the page has
+ * hydrated, then what this device remembers for the user, saved as it changes.
+ */
+function useOpenSections(handle: string) {
+  const [open, setOpen] = useState<Record<string, boolean>>(() => ({ ...OPEN_SECTIONS }));
   useEffect(() => {
-    if (!opened) return;
+    try {
+      setOpen(readOpenSections(window.localStorage.getItem(openSectionsKey(handle))));
+    } catch {}
+  }, [handle]);
+  const set = (id: string, next: boolean) =>
+    setOpen((was) => {
+      const now = { ...was, [id]: next };
+      try {
+        window.localStorage.setItem(openSectionsKey(handle), JSON.stringify(now));
+      } catch {}
+      return now;
+    });
+  return [open, set] as const;
+}
+
+/**
+ * The user's collections and the translations' notes the release hasn't, read when the panel
+ * shows and again after each import (`view` changes).
+ */
+function useImportChoices(api: string, on: boolean, view: ReleaseContentView | null) {
+  const [choices, setChoices] = useState<ImportChoices | null>(null);
+  useEffect(() => {
+    if (!on || !view) return;
     let gone = false;
     fetch(`${api}/content/imports`)
       .then(async (res) => (res.ok ? ((await res.json()) as ImportChoices) : null))
@@ -683,101 +821,44 @@ function Import({
     return () => {
       gone = true;
     };
-  }, [api, opened]);
-  const options =
-    kind === "collections"
-      ? (choices?.collections ?? []).map((c) => ({
-          id: c.id,
-          name: `${c.title} (${t("content.items", { count: c.items })})`,
-          allowed: true,
-        }))
-      : (choices?.translations ?? []).map((c) => ({
-          id: c.id,
-          name: c.allowed
-            ? `${c.abbreviation} · ${c.name}`
-            : t("content.notAllowed", { name: `${c.abbreviation} · ${c.name}` }),
-          allowed: c.allowed,
-        }));
-  const run = async () => {
-    if (!chosen) return;
-    setBusy(true);
+  }, [api, on, view]);
+  return choices;
+}
+
+/**
+ * Importing a collection or a translation's notes into the draft, one at a time (each import
+ * rewrites the release's content): the release's content after it, or null with the error kept.
+ */
+function useAdding(api: string) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const running = useRef(false);
+  const add = async (
+    kind: "collections" | "notes",
+    id: string,
+  ): Promise<ReleaseContentView | null> => {
+    if (running.current) return null;
+    running.current = true;
+    setBusy(id);
     setError(null);
-    const res = await fetch(
-      `${api}/content/${kind === "collections" ? "collections" : "translator-notes"}`,
-      {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(
-          kind === "collections" ? { collection: chosen } : { translation: chosen },
-        ),
-      },
-    ).catch(() => null);
-    setBusy(false);
-    if (!res?.ok) return setError(res ? await errorCode(res) : "unavailable");
-    setChosen("");
-    setChoices(null);
-    setOpened(false);
-    onImported((await res.json()) as ReleaseContentView);
+    try {
+      const res = await fetch(
+        `${api}/content/${kind === "collections" ? "collections" : "translator-notes"}`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(kind === "collections" ? { collection: id } : { translation: id }),
+        },
+      ).catch(() => null);
+      if (!res?.ok) {
+        setError(res ? await errorCode(res) : "unavailable");
+        return null;
+      }
+      return (await res.json()) as ReleaseContentView;
+    } finally {
+      running.current = false;
+      setBusy(null);
+    }
   };
-  const heading = kind === "collections" ? t("content.importCollection") : t("content.importNotes");
-  if (!opened)
-    return (
-      <div className="content-import">
-        <button
-          type="button"
-          className="action-button secondary"
-          disabled={disabled}
-          onClick={() => setOpened(true)}
-        >
-          {heading}
-        </button>
-      </div>
-    );
-  return (
-    <div className="content-import">
-      <label>
-        <span>{heading}</span>
-        <select
-          value={chosen}
-          disabled={disabled || busy || !choices}
-          onChange={(e) => setChosen(e.currentTarget.value)}
-        >
-          <option value="">
-            {kind === "collections" ? t("content.collection") : t("content.translation")}
-          </option>
-          {options.map((o) => (
-            <option key={o.id} value={o.id} disabled={!o.allowed}>
-              {o.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      {error ? (
-        <p role="alert" className="error">
-          {text(error)}
-        </p>
-      ) : null}
-      <div className="actions">
-        <button
-          type="button"
-          className="action-button secondary"
-          disabled={busy}
-          onClick={() => {
-            setOpened(false);
-            setError(null);
-          }}
-        >
-          {t("cancel")}
-        </button>
-        <button
-          type="button"
-          className="action-button"
-          disabled={disabled || busy || !chosen}
-          onClick={run}
-        >
-          {busy ? t("content.importing") : t("content.import")}
-        </button>
-      </div>
-    </div>
-  );
+  return { add, busy, error };
 }

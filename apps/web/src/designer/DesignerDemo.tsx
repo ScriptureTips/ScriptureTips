@@ -2,6 +2,7 @@
 
 import type { Design } from "@scripturetips/designer";
 import { useEffect, useState } from "react";
+import { DesignerFoot } from "../editions/DesignerFoot.tsx";
 import { DesignView } from "../editions/DesignView.tsx";
 import type { PageFormat } from "../editions/pageDesign.ts";
 
@@ -57,7 +58,14 @@ export function DesignerDemo() {
         host: {
           resolveAsset: async () => ({ url: SAMPLE, width: 1200, height: 800 }),
           describeAsset: async () => ({ name: "Sample landscape", thumbnail: SAMPLE, pages: 40 }),
-          guides: () => [{ kind: "margin", box: { x: 0.1, y: 0.07, w: 0.8, h: 0.86 } }],
+          guides: () => [
+            { kind: "margin", box: { x: 0.1, y: 0.07, w: 0.8, h: 0.86 } },
+            // A 3 mm bleed round the page.
+            {
+              kind: "bleed",
+              box: { x: -3 / 148, y: -3 / 210, w: 154 / 148, h: 216 / 210 },
+            },
+          ],
           textPresets: [
             { label: "Heading", icon: "heading", init: { text: "Heading", size: 20, bold: true } },
             {
@@ -79,6 +87,7 @@ export function DesignerDemo() {
     <>
       <p role="status">Commits: {commits}</p>
       <st-designer instance={NAME} />
+      <DesignerFoot instance={NAME} />
       <h2>A spread, as the flip view shows it</h2>
       {/* Bible printing's DesignView, each page its half (designer.md §5.1). */}
       <div className="flip-pages demo-spread">

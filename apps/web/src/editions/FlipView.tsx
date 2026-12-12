@@ -8,8 +8,8 @@ import {
   type ArrangementState,
   type PlannedBooklet,
   type PlannedPage,
+  shownOn,
   spreadOn,
-  versionOn,
 } from "./arrangement.ts";
 import { DesignView } from "./DesignView.tsx";
 import type { PageFormat } from "./pageDesign.ts";
@@ -81,7 +81,7 @@ function FlipPage({
     // Its layers, or the single document chosen for it, fitted as it is printed.
     // A spread's page shows its half (designer.md §5.1).
     const part = spreadOn(state, page.insert, page.page);
-    const design = (part?.version ?? versionOn(state, page.insert, page.page))?.content;
+    const design = shownOn(state, page.insert, page.page);
     const chosen = selected?.insert === page.insert && selected.page === page.page;
     return (
       <div className="flip-page flip-page-picture" data-selected={chosen ? "" : undefined}>
@@ -139,7 +139,7 @@ function FlipPage({
 }
 
 /**
- * Flipping through one booklet (book-designer.md §6.6): its pages two at a time as they face each
+ * Flipping through one booklet, or a book of another binding whole (book-designer.md §6.6): its pages two at a time as they face each
  * other in the printed book, the text pages as unnumbered images of the kept text (the exact
  * pages are in the PDFs), picture and blank pages marked. Hovering a text page offers a
  * card to insert picture leaves after its leaf.
@@ -153,15 +153,22 @@ export function FlipView({
   onBack,
   onInsert,
   format,
+  title,
+  back,
 }: {
+  /** What's flipped through: a booklet's name, or the whole book's for the other bindings. */
+  title: string;
+  /** The way back's words. */
+  back: string;
   /** The release's page, for its shape and the picture pages' elements. */
   format: PageFormat;
   selected: PictureSelection | null;
   onSelect: (page: PictureSelection) => void;
-  /** `/api/releases/{id}/checkpoints/{checkpoint}`. */
+  /** `/api/releases/{id}`. */
   at: string;
   state: ArrangementState;
-  booklet: PlannedBooklet;
+  /** The pages flipped through: a booklet's, or (any other binding) the whole book's. */
+  booklet: Pick<PlannedBooklet, "start" | "length">;
   onBack: () => void;
   /** Insert leaves after this page of the arranged book (0 is the front). */
   onInsert: (afterPage: number) => void;
@@ -181,9 +188,9 @@ export function FlipView({
     <div className="flip">
       <div className="flip-bar">
         <button type="button" className="action-button secondary" onClick={onBack}>
-          {t("flipBack")}
+          {back}
         </button>
-        <strong>{t("arrangeBooklet", { number: booklet.number })}</strong>
+        <strong>{title}</strong>
       </div>
       <div
         className="flip-spread"

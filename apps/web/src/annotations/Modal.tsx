@@ -14,9 +14,12 @@ export function Modal({
   closeLabel,
   onClose,
   wide = false,
+  help,
   children,
 }: {
   title: string;
+  /** A help icon beside the title (a `HelpTip`). */
+  help?: ReactNode;
   closeLabel: string;
   /** It closed: the caller unmounts it. */
   onClose: () => void;
@@ -32,7 +35,12 @@ export function Modal({
   // cleanup and the effect again in development). Unmounted, it leaves the page, closed.
   useEffect(() => {
     const d = dialog.current;
-    if (d && !d.open) d.showModal();
+    if (!d || d.open) return;
+    d.showModal();
+    // Opened, the focus goes to the first thing that takes it: by the title, that's the help
+    // icon, whose tip would open over the modal (it opens on focus). The close button takes it.
+    if (d.querySelector(".modal-title")?.contains(document.activeElement))
+      d.querySelector<HTMLElement>(".modal-close")?.focus();
   }, []);
 
   // Escape closes what's open in the modal first (a help tip, a list of suggestions, a passage's
@@ -86,7 +94,14 @@ export function Modal({
     >
       <div className="modal-body">
         <header className="modal-header">
-          <h2 id={heading}>{title}</h2>
+          {help ? (
+            <div className="modal-title">
+              <h2 id={heading}>{title}</h2>
+              {help}
+            </div>
+          ) : (
+            <h2 id={heading}>{title}</h2>
+          )}
           <button
             type="button"
             className="modal-close"

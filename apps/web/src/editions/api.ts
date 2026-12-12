@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { cache } from "react";
-import type { HeadPosition, NumberPosition } from "./positions.ts";
+import type { HeadPosition, NumberPosition, SheetPlace } from "./positions.ts";
 
 /**
  * The signed-in user's editions and releases (apps/api `EditionsController`,
@@ -59,9 +59,29 @@ export interface LayoutSettings {
     binding: Binding;
     /**
      * A saddle-stitched book's booklets: sheets in each, and their paper (an id of `papers`, or
-     * `custom`) with its size in mm.
+     * `custom`) with its size in mm; and where the two pages go on it, left out at the center.
      */
-    booklet?: { sheets: number; paper: string; width: number; height: number };
+    booklet?: {
+      sheets: number;
+      paper: string;
+      width: number;
+      height: number;
+      at?: SheetPlace;
+      offsetX?: number;
+      offsetY?: number;
+    };
+    /**
+     * The paper another binding's pages are printed on, one to a side, and where on it; left out,
+     * the print PDF's pages are the book's own.
+     */
+    sheet?: {
+      paper: string;
+      width: number;
+      height: number;
+      at?: SheetPlace;
+      offsetX?: number;
+      offsetY?: number;
+    };
     color: boolean;
     /** Left out at their defaults: top outer, top center. */
     numbers?: NumberPosition;
@@ -102,8 +122,16 @@ export type PreviewChapters = ([number, number] | null)[];
 
 /** apps/api `ContentView`: what a release holds, for the *Content* tool. */
 export interface ReleaseContentView {
-  books: { osis: string; chapters: number }[];
-  notes: { id: string; abbreviation: string; name: string; books: string[] }[];
+  /** Its books, in order, with their chapters and words. */
+  books: { osis: string; chapters: number; words: number }[];
+  /** Each translation's notes, the books they're in, and their words in each book. */
+  notes: {
+    id: string;
+    abbreviation: string;
+    name: string;
+    books: string[];
+    words: Record<string, number>;
+  }[];
   collections: {
     key: string;
     title: string;
@@ -119,11 +147,16 @@ export interface ReleaseContentView {
 
 /** apps/api `ImportChoices`: what can be imported into a release. */
 export interface ImportChoices {
-  collections: { id: string; title: string; items: number }[];
+  /** The user's collections the release hasn't, with their items, shown to tick. */
+  collections: {
+    id: string;
+    title: string;
+    items: ReleaseContentView["collections"][number]["items"];
+  }[];
   translations: { id: string; abbreviation: string; name: string; allowed: boolean }[];
 }
 
-export type { HeadPosition, NumberPosition } from "./positions.ts";
+export type { HeadPosition, NumberPosition, SheetPlace } from "./positions.ts";
 
 /** A named paper size, in mm, portrait (apps/api `LayoutOptions.booklet.papers`). */
 export interface Paper {
@@ -177,11 +210,30 @@ export interface Release {
 
 export type BuildStatus = "none" | "queued" | "building" | "done" | "failed";
 
-export interface Checkpoint {
-  id: string;
+/** A leaf of pictures that moved when the text was set again: from and to the page after it. */
+export interface MovedLeaf {
+  insert: string;
+  anchor: string | null;
+  from: number;
+  to: number;
+}
+
+/**
+ * The release's settings and its one build (book-designer.md §8): the settings as last saved
+ * (defaults filled in), how it's printed, and the build made with `builtSettings`.
+ */
+export interface Build {
   settings: LayoutSettings;
-  createdAt: string;
+  /** How it's printed: its binding, paper thickness, booklets and sheet paper. */
+  print: {
+    binding: LayoutSettings["format"]["binding"];
+    caliper: number;
+    booklet?: NonNullable<LayoutSettings["format"]["booklet"]>;
+    sheet?: NonNullable<LayoutSettings["format"]["sheet"]>;
+  };
   status: BuildStatus;
+  /** The settings the pages were generated with; null before the first build. */
+  builtSettings: LayoutSettings | null;
   pages: number | null;
   spine: number | null;
   renderer: string | null;
@@ -200,19 +252,15 @@ export interface Checkpoint {
   };
   /** Its PDFs are made, with its arrangement: they may be downloaded. */
   ready: boolean;
-  /** How it's printed now: its binding, paper thickness and booklets (not part of its settings' identity). */
-  print: {
-    binding: LayoutSettings["format"]["binding"];
-    caliper: number;
-    booklet?: NonNullable<LayoutSettings["format"]["booklet"]>;
-  };
-  /** Its binding changed what the text is set with: it needs a new build. */
+  /** The settings or binding changed since the pages were generated: they need generating again. */
   needsBuild: boolean;
+  /** The picture leaves the last build moved, following their verses. */
+  moved: MovedLeaf[];
 }
 
 export interface ReleaseState {
   release: Release;
-  checkpoints: Checkpoint[];
+  build: Build;
   /** The declaration wording's current version. */
   declaration: number;
 }

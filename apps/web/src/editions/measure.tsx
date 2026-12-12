@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
-import { inUnit } from "./buildEditor.ts";
+import { fineFromMm, fineToMm, inUnit, UNITS, type Unit } from "./buildEditor.ts";
 
 /** A unit measurements are shown in: the account's preference (`Account.unit`). */
 export type MeasureUnit = "mm" | "in";
@@ -35,7 +35,7 @@ function fromMm(mm: string, unit: MeasureUnit): string {
 /**
  * A length field in the account's unit, holding millimeters: what's typed in inches is kept as
  * typed while it's the same length, and shown afresh when the length changes from elsewhere (a
- * common size chosen, a checkpoint restored).
+ * common size chosen, a step undone).
  */
 export function MeasureInput({
   label,
@@ -84,6 +84,131 @@ export function MeasureInput({
           setText(v);
           onMm(toMm(v, unit));
         }}
+      />
+    </label>
+  );
+}
+
+/** The unit the compensation fields are typed in, remembered on this device. */
+const FINE_UNIT_KEY = "st-compensation-unit";
+
+/** Millimeters as a compensation field shows them. */
+const fineText = (mm: string, unit: Unit): string =>
+  Number.isFinite(Number(mm)) ? String(fineFromMm(Number(mm), unit)) : mm;
+
+/** What's typed in a compensation field, as mm: nothing (or a lone sign) is none. */
+const fineMm = (text: string, unit: Unit): string =>
+  text.trim() === "" || !Number.isFinite(Number(text)) ? "0" : String(fineToMm(Number(text), unit));
+
+/**
+ * The printer compensation (the owner, 2026-12-10): how far what's printed moves right and down,
+ * to calibrate for a printer. Typed in mm, points or inches, to a fraction; held in mm. Saved when
+ * a field is left (`onLeave`).
+ */
+export function Compensation({
+  x,
+  y,
+  preferred,
+  disabled,
+  onChange,
+  onLeave,
+}: {
+  /** In mm, as the form holds them (text). */
+  x: string;
+  y: string;
+  /** The account's unit, until another is chosen here. */
+  preferred: MeasureUnit;
+  disabled: boolean;
+  onChange: (change: { offsetX: string } | { offsetY: string }) => void;
+  onLeave: () => void;
+}) {
+  const t = useTranslations("printing");
+  const [chosen, setChosen] = useState<Unit | null>(null);
+  useEffect(() => {
+    const kept = window.localStorage.getItem(FINE_UNIT_KEY);
+    setChosen(UNITS.find((u) => u === kept) ?? null);
+  }, []);
+  const unit: Unit = chosen ?? preferred;
+  return (
+    <fieldset className="compensation">
+      <legend>{t("compensation")}</legend>
+      <div className="field-pair">
+        <FineInput
+          label={t("compensationX")}
+          mm={x}
+          unit={unit}
+          disabled={disabled}
+          onMm={(mm) => onChange({ offsetX: mm })}
+          onLeave={onLeave}
+        />
+        <FineInput
+          label={t("compensationY")}
+          mm={y}
+          unit={unit}
+          disabled={disabled}
+          onMm={(mm) => onChange({ offsetY: mm })}
+          onLeave={onLeave}
+        />
+        <label>
+          <span>{t("compensationUnit")}</span>
+          <select
+            value={unit}
+            onChange={(e) => {
+              const next = e.currentTarget.value as Unit;
+              window.localStorage.setItem(FINE_UNIT_KEY, next);
+              setChosen(next);
+            }}
+          >
+            {UNITS.map((u) => (
+              <option key={u} value={u}>
+                {u}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <small>{t("compensationHelp")}</small>
+    </fieldset>
+  );
+}
+
+/** One compensation: what's typed is kept as typed while it's the same length. */
+function FineInput({
+  label,
+  mm,
+  unit,
+  disabled,
+  onMm,
+  onLeave,
+}: {
+  label: string;
+  mm: string;
+  unit: Unit;
+  disabled: boolean;
+  onMm: (mm: string) => void;
+  onLeave: () => void;
+}) {
+  const [text, setText] = useState(() => fineText(mm, unit));
+  const [shownIn, setShownIn] = useState(unit);
+  useEffect(() => {
+    setText((typed) =>
+      shownIn === unit && fineMm(typed, unit) === mm ? typed : fineText(mm, unit),
+    );
+    setShownIn(unit);
+  }, [mm, unit, shownIn]);
+  return (
+    <label>
+      <span>{label}</span>
+      <input
+        type="number"
+        step="any"
+        value={text}
+        disabled={disabled}
+        onChange={(e) => {
+          setText(e.currentTarget.value);
+          onMm(fineMm(e.currentTarget.value, unit));
+        }}
+        onBlur={onLeave}
       />
     </label>
   );

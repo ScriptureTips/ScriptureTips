@@ -1,5 +1,5 @@
 import { type Design, isDesign } from "@scripturetips/designer";
-import type { Checkpoint } from "./api.ts";
+import type { Build } from "./api.ts";
 
 /**
  * The arrangement of a built print as the API gives it (book-designer.md §6.6): copied from
@@ -34,17 +34,16 @@ export const isDesigned = (d: PageDesign | undefined): boolean =>
   d !== undefined && (isDesign(d) ? d.layers.length > 0 : d.document !== null);
 
 export interface LeafInsert {
-  /**
-   * The page design version each page places, by its place in the insert (from 0): one of the
-   * release's (docs/designer.md §9).
-   */
-  pages?: Record<string, string>;
   id: string;
   /** The boundary: after this many text leaves. */
   at: number;
   leaves: 1 | 2;
   paper: { kind: PicturePaperKind; gsm: number };
   anchor: string | null;
+  /** The design of each page, by its place in the insert (from 0); a page without one is blank. */
+  designs?: Record<string, PageDesign>;
+  /** The pages that open a spread across them and the next (designer.md §5.1). */
+  spreads?: number[];
 }
 
 export interface Arrangement {
@@ -66,6 +65,11 @@ export interface PlannedBooklet {
   start: number;
   length: number;
   textLeaves: number;
+  /** Its sheets, outside in: the pages (indexes into the plan's) on each side's halves. */
+  sheets: {
+    front: { left: number; right: number };
+    back: { left: number; right: number };
+  }[];
 }
 
 export interface Plan {
@@ -77,78 +81,54 @@ export interface Plan {
   textLeaves: number;
 }
 
-/** A page design version an arrangement places, its content sized for the checkpoint's page. */
-export interface VersionView {
-  id: string;
-  /** Its design. */
-  design: string;
-  content: PageDesign;
-  updatedAt: string;
-  /** It's its design's latest version (the one changed last). */
-  latest: boolean;
-  /** Its design spans two facing pages (designer.md §5.1). */
-  spread: boolean;
-}
-
-/** A picture page placing a version of a design: a checkpoint's insert and its page (from 0). */
-export interface Placement {
-  checkpoint: string;
-  insert: string;
-  page: number;
-  version: string;
-  /** When its checkpoint was made. */
-  created?: string;
-}
-
-/** One of the release's page designs (`/api/releases/{id}/page-designs`). */
-export interface PageDesignInfo {
-  id: string;
-  spread: boolean;
-  createdAt: string;
-  latest: { id: string; content: PageDesign; width: number; updatedAt: string };
-  placements: Placement[];
-}
-
 export interface ArrangementState {
-  checkpoint: Checkpoint;
+  build: Build;
   arrangement: Arrangement;
   plan: Plan;
   /** The text's pages: the first and last verse on each, null where none. */
   map: { first: string | null; last: string | null }[];
-  /** The versions its picture pages place, by ID. */
-  versions: Record<string, VersionView>;
 }
 
-/** The version a picture page places, if any. */
-export function versionOn(
-  state: ArrangementState,
+/** A picture page's own design, if it has one. */
+export const designOn = (
+  state: Pick<ArrangementState, "arrangement">,
   insert: string,
   page: number,
-): VersionView | undefined {
-  const id = state.arrangement.inserts.find((i) => i.id === insert)?.pages?.[String(page)];
-  return id ? state.versions[id] : undefined;
-}
+): PageDesign | undefined =>
+  state.arrangement.inserts.find((i) => i.id === insert)?.designs?.[String(page)];
 
 /**
- * The spread a picture page shows part of (designer.md §5.1): placed on the insert's page
- * `first`, it takes the page after, whose half is the right one.
+ * The spread a picture page shows part of (designer.md §5.1): opened on the insert's page
+ * `first`, it takes the page after, whose half is the right one. Its design is the first page's.
  */
 export interface SpreadPart {
-  readonly version: VersionView;
+  readonly design: PageDesign | undefined;
   readonly first: number;
   readonly half: "left" | "right";
 }
 
 export function spreadOn(
-  state: ArrangementState,
+  state: Pick<ArrangementState, "arrangement">,
   insert: string,
   page: number,
 ): SpreadPart | undefined {
-  const own = versionOn(state, insert, page);
-  if (own?.spread) return { version: own, first: page, half: "left" };
-  const before = page > 0 ? versionOn(state, insert, page - 1) : undefined;
-  return before?.spread ? { version: before, first: page - 1, half: "right" } : undefined;
+  const spreads = state.arrangement.inserts.find((i) => i.id === insert)?.spreads ?? [];
+  if (spreads.includes(page))
+    return { design: designOn(state, insert, page), first: page, half: "left" };
+  return page > 0 && spreads.includes(page - 1)
+    ? { design: designOn(state, insert, page - 1), first: page - 1, half: "right" }
+    : undefined;
 }
+
+/** What a picture page shows: its spread's design, or its own. */
+export const shownOn = (
+  state: Pick<ArrangementState, "arrangement">,
+  insert: string,
+  page: number,
+): PageDesign | undefined => {
+  const part = spreadOn(state, insert, page);
+  return part ? part.design : designOn(state, insert, page);
+};
 
 /** The boundary after the leaf holding text page `page`; page 0 is the front of the book. */
 export const boundaryAfter = (page: number): number => Math.ceil(page / 2);
@@ -200,20 +180,20 @@ export function withInsert(a: Arrangement, id: string, change: LeafInsert | null
   return { ...a, inserts: inserts.sort((x, y) => x.at - y.at || x.id.localeCompare(y.id)) };
 }
 
-/** The arrangement with one picture page placing another version, or (`null`) none. */
-export function withVersion(
+/** The arrangement with one picture page's design set, or (`null`) left blank. */
+export function withDesign(
   a: Arrangement,
   insert: string,
   page: number,
-  version: string | null,
+  design: PageDesign | null,
 ): Arrangement {
   const found = a.inserts.find((i) => i.id === insert);
   if (!found) return a;
-  const pages = { ...found.pages };
-  if (version) pages[String(page)] = version;
-  else delete pages[String(page)];
-  const { pages: _old, ...rest } = found;
-  return withInsert(a, insert, Object.keys(pages).length > 0 ? { ...rest, pages } : rest);
+  const designs = { ...found.designs };
+  if (design) designs[String(page)] = design;
+  else delete designs[String(page)];
+  const { designs: _old, ...rest } = found;
+  return withInsert(a, insert, Object.keys(designs).length > 0 ? { ...rest, designs } : rest);
 }
 
 /** An insert's pages as the book counts them: each with its place in the book (from 1). */
@@ -227,7 +207,7 @@ export function insertPageNumbers(plan: Plan, insert: string): { page: number; a
 export const MIN_DPI = 300;
 
 /** A booklet's pages as the book numbers them: "1–32", or "—" when it has no numbered page. */
-export function bookletPages(plan: Plan, b: PlannedBooklet): string {
+export function bookletPages(plan: Plan, b: Pick<PlannedBooklet, "start" | "length">): string {
   const numbers = plan.pages
     .slice(b.start, b.start + b.length)
     .flatMap((p) => (p.kind === "text" ? [p.number] : []));
@@ -239,7 +219,7 @@ export function bookletPages(plan: Plan, b: PlannedBooklet): string {
 /** The first and last verse of a booklet's text ("Ruth 1:1"), from the text's page map. */
 export function bookletVerses(
   state: ArrangementState,
-  b: PlannedBooklet,
+  b: Pick<PlannedBooklet, "start" | "length">,
 ): { first: string; last: string } | null {
   const texts = state.plan.pages
     .slice(b.start, b.start + b.length)
@@ -250,4 +230,60 @@ export function bookletVerses(
     .reverse()
     .find((v) => v);
   return first && last ? { first, last } : null;
+}
+
+/** A picture page facing another in the open book: drawn beside it while that one is designed. */
+export interface FacingPage {
+  insert: string;
+  page: number;
+  /** Its place in the book, from 1. */
+  at: number;
+  /** The half it shows, where it's part of a spread split from its other page. */
+  half?: "left" | "right";
+}
+
+/** A picture page the page editor turns to: a page, or a spread by its first page. */
+export interface PictureStop {
+  insert: string;
+  page: number;
+  /** Its place in the book, from 1: odd ones are right-hand. */
+  at: number;
+  /** The picture page facing it, if the page opposite is one (none for a spread). */
+  facing: FacingPage | null;
+}
+
+/**
+ * The picture pages in the book's order, as the page editor's *Previous* and *Next* turn through
+ * them (the owner's design, 2026-12-10): a leaf's front (a right-hand page), then its back, a
+ * left-hand page facing the next leaf's front where the leaves follow each other. Each page with
+ * the picture page opposite it, whatever insert it's in (two inserts can meet, and a saddle
+ * stitch's partner leaves fall elsewhere). A spread is one stop, at its first page.
+ */
+export function pictureStops(state: ArrangementState): PictureStop[] {
+  const pages = state.plan.pages;
+  const stops: PictureStop[] = [];
+  pages.forEach((p, k) => {
+    if (p.kind !== "picture") return;
+    const part = spreadOn(state, p.insert, p.page);
+    if (part && part.first !== p.page) return;
+    const at = k + 1;
+    const opposite = part ? undefined : pages[at % 2 === 1 ? k - 1 : k + 1];
+    const half =
+      opposite?.kind === "picture" ? spreadOn(state, opposite.insert, opposite.page)?.half : null;
+    stops.push({
+      insert: p.insert,
+      page: p.page,
+      at,
+      facing:
+        opposite?.kind === "picture"
+          ? {
+              insert: opposite.insert,
+              page: opposite.page,
+              at: at % 2 === 1 ? at - 1 : at + 1,
+              ...(half ? { half } : {}),
+            }
+          : null,
+    });
+  });
+  return stops;
 }

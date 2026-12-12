@@ -1,6 +1,5 @@
 "use client";
 
-import { confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
 import {
   type CSSProperties,
@@ -14,12 +13,12 @@ import {
 } from "react";
 import { Modal } from "../annotations/Modal.tsx";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
-import { LocalDateTime } from "../dates.tsx";
 import { useHydrated } from "../hydrated.ts";
 import { HelpTip } from "../ui/HelpTip.tsx";
+import { RestingSection } from "../ui/RestingSection.tsx";
 import { ArrangeView } from "./ArrangeView.tsx";
 import type {
-  Checkpoint,
+  Build,
   LayoutOptions,
   LayoutSettings,
   PreviewChapters,
@@ -29,16 +28,21 @@ import type {
 import type { BookChoice } from "./buildEditor.ts";
 import {
   boostKey,
+  buildPending,
   CALIBRATION_RANGE,
   calibrationKey,
-  checkpointFor,
+  contentLeftOut,
+  contentPutBack,
   controlsOf,
   DEFAULT_VIEW,
   type FirstPage,
+  flipEdge,
   formOf,
   inUnit,
   keepSpread,
+  leafFits,
   type MovableState,
+  PRINT_FIELDS,
   type PreviewView,
   paperFits,
   phaseOf,
@@ -52,7 +56,6 @@ import {
   sheetOf,
   sizeText,
   spreadOf,
-  UNITS,
   type Unit,
   viewKey,
   withLeftOut,
@@ -61,18 +64,29 @@ import {
 } from "./buildEditor.ts";
 import { type ContentPanel, ContentTool, type ShownPages } from "./ContentTool.tsx";
 import { PDF_FILES, type PdfName, pdfFilesFor } from "./DownloadButton.tsx";
+import type { Snapshot } from "./editorHistory.ts";
 import type { PictureSelection } from "./FlipView.tsx";
-import { MeasureInput, usePresetLabel } from "./measure.tsx";
+import { HistoryButtons } from "./HistoryButtons.tsx";
+import { MarginsBook } from "./MarginsBook.tsx";
+import { Compensation, MeasureInput, usePresetLabel } from "./measure.tsx";
+import { PreviewStatus } from "./PreviewStatus.tsx";
 import {
   HEAD_POSITIONS,
   type HeadPosition,
   NUMBER_POSITIONS,
   type NumberPosition,
+  SHEET_PLACES,
+  type SheetPlace,
 } from "./positions.ts";
+import { stepLabel } from "./stepLabel.ts";
+import { useTabTitle } from "./tabTitle.ts";
+import { UnitToggle } from "./UnitToggle.tsx";
+import { useEditorHistory } from "./useEditorHistory.ts";
 
 /** apps/api `PreviewView`. */
 interface Preview {
-  checkpointId: string;
+  /** Shown while it's asked for: not yet the server's. */
+  local?: true;
   book: string;
   boost: boolean;
   first: FirstPage;
@@ -82,28 +96,26 @@ interface Preview {
   error: string | null;
 }
 
-type Tool = "content" | "design" | "history" | "downloads";
-const TOOLS: readonly Tool[] = ["content", "design", "history", "downloads"];
-/** The tools that are a panel of their own, with no second row. */
-type Single = "history";
-const isSingle = (tool: Tool): tool is Single =>
-  tool !== "content" && tool !== "design" && tool !== "downloads";
-/** The tools that group others, each with its own, in a second row at the top of its panel. */
-type Group = Exclude<Tool, Single>;
-type SubTool = ContentPanel | "margins" | "font" | "arrange" | "image" | "download";
+/** The tools, each grouping its own, in a second row at the top of its panel. */
+type Tool = "content" | "design" | "images" | "downloads";
+const TOOLS: readonly Tool[] = ["design", "content", "images", "downloads"];
+/** How long quick mode waits after a change before previewing it (ms): typing a number. */
+const QUICK_DELAY_MS = 300;
+type SubTool = ContentPanel | "margins" | "font" | "pictures" | "image" | "arrange" | "download";
 /**
  * What a tool's panel shows: one of *Content*'s tools (*Books*, *Annotations*, *Translator's
- * notes*), one of *Design*'s (*Page*, with the page numbers, and *Font*), *History*, or one of *Export
- * PDF*'s: *Arrange pages* and *Download*.
+ * notes*), one of *Design*'s (*Page*, with the page numbers, and *Font*), one of *Images*'
+ * (*Picture pages*, the list of them, and *Image*, the chosen page's design), or one of
+ * *Export PDF*'s: *Arrange pages* and *Download*. What's done to the release (renaming, copying
+ * and deleting it) is the cog menu in the toolbox's header (`actions`).
  */
-type Panel = SubTool | "history";
-const SUB_TOOLS: Record<Group, readonly SubTool[]> = {
+type Panel = SubTool;
+const SUB_TOOLS: Record<Tool, readonly SubTool[]> = {
   content: ["books", "annotations", "notes", "page"],
   design: ["margins", "font"],
-  downloads: ["arrange", "image", "download"],
+  images: ["pictures", "image"],
+  downloads: ["arrange", "download"],
 };
-/** A single tool's panel. */
-const panelOf = (tool: Single): Panel => tool;
 
 const waiting = (status: string) => status === "queued" || status === "building";
 
@@ -111,11 +123,14 @@ const waiting = (status: string) => status === "queued" || status === "building"
  * A draft release's build editor (book-designer.md §8): the print settings in tools on the left,
  * with quick mode, *Generate pages* and, once it's built, its results, *Download PDF* and *Publish*;
  * on the right a book's preview, two facing pages at a time. Settings aren't applied by
- * themselves: *Regenerate preview* builds them, saving a checkpoint (*History*). The rules are
- * in `buildEditor.ts`.
+ * themselves: *Regenerate preview* builds them, saving them on the release. The release has one
+ * build: while the settings differ from those it was made with, its pages, picture pages and PDFs
+ * are shown read-only until they're generated again. The rules are in `buildEditor.ts`.
  */
 export function BuildEditor({
   head,
+  figure,
+  actions,
   crumbs,
   state,
   options,
@@ -124,7 +139,12 @@ export function BuildEditor({
   unit,
   back,
 }: {
+  /** The logo, the edition's name and the release's: the toolbox's header. */
   head: ReactNode;
+  /** The composition figure of the compilation the release was made from, under the header. */
+  figure: ReactNode;
+  /** Renaming, copying and deleting the release (`ReleaseActions`): a cog menu in the header. */
+  actions: ReactNode;
   crumbs: ReactNode;
   state: ReleaseState;
   options: LayoutOptions;
@@ -142,31 +162,26 @@ export function BuildEditor({
   const release = state.release.id;
   const api = `/api/releases/${release}`;
   const books = useMemo(() => sections.flatMap((s) => s.books), [sections]);
-  const [checkpoints, setCheckpoints] = useState<Checkpoint[]>(state.checkpoints);
-  const [form, setForm] = useState<SettingsForm>(() =>
-    formOf(
-      state.checkpoints[0]?.settings ?? {
-        ...options.defaults,
-        format: { ...options.defaults.format, ...state.release.page },
-      },
-    ),
-  );
+  const [build, setBuild] = useState<Build>(state.build);
+  const [form, setForm] = useState<SettingsForm>(() => formOf(state.build.settings));
   const [tool, setTool] = useState<Tool>("design");
   // Each group's chosen tool, kept while another tool is open.
-  const [subTool, setSubTool] = useState<Record<Group, SubTool>>({
+  const [subTool, setSubTool] = useState<Record<Tool, SubTool>>({
     content: "books",
     design: "margins",
+    images: "pictures",
     downloads: "arrange",
   });
-  // The picture page being worked on, chosen in the arranging view; choosing one opens *Image*.
+  // The picture page being worked on, chosen in *Images*' list (or the arranging view); choosing
+  // one opens *Image*, which loads its design.
   const [picture, setPicture] = useState<PictureSelection | null>(null);
   const choosePicture = (page: PictureSelection | null) => {
     setPicture(page);
     if (!page) return;
-    setTool("downloads");
-    setSubTool((s) => ({ ...s, downloads: "image" }));
+    setTool("images");
+    setSubTool((s) => ({ ...s, images: "image" }));
   };
-  // The panel shown: *Design*'s chosen tool, *Paper and binding*, *History* or *Export PDF*.
+  // The panel shown: the chosen tool's chosen tool.
   // Under 72rem: the *Tools* menu, and the tool it opened in a modal.
   const [toolsOpen, setToolsOpen] = useState(false);
   // The preview's zoom: both pages across the pane, one page across it, or as printed.
@@ -198,6 +213,9 @@ export function BuildEditor({
   }, [toolsOpen]);
   // *Custom* chosen in Page size, even while the size still matches a common one.
   const [customSize, setCustomSize] = useState(false);
+  // Undo and redo: the settings changed while the editor is open, and the page design's steps.
+  // One stack for the session: neither a new preview nor a build clears it.
+  const history = useEditorHistory<SettingsForm>((to, from) => putBack(to, from));
   const [book, setBook] = useState(books[0]?.osis ?? "");
   const [first, setFirst] = useState<FirstPage>("right");
   const [boost, setBoost] = useState(false);
@@ -209,7 +227,6 @@ export function BuildEditor({
   const [menuOpen, setMenuOpen] = useState(false);
   const [section, setSection] = useState(sections[0]?.id ?? "ot");
   const [asking, setAsking] = useState<"build" | "publish" | null>(null);
-  const [viewing, setViewing] = useState<Checkpoint | null>(null);
   const [error, setError] = useState<string | null>(null);
   // What the release holds, for *Content* (book-designer.md §8).
   const [held, setHeld] = useState<ReleaseContentView | null>(null);
@@ -226,15 +243,22 @@ export function BuildEditor({
     };
   }, [api]);
 
-  const checkpoint = shown ? checkpointFor(checkpoints, shown.settings) : undefined;
-  const built = checkpoint?.status === "done";
+  // The release's pages, generated once at least: the last build's, kept while another is pending.
+  const built = build.builtSettings !== null;
+  // A build is pending (book-designer.md §8): the pages are shown as they are, read-only.
+  const pending = buildPending(build, form);
   // The built PDFs' sizes in bytes, for *Export PDF*.
   const [sizes, setSizes] = useState<Partial<Record<PdfName, number | null>>>({});
   // The PDFs being made again with an arrangement (book-designer.md §6.6): the editor is
   // covered, as for a build.
-  const remaking =
-    checkpoint?.arrangement.status === "queued" || checkpoint?.arrangement.status === "building";
-  const building = checkpoint ? waiting(checkpoint.status) || remaking : false;
+  const remaking = build.arrangement.status === "queued" || build.arrangement.status === "building";
+  const building = waiting(build.status) || remaking;
+  // The tab says so, for a tab left behind (the owner's request, 2026-12-10).
+  useTabTitle(building, build.status === "failed" || build.arrangement.status === "failed", {
+    generating: t("tabGenerating"),
+    ready: t("tabReady"),
+    failed: t("tabFailed"),
+  });
   const previewWait =
     failed !== null
       ? "failed"
@@ -247,32 +271,39 @@ export function BuildEditor({
             : "done";
   const phase = phaseOf({ form, shown, preview: previewWait, building });
   const images = preview?.status === "done" ? preview.images : 0;
-  const controls = controlsOf({ phase, checkpoint, boost, spread, first, images });
-  // *Download* waits for a build to be made: the first, or after the settings changed.
-  const downloadOff = !built || controls.buildOff || checkpoint?.needsBuild === true;
-  // *Image* works on the picture page chosen in the arranging view: off until one is.
-  const imageOff = !picture || downloadOff;
-  const panel: Panel = isSingle(tool)
-    ? panelOf(tool)
-    : tool === "downloads" &&
-        ((subTool.downloads === "download" && downloadOff) ||
-          (subTool.downloads === "image" && imageOff))
+  const controls = controlsOf({ phase, build, boost, spread, first, images });
+  // *Download* waits for the first build; while another is pending it's shown, read-only.
+  const downloadOff = !controls.hasPdf;
+  // *Image* works on the picture page chosen in *Picture pages* (or the arranging view): off
+  // until one is.
+  const imageOff = !picture || !built;
+  const panel: Panel =
+    tool === "downloads" && subTool.downloads === "download" && downloadOff
       ? "arrange"
-      : subTool[tool];
-  // The arrangement fills the main column once the PDF is built, while the settings still match;
-  // *Image* works on a page of it, so it stays.
-  const showArrange = (panel === "arrange" || panel === "image") && built && !controls.buildOff;
+      : tool === "images" && subTool.images === "image" && imageOff
+        ? "pictures"
+        : subTool[tool];
+  // The settings section woken from its summary (`RestingSection`), one at a time: all rest again
+  // when another tool is chosen.
+  const [awake, setAwake] = useState<string | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: rests when the tool shown changes
+  useEffect(() => setAwake(null), [panel, toolModal]);
+  // The arrangement fills the main column once pages are generated; so does *Picture pages*' list
+  // of it, and *Image* works on a page of it. While a build is pending they're read-only.
+  const showArrange = (panel === "arrange" || panel === "pictures" || panel === "image") && built;
 
   const reload = useCallback(async () => {
     const res = await fetch(api).catch(() => null);
-    if (res?.ok) setCheckpoints(((await res.json()) as ReleaseState).checkpoints);
+    if (res?.ok) setBuild(((await res.json()) as ReleaseState).build);
   }, [api]);
 
-  /** Previews a book with settings, saving them as a checkpoint if none has them. */
+  /** Previews a book with settings, saving them on the release. */
   const run = useCallback(
     async (
       settings: LayoutSettings | null,
       change: Partial<Pick<Shown, "book" | "boost" | "first">> = {},
+      /** Quick mode following the form (`follow`): the form stays as typed. */
+      following = false,
     ) => {
       if (!settings) {
         setFailed("invalid-layout");
@@ -297,12 +328,12 @@ export function BuildEditor({
       setError(null);
       setFailed(null);
       setShown(next);
-      setForm(formOf(settings));
+      if (!following) setForm(formOf(settings));
       setBook(next.book);
       setBoost(next.boost);
       setFirst(next.first);
       setPreview({
-        checkpointId: "",
+        local: true,
         book: next.book,
         boost: next.boost,
         first: next.first,
@@ -320,15 +351,15 @@ export function BuildEditor({
         setFailed(res ? await errorCode(res) : "unavailable");
         return;
       }
-      const made = (await res.json()) as { checkpoint: Checkpoint; preview: Preview };
+      const made = (await res.json()) as { build: Build; preview: Preview };
+      setBuild(made.build);
       setPreview(made.preview);
       setGeneration((g) => g + 1);
-      await reload();
     },
-    [api, book, books, boost, first, reload],
+    [api, book, books, boost, first],
   );
 
-  // The preview at first: the latest checkpoint's settings (made at once if stored), quick mode
+  // The preview at first: the release's settings (made at once if stored), quick mode
   // and the view (zoom, first page, guides, ruler) as this device remembers them.
   const started = useRef(false);
   // The remembered view has been read, so changes to it are stored.
@@ -350,6 +381,16 @@ export function BuildEditor({
     run(settingsOf(form), { boost: remembered, first: view.first });
   }, [hydrated, handle, unit, form, run]);
 
+  // Quick mode previews each change at once (book-designer.md §8): once the typing pauses, and
+  // once the preview before is made.
+  useEffect(() => {
+    if (!boost || phase !== "stale" || !shown) return;
+    const settings = settingsOf(form);
+    if (!settings) return;
+    const timer = setTimeout(() => run(settings, {}, true), QUICK_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [boost, phase, shown, form, run]);
+
   // The view, remembered on this device for this user once it has been read.
   useEffect(() => {
     if (!viewRead) return;
@@ -369,12 +410,12 @@ export function BuildEditor({
 
   // A preview being made is asked about until it's done.
   useEffect(() => {
-    if (!preview?.checkpointId || !waiting(preview.status)) return;
+    if (!preview || preview.local || !waiting(preview.status)) return;
     const timer = setTimeout(async () => {
       const mode = preview.boost ? "boost" : "full";
-      const res = await fetch(
-        `${api}/checkpoints/${preview.checkpointId}/previews/${preview.book}/${mode}/${preview.first}`,
-      ).catch(() => null);
+      const res = await fetch(`${api}/previews/${preview.book}/${mode}/${preview.first}`).catch(
+        () => null,
+      );
       if (!res?.ok) return setFailed(res ? await errorCode(res) : "unavailable");
       const now = ((await res.json()) as { preview: Preview }).preview;
       setPreview(now);
@@ -393,14 +434,14 @@ export function BuildEditor({
     return () => clearInterval(timer);
   }, [remaking, reload]);
 
-  // The sizes of the PDFs, once the checkpoint's are built.
-  const builtId = checkpoint?.status === "done" && checkpoint.ready ? checkpoint.id : null;
+  // The sizes of the PDFs, once they're built: read again for each made.
+  const madeKey = controls.hasPdf ? `${build.pages} ${build.arrangement.made}` : null;
   useEffect(() => {
     setSizes({});
-    if (!builtId) return;
+    if (!madeKey) return;
     let live = true;
     (async () => {
-      const res = await fetch(`${api}/checkpoints/${builtId}/files`).catch(() => null);
+      const res = await fetch(`${api}/files`).catch(() => null);
       if (!res?.ok || !live) return;
       const { files } = (await res.json()) as { files: Record<string, number | null> };
       if (live) setSizes(Object.fromEntries(PDF_FILES.map((f) => [f, files[`${f}.pdf`] ?? null])));
@@ -408,7 +449,7 @@ export function BuildEditor({
     return () => {
       live = false;
     };
-  }, [api, builtId]);
+  }, [api, madeKey]);
 
   // A full build is asked about until it's done; it carries on when the page is left.
   useEffect(() => {
@@ -417,65 +458,99 @@ export function BuildEditor({
     return () => clearInterval(timer);
   }, [building, reload]);
 
-  const setField = (change: Partial<SettingsForm>) => setForm((f) => ({ ...f, ...change }));
-  // The form's print fields are the shown checkpoint's own: kept in step with it, so a new
-  // checkpoint made from the form is bound as the shown one is.
-  const printKey = checkpoint ? JSON.stringify(checkpoint.print) : "";
+  /** "Undo: top margin 15 mm": what a step changed, for the button's tooltip. */
+  const named = (step: (typeof history)["nextUndo"], which: "undo" | "redo") => {
+    const what = stepLabel(step, (k, v) => t(k as never, v as never), unit);
+    return what ? t(`history.${which}`, { what }) : null;
+  };
+  // The form as it is now, for a change made after an await (an import ticked in).
+  const formNow = useRef(form);
+  formNow.current = form;
+  /** The user changes the settings (and *Custom* in Page size): a step to undo. */
+  const setField = (change: Partial<SettingsForm>, custom = customSize) => {
+    history.record({ form, customSize }, { form: { ...form, ...change }, customSize: custom });
+    setForm((f) => ({ ...f, ...change }));
+    if (custom !== customSize) setCustomSize(custom);
+  };
+  // The form's print fields are the release's own: kept in step with them.
+  const printKey = JSON.stringify(build.print);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when its print settings change.
   useEffect(() => {
-    if (!checkpoint) return;
-    setForm((f) => ({ ...f, ...printFormOf(checkpoint.print) }));
+    setForm((f) => ({ ...f, ...printFormOf(build.print) }));
   }, [printKey]);
-  // Binding, paper thickness and booklets are saved on the checkpoint at once, with no new preview.
+  // Binding, paper thickness and booklets are saved on the release at once, with no new preview.
   // A built book's arrangement or print settings changed: its PDFs are made again from the kept
   // text. A binding that sets the text differently needs a whole build instead.
-  const needsBuild = !built || checkpoint?.needsBuild === true;
-  const needsMaking = built && !needsBuild && checkpoint?.ready === false && !remaking;
+  const needsMaking = build.status === "done" && !pending && !build.ready && !remaking;
+  // *Arrange pages* or *Images* with no pages generated yet: a card to generate them in the
+  // preview's place, once the preview is up to date (until then the preview shows, saying so).
+  const startCard =
+    (panel === "arrange" || panel === "pictures" || panel === "image") &&
+    !built &&
+    phase === "current";
   const makeFiles = async () => {
-    if (!checkpoint) return;
     setError(null);
-    const res = await fetch(`${api}/checkpoints/${checkpoint.id}/arrange`, {
-      method: "POST",
-    }).catch(() => null);
+    const res = await fetch(`${api}/arrange`, { method: "POST" }).catch(() => null);
     if (!res?.ok) setError(res ? await errorCode(res) : "unavailable");
     await reload();
   };
   const [designSlot, setDesignSlot] = useState<HTMLElement | null>(null);
   const sheetsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const savePrint = async (change: Partial<SettingsForm>) => {
+  /**
+   * Saves the print settings on the release (`record`: as the user's change, a step to undo);
+   * false when the user called it off.
+   */
+  const savePrint = async (change: Partial<SettingsForm>, record = true): Promise<boolean> => {
     const next = { ...form, ...change };
-    // Perfect and case bindings set the inside margin by the page count (dynamic), the others
-    // don't (static): moving between them on a built book forces a new build.
-    const dynamic = (b: string) => b === "perfect" || b === "case";
-    if (
-      checkpoint?.status === "done" &&
-      !checkpoint.needsBuild &&
-      dynamic(checkpoint.print.binding) !== dynamic(next.binding) &&
-      !(await confirmDialog({
-        title: t("rebuildTitle"),
-        message: t("rebuildMessage"),
-        confirmLabel: t("rebuildContinue"),
-        cancelLabel: t("cancel"),
-      }))
-    )
-      return;
-    setField(change);
-    const s = checkpoint ? settingsOf(next) : null;
-    if (!checkpoint || !s) return;
-    const { binding, caliper, booklet } = s.format;
-    const res = await fetch(`${api}/checkpoints/${checkpoint.id}/print`, {
+    // A binding in the other group (bound or flat) leaves a build pending: the pages are kept
+    // until then, read-only, and Undo puts the binding back.
+    if (record) setField(change);
+    else setForm((f) => ({ ...f, ...change }));
+    const s = settingsOf(next);
+    if (!s) return true;
+    const { binding, caliper, booklet, sheet: leaf } = s.format;
+    const res = await fetch(`${api}/print`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ binding, caliper, ...(booklet ? { booklet } : {}) }),
+      body: JSON.stringify({
+        binding,
+        caliper,
+        ...(booklet ? { booklet } : {}),
+        ...(leaf ? { sheet: leaf } : {}),
+      }),
     }).catch(() => null);
     if (!res?.ok) {
       setError(res ? await errorCode(res) : "unavailable");
       await reload();
-      return;
+      return true;
     }
     setError(null);
     await reload();
+    return true;
   };
+  /**
+   * Undo or redo puts back the fields a step changed (`useEditorHistory`), from `from` to `to`,
+   * leaving the others as they are now: the print fields saved on the release, as changing them
+   * does, the rest only in the form. False when the user called it off.
+   */
+  async function putBack(
+    to: Snapshot<SettingsForm>,
+    from: Snapshot<SettingsForm>,
+  ): Promise<boolean> {
+    const keys = (Object.keys(to.form) as (keyof SettingsForm)[]).filter(
+      (k) => JSON.stringify(to.form[k]) !== JSON.stringify(from.form[k]),
+    );
+    const change: Partial<SettingsForm> = Object.fromEntries(keys.map((k) => [k, to.form[k]]));
+    const print = PRINT_FIELDS.filter((k) => keys.includes(k));
+    if (
+      print.length > 0 &&
+      !(await savePrint(Object.fromEntries(print.map((k) => [k, to.form[k]])), false))
+    )
+      return false;
+    setForm((f) => ({ ...f, ...change }));
+    if (to.customSize !== from.customSize) setCustomSize(to.customSize);
+    return true;
+  }
   // A saddle-stitched book's sheets are this paper until another is chosen.
   // A width and height in mm, in the account's preferred unit, for the sheet paper's words.
   const measured = (width: number, height: number) => ({
@@ -486,14 +561,33 @@ export function BuildEditor({
   const presetLabel = usePresetLabel(unit);
   const sheet = sheetOf(form, options.booklet.papers);
   // Typing in a booklet field keeps the paper shown, so it's sent with the settings.
-  // `save`: a choice from a list is saved on the checkpoint at once, typed numbers when left.
+  // `save`: a choice from a list is saved on the release at once, typed numbers when left.
   const setSheet = (change: Partial<SettingsForm>, save = false) =>
     save ? savePrint({ ...sheet, ...change }) : setField({ ...sheet, ...change });
+  const bookletThickness =
+    Math.round((Number(form.sheets) || 0) * 4 * (Number(form.caliper) || 0) * 100) / 100;
+  const totalThickness = Math.round((build.pages ?? 0) * (Number(form.caliper) || 0) * 10) / 10;
+  const sheetsValid = (() => {
+    const n = Number(form.sheets);
+    return (
+      Number.isInteger(n) && n >= options.booklet.sheets.min && n <= options.booklet.sheets.max
+    );
+  })();
   const sheetFits = paperFits(
     { width: Number(sheet.sheetWidth), height: Number(sheet.sheetHeight) },
     Number(form.width),
     Number(form.height),
   );
+  // Another binding's sheet paper: none until one is chosen.
+  const setLeaf = (change: Partial<SettingsForm>, save = false) =>
+    save ? savePrint(change) : setField(change);
+  const leafOk =
+    form.leafPaper === "" ||
+    leafFits(
+      { width: Number(form.leafWidth), height: Number(form.leafHeight) },
+      Number(form.width),
+      Number(form.height),
+    );
   const number = (
     name: keyof SettingsForm,
     label: string,
@@ -517,7 +611,7 @@ export function BuildEditor({
       min: range?.min,
       max: range?.max,
       value: String(form[name]),
-      disabled: controls.locked,
+      disabled: controls.settingsLocked,
       readOnly,
       tabIndex: readOnly ? -1 : undefined,
       onBlur: onCommit,
@@ -554,50 +648,15 @@ export function BuildEditor({
       onMm={(mm) => setField({ [name]: mm })}
       min={options.limits[limits]?.min}
       max={options.limits[limits]?.max}
-      disabled={controls.locked}
+      disabled={controls.settingsLocked}
     />
   );
 
-  const restore = async (c: Checkpoint) => {
-    const current = settingsOf(form);
-    const kept = current !== null && checkpointFor(checkpoints, current) !== undefined;
-    if (
-      !kept &&
-      !(await confirmDialog({
-        title: t("restoreTitle"),
-        message: t("restoreMessage"),
-        confirmLabel: t("restore"),
-        cancelLabel: t("cancel"),
-      }))
-    )
-      return;
-    setViewing(null);
-    await run(c.settings);
-  };
-
-  const trash = async (c: Checkpoint) => {
-    const sure = await confirmDialog({
-      title: t("trashTitle"),
-      message: t("trashMessage"),
-      confirmLabel: t("delete"),
-      cancelLabel: t("cancel"),
-      danger: true,
-    });
-    if (!sure) return;
-    const res = await fetch(`${api}/checkpoints/${c.id}`, { method: "DELETE" }).catch(() => null);
-    if (!res?.ok) return setError(res ? await errorCode(res) : "unavailable");
-    setViewing(null);
-    await reload();
-  };
-
   const startBuild = async () => {
-    if (!checkpoint) return;
     setAsking(null);
     // The tool's modal (under 72rem) would cover the editor's waiting spinner.
     setToolModal(null);
-    const res = await fetch(`${api}/checkpoints/${checkpoint.id}/build`, { method: "POST" }).catch(
-      () => null,
-    );
+    const res = await fetch(`${api}/build`, { method: "POST" }).catch(() => null);
     if (!res?.ok) return setError(res ? await errorCode(res) : "unavailable");
     await reload();
   };
@@ -611,19 +670,37 @@ export function BuildEditor({
   };
 
   const pages = spreadOf(spread, first, images);
+  // The preview last made, and its settings' format: while the next is made, it stays on the desk
+  // under *Generating*, so the pane keeps its size (the owner's request, 2026-12-08).
+  const [lastMade, setLastMade] = useState<{
+    preview: Preview;
+    generation: number;
+    format: LayoutSettings["format"];
+  } | null>(null);
+  useEffect(() => {
+    if (preview?.status === "done" && shown)
+      setLastMade({ preview, generation, format: shown.settings.format });
+  }, [preview, generation, shown]);
+  const keeping = preview !== null && waiting(preview.status) && lastMade !== null;
+  const drawn = keeping
+    ? lastMade
+    : preview && shown
+      ? { preview, generation, format: shown.settings.format }
+      : null;
+  const drawnImages = drawn?.preview.status === "done" ? drawn.preview.images : 0;
+  const drawnPages = keeping && drawn ? spreadOf(spread, drawn.preview.first, drawnImages) : pages;
   // The chapters on each of the preview's pages, for *Notes on this page*: null for a preview made
   // before they were kept.
   const [chapters, setChapters] = useState<PreviewChapters | null | undefined>(undefined);
   const previewKey =
     preview?.status === "done"
-      ? `${preview.checkpointId}/previews/${preview.book}/${preview.boost ? "boost" : "full"}/${preview.first}`
+      ? `${preview.book}/${preview.boost ? "boost" : "full"}/${preview.first}`
       : null;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: read again for each preview made
   useEffect(() => {
     setChapters(undefined);
     if (!previewKey) return;
     let live = true;
-    fetch(`${api}/checkpoints/${previewKey}/chapters?g=${generation}`)
+    fetch(`${api}/previews/${previewKey}/chapters?g=${generation}`)
       .then((res) =>
         res.ok ? (res.json() as Promise<{ chapters: PreviewChapters | null }>) : null,
       )
@@ -646,28 +723,143 @@ export function BuildEditor({
     if (el) el.scrollLeft = leftBlank ? el.scrollWidth : 0;
   }, [spread, zoom, leftBlank]);
   // The page as printed: its trim size plus the bleed on each side, as the preview images are.
-  const printed = shown?.settings.format;
+  const printed = drawn?.format ?? shown?.settings.format;
   // At *Actual size*, scaled by the screen's calibration.
   const actualWidth = printed
     ? `${(printed.width + 2 * printed.bleed) * calibration}mm`
     : undefined;
-  const rulers = guides.on && printed && images > 0 ? { ...printed, unit: guides.unit } : null;
+  const rulers = guides.on && printed && drawnImages > 0 ? { ...printed, unit: guides.unit } : null;
   const image = (n: number | null) =>
-    n === null || !preview ? (
+    n === null || !drawn ? (
       <div className="preview-page blank" />
     ) : (
       // biome-ignore lint/performance/noImgElement: a stored page image, not one Next can optimize
       <img
         className="preview-page"
         draggable={false}
-        src={`${api}/checkpoints/${preview.checkpointId}/previews/${preview.book}/${preview.boost ? "boost" : "full"}/${preview.first}/${n}?g=${generation}`}
+        src={`${api}/previews/${drawn.preview.book}/${drawn.preview.boost ? "boost" : "full"}/${drawn.preview.first}/${n}?g=${drawn.generation}`}
         alt={t("pageImage", { page: n })}
+        // Its page's shape while it loads, so the pane doesn't shrink and grow.
+        style={{
+          aspectRatio: `${drawn.format.width + 2 * drawn.format.bleed} / ${drawn.format.height + 2 * drawn.format.bleed}`,
+        }}
       />
     );
   const bookName = books.find((b) => b.osis === book)?.name ?? book;
   const presets = options.presets;
-  // A size that matches no common one (from a checkpoint, say) is custom too.
+  // A size that matches no common one (stored with the release, say) is custom too.
   const size = customSize ? "custom" : presetOf(form, presets);
+
+  // A field out of its limits (or empty) keeps its section awake, so what stops the preview shows.
+  const outOfLimits = (name: keyof SettingsForm, limits: string) => {
+    const text = String(form[name]).trim();
+    const n = Number(text);
+    const range = options.limits[limits];
+    return (
+      text === "" ||
+      !Number.isFinite(n) ||
+      (range !== undefined && (n < range.min || n > range.max))
+    );
+  };
+  const shownLength = (mm: string) => {
+    const n = Number(mm);
+    return Number.isFinite(n) && mm.trim() !== "" ? String(inUnit(n, unit)) : mm;
+  };
+  /** A section of a tool's settings, at rest as its summary (`RestingSection`). */
+  const restSection = (
+    key: string,
+    title: string,
+    summary: React.ReactNode,
+    invalid: boolean,
+    fields: React.ReactNode,
+    help?: React.ReactNode,
+  ) => (
+    <RestingSection
+      title={title}
+      summary={summary}
+      help={help}
+      awake={awake === key || invalid}
+      onToggle={() => setAwake((a) => (a === key ? null : key))}
+      // Until the page has hydrated a press would be lost.
+      disabled={controls.settingsLocked || !hydrated}
+    >
+      {fields}
+    </RestingSection>
+  );
+  const preset = presets.find((x) => x.id === size);
+  const margins = {
+    top: shownLength(String(form.top)),
+    bottom: shownLength(String(form.bottom)),
+    inner: shownLength(String(form.inner)),
+    outer: shownLength(String(form.outer)),
+  };
+
+  // The parts the saddle stitch's sheet paper and another binding's share.
+  const paperLine = (paper: string, width: string, height: string) =>
+    t("paperOption", {
+      name: paper === "custom" ? t("custom") : paperNames(`paper.${paper}`),
+      ...measured(Number(width), Number(height)),
+    });
+  const paperOptions = () => (
+    <>
+      {options.booklet.papers.map((p) => (
+        <option key={p.id} value={p.id}>
+          {t("paperOption", {
+            name: paperNames(`paper.${p.id}`),
+            ...measured(p.width, p.height),
+          })}
+        </option>
+      ))}
+      <option value="custom">{t("custom")}</option>
+    </>
+  );
+  /** A paper's width and height: typed in only for a custom paper; a named one fills them in. */
+  const paperSides = <K extends "sheetWidth" | "sheetHeight" | "leafWidth" | "leafHeight">(
+    keys: readonly [K, K],
+    custom: boolean,
+    values: Pick<SettingsForm, K>,
+    fits: boolean,
+    set: (change: Partial<SettingsForm>) => void,
+  ) => (
+    <div className="field-pair">
+      {keys.map((k, i) => (
+        <label key={k}>
+          <span>{t(i === 0 ? "width" : "height", { unit: "mm" })}</span>
+          <input
+            type="number"
+            step="any"
+            min={options.booklet.paper.min}
+            max={options.booklet.paper.max}
+            value={values[k]}
+            disabled={controls.settingsLocked}
+            readOnly={!custom}
+            tabIndex={custom ? undefined : -1}
+            aria-invalid={fits ? undefined : true}
+            aria-describedby={fits ? undefined : "sheet-paper-error"}
+            onChange={(e) => set({ [k]: e.currentTarget.value })}
+            onBlur={() => savePrint({})}
+          />
+        </label>
+      ))}
+    </div>
+  );
+  const placeField = (onPlace: (place: SheetPlace) => void) => (
+    <label>
+      <span>{t("place")}</span>
+      <select
+        value={form.place}
+        disabled={controls.settingsLocked}
+        onChange={(e) => onPlace(e.currentTarget.value as SheetPlace)}
+      >
+        {SHEET_PLACES.map((v) => (
+          <option key={v} value={v}>
+            {t(`places.${v}`)}
+          </option>
+        ))}
+      </select>
+      <small>{t("placeHelp", { edge: flipEdge(form) })}</small>
+    </label>
+  );
 
   /** A tool's fields and actions: in the left column's toolbox, or in a modal under 72rem. */
   const panelContent = (p: Panel) => (
@@ -675,291 +867,469 @@ export function BuildEditor({
       {p === "books" || p === "annotations" || p === "notes" || p === "page" ? (
         <ContentTool
           panel={p}
+          handle={handle}
           api={api}
           sections={sections}
           view={held}
           value={form.content}
           onChange={(content) => setField({ content })}
-          onImported={(view, added) => {
+          onImported={(view, added, ticked) => {
             setHeld(view);
-            // The API left the import out of the checkpoints made before it: the settings shown
-            // are one of them.
+            // The API left the import out of the settings saved before it: the settings shown
+            // are those.
             setShown((s) => (s ? { ...s, settings: withLeftOut(s.settings, added) } : s));
+            // The form, and each step before, leave it out too (the owner's design, 2026-12-08):
+            // what was ticked to import it is then printed, a step of its own, so undoing it
+            // leaves the import in, ticked off.
+            const base = {
+              ...formNow.current,
+              content: contentLeftOut(formNow.current.content, added),
+            };
+            history.rebase((f) => ({ ...f, content: contentLeftOut(f.content, added) }));
+            setForm(base);
+            if (ticked) {
+              const next = { ...base, content: contentPutBack(base.content, ticked) };
+              history.record({ form: base, customSize }, { form: next, customSize });
+              setForm(next);
+            }
             reload();
           }}
-          disabled={controls.locked}
+          disabled={controls.settingsLocked}
           draft={state.release.publishedAt === null}
           pages={shownPages}
         />
       ) : null}
       {p === "margins" ? (
         <>
-          <label>
-            <span>{t("commonSizes")}</span>
-            <select
-              value={size}
-              disabled={controls.locked}
-              onChange={(e) => {
-                const p = presets.find((x) => x.id === e.currentTarget.value);
-                setCustomSize(!p);
-                if (p) setField({ width: String(p.width), height: String(p.height) });
-              }}
-            >
-              {presets.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {presetLabel(p)}
-                </option>
-              ))}
-              <option value="custom">{t("custom")}</option>
-            </select>
-          </label>
-          {/* Typed in only for a custom size; a common size fills them in. */}
-          <div className="field-pair">
-            {(["width", "height"] as const).map((k) => (
-              <MeasureInput
-                key={k}
-                label={t(k, { unit })}
-                mm={form[k]}
-                unit={unit}
-                onMm={(mm) => setField({ [k]: mm })}
-                min={options.limits[k]?.min}
-                max={options.limits[k]?.max}
-                readOnly={size !== "custom"}
-                disabled={controls.locked}
-              />
-            ))}
-          </div>
-          <h3 className="toolbox-subheading">
-            {t("marginsHeading")}
-            <HelpTip label={t("insideHelpLabel")}>{t("insideHelp")}</HelpTip>
-          </h3>
-          {/* Two columns, each half the width: top and bottom on the left, inside and outside on
-              the right; the space between the columns alone below, at the left. */}
-          <div className="field-pair margins-grid">
-            <div className="margin-column">
-              {length("top", "top")}
-              {length("bottom", "bottom")}
-            </div>
-            <div className="margin-column">
-              {length("inner", "inside")}
-              {length("outer", "outside")}
-            </div>
-          </div>
-          <div className="field-pair">{length("gutter", "gutter", "gutter")}</div>
-          <div className="help-row">
-            <label className="choice">
-              <input
-                type="checkbox"
-                checked={form.bleed}
-                disabled={controls.locked}
-                onChange={(e) => setField({ bleed: e.currentTarget.checked })}
-              />
-              <span>{t("bleed")}</span>
-            </label>
-            <HelpTip label={t("bleedHelpLabel")}>{t("bleedHelp")}</HelpTip>
-          </div>
-          {/* The page numbers and the running head, under the margins they sit in. */}
-          <h3 className="toolbox-subheading">{t("tool.numbers")}</h3>
-          <label>
-            <span>{t("numbersAt")}</span>
-            <select
-              value={form.numbers}
-              disabled={controls.locked}
-              onChange={(e) => {
-                const numbers = e.currentTarget.value as NumberPosition;
-                // The running head moves out of the page number's way.
-                const head =
-                  numbers === form.head
-                    ? (HEAD_POSITIONS.find((h) => h !== numbers) ?? form.head)
-                    : form.head;
-                setField({ numbers, head });
-              }}
-            >
-              {NUMBER_POSITIONS.map((v) => (
-                <option key={v} value={v}>
-                  {t(`positions.${v}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span>{t("headAt")}</span>
-            <select
-              value={form.head}
-              disabled={controls.locked}
-              onChange={(e) => setField({ head: e.currentTarget.value as HeadPosition })}
-            >
-              {HEAD_POSITIONS.filter((v) => v !== form.numbers).map((v) => (
-                <option key={v} value={v}>
-                  {t(`positions.${v}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <small>{t("numbersHelp")}</small>
-        </>
-      ) : null}
-      {p === "font" ? (
-        <>
-          <label>
-            <span>{t("font")}</span>
-            <select
-              value={form.font}
-              disabled={controls.locked}
-              onChange={(e) => setField({ font: e.currentTarget.value })}
-            >
-              {options.fonts.body.map((f) => (
-                <option key={f} value={f}>
-                  {f}
-                </option>
-              ))}
-            </select>
-          </label>
-          {number("fontSize", t("fontSize"), "fontSize", { step: "0.1" })}
-          {number("leading", t("leading"), "leading", { step: "0.1" })}
-        </>
-      ) : null}
-      {p === "arrange" ? (
-        <>
-          <label>
-            <span>{t("binding")}</span>
-            <select
-              value={form.binding}
-              disabled={controls.locked}
-              onChange={(e) =>
-                setSheet({ binding: e.currentTarget.value as SettingsForm["binding"] }, true)
-              }
-            >
-              {options.bindings.map((b) => (
-                <option key={b} value={b}>
-                  {t(`bindings.${b}`)}
-                </option>
-              ))}
-            </select>
-          </label>
-          {form.binding === "saddle" ? (
+          {restSection(
+            "size",
+            t("commonSizes"),
+            preset
+              ? presetLabel(preset)
+              : t("sizeAtRest", measured(Number(form.width), Number(form.height))),
+            outOfLimits("width", "width") || outOfLimits("height", "height"),
             <>
-              <div className="field-pair">
-                <label>
-                  <span>{t("bookletSheets")}</span>
-                  <input
-                    type="number"
-                    step="1"
-                    min={options.booklet.sheets.min}
-                    max={options.booklet.sheets.max}
-                    value={form.sheets}
-                    disabled={controls.locked}
-                    onChange={(e) => {
-                      // Saved as it's changed (the arrows don't leave the field), after a pause.
-                      const sheets = e.currentTarget.value;
-                      setSheet({ sheets });
-                      if (sheetsTimer.current) clearTimeout(sheetsTimer.current);
-                      sheetsTimer.current = setTimeout(() => savePrint({ ...sheet, sheets }), 500);
-                    }}
-                    onBlur={() => savePrint({})}
-                  />
-                </label>
-                {/* A booklet's pages (4 to a sheet) times the paper's thickness a page. */}
-                <div className="field">
-                  <span className="field-label">{t("bookletThickness")}</span>
-                  <output className="field-output">
-                    {t("mm", {
-                      value:
-                        Math.round(
-                          (Number(form.sheets) || 0) * 4 * (Number(form.caliper) || 0) * 100,
-                        ) / 100,
-                    })}
-                  </output>
-                </div>
-              </div>
               <label>
-                <span>{t("bookletPaper")}</span>
+                <span>{t("commonSizes")}</span>
                 <select
-                  value={sheet.paper}
-                  disabled={controls.locked}
+                  value={size}
+                  disabled={controls.settingsLocked}
                   onChange={(e) => {
-                    const p = options.booklet.papers.find((x) => x.id === e.currentTarget.value);
-                    setSheet(
-                      p
-                        ? {
-                            paper: p.id,
-                            sheetWidth: String(p.width),
-                            sheetHeight: String(p.height),
-                          }
-                        : { paper: "custom" },
-                      true,
-                    );
+                    const p = presets.find((x) => x.id === e.currentTarget.value);
+                    setField(p ? { width: String(p.width), height: String(p.height) } : {}, !p);
                   }}
                 >
-                  {options.booklet.papers.map((p) => (
+                  {presets.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {t("paperOption", {
-                        name: paperNames(`paper.${p.id}`),
-                        ...measured(p.width, p.height),
-                      })}
+                      {presetLabel(p)}
                     </option>
                   ))}
                   <option value="custom">{t("custom")}</option>
                 </select>
               </label>
-              {/* Typed in only for a custom paper; a named one fills them in. */}
+              {/* Typed in only for a custom size; a common size fills them in. */}
               <div className="field-pair">
-                {(["sheetWidth", "sheetHeight"] as const).map((k) => {
-                  const custom = sheet.paper === "custom";
-                  return (
-                    <label key={k}>
-                      <span>{t(k === "sheetWidth" ? "width" : "height", { unit: "mm" })}</span>
+                {(["width", "height"] as const).map((k) => (
+                  <MeasureInput
+                    key={k}
+                    label={t(k, { unit })}
+                    mm={form[k]}
+                    unit={unit}
+                    onMm={(mm) => setField({ [k]: mm })}
+                    min={options.limits[k]?.min}
+                    max={options.limits[k]?.max}
+                    readOnly={size !== "custom"}
+                    disabled={controls.settingsLocked}
+                  />
+                ))}
+              </div>
+            </>,
+          )}
+          {/*
+           * The sheets the book is printed on, under the page size: a saddle stitch's hold two
+           * pages a side (the owner's place, 2026-12-08), another binding's one (2026-12-10).
+           */}
+          {form.binding === "saddle"
+            ? restSection(
+                "paper",
+                t("bookletPaper"),
+                <>
+                  <span className="rest-line">
+                    {paperLine(sheet.paper, sheet.sheetWidth, sheet.sheetHeight)}
+                  </span>
+                  <span className="rest-line">{t(`places.${form.place}`)}</span>
+                </>,
+                !sheetFits,
+                <>
+                  <label>
+                    <span>{t("bookletPaper")}</span>
+                    <select
+                      value={sheet.paper}
+                      disabled={controls.settingsLocked}
+                      onChange={(e) => {
+                        const p = options.booklet.papers.find(
+                          (x) => x.id === e.currentTarget.value,
+                        );
+                        setSheet(
+                          p
+                            ? {
+                                paper: p.id,
+                                sheetWidth: String(p.width),
+                                sheetHeight: String(p.height),
+                              }
+                            : { paper: "custom" },
+                          true,
+                        );
+                      }}
+                    >
+                      {paperOptions()}
+                    </select>
+                  </label>
+                  {paperSides(
+                    ["sheetWidth", "sheetHeight"],
+                    sheet.paper === "custom",
+                    sheet,
+                    sheetFits,
+                    setSheet,
+                  )}
+                  {sheetFits ? null : (
+                    <p id="sheet-paper-error" role="alert" className="error">
+                      {t(
+                        "sheetPaperTooSmall",
+                        measured(2 * Number(form.width), Number(form.height)),
+                      )}
+                    </p>
+                  )}
+                  {placeField((place) => setSheet({ place }, true))}
+                  <Compensation
+                    x={form.offsetX}
+                    y={form.offsetY}
+                    preferred={unit}
+                    disabled={controls.settingsLocked}
+                    onChange={(change) => setSheet(change)}
+                    onLeave={() => savePrint({})}
+                  />
+                </>,
+              )
+            : restSection(
+                "paper",
+                t("bookletPaper"),
+                form.leafPaper === "" ? (
+                  t("sameAsPage")
+                ) : (
+                  <>
+                    <span className="rest-line">
+                      {paperLine(form.leafPaper, form.leafWidth, form.leafHeight)}
+                    </span>
+                    <span className="rest-line">{t(`places.${form.place}`)}</span>
+                  </>
+                ),
+                !leafOk,
+                <>
+                  <label>
+                    <span>{t("bookletPaper")}</span>
+                    <select
+                      value={form.leafPaper}
+                      disabled={controls.settingsLocked}
+                      onChange={(e) => {
+                        const id = e.currentTarget.value;
+                        const p = options.booklet.papers.find((x) => x.id === id);
+                        setLeaf(
+                          p
+                            ? {
+                                leafPaper: p.id,
+                                leafWidth: String(p.width),
+                                leafHeight: String(p.height),
+                              }
+                            : id === ""
+                              ? { leafPaper: "", leafWidth: "", leafHeight: "" }
+                              : // A custom paper starts at the page's own size.
+                                {
+                                  leafPaper: "custom",
+                                  leafWidth: form.leafWidth || form.width,
+                                  leafHeight: form.leafHeight || form.height,
+                                },
+                          true,
+                        );
+                      }}
+                    >
+                      <option value="">{t("sameAsPage")}</option>
+                      {paperOptions()}
+                    </select>
+                  </label>
+                  {form.leafPaper === "" ? null : (
+                    <>
+                      {paperSides(
+                        ["leafWidth", "leafHeight"],
+                        form.leafPaper === "custom",
+                        form,
+                        leafOk,
+                        setLeaf,
+                      )}
+                      {leafOk ? null : (
+                        <p id="sheet-paper-error" role="alert" className="error">
+                          {t(
+                            "leafPaperTooSmall",
+                            measured(Number(form.width), Number(form.height)),
+                          )}
+                        </p>
+                      )}
+                      {placeField((place) => setLeaf({ place }, true))}
+                      <Compensation
+                        x={form.offsetX}
+                        y={form.offsetY}
+                        preferred={unit}
+                        disabled={controls.settingsLocked}
+                        onChange={(change) => setLeaf(change)}
+                        onLeave={() => savePrint({})}
+                      />
+                    </>
+                  )}
+                </>,
+              )}
+          {restSection(
+            "margins",
+            t("marginsHeading"),
+            <>
+              <MarginsBook
+                width={String(form.width)}
+                height={String(form.height)}
+                top={String(form.top)}
+                bottom={String(form.bottom)}
+                inner={String(form.inner)}
+                outer={String(form.outer)}
+                gutter={String(form.gutter)}
+                shown={margins}
+              />
+              <span className="visually-hidden">{t("marginsAtRest", { ...margins, unit })}</span>
+              <span className="rest-line">
+                {t("gutterAtRest", { value: shownLength(String(form.gutter)), unit })}
+              </span>
+              {form.bleed ? <span className="rest-line">{t("bleedAtRest")}</span> : null}
+            </>,
+            (["top", "bottom", "inner", "outer"] as const).some((k) => outOfLimits(k, "margin")) ||
+              outOfLimits("gutter", "gutter"),
+            <>
+              {/* Two columns, each half the width: top and bottom on the left, inside and outside on
+              the right; the space between the columns alone below, at the left. */}
+              <div className="field-pair margins-grid">
+                <div className="margin-column">
+                  {length("top", "top")}
+                  {length("bottom", "bottom")}
+                </div>
+                <div className="margin-column">
+                  {length("inner", "inside")}
+                  {length("outer", "outside")}
+                </div>
+              </div>
+              <div className="field-pair">{length("gutter", "gutter", "gutter")}</div>
+              <div className="help-row">
+                <label className="choice">
+                  <input
+                    type="checkbox"
+                    checked={form.bleed}
+                    disabled={controls.settingsLocked}
+                    onChange={(e) => setField({ bleed: e.currentTarget.checked })}
+                  />
+                  <span>{t("bleed")}</span>
+                </label>
+                <HelpTip label={t("bleedHelpLabel")}>{t("bleedHelp")}</HelpTip>
+              </div>
+            </>,
+            <HelpTip label={t("insideHelpLabel")}>{t("insideHelp")}</HelpTip>,
+          )}
+        </>
+      ) : null}
+      {p === "font" ? (
+        <>
+          {restSection(
+            "font",
+            t("font"),
+            t("fontAtRest", { font: form.font, size: form.fontSize, leading: form.leading }),
+            outOfLimits("fontSize", "fontSize") || outOfLimits("leading", "leading"),
+            <>
+              <label>
+                <span>{t("font")}</span>
+                <select
+                  value={form.font}
+                  disabled={controls.settingsLocked}
+                  onChange={(e) => setField({ font: e.currentTarget.value })}
+                >
+                  {options.fonts.body.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {number("fontSize", t("fontSize"), "fontSize", { step: "0.1" })}
+              {number("leading", t("leading"), "leading", { step: "0.1" })}
+            </>,
+          )}
+          {/* The page numbers and the running head, with the type (the owner's place for them, 2026-12-08). */}
+          {restSection(
+            "numbers",
+            t("tool.numbers"),
+            <>
+              <span className="rest-line">
+                {t("atRest", { label: t("numbersAt"), value: t(`positions.${form.numbers}`) })}
+              </span>
+              <span className="rest-line">
+                {t("atRest", { label: t("headAt"), value: t(`positions.${form.head}`) })}
+              </span>
+            </>,
+            false,
+            <>
+              <label>
+                <span>{t("numbersAt")}</span>
+                <select
+                  value={form.numbers}
+                  disabled={controls.settingsLocked}
+                  onChange={(e) => {
+                    const numbers = e.currentTarget.value as NumberPosition;
+                    // The running head moves out of the page number's way.
+                    const head =
+                      numbers === form.head
+                        ? (HEAD_POSITIONS.find((h) => h !== numbers) ?? form.head)
+                        : form.head;
+                    setField({ numbers, head });
+                  }}
+                >
+                  {NUMBER_POSITIONS.map((v) => (
+                    <option key={v} value={v}>
+                      {t(`positions.${v}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>{t("headAt")}</span>
+                <select
+                  value={form.head}
+                  disabled={controls.settingsLocked}
+                  onChange={(e) => setField({ head: e.currentTarget.value as HeadPosition })}
+                >
+                  {HEAD_POSITIONS.filter((v) => v !== form.numbers).map((v) => (
+                    <option key={v} value={v}>
+                      {t(`positions.${v}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <small>{t("numbersHelp")}</small>
+            </>,
+          )}
+        </>
+      ) : null}
+      {p === "arrange" ? (
+        <>
+          {/* A saddle-stitched book's booklets with its binding (the owner's place, 2026-12-08). */}
+          {restSection(
+            "binding",
+            t("binding"),
+            <>
+              <span className="rest-line">{t(`bindings.${form.binding}`)}</span>
+              {form.binding === "saddle" ? (
+                <span className="rest-line">
+                  {t("sheetsAtRest", {
+                    sheets: Number(form.sheets) || 0,
+                    pages: (Number(form.sheets) || 0) * 4,
+                    thickness: bookletThickness,
+                  })}
+                </span>
+              ) : null}
+            </>,
+            form.binding === "saddle" && !sheetsValid,
+            <>
+              <label>
+                <span>{t("binding")}</span>
+                <select
+                  value={form.binding}
+                  disabled={controls.settingsLocked}
+                  onChange={(e) => {
+                    const binding = e.currentTarget.value as SettingsForm["binding"];
+                    // A booklet's sheet holds two pages, another binding's one: the position
+                    // chosen on one isn't carried to the other.
+                    const other = (binding === "saddle") !== (form.binding === "saddle");
+                    setSheet({ binding, ...(other ? { place: "center" as const } : {}) }, true);
+                  }}
+                >
+                  {options.bindings.map((b) => (
+                    <option key={b} value={b}>
+                      {t(`bindings.${b}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {form.binding === "saddle" ? (
+                <>
+                  <div className="field-pair">
+                    <label>
+                      <span>{t("bookletSheets")}</span>
                       <input
                         type="number"
-                        step="any"
-                        min={options.booklet.paper.min}
-                        max={options.booklet.paper.max}
-                        value={sheet[k]}
-                        disabled={controls.locked}
-                        readOnly={!custom}
-                        tabIndex={custom ? undefined : -1}
-                        aria-invalid={sheetFits ? undefined : true}
-                        aria-describedby={sheetFits ? undefined : "sheet-paper-error"}
-                        onChange={(e) => setSheet({ [k]: e.currentTarget.value })}
+                        step="1"
+                        min={options.booklet.sheets.min}
+                        max={options.booklet.sheets.max}
+                        value={form.sheets}
+                        disabled={controls.settingsLocked}
+                        onChange={(e) => {
+                          // Saved as it's changed (the arrows don't leave the field), after a pause.
+                          const sheets = e.currentTarget.value;
+                          setSheet({ sheets });
+                          if (sheetsTimer.current) clearTimeout(sheetsTimer.current);
+                          sheetsTimer.current = setTimeout(
+                            () => savePrint({ ...sheet, sheets }),
+                            500,
+                          );
+                        }}
                         onBlur={() => savePrint({})}
                       />
                     </label>
-                  );
-                })}
-              </div>
-              {sheetFits ? null : (
-                <p id="sheet-paper-error" role="alert" className="error">
-                  {t("sheetPaperTooSmall", measured(2 * Number(form.width), Number(form.height)))}
-                </p>
-              )}
-            </>
-          ) : null}
-          <div className="field-pair">
-            {number("caliper", t("caliper"), "caliper", {
-              help: { label: t("caliperHelpLabel"), text: t("caliperHelp") },
-              onCommit: () => savePrint({}),
-            })}
-            {/* The whole book: its pages times the paper's thickness a page. */}
-            <div className="field">
-              {checkpoint?.pages ? (
-                <>
-                  <span className="field-label">{t("totalThickness")}</span>
-                  <output className="field-output">
-                    {t("mm", {
-                      value: Math.round(checkpoint.pages * (Number(form.caliper) || 0) * 10) / 10,
-                    })}
-                  </output>
+                    {/* A booklet's pages (4 to a sheet) times the paper's thickness a page. */}
+                    <div className="field">
+                      <span className="field-label">{t("bookletThickness")}</span>
+                      <output className="field-output">
+                        {t("mm", { value: bookletThickness })}
+                      </output>
+                    </div>
+                  </div>
+                  <small>{t("bookletHelp", { pages: (Number(form.sheets) || 0) * 4 })}</small>
                 </>
               ) : null}
-            </div>
-          </div>
-          {form.binding === "saddle" ? (
-            <small>
-              {t("bookletHelp", {
-                pages: (Number(form.sheets) || 0) * 4,
+            </>,
+          )}
+          {restSection(
+            "caliper",
+            t("caliperTitle"),
+            <>
+              <span className="rest-line">{t("perPage", { value: form.caliper })}</span>
+              {build.pages ? (
+                <span className="rest-line">
+                  {t("atRest", {
+                    label: t("totalThickness"),
+                    value: t("mm", { value: totalThickness }),
+                  })}
+                </span>
+              ) : null}
+            </>,
+            outOfLimits("caliper", "caliper"),
+            <div className="field-pair">
+              {number("caliper", t("caliper"), "caliper", {
+                help: { label: t("caliperHelpLabel"), text: t("caliperHelp") },
+                onCommit: () => savePrint({}),
               })}
-            </small>
-          ) : null}
+              {/* The whole book: its pages times the paper's thickness a page. */}
+              <div className="field">
+                {build.pages ? (
+                  <>
+                    <span className="field-label">{t("totalThickness")}</span>
+                    <output className="field-output">{t("mm", { value: totalThickness })}</output>
+                  </>
+                ) : null}
+              </div>
+            </div>,
+          )}
           {/* The build: on whenever one has to be run, the first time or after a change. */}
           <div className="build-actions">
             {controls.buildFailed ? (
@@ -967,23 +1337,15 @@ export function BuildEditor({
                 {t("buildFailed")}
               </p>
             ) : null}
-            {built && !checkpoint?.needsBuild ? null : (
-              <p>{t(checkpoint?.needsBuild ? "buildNeeded" : "buildIntro")}</p>
-            )}
-            {/* Not the last step: its help says what comes after (the owner, 2026-12-05). */}
-            <div className="build-button">
-              <button
-                type="button"
-                className="action-button"
-                aria-haspopup="dialog"
-                disabled={controls.buildOff || !checkpoint || (!needsBuild && !needsMaking)}
-                onClick={needsBuild || !built ? () => setAsking("build") : () => void makeFiles()}
-              >
-                {t("buildPdf")}
-              </button>
-              <HelpTip label={t("buildHelpLabel")}>{t("buildHelp")}</HelpTip>
-            </div>
+            {/* Generated from the preview's state, its icon, which asks first, saying what it
+                does (the owner's design, 2026-12-08). */}
           </div>
+        </>
+      ) : null}
+      {p === "pictures" ? (
+        <>
+          {/* The picture pages themselves are in the main column. */}
+          <p className="arrange-design-hint">{t("picturesHint")}</p>
         </>
       ) : null}
       {p === "image" ? (
@@ -991,12 +1353,12 @@ export function BuildEditor({
         <div ref={setDesignSlot} className="arrange-design-slot" />
       ) : null}
       {p === "download" ? (
-        <div className="build-actions">
-          {checkpoint?.status === "done" && !checkpoint.ready ? (
+        <div className="build-actions" data-pending={pending ? "" : undefined} inert={pending}>
+          {build.status === "done" && !build.ready ? (
             <>
               {remaking ? (
                 <p role="status">{t("arrangeMaking")}</p>
-              ) : checkpoint.arrangement.status === "failed" ? (
+              ) : build.arrangement.status === "failed" ? (
                 <p role="alert" className="error">
                   {t("arrangeFailed")}
                 </p>
@@ -1016,21 +1378,21 @@ export function BuildEditor({
                 {t("tool.arrange")}
               </button>
             </>
-          ) : controls.hasPdf && checkpoint ? (
+          ) : controls.hasPdf ? (
             <>
               <dl className="build-results" aria-label={t("results")}>
                 <dt>{t("resultPages")}</dt>
-                <dd>{checkpoint.pages}</dd>
+                <dd>{build.pages}</dd>
                 <dt>{t("resultSpine")}</dt>
-                <dd>{t("mm", { value: checkpoint.spine ?? 0 })}</dd>
+                <dd>{t("mm", { value: build.spine ?? 0 })}</dd>
                 <dt>{t("resultInside")}</dt>
-                <dd>{t("mm", { value: checkpoint.innerMargin ?? 0 })}</dd>
+                <dd>{t("mm", { value: build.innerMargin ?? 0 })}</dd>
                 <dt>{t("resultRenderer")}</dt>
-                <dd>{checkpoint.renderer}</dd>
+                <dd>{build.renderer}</dd>
               </dl>
               {/* The three PDFs, each with its size and a download link; *Publish* under them. */}
               <ul className="pdf-files" aria-label={t("download")}>
-                {pdfFilesFor(checkpoint.print.binding).map((f) => {
+                {pdfFilesFor(build.print.binding).map((f) => {
                   const bytes = sizes[f];
                   const name = t("downloadFile", { file: t(`files.${f}`) });
                   return (
@@ -1043,12 +1405,12 @@ export function BuildEditor({
                       </span>
                       <a
                         className="icon-button"
-                        href={`${api}/checkpoints/${checkpoint.id}/files/${f}.pdf`}
+                        href={`${api}/files/${f}.pdf`}
                         download
                         title={name}
-                        aria-disabled={controls.buildOff || undefined}
+                        aria-disabled={controls.buildOff || pending || undefined}
                         onClick={(e) => {
-                          if (controls.buildOff) {
+                          if (controls.buildOff || pending) {
                             e.preventDefault();
                             return;
                           }
@@ -1079,7 +1441,7 @@ export function BuildEditor({
                 type="button"
                 className="action-button publish-button"
                 aria-haspopup="dialog"
-                disabled={controls.publishOff}
+                disabled={controls.publishOff || pending}
                 onClick={() => setAsking("publish")}
               >
                 {t("publish")}
@@ -1088,64 +1450,123 @@ export function BuildEditor({
           ) : null}
         </div>
       ) : null}
-      {p === "history" ? (
-        <ul className="checkpoints">
-          {checkpoints.map((c) => (
-            <li key={c.id}>
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                aria-current={checkpoint?.id === c.id ? "true" : undefined}
-                disabled={controls.locked}
-                onClick={() => setViewing(c)}
-              >
-                <LocalDateTime at={c.createdAt} />
-                <span>
-                  {t("size", {
-                    width: c.settings.format.width,
-                    height: c.settings.format.height,
-                  })}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
     </>
+  );
+
+  // The preview pane is hidden while *Arrange pages* (and the page editor) or its *Generate now*
+  // card fills the main column: its undo and redo then go above them, and under 72rem its tools
+  // menu, so they can still be reached. One of each is mounted at a time (undo's keys are its).
+  const paneHidden = showArrange || startCard;
+  const historyButtons = (
+    <HistoryButtons
+      undoTitle={named(history.nextUndo, "undo")}
+      redoTitle={named(history.nextRedo, "redo")}
+      canUndo={history.canUndo(pending)}
+      canRedo={history.canRedo(pending)}
+      onUndo={() => void history.undo(pending)}
+      onRedo={() => void history.redo(pending)}
+      disabled={controls.covered || controls.settingsLocked || !hydrated}
+    />
+  );
+  const toolsMenuEl = (
+    <div className="tools-menu" ref={toolsMenu}>
+      <button
+        type="button"
+        className="tools-menu-button"
+        aria-expanded={toolsOpen}
+        aria-label={t("tools")}
+        title={t("tools")}
+        disabled={controls.covered || !hydrated}
+        onClick={() => setToolsOpen((o) => !o)}
+      >
+        {/* A burger: three lines. */}
+        <svg
+          viewBox="0 0 24 24"
+          width="22"
+          height="22"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          aria-hidden="true"
+        >
+          <path d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+      {toolsOpen ? (
+        <div className="tools-menu-panel">
+          {TOOLS.map((k) => (
+            <fieldset key={k} className="tools-menu-group">
+              <legend className="tools-menu-heading">
+                <ToolIcon tool={k} />
+                {t(`tool.${k}`)}
+              </legend>
+              {SUB_TOOLS[k].map((sk) => (
+                <button
+                  key={sk}
+                  type="button"
+                  className="tools-menu-item"
+                  aria-haspopup="dialog"
+                  disabled={(sk === "download" && downloadOff) || (sk === "image" && imageOff)}
+                  onClick={() => {
+                    setToolsOpen(false);
+                    // *Arrange pages*, *Picture pages* and *Image* also fill the main column,
+                    // behind their modal.
+                    if (sk === "arrange" || sk === "pictures" || sk === "image") {
+                      // *Arrange pages* closes the page open in the page editor.
+                      if (sk === "arrange") setPicture(null);
+                      setTool(k);
+                      setSubTool((s) => ({ ...s, [k]: sk }));
+                    }
+                    setToolModal(sk);
+                  }}
+                >
+                  <ToolIcon tool={sk} />
+                  {t(`tool.${sk}`)}
+                </button>
+              ))}
+            </fieldset>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+
+  // The preview's state, at the right of the toolbox's tabs (the owner's design, 2026-12-08).
+  const previewStatus = (
+    <PreviewStatus
+      phase={phase}
+      boost={boost}
+      disabled={!hydrated || controls.covered}
+      onRun={() => run(settingsOf(form))}
+      // On every tool whenever a build is pending (the owner, 2026-12-10).
+      build={{
+        needed: pending || needsMaking,
+        disabled: controls.buildOff,
+        onBuild: pending ? () => setAsking("build") : () => void makeFiles(),
+      }}
+    />
   );
 
   return (
     <div className="edition-editor build-editor">
       {crumbs}
       <aside className="edition-aside">
-        {head}
-        {/* The toolbox: the tools as tabs on top of the chosen tool's panel; *Design*'s own
-         tools are a second row in its panel. */}
+        {/* The toolbox, the column's full height (the owner's design, 2026-12-08): the edition's
+         name and the release's as its header; the tools down its left, tabbing its panel; each
+         tool's own tools a second row across the panel's top. */}
         <div className="toolbox-frame">
-          <div role="toolbar" aria-label={t("tools")} className="build-tools">
-            {TOOLS.map((k) => (
-              <button
-                key={k}
-                type="button"
-                className="tool-button"
-                aria-pressed={tool === k}
-                aria-label={t(`tool.${k}`)}
-                title={t(`tool.${k}`)}
-                disabled={controls.covered || !hydrated}
-                onClick={() => setTool(k)}
-              >
-                <ToolIcon tool={k} />
-              </button>
-            ))}
-          </div>
-          <section
-            className="toolbox account-form"
-            // The *Image* panel has no heading (the owner's call): the designer's tabs start it.
-            {...(panel === "image"
-              ? { "aria-label": t(`tool.${panel}`) }
-              : { "aria-labelledby": "toolbox-heading" })}
-          >
-            {!isSingle(tool) ? (
+          <header className="toolbox-head">
+            {head}
+            {/* What's done to the release: the header's top right (the owner's design, 2026-12-09). */}
+            <div className="toolbox-actions">{actions}</div>
+          </header>
+          {figure ? <div className="toolbox-figure">{figure}</div> : null}
+          {/* The chosen tool's name, joined to the body under it (the owner's design, 2026-12-08). */}
+          {/* The tool's own tools: tabs along the panel's top, outside it, the chosen one joined to
+           it (the owner's design, 2026-12-08). The panel is named by the tool, with no heading. */}
+          <div className="toolbox-tabs">
+            {
               <div role="toolbar" aria-label={t(`subTools.${tool}`)} className="design-tools">
                 {SUB_TOOLS[tool].map((k) => (
                   <button
@@ -1177,10 +1598,35 @@ export function BuildEditor({
                   </button>
                 ))}
               </div>
-            ) : null}
-            {panel === "image" ? null : <h2 id="toolbox-heading">{t(`tool.${panel}`)}</h2>}
-            {panelContent(panel)}
-          </section>
+            }
+            {previewStatus}
+          </div>
+          <div className="toolbox-body">
+            <div
+              role="toolbar"
+              aria-label={t("tools")}
+              aria-orientation="vertical"
+              className="build-tools"
+            >
+              {TOOLS.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  className="tool-button"
+                  aria-pressed={tool === k}
+                  aria-label={t(`tool.${k}`)}
+                  title={t(`tool.${k}`)}
+                  disabled={controls.covered || !hydrated}
+                  onClick={() => setTool(k)}
+                >
+                  <ToolIcon tool={k} />
+                </button>
+              ))}
+            </div>
+            <section className="toolbox account-form" aria-label={t(`tool.${panel}`)}>
+              {panelContent(panel)}
+            </section>
+          </div>
         </div>
         {error ? (
           <p role="alert" className="error">
@@ -1189,115 +1635,62 @@ export function BuildEditor({
         ) : null}
       </aside>
       <div className="edition-main">
-        {showArrange && checkpoint ? (
-          checkpoint.needsBuild ? (
-            // The text was set for another binding: the column stays here, saying so.
-            <section className="arrange" aria-label={t("tool.arrange")}>
-              <p role="status">{t("buildNeeded")}</p>
-            </section>
-          ) : (
-            <ArrangeView
-              api={api}
-              checkpoint={checkpoint}
-              onChanged={reload}
-              designSlot={designSlot}
-              selected={picture}
-              onSelect={choosePicture}
-              designing={panel === "image"}
-              unit={unit}
-            />
-          )
+        {/* *Generate now*'s card has no header of its own: undo, redo and the tools above it. */}
+        {startCard ? (
+          <div className="main-tools">
+            {toolsMenuEl}
+            {historyButtons}
+          </div>
+        ) : null}
+        {startCard ? (
+          // No pages generated to arrange (none yet, or set for another binding): a card in the
+          // preview's place, generating them as the preview's state does (the owner's design,
+          // 2026-12-08).
+          <section className="build-start" aria-label={t("tool.arrange")}>
+            <div className="build-start-card">
+              <p>{t(built ? "buildNeeded" : "buildNotYet")}</p>
+              <button
+                type="button"
+                className="action-button"
+                aria-haspopup="dialog"
+                disabled={controls.buildOff || !hydrated}
+                onClick={() => setAsking("build")}
+              >
+                {t("buildNow")}
+              </button>
+            </div>
+          </section>
+        ) : showArrange ? (
+          <ArrangeView
+            tools={
+              <>
+                {toolsMenuEl}
+                {historyButtons}
+              </>
+            }
+            api={api}
+            build={build}
+            readOnly={pending}
+            onChanged={reload}
+            designSlot={designSlot}
+            selected={picture}
+            onSelect={choosePicture}
+            designing={panel === "image"}
+            listing={panel === "pictures"}
+            unit={unit}
+          />
         ) : null}
         {/* The preview pane: a header toolbar with the book, the page turns and the preview modes. */}
-        <section
-          className="preview-pane"
-          aria-label={t("preview")}
-          hidden={showArrange && !!checkpoint}
-        >
+        <section className="preview-pane" aria-label={t("preview")} hidden={paneHidden}>
           <div className="preview-bar">
             <div className="preview-book">
               {/* Under 72rem the tools are a menu here, each opening in a modal, in place of the
                   left column's toolbox (globals.css shows one or the other). */}
-              <div className="tools-menu" ref={toolsMenu}>
-                <button
-                  type="button"
-                  className="tools-menu-button"
-                  aria-expanded={toolsOpen}
-                  aria-label={t("tools")}
-                  title={t("tools")}
-                  disabled={controls.covered || !hydrated}
-                  onClick={() => setToolsOpen((o) => !o)}
-                >
-                  {/* A burger: three lines. */}
-                  <svg
-                    viewBox="0 0 24 24"
-                    width="22"
-                    height="22"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M4 6h16M4 12h16M4 18h16" />
-                  </svg>
-                </button>
-                {toolsOpen ? (
-                  <div className="tools-menu-panel">
-                    {TOOLS.map((k) =>
-                      isSingle(k) ? (
-                        <button
-                          key={k}
-                          type="button"
-                          className="tools-menu-item"
-                          aria-haspopup="dialog"
-                          onClick={() => {
-                            setToolsOpen(false);
-                            setToolModal(panelOf(k));
-                          }}
-                        >
-                          <ToolIcon tool={k} />
-                          {t(`tool.${k}`)}
-                        </button>
-                      ) : (
-                        <fieldset key={k} className="tools-menu-group">
-                          <legend className="tools-menu-heading">
-                            <ToolIcon tool={k} />
-                            {t(`tool.${k}`)}
-                          </legend>
-                          {SUB_TOOLS[k].map((sk) => (
-                            <button
-                              key={sk}
-                              type="button"
-                              className="tools-menu-item"
-                              aria-haspopup="dialog"
-                              disabled={
-                                (sk === "download" && downloadOff) || (sk === "image" && imageOff)
-                              }
-                              onClick={() => {
-                                setToolsOpen(false);
-                                // *Arrange pages* also fills the main column, behind its modal.
-                                if (sk === "arrange" || sk === "image") {
-                                  // *Arrange pages* closes the page open in the page editor.
-                                  if (sk === "arrange") setPicture(null);
-                                  setTool(k);
-                                  setSubTool((s) => ({ ...s, [k]: sk }));
-                                }
-                                setToolModal(sk);
-                              }}
-                            >
-                              <ToolIcon tool={sk} />
-                              {t(`tool.${sk}`)}
-                            </button>
-                          ))}
-                        </fieldset>
-                      ),
-                    )}
-                  </div>
-                ) : null}
-              </div>
-              {/* The book and its page count, kept together (a row of its own on a phone). */}
+              {paneHidden ? null : toolsMenuEl}
+              {/* The book and its page count, kept together (a row of its own on a phone); undo
+                  and redo before them (the owner's place for them, 2026-12-08). */}
               <div className="preview-title">
+                {paneHidden ? null : historyButtons}
                 <h2>
                   <button
                     type="button"
@@ -1374,6 +1767,9 @@ export function BuildEditor({
             </div>
             <div className="preview-modes">
               {/* The help icon is a button, so it sits beside the label rather than in it. */}
+              {/* Under 72rem, where the toolbox's tabs aren't: before quick mode; on a phone,
+                  beside the tools menu. */}
+              {previewStatus}
               <div className="boost-field">
                 <label className="choice">
                   <input
@@ -1467,13 +1863,13 @@ export function BuildEditor({
                   <Ruler axis="y" length={rulers.height} bleed={rulers.bleed} unit={rulers.unit} />
                 ) : null}
                 <div className="preview-spread">
-                  {image(pages.left)}
-                  {image(pages.right)}
+                  {image(drawnPages.left)}
+                  {image(drawnPages.right)}
                   {/* With bleed, the page images reach past the trim: its line shows where the
                       paper is cut. */}
-                  {printed && printed.bleed > 0 && images > 0 ? (
+                  {printed && printed.bleed > 0 && drawnImages > 0 ? (
                     <div className="preview-trims" aria-hidden="true">
-                      {[pages.left, pages.right].map((n, i) => (
+                      {[drawnPages.left, drawnPages.right].map((n, i) => (
                         <div key={i === 0 ? "left" : "right"}>
                           {n === null ? null : (
                             <span
@@ -1498,7 +1894,7 @@ export function BuildEditor({
                   />
                 ) : null}
                 {/* Over the pages and the rulers around them. */}
-                {movable.on && printed && images > 0 ? (
+                {movable.on && printed && drawnImages > 0 ? (
                   <MovableRuler
                     unit={movable.unit}
                     page={printed}
@@ -1528,16 +1924,10 @@ export function BuildEditor({
                 ) : null}
               </div>
             </div>
-            {phase === "stale" ? (
-              <div className="preview-over">
-                <button
-                  type="button"
-                  className="action-button"
-                  onClick={() => run(settingsOf(form))}
-                >
-                  {t("regenerate")}
-                </button>
-              </div>
+            {/* Stale: the pages faded (the owner's design, 2026-12-08), still turned, scrolled and
+                used; the preview's state says how to make them again. */}
+            {phase === "stale" && !boost ? (
+              <div className="preview-over stale" aria-hidden="true" />
             ) : null}
             {phase === "previewFailed" ? (
               <div role="alert" className="preview-over">
@@ -1607,7 +1997,15 @@ export function BuildEditor({
         </div>
       ) : null}
       {asking === "build" ? (
-        <Modal title={t("buildPdf")} closeLabel={t("close")} onClose={() => setAsking(null)}>
+        <Modal
+          title={t("buildPdf")}
+          closeLabel={t("close")}
+          onClose={() => setAsking(null)}
+          // Not the last step: its help says what comes after (the owner, 2026-12-05), beside
+          // the title (2026-12-08).
+          help={<HelpTip label={t("buildHelpLabel")}>{t("buildHelp")}</HelpTip>}
+        >
+          {built ? <p>{t("buildNeeded")}</p> : null}
           <p>{t("buildWarning")}</p>
           <div className="actions">
             <button
@@ -1623,10 +2021,9 @@ export function BuildEditor({
           </div>
         </Modal>
       ) : null}
-      {asking === "publish" && checkpoint ? (
+      {asking === "publish" ? (
         <PublishModal
           api={api}
-          checkpoint={checkpoint.id}
           declaration={state.declaration}
           back={back}
           onClose={() => setAsking(null)}
@@ -1639,6 +2036,9 @@ export function BuildEditor({
           onClose={() => setToolModal(null)}
         >
           <div className="account-form toolbox-modal">
+            {/* The preview's state, the header's being behind the modal: on every tool, to
+                generate the pages whenever a build is pending (the owner, 2026-12-10). */}
+            <div className="modal-status">{previewStatus}</div>
             {panelContent(toolModal)}
             {/* *Export PDF* has its own buttons; × closes it. */}
             {toolModal === "download" ? null : (
@@ -1653,28 +2053,6 @@ export function BuildEditor({
           </div>
         </Modal>
       ) : null}
-      {viewing ? (
-        <Modal
-          title={new Date(viewing.createdAt).toLocaleString()}
-          closeLabel={t("close")}
-          onClose={() => setViewing(null)}
-        >
-          <CheckpointDetails settings={viewing.settings} presets={presets} />
-          <div className="actions">
-            <button type="button" className="action-button" onClick={() => restore(viewing)}>
-              {t("restore")}
-            </button>
-            <button
-              type="button"
-              className="action-button danger"
-              disabled={checkpoint?.id === viewing.id}
-              onClick={() => trash(viewing)}
-            >
-              {t("delete")}
-            </button>
-          </div>
-        </Modal>
-      ) : null}
     </div>
   );
 }
@@ -1682,13 +2060,11 @@ export function BuildEditor({
 /** *Publish*: the declaration form; *Publish* stays off until it's named and the box is ticked. */
 function PublishModal({
   api,
-  checkpoint,
   declaration,
   back,
   onClose,
 }: {
   api: string;
-  checkpoint: string;
   declaration: number;
   back: string;
   onClose: () => void;
@@ -1710,7 +2086,7 @@ function PublishModal({
           const res = await fetch(`${api}/publish`, {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ checkpoint, name: name.trim(), declaration, accepted: true }),
+            body: JSON.stringify({ name: name.trim(), declaration, accepted: true }),
           }).catch(() => null);
           if (res?.ok) return window.location.assign(back);
           setError(text(res ? await errorCode(res) : "unavailable"));
@@ -1758,100 +2134,6 @@ function PublishModal({
   );
 }
 
-/** A checkpoint's settings, all of them, named as the tools name them. */
-function CheckpointDetails({
-  settings,
-  presets,
-}: {
-  settings: LayoutSettings;
-  presets: LayoutOptions["presets"];
-}) {
-  const t = useTranslations("printing");
-  const paperNames = useTranslations("documents");
-  const f = settings.format;
-  const preset = presetOf(formOf(settings), presets);
-  // The details are in mm, as the settings are kept.
-  const presetLabel = usePresetLabel("mm");
-  const mm = (value: number) => t("mm", { value });
-  const groups: [string, [string, string][]][] = [
-    [
-      t("marginsHeading"),
-      [
-        [t("top", { unit: "mm" }), mm(f.margins.top)],
-        [t("bottom", { unit: "mm" }), mm(f.margins.bottom)],
-        [t("inside", { unit: "mm" }), mm(f.margins.inner)],
-        [t("outside", { unit: "mm" }), mm(f.margins.outer)],
-        [t("gutter", { unit: "mm" }), mm(f.gutter)],
-      ],
-    ],
-    [
-      t("tool.font"),
-      [
-        [t("font"), settings.fonts.body],
-        [t("fontSize"), t("points", { value: f.fontSize })],
-        [t("leading"), t("points", { value: f.leading })],
-      ],
-    ],
-    [
-      t("tool.numbers"),
-      [
-        [t("numbersAt"), t(`positions.${f.numbers ?? "top-outer"}`)],
-        [t("headAt"), t(`positions.${f.head ?? "top-center"}`)],
-      ],
-    ],
-    [
-      t("tool.paper"),
-      [
-        [t("width", { unit: "mm" }), mm(f.width)],
-        [t("height", { unit: "mm" }), mm(f.height)],
-        [
-          t("commonSizes"),
-          preset === "custom"
-            ? t("custom")
-            : presetLabel(
-                presets.find((p) => p.id === preset) ?? { id: preset, width: 0, height: 0 },
-              ),
-        ],
-        [t("binding"), t(`bindings.${f.binding}`)],
-        ...(f.binding === "saddle"
-          ? [
-              [
-                t("bookletShort"),
-                f.booklet
-                  ? t("bookletSummary", {
-                      sheets: f.booklet.sheets,
-                      paper: paperNames(`paper.${f.booklet.paper}`),
-                    })
-                  : t("bookletDefault"),
-              ] as [string, string],
-            ]
-          : []),
-        [t("caliper"), t("perPage", { value: f.caliper })],
-        [t("color"), f.color ? t("yes") : t("no")],
-        [t("bleedShort"), f.bleed > 0 ? mm(f.bleed) : t("none")],
-      ],
-    ],
-  ];
-  return (
-    <div className="checkpoint-details">
-      {groups.map(([title, rows]) => (
-        <section key={title}>
-          <h3>{title}</h3>
-          <dl>
-            {rows.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd>{v}</dd>
-              </div>
-            ))}
-          </dl>
-        </section>
-      ))}
-    </div>
-  );
-}
-
-/** The tools' icons, as the wireframes draw them. */
 function ToolIcon({ tool }: { tool: Tool | SubTool }) {
   return (
     <svg
@@ -1929,6 +2211,22 @@ function ToolIcon({ tool }: { tool: Tool | SubTool }) {
           <path d="M7 14h10v7H7z" />
         </>
       ) : null}
+      {tool === "images" ? (
+        <>
+          <rect x="7" y="3" width="14" height="12" rx="1" />
+          <path d="M5 7H3v14h14v-2" />
+          <circle cx="12" cy="7" r="1.5" />
+          <path d="M7 13l4-3 3 2 3-2 4 3" />
+        </>
+      ) : null}
+      {tool === "pictures" ? (
+        <>
+          <rect x="3" y="3" width="8" height="8" rx="1" />
+          <rect x="13" y="3" width="8" height="8" rx="1" />
+          <rect x="3" y="13" width="8" height="8" rx="1" />
+          <rect x="13" y="13" width="8" height="8" rx="1" />
+        </>
+      ) : null}
       {tool === "image" ? (
         <>
           <rect x="3" y="4" width="18" height="16" rx="1" />
@@ -1941,12 +2239,6 @@ function ToolIcon({ tool }: { tool: Tool | SubTool }) {
           <path d="M12 3v12" />
           <path d="M7 10l5 5 5-5" />
           <path d="M4 19h16" />
-        </>
-      ) : null}
-      {tool === "history" ? (
-        <>
-          <circle cx="12" cy="12" r="9" />
-          <path d="M12 7v5l3 3" />
         </>
       ) : null}
     </svg>
@@ -2043,146 +2335,6 @@ function Ruler({
   return (
     <div className={`ruler ruler-${axis}${end ? " ruler-end" : ""}`} aria-hidden="true">
       {ticks}
-    </div>
-  );
-}
-
-/**
- * A toggle for the guides or the movable ruler, with a menu of its units: shown on hover (a
- * mouse), a long press (touch or pen), or the up arrow, Shift+F10 or the context menu key.
- * Choosing a unit turns it on.
- */
-function UnitToggle({
-  label,
-  on,
-  unit,
-  disabled,
-  onToggle,
-  onUnit,
-  children,
-}: {
-  label: string;
-  on: boolean;
-  unit: Unit;
-  disabled: boolean;
-  onToggle: () => void;
-  onUnit: (unit: Unit) => void;
-  children: ReactNode;
-}) {
-  const t = useTranslations("printing");
-  const box = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // A long press opened the menu: the click that ends it doesn't toggle.
-  const held = useRef(false);
-  const later = (fn: () => void, ms: number) => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(fn, ms);
-  };
-  const cancel = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-  };
-  // The timer goes with the toggle.
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  // Escape, or a press outside it, closes the menu.
-  useEffect(() => {
-    if (!open) return;
-    const outside = (e: PointerEvent) => {
-      if (!box.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setOpen(false);
-      box.current?.querySelector<HTMLButtonElement>(".ruler-button")?.focus();
-    };
-    document.addEventListener("pointerdown", outside, true);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", outside, true);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
-
-  const name = t(`rulerUnits.${unit}`);
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: hover only shows the menu, which the button's keys open too
-    <div
-      ref={box}
-      className="unit-toggle"
-      onPointerEnter={(e) => {
-        if (e.pointerType === "mouse" && !disabled) later(() => setOpen(true), 150);
-      }}
-      onPointerLeave={(e) => {
-        if (e.pointerType === "mouse") later(() => setOpen(false), 250);
-      }}
-    >
-      <button
-        type="button"
-        className="tool-button ruler-button"
-        aria-pressed={on}
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title={t("unitNow", { name: label, unit: name })}
-        disabled={disabled}
-        onPointerDown={(e) => {
-          held.current = false;
-          if (e.pointerType === "mouse") return;
-          later(() => {
-            held.current = true;
-            setOpen(true);
-          }, 500);
-        }}
-        onPointerUp={(e) => {
-          if (e.pointerType !== "mouse") cancel();
-        }}
-        onPointerCancel={cancel}
-        // A long press on touch would bring the browser's own menu.
-        onContextMenu={(e) => e.preventDefault()}
-        onClick={() => {
-          if (held.current) {
-            held.current = false;
-            return;
-          }
-          onToggle();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "ArrowUp" || e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
-            e.preventDefault();
-            setOpen(true);
-            requestAnimationFrame(() =>
-              box.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus(),
-            );
-          }
-        }}
-      >
-        {children}
-      </button>
-      {open ? (
-        <div role="menu" aria-label={t("unitsOf", { name: label })} className="unit-menu">
-          {UNITS.map((u) => (
-            <button
-              key={u}
-              type="button"
-              role="menuitemradio"
-              aria-checked={u === unit}
-              onClick={() => {
-                onUnit(u);
-                setOpen(false);
-              }}
-            >
-              {t(`rulerUnits.${u}`)}
-            </button>
-          ))}
-        </div>
-      ) : null}
     </div>
   );
 }

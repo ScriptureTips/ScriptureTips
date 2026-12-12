@@ -4,11 +4,11 @@ import { spreadFaces } from "@scripturetips/book/page";
 import type { Design } from "@scripturetips/designer";
 import { confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Modal } from "../annotations/Modal.tsx";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
-import type { Checkpoint } from "./api.ts";
+import type { Build } from "./api.ts";
 import {
   type Arrangement,
   type ArrangementState,
@@ -16,48 +16,65 @@ import {
   bookletVerses,
   boundaryAfterBookPage,
   DEFAULT_PICTURE_PAPER,
+  designOn,
+  type FacingPage,
   insertPageNumbers,
   isDesigned,
   type LeafInsert,
   newInsertId,
   PAPER_GSM,
-  type PageDesignInfo,
   PICTURE_PAPERS,
+  type PictureStop,
   pageBefore,
+  pictureStops,
+  shownOn,
   spreadOn,
-  versionOn,
   withBookletSize,
+  withDesign,
   withInsert,
-  withVersion,
 } from "./arrangement.ts";
 import { FlipView, type PictureSelection } from "./FlipView.tsx";
 import type { MeasureUnit } from "./measure.tsx";
 import { PageEditor } from "./PageEditor.tsx";
+import { PictureList } from "./PictureList.tsx";
+import { asLayers } from "./pageDesign.ts";
+import type { SheetDrawn, SheetPage } from "./SheetDrawing.tsx";
+import { sheetSide } from "./sheetView.ts";
 
 /**
  * Arranging a built print (book-designer.md §6.6), in the build editor's main column: the
  * booklets, and the leaves of pictures inserted between the text's pages, each with its paper.
  * Each change is saved at once (the server works out the plan); *Make the PDFs* then makes the
- * print again with it (the toolbox's *Generate pages*).
+ * print again with it (the toolbox's *Generate pages*). While the pages need generating again
+ * (`readOnly`), it's shown as the last build left it, faded, and nothing can be changed.
  */
 export function ArrangeView({
+  tools,
   api,
-  checkpoint,
+  build,
+  readOnly,
   onChanged,
   designSlot,
   selected,
   onSelect,
   designing,
+  listing,
   unit,
 }: {
+  /** Before the header's title: the tools menu (under 72rem), undo and redo. */
+  tools: ReactNode;
   /** The *Image* tool is chosen: the selected picture page is shown to be designed. */
   designing: boolean;
+  /** The *Images* tool's list is chosen: the picture pages as cards, in place of the arrangement. */
+  listing: boolean;
   /** The account's preferred unit. */
   unit: MeasureUnit;
   /** `/api/releases/{id}`. */
   api: string;
-  checkpoint: Checkpoint;
-  /** The checkpoint's state changed (saved, or its PDFs asked for). */
+  build: Build;
+  /** A build is pending: shown, faded, not changed (book-designer.md §8). */
+  readOnly: boolean;
+  /** The release's build changed (saved, or its PDFs asked for). */
   onChanged: () => void;
   /** Where the selected picture page's design is shown: in the toolbox, beside the settings. */
   designSlot: HTMLElement | null;
@@ -68,7 +85,7 @@ export function ArrangeView({
 }) {
   const t = useTranslations("printing");
   const text = useErrorText();
-  const at = `${api}/checkpoints/${checkpoint.id}`;
+  const at = api;
   const [state, setState] = useState<ArrangementState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,8 +105,6 @@ export function ArrangeView({
   const changes = useRef<((a: Arrangement) => Arrangement)[]>([]);
   const waiting = useRef(0);
   const queue = useRef<Promise<void>>(Promise.resolve());
-  // The release's page designs, while a page is designed.
-  const [designs, setDesigns] = useState<PageDesignInfo[] | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(`${at}/arrangement`).catch(() => null);
@@ -99,12 +114,9 @@ export function ArrangeView({
     latest.current = next.arrangement;
     setState(next);
   }, [at, text]);
-  const loadDesigns = useCallback(async () => {
-    const res = await fetch(`${api}/page-designs`).catch(() => null);
-    if (res?.ok) setDesigns((await res.json()) as PageDesignInfo[]);
-  }, [api]);
   // The plan depends on the binding and booklets: asked for again when they change.
-  const printKey = JSON.stringify(checkpoint.print);
+  // A build made again carries the arrangement over: read again once it's done.
+  const printKey = `${JSON.stringify(build.print)} ${build.status} ${build.pages}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: printKey is the trigger.
   useEffect(() => {
     void load();
@@ -131,16 +143,14 @@ export function ArrangeView({
         if (waiting.current === 0) setState(out);
         onChanged();
       }
-      if (designing) await loadDesigns();
     });
     return queue.current;
   };
-  /** Sends a request; the arrangement it leaves (fetched again when `reload`), or its error. */
+  /** Sends a request; the arrangement it leaves, or its error. */
   const request = async (
     url: string,
     method: string,
     body?: unknown,
-    reload = false,
   ): Promise<ArrangementState | { error: string }> => {
     const res = await fetch(url, {
       method,
@@ -149,11 +159,7 @@ export function ArrangeView({
         : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     });
     if (!res.ok) return { error: await errorCode(res) };
-    if (!reload) return (await res.json()) as ArrangementState;
-    const again = await fetch(`${at}/arrangement`);
-    return again.ok
-      ? ((await again.json()) as ArrangementState)
-      : { error: await errorCode(again) };
+    return (await res.json()) as ArrangementState;
   };
   const send = (change: (a: Arrangement) => Arrangement): Promise<void> => {
     if (!latest.current) return Promise.resolve();
@@ -172,46 +178,15 @@ export function ArrangeView({
     await send(change);
     setBusy(false);
   };
-  /**
-   * A picture page's design, saved to the version it places (or a new one, the server decides:
-   * docs/designer.md §9). Shown at once, saved behind.
-   */
+  /** A picture page's design: shown at once, saved behind. */
   const saveDesign = (insert: string, page: number, design: Design | null) => {
-    const shown = `local:${insert}:${page}`;
-    setState((s) => {
-      if (!s) return s;
-      const old = versionOn(s, insert, page);
-      return {
-        ...s,
-        arrangement: withVersion(s.arrangement, insert, page, design ? shown : null),
-        versions: design
-          ? {
-              ...s.versions,
-              [shown]: {
-                id: shown,
-                design: old?.design ?? "",
-                content: design,
-                updatedAt: new Date().toISOString(),
-                latest: true,
-                spread: old?.spread ?? false,
-              },
-            }
-          : s.versions,
-      };
-    });
+    setState((s) =>
+      s ? { ...s, arrangement: withDesign(s.arrangement, insert, page, design) } : s,
+    );
     void enqueue(() =>
       request(`${at}/pages/${encodeURIComponent(insert)}/${page}`, "PUT", { design }),
     );
   };
-  /**
-   * Places a version of the release's designs on a page (its latest, or a design's); a spread's
-   * takes the page after too (designer.md §5.1).
-   */
-  const placeVersion = (insert: string, page: number, version: string, spread: boolean) =>
-    send((a) => {
-      const placed = withVersion(a, insert, page, version);
-      return spread ? withVersion(placed, insert, page + 1, null) : placed;
-    });
   /** Makes a page a spread with the page after, or one page again, with its design converted. */
   const setSpread = (insert: string, page: number, spread: boolean, design: Design) =>
     enqueue(() =>
@@ -220,15 +195,8 @@ export function ArrangeView({
         design,
       }),
     );
-  /** Places one version on every page that has its design. */
-  const spreadVersion = (design: string, version: string) =>
-    enqueue(() => request(`${api}/page-designs/${design}/placements`, "PUT", { version }, true));
-  useEffect(() => {
-    if (designing) void loadDesigns();
-  }, [designing, loadDesigns]);
-
-  // The checkpoint's own binding decides, not a plan loaded before it changed.
-  const saddle = checkpoint.print.binding === "saddle";
+  // The release's own binding decides, not a plan loaded before it changed.
+  const saddle = build.print.binding === "saddle";
   const textPages = state?.map.length ?? 0;
   // A picture page whose leaf was removed is no longer one to work on.
   const selectedGone =
@@ -239,8 +207,14 @@ export function ArrangeView({
   useEffect(() => {
     if (selectedGone) onSelect(null);
   }, [selectedGone]);
-  const flippedBooklet = state?.plan.booklets.find((b) => b.number === flipping) ?? null;
-  const maxSheets = checkpoint.print.booklet?.sheets ?? 8;
+  // A saddle stitch's booklet, or (0) any other binding's whole book, which has no booklets but
+  // takes picture leaves between its pages all the same.
+  const whole = { start: 0, length: state?.plan.pages.length ?? 0 };
+  const flippedBooklet =
+    flipping === 0 && state && !saddle
+      ? whole
+      : (state?.plan.booklets.find((b) => b.number === flipping) ?? null);
+  const maxSheets = build.print.booklet?.sheets ?? 8;
   const gsmNumber = Number(gsm);
   const gsmOk =
     Number.isInteger(gsmNumber) && gsmNumber >= PAPER_GSM.min && gsmNumber <= PAPER_GSM.max;
@@ -259,32 +233,101 @@ export function ArrangeView({
   const picked = designing && target ? numbers.find((p) => p.page === target.page) : undefined;
   const pickedInsert = state?.arrangement.inserts.find((i) => i.id === target?.insert);
   const nextPage = target ? numbers.find((p) => p.page === target.page + 1) : undefined;
+  // The picture pages in the book's order, to turn through, and the page facing this one.
+  const stops = state && designing ? pictureStops(state) : [];
+  const stopAt = stops.findIndex((s) => s.insert === target?.insert && s.page === target?.page);
+  const stop = stops[stopAt];
+  const turnTo = (s: PictureStop | undefined) =>
+    s ? () => onSelect({ insert: s.insert, page: s.page }) : null;
+  // Drawn as the pages were generated: with the settings of the build.
+  const format = (build.builtSettings ?? build.settings).format;
+  const inner = build.innerMargin ?? format.margins.inner;
+  const facingDesign = (f: FacingPage) =>
+    asLayers(state ? shownOn(state, f.insert, f.page) : undefined, format, inner, f.at % 2 === 1);
+  // *Full sheet*: the sheet sides the page being designed prints on (a spread's two pages may
+  // share one, at a booklet's middle).
+  const sheetsFor = (current: Map<number, SheetPage["current"]>): SheetDrawn[] => {
+    if (!state) return [];
+    const drawn = new Map<string, SheetDrawn>();
+    for (const index of current.keys()) {
+      const side = sheetSide(build.print, format, state.plan, index);
+      if (!side) continue;
+      const key = side.pages.map((p) => p.index).join("-");
+      drawn.set(key, {
+        width: side.width,
+        height: side.height,
+        caption: t(side.back ? "sheetBack" : "sheetFront", { number: index + 1 }),
+        pages: side.pages.map((p) => {
+          const page = state.plan.pages[p.index];
+          const picture = page?.kind === "picture" ? page : null;
+          const part = picture ? spreadOn(state, picture.insert, picture.page) : undefined;
+          return {
+            number: p.index + 1,
+            x: p.x,
+            y: p.y,
+            current: current.get(p.index) ?? false,
+            picture: picture
+              ? {
+                  design: facingDesign({
+                    insert: picture.insert,
+                    page: picture.page,
+                    at: p.index + 1,
+                  }),
+                  half: part?.half,
+                  open: () => onSelect({ insert: picture.insert, page: picture.page }),
+                }
+              : null,
+            text: page?.kind === "text",
+          };
+        }),
+      });
+    }
+    return [...drawn.values()];
+  };
+  const sheets =
+    picked && target
+      ? sheetsFor(
+          new Map<number, SheetPage["current"]>(
+            part && nextPage
+              ? [
+                  [picked.at - 1, "left"],
+                  [nextPage.at - 1, "right"],
+                ]
+              : [[picked.at - 1, true]],
+          ),
+        )
+      : [];
   const editor =
     picked && pickedInsert && target && state ? (
       <PageEditor
         key={`${target.insert}-${target.page}-${part ? "spread" : "page"}`}
-        design={versionOn(state, target.insert, target.page)?.content}
-        version={versionOn(state, target.insert, target.page)}
+        design={designOn(state, target.insert, target.page)}
+        readOnly={readOnly}
         spread={{
           on: !!part,
           faces: spreadFaces(state.plan.pages, target.insert, target.page),
           next: nextPage?.at ?? null,
-          nextDesigned: isDesigned(versionOn(state, target.insert, target.page + 1)?.content),
+          nextDesigned: isDesigned(designOn(state, target.insert, target.page + 1)),
         }}
+        facing={
+          stop?.facing
+            ? {
+                design: facingDesign(stop.facing),
+                half: stop.facing.half,
+                number: stop.facing.at,
+                onOpen: () => {
+                  const f = stop.facing;
+                  if (f) onSelect({ insert: f.insert, page: f.page });
+                },
+              }
+            : null
+        }
+        sheets={sheets}
         onMakeSpread={(spread, design) =>
           void setSpread(target.insert, target.page, spread, design)
         }
-        designs={designs}
-        checkpointId={checkpoint.id}
-        pageAt={(insert, page) =>
-          insertPageNumbers(state.plan, insert).find((p) => p.page === page)?.at ?? null
-        }
-        onPlace={(version, spread) =>
-          void placeVersion(target.insert, target.page, version, spread)
-        }
-        onSpread={(design, version) => void spreadVersion(design, version)}
-        format={checkpoint.settings.format}
-        inner={checkpoint.innerMargin ?? checkpoint.settings.format.margins.inner}
+        format={format}
+        inner={inner}
         number={picked.at}
         unit={unit}
         slot={designSlot}
@@ -293,16 +336,80 @@ export function ArrangeView({
       />
     ) : null;
 
+  // The leaves the last build moved, following their verses (book-designer.md §2).
+  const moved =
+    build.moved.length > 0 ? (
+      <div className="warning" role="status">
+        <p>{t("movedLeaves", { count: build.moved.length })}</p>
+        <ul>
+          {build.moved.map((m) => (
+            <li key={m.insert}>{t("movedLeaf", { from: m.from, to: m.to })}</li>
+          ))}
+        </ul>
+      </div>
+    ) : null;
+
+  const heading = editor
+    ? t("pageEditorTitle")
+    : listing
+      ? t("picturePagesTitle")
+      : t("arrangeTitle");
+  // In the page editor the header names the page, as the preview's names its book, and its
+  // arrows turn through the picture pages (the owner, 2026-12-11).
+  const previous = editor ? turnTo(stops[stopAt - 1]) : null;
+  const next = editor ? turnTo(stops[stopAt + 1]) : null;
+  const title =
+    editor && picked
+      ? part && nextPage
+        ? t("pageEditor.pagesLabel", { first: picked.at, second: nextPage.at })
+        : t("designPage", { number: picked.at })
+      : heading;
+
   return (
-    <section
-      className="arrange account-form"
-      aria-label={editor ? t("pageEditorTitle") : t("arrangeTitle")}
-    >
+    <section className="arrange account-form" aria-label={heading}>
       {/* While a page is open, the toolbox's *Arrange pages* goes back to the arrangement. */}
-      <h2>{editor ? t("pageEditorTitle") : t("arrangeTitle")}</h2>
+      {/* The header, as the preview's: undo and redo before the title, the page turns centered. */}
+      <div className="preview-bar arrange-bar">
+        <div className="preview-book">
+          <div className="preview-title">
+            {tools}
+            <h2>{title}</h2>
+          </div>
+        </div>
+        <div className="preview-turn">
+          {editor ? (
+            <>
+              <button
+                type="button"
+                className="turn"
+                aria-label={t("previousPage")}
+                disabled={!previous}
+                onClick={() => previous?.()}
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                className="turn"
+                aria-label={t("nextPage")}
+                disabled={!next}
+                onClick={() => next?.()}
+              >
+                ›
+              </button>
+            </>
+          ) : null}
+        </div>
+        <div />
+      </div>
       {editor}
       {/* Kept while a page is designed, so going back finds the cards, or the flipping, as left. */}
-      <div className="arrange-body" hidden={!!editor}>
+      <div
+        className="arrange-body"
+        hidden={!!editor}
+        data-pending={readOnly ? "" : undefined}
+        inert={readOnly}
+      >
         {!state ? (
           error ? (
             <p role="alert" className="error">
@@ -311,13 +418,33 @@ export function ArrangeView({
           ) : (
             <p role="status">{t("arrangeLoading")}</p>
           )
+        ) : listing ? (
+          <>
+            {moved}
+            <PictureList
+              state={state}
+              format={format}
+              inner={inner}
+              selected={selected}
+              busy={busy}
+              onSelect={onSelect}
+              onAdd={() => setAdding(true)}
+            />
+            {error ? (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            ) : null}
+          </>
         ) : flippedBooklet && state ? (
           <FlipView
             at={at}
             state={state}
             booklet={flippedBooklet}
+            title={saddle ? t("arrangeBooklet", { number: flipping ?? 0 }) : t("flipBook")}
+            back={saddle ? t("flipBack") : t("flipBackBook")}
             selected={selected}
-            format={checkpoint.settings.format}
+            format={format}
             onSelect={onSelect}
             onBack={() => setFlipping(null)}
             onInsert={(afterPage) => {
@@ -327,10 +454,46 @@ export function ArrangeView({
           />
         ) : (
           <>
+            {moved}
             <p>{t("arrangeSummary", { pages: state.plan.pages.length, text: textPages })}</p>
             {state.plan.dropped.length > 0 ? (
               <p className="warning">{t("arrangeDropped", { count: state.plan.dropped.length })}</p>
             ) : null}
+            {/* No booklets: the whole book's card, as a booklet's is (the owner's design,
+                2026-12-08), flipped through with its + between the pages too. */}
+            {saddle ? null : (
+              <section aria-label={t("arrangeBook")}>
+                <h3>{t("arrangeBook")}</h3>
+                <ul className="arrange-booklets">
+                  <li className="arrange-booklet">
+                    <strong>{t("flipBook")}</strong>
+                    <table className="arrange-stats">
+                      <tbody>
+                        <tr>
+                          <th scope="row">{t("arrangePagesLabel")}</th>
+                          <td>{bookletPages(state.plan, whole)}</td>
+                        </tr>
+                        <tr>
+                          <th scope="row">{t("arrangeFirst")}</th>
+                          <td>{bookletVerses(state, whole)?.first ?? "—"}</td>
+                        </tr>
+                        <tr>
+                          <th scope="row">{t("arrangeLast")}</th>
+                          <td>{bookletVerses(state, whole)?.last ?? "—"}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                    <button
+                      type="button"
+                      className="action-button secondary"
+                      onClick={() => setFlipping(0)}
+                    >
+                      {t("arrangeFlip")}
+                    </button>
+                  </li>
+                </ul>
+              </section>
+            )}
             {saddle ? (
               <section aria-label={t("arrangeBooklets")}>
                 <h3>{t("arrangeBooklets")}</h3>
@@ -411,14 +574,7 @@ export function ArrangeView({
                             className="arrange-page"
                             aria-pressed={chosen}
                             data-designed={
-                              isDesigned(
-                                (
-                                  spreadOn(state, i.id, pg.page)?.version ??
-                                  versionOn(state, i.id, pg.page)
-                                )?.content,
-                              )
-                                ? ""
-                                : undefined
+                              isDesigned(shownOn(state, i.id, pg.page)) ? "" : undefined
                             }
                             onClick={() => onSelect({ insert: i.id, page: pg.page })}
                           >
@@ -427,18 +583,16 @@ export function ArrangeView({
                         );
                       })}
                     </fieldset>
-                    {Object.entries(i.pages ?? {}).map(([page, v]) =>
-                      state.versions[v]?.spread &&
-                      !spreadFaces(state.plan.pages, i.id, Number(page)) ? (
+                    {(i.spreads ?? []).map((page) =>
+                      spreadFaces(state.plan.pages, i.id, page) ? null : (
                         <p key={page} className="warning">
                           {t("spreadSplit", {
                             first:
-                              insertPageNumbers(state.plan, i.id).find(
-                                (p) => p.page === Number(page),
-                              )?.at ?? 0,
+                              insertPageNumbers(state.plan, i.id).find((p) => p.page === page)
+                                ?.at ?? 0,
                           })}
                         </p>
-                      ) : null,
+                      ),
                     )}
                     <button
                       type="button"

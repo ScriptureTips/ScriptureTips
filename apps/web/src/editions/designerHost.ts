@@ -188,6 +188,8 @@ export function bibleHost(elements: Elements, name: string, o: BibleHostOptions)
           guides: () =>
             o.spread ? spreadGuides(o.format, o.inner) : pageGuides(o.format, o.inner, o.right),
           displayUnit: o.unit,
+          // Undo and redo, buttons and keys, are the build editor's (HistoryButtons).
+          history: "host",
           textPresets: TEXT_KINDS.map((kind) => {
             const {
               id: _id,
