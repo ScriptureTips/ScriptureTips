@@ -6,10 +6,65 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-12
+
+Bible printing's release editor, rebuilt around one book per release.
+
+### Added
+
+**The release workspace**
+
+- You choose a book's binding when you make it. Perfect, coil and hardcover books can be changed into one another; saddle stitch is fixed.
+- *Arrange pages* is a workspace of cards of one size, evenly spaced: the books of a perfect, coil or hardcover book (or the booklets of a saddle-stitched one), the title and credits pages, and picture pages, books drawn as books, designed pages as thumbnails and blank ones as placeholders. A note explains any empty page, and the picture, text and total page counts sit beside it. A + offers picture pages before each card, between books and inside them; a picture leaf added inside a book splits it into parts, which join again when the leaves are removed. Up to 32 picture leaves can go in one place, and designing works on every page of a long run.
+- In perfect, coil and hardcover books, picture leaves can go between two books that share a leaf: the back of the first book's last page is left empty, for a graphic or a quote (it prints on the text's paper, so it may show through), and the pages that change sides have their margins swapped, so no Bible text prints on the picture paper.
+- Opening a book flips through it, with undo, redo and the page arrows in the same header as the preview and a back arrow to the workspace. A *Flip through* tool lists the books, or a saddle-stitched book's booklets, to jump to; a picture page opened while flipping is designed beside the page facing it, text included. Reading, designing and viewing sheets turn pages one way, with the same footer under every page, and *Full sheet* holds while turning, with the grid on text pages too.
+- Generating the pages again keeps your picture leaves, each moved to follow its verse in the new layout, and tells you which moved (a note you can dismiss).
+- A release's PDFs are made when you download them (*Make the PDFs* in the Download tool), not after every build or change. Changing a setting after the pages were generated fades the arrangement and downloads, read-only, with a card in the middle explaining that the pages need to be generated again, until you do or undo the change.
+- While the pages are generated, the browser tab's title says so, and then that they're ready.
+- A release open on several devices or tabs stays in step: changes appear within seconds, and a save never silently overwrites another's. When both changed the same thing, you're asked which to keep, with a picture of each page or a list of the differences.
+
+**The release editor**
+
+- Four tools in an accordion on wide screens: *Design*, *Content*, *Arrange* and *Compile*, with the edition's and release's names above them. Renaming, copying and deleting the release are in a cog menu at the top right.
+- Undo and redo (buttons over the preview, and Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y) step through your changes to the settings and the page being designed, in the order made, and say what they'll change when you hover ("Undo: top margin 15 mm"). They appear once there's something to undo.
+- Quick mode previews each change at once; the changes can still be undone.
+- The page and font settings, binding (with a saddle-stitched book's sheets per booklet) and paper thickness show a summary of what's set until you open them, with the margins drawn on an open book.
+- *Books*, *Annotations* and *Translator's notes* have headings with what's printed under them (books, chapters, words). They list all your collections and every translation's notes: ticking one adds it to the release. The Old and New Testaments are open to begin with, and the editor remembers which sections you open on each device.
+- The preview keeps the last pages on show while the next one is made, and a stale preview can still be paged through, faded, until you regenerate it.
+- Sheet paper can be chosen for any binding, under the page size, with where on the sheet the pages print (a side, a corner or the center): a coil, perfect or case bound book's Print PDF is laid out on that paper, and a saddle-stitched book's booklet sheets use the same choice, the back of each sheet mirrored so both sides line up. X and Y compensation fields, in mm, points or inches, move what is printed to calibrate for your printer.
+- Word counts count a reference such as "John 3:16" as one word, also as translator's notes write them ("1 Enoch 1:9", "Ezra iv. 7").
+
+**The page designer**
+
+- A *Border* element: plain lines (line, double, dashed, dotted, rounded) or ornamental frames (certificate, classic corners, beaded, Greek key), or none, with its color, thickness and a background color that can be see-through. Put one behind text over a photo to make it readable. It prints as it shows on screen.
+- Choose several elements with Ctrl and a click (on the page or in *Layers*), then drag them, move them with the arrow keys or delete them together.
+- An *Align* tab: line the chosen elements up by their edges or centers, or spread them evenly, edge to edge or touching, across or down; or give them the same width or height. *Relative to* the whole page, the print area inside the margins, or the first or last chosen.
+- A grid of dashed lines at a size you choose in mm, pt or in, counted in from the bleed's edges, and snapping to it and to the other elements' edges and middles.
+- *Trim off* shows the page at its trim size, closing up the bleed to show how two facing pages meet; *Full sheet* shows where it prints on the chosen sheet of paper. Previous page and Next page turn through the book.
+- Its own color picker, the same on phone and desktop, with ready colors, a shade square, a hue slider and a color code.
+- On a tablet or phone the toolbox is a bar under the header that opens over the page, with undo and redo in it.
+
+**Pictures**
+
+- The picture chooser opens on a card for each place to choose from (your documents, maps, illustrations), then lists its documents. A field finds pictures by words in their title, caption, credit or file name, through all of a collection. A picture's *Document* item opens it at once (a multi-page document still offers its pages first).
+
 ### Changed
 
-- In the page designer, resizing a picture by its corners keeps its proportions; hold Ctrl to stretch it. The *Size and position* bar puts the position above the size, with a chain between width and height to keep them in proportion or not.
-- The page designer's *Subheading* element is gone: a heading does the same, at any size and style.
+- A release has one set of settings and one set of generated pages, replaced when you generate them again. The Images tool is gone: add and open picture pages from *Arrange pages*. *Export PDF* is now *Compile*.
+- In the page designer, a chosen element's menu button is inside its top right corner, and its menu opens beside it, below the element or above it when its top is in the lower half of the page. Clicking the chosen element again, or outside the designer, unselects it, and it can be dragged wherever it is, even under others. Resizing a picture by its corners keeps its proportions (hold Ctrl to stretch); the *Size and position* bar puts the position above the size, with a chain to keep them in proportion.
+- On a touch screen, dragging over something on a picture page scrolls; tap it first to move it. The buttons under the designer are named: Trim, Sheet, Snap and Grid.
+- The *Subheading* element is gone: a heading does the same, at any size and style.
+
+### Removed
+
+- Checkpoints and the History tool: *Make a copy* keeps a version of a release, its settings and picture pages included.
+- Versions of picture page designs, with comparing them and copying a design in from another release: each picture page's design is its own.
+
+### Fixed
+
+- A saddle-stitched book's booklet sheets with bleed on printed each page 3 mm too high, cutting off the top of the page.
+- In the page designer, the grid lines up with the edges of the printed area, inside the page's margins, and runs on to the paper's edge; elements snap to it. A border box gets a white background when you choose white for it.
+- *Arrange pages* says a book's first page starts at its first verse (Ruth 1:1), not at the chapter its page ends in (Ruth 2:1). Pages generated before keep the old verse until they're generated again.
 
 ## [1.8.1] - 2026-12-07
 
