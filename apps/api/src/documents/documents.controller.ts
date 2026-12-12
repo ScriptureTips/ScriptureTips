@@ -41,6 +41,8 @@ const ListQuery = z
     /** `all`, `default` (the documents in no collection), or a collection's ID. */
     in: z.union([z.literal("all"), Where]).default("all"),
     from: z.coerce.number().int().min(0).max(1_000_000).default(0),
+    /** Words that its title, caption, credit or file name all contain. */
+    q: z.string().trim().max(100).optional(),
   })
   .strict();
 
@@ -153,7 +155,7 @@ export class DocumentsController {
   ): Promise<{ documents: DocumentView[]; more: boolean }> {
     const filter: DocumentFilter =
       query.in === "all" || query.in === "default" ? query.in : { collection: query.in };
-    return this.documents.list(await this.user(headers), filter, query.from);
+    return this.documents.list(await this.user(headers), filter, query.from, query.q);
   }
 
   /**

@@ -253,15 +253,29 @@ export class DocumentsService {
     owner: User,
     filter: DocumentFilter,
     from = 0,
+    words?: string,
   ): Promise<{ documents: DocumentView[]; more: boolean }> {
     let ids: string[];
+    // Each word typed must be in its title, caption, credit or file name (the owner, 2026-12-12).
+    const found = (words ?? "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 8)
+      .map((w) => {
+        const like = `%${w.replace(/[\\%_]/g, "\\$&")}%`;
+        return sql`(${document.title} ilike ${like} or ${document.caption} ilike ${like} or ${document.credit} ilike ${like} or exists (select 1 from ${storedFile} f where f.id = ${document.fileId} and f.file_name ilike ${like}))`;
+      });
     if (typeof filter === "object" && (await this.inLibrary(filter.collection))) {
       const rows = await this.db
         .select({ id: document.id })
         .from(documentCollectionItem)
         .innerJoin(document, eq(document.id, documentCollectionItem.documentId))
         .where(
-          and(eq(documentCollectionItem.collectionId, filter.collection), isNull(document.ownerId)),
+          and(
+            eq(documentCollectionItem.collectionId, filter.collection),
+            isNull(document.ownerId),
+            ...found,
+          ),
         )
         .orderBy(asc(document.title), asc(document.id))
         .limit(PAGE + 1)
@@ -277,6 +291,7 @@ export class DocumentsService {
           and(
             eq(documentCollectionItem.collectionId, filter.collection),
             eq(document.ownerId, owner.id),
+            ...found,
           ),
         )
         .orderBy(desc(documentCollectionItem.createdAt), desc(document.id))
@@ -293,6 +308,7 @@ export class DocumentsService {
             filter === "default"
               ? sql`not exists (select 1 from ${documentCollectionItem} i where i.document_id = ${document.id})`
               : sql`true`,
+            ...found,
           ),
         )
         .orderBy(desc(document.createdAt), desc(document.id))

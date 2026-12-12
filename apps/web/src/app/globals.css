@@ -9269,3 +9269,16 @@ section:has(> .shelf) {
 .notice-close:hover {
   background: rgb(0 0 0 / 0.08);
 }
+
+/* The words that find pictures, over the cards, the width of the list. */
+.document-find {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  font: inherit;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #fff;
+}

@@ -270,3 +270,4 @@ libvips
 vipsheader
 autorot
 getpoint
+ilike

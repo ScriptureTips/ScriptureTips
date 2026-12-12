@@ -285,6 +285,36 @@ describe("domain-model §8.1: a document's file", () => {
   });
 });
 
+describe("domain-model §8.1: finding documents by words (the owner, 2026-12-12)", () => {
+  it("lists those whose title, caption, credit or file name hold every word typed, in any case", async () => {
+    const shelf = await collection(owner, "Finding pictures");
+    // Each with bytes of its own: the same bytes share one stored file, and its name.
+    let fill = 0x30;
+    const make = async (name: string, change: object) => {
+      const res = await upload(owner, bytes("png", 200, fill++), `in=${shelf}&name=${name}`);
+      expect(res.statusCode).toBe(201);
+      await call("PATCH", owner, `/api/documents/${res.json().id}`, change);
+      return res.json().id as string;
+    };
+    const lamb = await make("a.png", {
+      title: "Lambs on the hill",
+      caption: "The Shepherd's flock",
+    });
+    const field = await make("b.png", { title: "Ploughing", credit: "Open Bible Images" });
+    const named = await make("shepherd-boy.png", {});
+    const ids = async (q: string) =>
+      (await call("GET", owner, `/api/documents?in=${shelf}&q=${encodeURIComponent(q)}`))
+        .json()
+        .documents.map((d: { id: string }) => d.id)
+        .sort();
+    expect(await ids("SHEPHERD")).toEqual([lamb, named].sort());
+    expect(await ids("shepherd flock")).toEqual([lamb]);
+    expect(await ids("open bible")).toEqual([field]);
+    expect(await ids("100%")).toEqual([]);
+    expect(await ids("")).toHaveLength(3);
+  });
+});
+
 describe("domain-model §8.1: title, caption, rights and credit", () => {
   it("are changed, cleared when empty, and checked", async () => {
     const doc = (await upload(owner, bytes("pdf", 210, 0x46), "in=default&name=e.pdf")).json();

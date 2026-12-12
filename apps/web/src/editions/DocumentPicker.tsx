@@ -30,6 +30,15 @@ export function DocumentPicker({
   // Where the list is from; null while its card hasn't been chosen.
   const [from, setFrom] = useState<string | null>(null);
   const [across, setAcross] = useState(MOST_ACROSS);
+  // The words typed to find a picture, asked of the server once typing pauses (the owner,
+  // 2026-12-12): the list is in pages, so only the server can look through all of it.
+  const [typed, setTyped] = useState("");
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQ(typed.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [typed]);
+  const find = q ? `&q=${encodeURIComponent(q)}` : "";
   // As last chosen on this device; to begin with two on a phone, where four are too small.
   useEffect(() => {
     const kept = Number(window.localStorage.getItem(ACROSS_KEY));
@@ -46,7 +55,7 @@ export function DocumentPicker({
     async (start: number) => {
       if (!from) return;
       const n = ++asked.current;
-      const res = await fetch(`/api/documents?in=${from}&from=${start}`).catch(() => null);
+      const res = await fetch(`/api/documents?in=${from}&from=${start}${find}`).catch(() => null);
       const page = res?.ok ? ((await res.json()) as { documents: Doc[]; more: boolean }) : null;
       if (n !== asked.current) return;
       setFailed(!page);
@@ -54,7 +63,7 @@ export function DocumentPicker({
       setDocs((d) => [...(start === 0 ? [] : (d ?? [])), ...page.documents]);
       setMore(page.more);
     },
-    [from],
+    [from, find],
   );
   useEffect(() => {
     setDocs(null);
@@ -73,7 +82,7 @@ export function DocumentPicker({
       let last = false;
       while (fresh.length < shown) {
         const start = fresh.length;
-        const res = await fetch(`/api/documents?in=${from}&from=${start}`).catch(() => null);
+        const res = await fetch(`/api/documents?in=${from}&from=${start}${find}`).catch(() => null);
         if (!res?.ok) break;
         const page = (await res.json()) as { documents: Doc[]; more: boolean };
         fresh.push(...page.documents);
@@ -87,7 +96,7 @@ export function DocumentPicker({
     };
     const timer = window.setInterval(() => void again(), POLL_MS);
     return () => window.clearInterval(timer);
-  }, [reading, shown, from]);
+  }, [reading, shown, from, find]);
   useEffect(() => {
     void (async () => {
       const res = await fetch("/api/document-collections").catch(() => null);
@@ -156,7 +165,18 @@ export function DocumentPicker({
           </span>
         </div>
       ) : null}
-      {docs && docs.length === 0 && from === "all" ? <p>{t("designNoDocuments")}</p> : null}
+      {from ? (
+        <input
+          type="search"
+          className="document-find"
+          aria-label={t("designFind")}
+          placeholder={t("designFindHint")}
+          value={typed}
+          onChange={(e) => setTyped(e.target.value)}
+        />
+      ) : null}
+      {docs && docs.length === 0 && q ? <p>{t("designNoMatch", { words: q })}</p> : null}
+      {docs && docs.length === 0 && from === "all" && !q ? <p>{t("designNoDocuments")}</p> : null}
       <ul className="document-pick" hidden={!from} style={{ "--across": across } as CSSProperties}>
         {(docs ?? []).map((doc) => (
           <li key={doc.id}>
