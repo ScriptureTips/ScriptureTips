@@ -13,3 +13,4 @@ export {
   type Versification,
 } from "./parse.ts";
 export { findReferences, parseReference } from "./with-versification.ts";
+export { countWords } from "./words.ts";

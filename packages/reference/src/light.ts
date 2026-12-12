@@ -19,6 +19,7 @@ export { english } from "./english.ts";
 export { type FormatOptions, formatPassage } from "./format.ts";
 export { KJV_BOOKS, KJV_VERSES } from "./kjv-counts.ts";
 export type { ParsedReference, ParseOptions, ParseResult } from "./parse.ts";
+export { countWords } from "./words.ts";
 
 /** The options the light entry reads with: the KJV, and its verse counts. */
 const defaults = (options: Partial<ParseOptions>): ParseOptions => ({
