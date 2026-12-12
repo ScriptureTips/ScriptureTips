@@ -360,7 +360,7 @@ export class StDesignerToolbox extends DesignerElement {
     const strings = this.strings;
     const { selection, canvas } = engine.state;
     const settings = alignSettings.get(this.instance) ?? {
-      to: "page",
+      to: "area",
       mode: "group",
       shape: "keep",
     };
@@ -369,8 +369,11 @@ export class StDesignerToolbox extends DesignerElement {
       this.requestUpdate();
     };
     const none = selection.length === 0;
-    // One chosen lines up with the page: what else it might be is kept for when there are more.
-    const to: AlignTo = selection.length < 2 ? "page" : settings.to;
+    // One chosen lines up with the page or its area: first or last is kept for when there are more.
+    const to: AlignTo =
+      selection.length < 2 && (settings.to === "first" || settings.to === "last")
+        ? "area"
+        : settings.to;
     const layers = selection.flatMap((id) => engine.layer(id) ?? []);
     const commit = (moves: [string, { x: number; y: number; w: number; h: number }][]) =>
       engine.updateAll(moves.map(([id, box]) => [id, { box }]));
@@ -417,7 +420,7 @@ export class StDesignerToolbox extends DesignerElement {
           )}
         </div>
       </fieldset>`;
-    // The page is its print area, inside the host's margins (`printArea`).
+    // The print area, inside the host's margins (`printArea`).
     const page = () =>
       printArea(
         (hostOf(this.instance).guides?.() ?? [])
@@ -436,6 +439,7 @@ export class StDesignerToolbox extends DesignerElement {
         strings.alignTo,
         [
           ["page", strings.alignToPage, none],
+          ["area", strings.alignToArea, none],
           ["first", strings.alignToFirst, selection.length < 2],
           ["last", strings.alignToLast, selection.length < 2],
         ],
@@ -473,8 +477,8 @@ export class StDesignerToolbox extends DesignerElement {
         ["spreadTouchingY", spread("y", "touching")],
       ])}
       ${buttons(strings.sameSize, [
-        ["sameWidth", () => engine.updateAll(matchSize(layers, "w", to, settings.shape))],
-        ["sameHeight", () => engine.updateAll(matchSize(layers, "h", to, settings.shape))],
+        ["sameWidth", () => engine.updateAll(matchSize(layers, "w", to, settings.shape, page()))],
+        ["sameHeight", () => engine.updateAll(matchSize(layers, "h", to, settings.shape, page()))],
       ])}
       ${choice<Shape>(
         "align-shape",

@@ -38,11 +38,11 @@ describe("designer §7: aligning layers", () => {
   it("lines up with the print area inside the margins, not the paper (the owner's correction, 2026-12-08)", () => {
     // A right-hand page: the inside margin wider than the outside, so the area sits to the right.
     const area = printArea([{ x: 0.2, y: 0.1, w: 0.7, h: 0.8 }]);
-    expect(xs(alignLayers([a], square, "x", "center", "page", "each", area))).toEqual({ a: 0.45 });
-    expect(xs(alignLayers([a], square, "x", "start", "page", "each", area))).toEqual({ a: 0.2 });
-    expect(ys(alignLayers([b], square, "y", "end", "page", "each", area))).toEqual({ b: 0.7 });
+    expect(xs(alignLayers([a], square, "x", "center", "area", "each", area))).toEqual({ a: 0.45 });
+    expect(xs(alignLayers([a], square, "x", "start", "area", "each", area))).toEqual({ a: 0.2 });
+    expect(ys(alignLayers([b], square, "y", "end", "area", "each", area))).toEqual({ b: 0.7 });
     // Spread evenly across it: equal gaps from the area's edges.
-    const spread = spreadLayers([a, b], square, "x", "evenly", "page", "group", "keep", area);
+    const spread = spreadLayers([a, b], square, "x", "evenly", "area", "group", "keep", area);
     const { a: left } = xs(spread);
     expect(left).toBeCloseTo(0.3333, 4);
     // On a spread, the box round both pages' areas; none drawn, the whole canvas.
@@ -53,6 +53,14 @@ describe("designer §7: aligning layers", () => {
       ]),
     ).toEqual({ x: 0.05, y: 0.1, w: 0.9, h: 0.8 });
     expect(printArea([])).toEqual(PAGE);
+  });
+
+  it("lines up with the whole page too, ignoring the print area (the owner, 2026-12-12)", () => {
+    const area = printArea([{ x: 0.2, y: 0.1, w: 0.7, h: 0.8 }]);
+    // The same layer, 0.2 wide: the paper's middle is 0.4 across, the area's 0.45.
+    expect(xs(alignLayers([a], square, "x", "center", "page", "each", area))).toEqual({ a: 0.4 });
+    expect(xs(alignLayers([a], square, "x", "start", "page", "each", area))).toEqual({ a: 0 });
+    expect(xs(alignLayers([a], square, "x", "start", "area", "each", area))).toEqual({ a: 0.2 });
   });
 
   it("moves them as one block, keeping their places to each other", () => {

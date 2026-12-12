@@ -156,7 +156,7 @@ export const ratioLocks = new Map<string, Map<string, boolean>>();
 export const alignSettings = new Map<
   string,
   {
-    readonly to: "page" | "first" | "last";
+    readonly to: "page" | "area" | "first" | "last";
     readonly mode: "group" | "each";
     /** Making them the same width or height keeps their proportions, stretches or crops them. */
     readonly shape: "keep" | "stretch" | "crop";

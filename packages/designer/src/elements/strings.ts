@@ -94,6 +94,7 @@ export interface Strings {
   readonly alignNone: string;
   readonly alignTo: string;
   readonly alignToPage: string;
+  readonly alignToArea: string;
   readonly alignToFirst: string;
   readonly alignToLast: string;
   readonly alignMode: string;
@@ -217,6 +218,7 @@ export const DEFAULT_STRINGS: Strings = {
   alignNone: "Choose one or more elements to line them up.",
   alignTo: "Relative to",
   alignToPage: "Page",
+  alignToArea: "Print area",
   alignToFirst: "First chosen",
   alignToLast: "Last chosen",
   alignMode: "Move them",

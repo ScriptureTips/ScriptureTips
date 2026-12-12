@@ -8,8 +8,12 @@
 import { BOX_LIMITS, type Box, type Layer, type Size, STRETCH_LIMITS } from "./format.ts";
 import { tidyBox } from "./geometry.ts";
 
-/** What the layers line up with: the page, or the first or last chosen (which stays where it is). */
-export const ALIGN_TO = ["page", "first", "last"] as const;
+/**
+ * What the layers line up with: the whole page, the print area inside its margins (the owner,
+ * 2026-12-12: both, as the area is not the paper's middle), or the first or last chosen (which stays
+ * where it is).
+ */
+export const ALIGN_TO = ["page", "area", "first", "last"] as const;
 export type AlignTo = (typeof ALIGN_TO)[number];
 /** Whether the layers move as one block, keeping their places to each other, or each on its own. */
 export const ALIGN_MODES = ["group", "each"] as const;
@@ -64,14 +68,15 @@ function around(boxes: readonly Box[]): Box {
 }
 
 /**
- * What the layers (in the order chosen) line up with, and which of them move: the page and all of
- * them, or the first or last chosen as drawn and the others. With one layer, it's the page.
+ * What the layers (in the order chosen) line up with, and which of them move: the page or its
+ * print area (`page` is the area) and all of them, or the first or last chosen as drawn and the
+ * others. With one layer, it's the page or the area (the area when `first` or `last` was kept).
  */
 function lineUp(layers: readonly Layer[], to: AlignTo, size: Size, page: Box) {
   const ref =
-    layers.length < 2 || to === "page" ? null : to === "first" ? layers[0] : layers.at(-1);
+    layers.length < 2 ? null : to === "first" ? layers[0] : to === "last" ? layers.at(-1) : null;
   return {
-    container: ref ? drawnBox(ref, size) : page,
+    container: ref ? drawnBox(ref, size) : to === "page" ? PAGE : page,
     moving: ref ? layers.filter((l) => l !== ref) : [...layers],
   };
 }
@@ -135,9 +140,11 @@ export function spreadLayers(
 ): [string, Sized][] {
   if (how === "touching" && mode === "each") return filling(layers, size, axis, to, shape, page);
   if (how === "touching") return sizedAs(touching(layers, size, axis, to));
-  if (to !== "page" && layers.length > 1) return sizedAs(asPlaced(layers, size, axis, how));
+  if ((to === "first" || to === "last") && layers.length > 1)
+    return sizedAs(asPlaced(layers, size, axis, how));
   const lying = asTheyLie(layers, size, axis);
-  return sizedAs(across(lying, size, axis, how, start(page, axis), length(page, axis)));
+  const whole = to === "page" ? PAGE : page;
+  return sizedAs(across(lying, size, axis, how, start(whole, axis), length(whole, axis)));
 }
 
 const sizedAs = (moves: [string, Box][]): [string, Sized][] =>
@@ -285,11 +292,12 @@ export function matchSize(
   side: "w" | "h",
   to: AlignTo,
   shape: Shape,
+  page: Box = PAGE,
 ): [string, Sized][] {
   const ref =
-    layers.length < 2 || to === "page" ? null : to === "first" ? layers[0] : layers.at(-1);
+    layers.length < 2 ? null : to === "first" ? layers[0] : to === "last" ? layers.at(-1) : null;
   const moving = ref ? layers.filter((l) => l !== ref) : layers;
-  const want = ref ? ref.box[side] : 1;
+  const want = ref ? ref.box[side] : to === "area" ? page[side] : 1;
   return moving.map((l) => [l.id, resized(l, side, want, shape)]);
 }
 
