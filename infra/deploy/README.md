@@ -1,27 +1,27 @@
 # Production deployment
 
-The two deployments of vision.md §7.2, for the extension release (vision.md §10). The server itself (Docker, the Caddy reverse proxy, firewall, backups, secrets) is set up by the Ansible roles, which run these Compose files.
+The two deployments of vision.md §7.2, for the extension release (vision.md §10). The server itself (Docker, the Caddy reverse proxy, firewall, backups, secrets) is set up separately from this repository; it runs these Compose files.
 
 | File | Site | Runs |
 |---|---|---|
 | `compose.data.yaml` | `scripture.tips` | PostgreSQL and the API with `API_ROLE=data`: only `/api/widget/*` (port 8101), and the site's pages and the plugin's script (`apps/site`, port 8103), all on the loopback address. |
 | `compose.app.yaml` | `scripturetips.com` (or a satellite) | PostgreSQL, Valkey, Garage, the API, `api-jobs` (prepares full PDF builds for the remote workers, from the API image) and the web app, with accounts open by default (sign-in by emailed code through SMTP; `ACCOUNTS=closed` in `app.env` goes back to the reader only). Port 8102 on the loopback address. |
 
-Each copies its `*.env.example` to a `*.env` file that is never committed (secrets come from Ansible Vault).
+Each copies its `*.env.example` to a `*.env` file that is never committed (secrets come from your secrets store).
 
 ## Releases
 
-Tagging a version builds and pushes the images; the Ansible roles pin that exact tag. The pipelines are in `.woodpecker/` and run on the owner's self-hosted Woodpecker (https://ci.antzcode.com), with Forgejo (https://git.antzcode.com) as the git host and registry.
+Tagging a version builds and pushes the images; the deployment pins that exact tag. The pipelines are in `.woodpecker/` and run on a self-hosted Woodpecker, with a container registry the images are pushed to (`registry.example.com/owner` below stands for its host and the owner's name). The deployment builds each image's name the same way, `<registry>/<owner>/scripturetips-<name>:<tag>`, and pins the tag; it never uses `latest`.
 
 - `check.yaml`: `pnpm verify:full` (lint, boundaries, spelling, types, tests, with a PostgreSQL and a Garage as in `compose.yaml`) for pushes and pull requests to `main`, and for `v*` tags.
 - `release.yaml`: for `v*` tags, after `check` passes, builds and pushes the four images below, each tagged with the git tag (`v1.4.0`) and nothing else. Never `latest`.
 
 | Image | Used as |
 |---|---|
-| `git.antzcode.com/adonai-reigns/scripturetips-api:{tag}` | `API_IMAGE` (`compose.data.yaml`, `compose.app.yaml`) |
-| `git.antzcode.com/adonai-reigns/scripturetips-web:{tag}` | `WEB_IMAGE` (`compose.app.yaml`) |
-| `git.antzcode.com/adonai-reigns/scripturetips-site:{tag}` | `SITE_IMAGE` (`compose.data.yaml`) |
-| `git.antzcode.com/adonai-reigns/scripturetips-pdf-worker:{tag}` | `PDF_WORKER_IMAGE` (`compose.app.yaml`) |
+| `registry.example.com/owner/scripturetips-api:{tag}` | `API_IMAGE` (`compose.data.yaml`, `compose.app.yaml`) |
+| `registry.example.com/owner/scripturetips-web:{tag}` | `WEB_IMAGE` (`compose.app.yaml`) |
+| `registry.example.com/owner/scripturetips-site:{tag}` | `SITE_IMAGE` (`compose.data.yaml`) |
+| `registry.example.com/owner/scripturetips-pdf-worker:{tag}` | `PDF_WORKER_IMAGE` (`compose.app.yaml`) |
 
 The PDF worker (`infra/docker/pdf-worker`, its last stage) takes the API's PDF jobs from Valkey. `PDF_WORKER_CPUS` (default 2) and `PDF_WORKER_MEMORY` (default 1024m) limit it, and Typst uses as many threads as it has CPUs (`TYPST_JOBS`); a Typst run longer than `TYPST_TIMEOUT_SECONDS` (default 1800) fails its job. `PDF_DAILY_BUILDS` (default 10) is how many full builds one person may start in 24 hours. The worker also reads users' uploaded documents and makes their thumbnails (its `pdf-document` queue); `DOCUMENT_MAX_MB` (default 50, at most 95) is the largest file a user may upload and `DOCUMENT_STORAGE_MB` (default 1024) the most each account's files may take, both read by the API. Nothing depends on the worker: while it's down, builds and previews wait in the queue.
 

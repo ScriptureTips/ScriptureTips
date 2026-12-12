@@ -324,7 +324,7 @@ The first tagged version: the extension release.
 - A production image for the site (`infra/docker/site`) and a `site` service in `infra/deploy/compose.data.yaml`.
 - `./dev site` rebuilds the site's pages.
 - `scripts/reference-dump.sh` builds the reference data dump (translations and original-language data) that production's database is restored from.
-- A Woodpecker pipeline (`.woodpecker/`): the checks for every push and pull request to `main`, and on a `v*` tag, once they pass, the API, web and site images pushed to the Forgejo registry under that tag.
+- A Woodpecker pipeline (`.woodpecker/`): the checks for every push and pull request to `main`, and on a `v*` tag, once they pass, the API, web and site images pushed to the container registry under that tag.
 
 ### Fixed
 - The reader and the home page's translation picker were empty on scripturetips.com: the web image didn't pass the API's address to its server, which then looked for the API on its own loopback. The address is now set in the image, and is also the code's default.
@@ -337,7 +337,7 @@ The first tagged version: the extension release.
 
 ### Added
 - Release setup for the extension: a reader-only `scripturetips.com` (about, contact, privacy and terms pages), the `scripture.tips` data server, production images and Compose files, and the extension's split addresses.
-- The dev stack is served through Caddy, with Let's Encrypt certificates through acme-dns on the VPS.
+- The dev stack is served through Caddy, with Let's Encrypt certificates through acme-dns.
 
 ## 2026-11-09 to 2026-11-10
 
@@ -390,22 +390,23 @@ The first tagged version: the extension release.
 ### Security
 - Next.js, nodemailer and NestJS upgraded for security advisories.
 
-[Unreleased]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.8.1...HEAD
-[1.8.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.8.0...v1.8.1
-[1.8.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.7.2...v1.8.0
-[1.7.2]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.7.1...v1.7.2
-[1.7.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.7.0...v1.7.1
-[1.7.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.6.0...v1.7.0
-[1.6.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.5.1...v1.6.0
-[1.5.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.5.0...v1.5.1
-[1.5.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.4.1...v1.5.0
-[1.4.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.4.0...v1.4.1
-[1.4.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.3.3...v1.4.0
-[1.3.3]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.3.2...v1.3.3
-[1.3.2]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.3.1...v1.3.2
-[1.3.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.3.0...v1.3.1
-[1.3.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.2.0...v1.3.0
-[1.2.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.1.0...v1.2.0
-[1.1.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v1.0.0...v1.1.0
-[1.0.0]: https://git.antzcode.com/adonai-reigns/ScriptureTips/compare/v0.0.1...v1.0.0
-[0.0.1]: https://git.antzcode.com/adonai-reigns/ScriptureTips/releases/tag/v0.0.1
+[Unreleased]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.8.1...v1.9.0
+[1.8.1]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.8.0...v1.8.1
+[1.8.0]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.7.2...v1.8.0
+[1.7.2]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.7.1...v1.7.2
+[1.7.1]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.7.0...v1.7.1
+[1.7.0]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.6.0...v1.7.0
+[1.6.0]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.5.1...v1.6.0
+[1.5.1]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.5.0...v1.5.1
+[1.5.0]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.4.1...v1.5.0
+[1.4.1]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.4.0...v1.4.1
+[1.4.0]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.3.3...v1.4.0
+[1.3.3]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.3.2...v1.3.3
+[1.3.2]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.3.1...v1.3.2
+[1.3.1]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.3.0...v1.3.1
+[1.3.0]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/ScriptureTips/ScriptureTips/compare/v0.0.1...v1.0.0
+[0.0.1]: https://github.com/ScriptureTips/ScriptureTips/releases/tag/v0.0.1

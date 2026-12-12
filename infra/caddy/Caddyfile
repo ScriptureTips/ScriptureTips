@@ -2,7 +2,7 @@
 # (vision §7.2): each site's name chooses its container. Both names have public DNS records
 # pointing at the development machine's network address, and inside the stack they're aliases
 # of this container. The certificates come from Let's Encrypt by the DNS check, through the
-# acme-dns server on the VPS, or are the self-signed one `./dev` makes until that's set up
+# acme-dns server, or are the self-signed one `./dev` makes until that's set up
 # (README.md). `./dev` mounts the matching tls-*.caddy as /etc/caddy/tls.caddy. `./dev up --host
 # NAME` names the sites NAME and data.NAME instead (WEB_SITE, DATA_SITE: http://, with tls-none.caddy),
 # served over plain HTTP to another proxy in front, which serves HTTPS (LanProjectsControlPanel).

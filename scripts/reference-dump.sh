@@ -71,4 +71,4 @@ mv "$OUT.tmp" "$OUT"
 psql_dev -d postgres -c "DROP DATABASE $DB"
 echo
 echo "Done: $OUT ($(du -h "$OUT" | cut -f1), $pg_entries tables with data), schema $VERSION."
-echo "Restore it on the server: roles/scripturetips-data/README.md in the Ansible repository."
+echo "Restore it on the server with psql (see infra/deploy/README.md)."

@@ -58,7 +58,7 @@ Run each through `./toolbox`.
 
 **A second checkout** (`../ScriptureTips2`, the owner's, on another branch) runs a stack of its own: its git-ignored `.env` sets `COMPOSE_PROJECT_NAME=scripturetips2`, which names its containers, network, volumes and images (`scripturetips2-*`) and its e2e stack (`scripturetips2-e2e`). LanProjectsControlPanel serves it as `st2` (`./dev up --bind=127.0.0.5 --host=st2.localhost`): https://st2.localhost and https://data.st2.localhost, on this machine only. Its data started as a copy of this checkout's on 2026-12-06. Never run `./dev` or `./e2e` commands in the other checkout's folder.
 
-**CI and releases:** Woodpecker (`.woodpecker/`, self-hosted) runs `pnpm verify:full` through `scripts/ci/check.sh` for pushes and pull requests to `main`; tagging `v*` builds and pushes the API, web and site images to the Forgejo registry (`infra/deploy/README.md`, Releases). Never push or deploy `latest`.
+**CI and releases:** Woodpecker (`.woodpecker/`, self-hosted) runs `pnpm verify:full` through `scripts/ci/check.sh` for pushes and pull requests to `main`; tagging `v*` builds and pushes the API, web and site images to the container registry (`infra/deploy/README.md`, Releases). Never push or deploy `latest`.
 
 **Claude Code hooks** (`.claude/settings.json`, scripts in `scripts/claude-hooks/`): every edited file is formatted with Biome, and `pnpm verify` runs before the agent finishes a turn that changed code. A failure is sent back to the agent to fix.
 

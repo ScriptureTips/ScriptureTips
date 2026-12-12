@@ -3,7 +3,7 @@
 # the website plugin's script) as plain files. No accounts, cookies, Valkey or SMTP.
 # Run from this folder with its environment file (data.env.example):
 #   docker compose -f compose.data.yaml --env-file data.env up -d
-# The reverse proxy (Caddy, set up by the server's Ansible roles) sends scripture.tips/api/* to
+# The reverse proxy (Caddy, set up with the server) sends scripture.tips/api/* to
 # the API's port and everything else to the site's, both bound to the loopback address only.
 name: scripturetips-data
 
