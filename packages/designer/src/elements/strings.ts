@@ -76,6 +76,10 @@ export interface Strings {
   readonly noBackground: string;
   readonly opacity: string;
   readonly opacityShort: string;
+  /** The color picker's square, hue slider and code field. */
+  readonly shade: string;
+  readonly hue: string;
+  readonly colorCode: string;
   readonly borderNone: string;
   readonly borderLine: string;
   readonly borderDouble: string;
@@ -196,6 +200,9 @@ export const DEFAULT_STRINGS: Strings = {
   noBackground: "No background",
   opacity: "Background opacity (%)",
   opacityShort: "Opacity %",
+  shade: "Shade",
+  hue: "Hue",
+  colorCode: "Colour code",
   borderNone: "None",
   borderLine: "Line",
   borderDouble: "Double",

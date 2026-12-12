@@ -1,7 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Design } from "../format.ts";
 import { assetImage, assetInfo, onHost, removeHost, setHost, stringsOf } from "./host.ts";
-import { arrowStep, boxField, historyKey, layerNames, rotateKey, textCqw } from "./model.ts";
+import {
+  arrowStep,
+  boxField,
+  hexToHsv,
+  historyKey,
+  hsvToHex,
+  layerNames,
+  rotateKey,
+  textCqw,
+  typedColor,
+} from "./model.ts";
 import { DEFAULT_STRINGS } from "./strings.ts";
 
 const mm = { width: 150, height: 200, unit: "mm" } as const;
@@ -165,5 +175,19 @@ describe("designer §6: names and the host", () => {
     expect(assetImage("u", "x", 1)).toBe("missing");
     expect(assetInfo("u", "x")).toBeNull();
     removeHost("u");
+  });
+});
+
+describe("designer §7: the color picker", () => {
+  it("turns a color to hue, saturation and brightness and back", () => {
+    for (const hex of ["#000000", "#ffffff", "#808080", "#0054a5", "#b3261e", "#44c8f5"])
+      expect(hsvToHex(hexToHsv(hex))).toBe(hex);
+    expect(hexToHsv("#ff0000")).toEqual({ h: 0, s: 1, v: 1 });
+  });
+
+  it("reads a typed color code, short or long", () => {
+    expect(typedColor(" 0054A5 ")).toBe("#0054a5");
+    expect(typedColor("#fff")).toBe("#ffffff");
+    expect(typedColor("blue")).toBeNull();
   });
 });

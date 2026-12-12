@@ -147,6 +147,8 @@ export class StDesignerCanvas extends DesignerElement {
   declare editing: string | null;
 
   private drag: Drag | null = null;
+  /** A finger or pen down on a layer not chosen yet: chosen if it lifts without having moved. */
+  private tap: { pointer: number; id: string; x: number; y: number } | null = null;
 
   /**
    * Whether a layer keeps its proportions as it's resized: as its size bar's chain was last set, or
@@ -271,6 +273,14 @@ export class StDesignerCanvas extends DesignerElement {
     const page = this.page();
     if (e.button !== 0 || this.drag || !engine || !page) return;
     clearTimeout(this.putDown);
+    // A finger (or pen) scrolls the page over a layer not chosen: a tap chooses it first (the
+    // owner, 2026-12-11), and only then does a drag move it.
+    if (e.pointerType !== "mouse" && !corner && !button) {
+      if (!engine.state.selection.includes(layer.id)) {
+        this.tap = { pointer: e.pointerId, id: layer.id, x: e.clientX, y: e.clientY };
+        return;
+      }
+    }
     const { selected, selection } = engine.state;
     const chosen = selected === layer.id;
     // Ctrl (or Cmd) and a press adds the layer to those chosen, or takes it out; a press on one of
@@ -436,6 +446,16 @@ export class StDesignerCanvas extends DesignerElement {
   };
 
   private readonly up = (e: PointerEvent) => {
+    const tap = this.tap;
+    if (tap?.pointer === e.pointerId) {
+      this.tap = null;
+      if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) >= DRAG_AFTER) return;
+      this.engine?.select(tap.id);
+      // The first of two taps that open a text for typing.
+      if (this.engine?.layer(tap.id)?.type === "text")
+        this.lastPress = { id: tap.id, at: e.timeStamp };
+      return;
+    }
     if (this.drag?.pointer !== e.pointerId) return;
     const engine = this.engine;
     if (this.drag.mode === "group") {
@@ -539,6 +559,8 @@ export class StDesignerCanvas extends DesignerElement {
   }
 
   private readonly cancel = (e: PointerEvent) => {
+    // The browser took the finger to scroll with.
+    if (this.tap?.pointer === e.pointerId) this.tap = null;
     if (this.drag?.pointer !== e.pointerId) return;
     this.drag = null;
     this.engine?.cancelDraft();
@@ -1017,7 +1039,9 @@ export class StDesignerCanvas extends DesignerElement {
     void this.updateComplete.then(() =>
       this.renderRoot
         .querySelector<HTMLElement>(
-          what === "menu" ? ".layer-menu [role='menuitem']" : ".popup input, .popup button",
+          what === "menu"
+            ? ".layer-menu [role='menuitem']"
+            : ".popup input, .popup button, .popup st-color-field",
         )
         ?.focus(),
     );
@@ -1308,18 +1332,12 @@ export class StDesignerCanvas extends DesignerElement {
     const engine = this.engine;
     if (!engine) return nothing;
     const strings = this.strings;
-    const color = (label: string, value: string, set: (v: string) => LayerPatch) =>
-      html`<label
-        ><span>${label}</span
-        ><input
-          type="color"
-          .value=${live(value)}
-          @input=${(e: Event) =>
-            engine.update(layer.id, set((e.currentTarget as HTMLInputElement).value), {
-              draft: true,
-            })}
-          @change=${() => engine.flush()}
-      /></label>`;
+    const color = (
+      label: string,
+      value: string,
+      set: (v: string) => LayerPatch,
+      opened?: () => void,
+    ) => this.colorField(layer.id, label, value, set, opened);
     return html`<div
       class="popup bar"
       part="colors"
@@ -1329,7 +1347,15 @@ export class StDesignerCanvas extends DesignerElement {
       @keydown=${(e: KeyboardEvent) => this.popupKey(e)}
     >
       ${color(strings.borderColor, layer.color, (color) => ({ color }))}
-      ${color(strings.background, layer.background ?? "#ffffff", (background) => ({ background }))}
+      ${color(
+        strings.background,
+        layer.background ?? "#ffffff",
+        (background) => ({ background }),
+        // With no background the swatch already says white: opening it turns the background on.
+        () => {
+          if (layer.background === null) engine.update(layer.id, { background: "#ffffff" });
+        },
+      )}
       <button
         type="button"
         class="toggle"
@@ -1391,6 +1417,25 @@ export class StDesignerCanvas extends DesignerElement {
     </div>`;
   }
 
+  /** A layer's color, picked: a draft while it's dragged, one undo step once settled on. */
+  private colorField(
+    id: string,
+    label: string,
+    value: string,
+    set: (v: string) => LayerPatch,
+    opened?: () => void,
+  ) {
+    return html`<st-color-field
+      .label=${label}
+      .value=${value}
+      .strings=${this.strings}
+      @color-open=${opened}
+      @color-input=${(e: CustomEvent<string>) =>
+        this.engine?.update(id, set(e.detail), { draft: true })}
+      @color-change=${() => this.engine?.flush()}
+    ></st-color-field>`;
+  }
+
   /** The text's bold, italic and color, in a bar centered over its button. */
   private stylePanel(layer: TextLayer) {
     const engine = this.engine;
@@ -1416,19 +1461,7 @@ export class StDesignerCanvas extends DesignerElement {
       @keydown=${(e: KeyboardEvent) => this.popupKey(e)}
     >
       <span class="toggles">${toggle("bold")}${toggle("italic")}</span>
-      <label
-        ><span>${strings.color}</span
-        ><input
-          type="color"
-          .value=${live(layer.color)}
-          @input=${(e: Event) =>
-            engine.update(
-              layer.id,
-              { color: (e.currentTarget as HTMLInputElement).value },
-              { draft: true },
-            )}
-          @change=${() => engine.flush()}
-      /></label>
+      ${this.colorField(layer.id, strings.color, layer.color, (color) => ({ color }))}
     </div>`;
   }
 

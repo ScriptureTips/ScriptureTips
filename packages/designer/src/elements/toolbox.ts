@@ -51,6 +51,10 @@ function frontFirst(layers: readonly Layer[], drag: Drag | null): Layer[] {
  * are on the canvas). It fills its container. A host's own sections go in its slots: the
  * `elements` slot, in the *Elements* tab below the tiles (shown only with that tab), and the
  * default slot, below the tabs (shown with either).
+ *
+ * With the `flyout` attribute only the tabs take room, as a bar: what's under them opens over the
+ * page, on tapping a tab (again to close it) or hovering one with a mouse, and closes on tapping
+ * elsewhere, Escape, the mouse leaving, or choosing something to add.
  */
 export class StDesignerToolbox extends DesignerElement {
   static override styles = [tokens, toolboxStyles];
@@ -59,7 +63,15 @@ export class StDesignerToolbox extends DesignerElement {
     tab: { state: true },
     drag: { state: true },
     status: { state: true },
+    flyout: { type: Boolean, reflect: true },
+    open: { state: true },
   };
+
+  declare flyout: boolean;
+  declare open: boolean;
+  /** What last pressed a tab: a mouse's click keeps open what its hover opened. */
+  private pressed: string | null = null;
+  private closing: ReturnType<typeof setTimeout> | undefined;
 
   declare tab: Tab;
   declare drag: Drag | null;
@@ -73,19 +85,72 @@ export class StDesignerToolbox extends DesignerElement {
     this.tab = "elements";
     this.drag = null;
     this.status = "";
+    this.flyout = false;
+    this.open = false;
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
     this.tab = (openTabs.get(this.instance) as Tab | undefined) ?? this.tab;
     this.addEventListener("keydown", this.onHistoryKey);
+    this.addEventListener("keydown", this.onEscape);
+    this.addEventListener("pointerenter", this.onEnter);
+    this.addEventListener("pointerleave", this.onLeave);
+    document.addEventListener("pointerdown", this.onOutside, true);
   }
 
   override disconnectedCallback(): void {
     this.removeEventListener("keydown", this.onHistoryKey);
+    this.removeEventListener("keydown", this.onEscape);
+    this.removeEventListener("pointerenter", this.onEnter);
+    this.removeEventListener("pointerleave", this.onLeave);
+    document.removeEventListener("pointerdown", this.onOutside, true);
+    clearTimeout(this.closing);
     this.endDrag();
     super.disconnectedCallback();
   }
+
+  private readonly onEscape = (e: KeyboardEvent) => {
+    if (e.key !== "Escape" || !this.flyout || !this.open) return;
+    e.preventDefault();
+    e.stopPropagation();
+    this.open = false;
+    this.renderRoot.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
+  };
+
+  private readonly onOutside = (e: Event) => {
+    if (this.open && !e.composedPath().includes(this)) this.open = false;
+  };
+
+  private readonly onEnter = () => clearTimeout(this.closing);
+
+  private readonly onLeave = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse" || this.drag) return;
+    // A moment to come back, over the edge.
+    this.closing = setTimeout(() => {
+      this.open = false;
+    }, 300);
+  };
+
+  private show(tab: Tab) {
+    this.tab = tab;
+    openTabs.set(this.instance, tab);
+  }
+
+  /** A mouse over a tab opens it. */
+  private readonly onOverTab = (e: PointerEvent) => {
+    if (!this.flyout || e.pointerType !== "mouse") return;
+    const over = (e.target as Element).closest<HTMLButtonElement>('[role="tab"]');
+    if (!over || over.disabled) return;
+    this.show(over.id.slice("tab-".length) as Tab);
+    this.open = true;
+  };
+
+  /** Something to add was chosen: the page is what's looked at next. */
+  private readonly onPick = (e: Event) => {
+    if (this.flyout && e.composedPath().some((n) => n instanceof HTMLButtonElement))
+      this.open = false;
+  };
 
   protected override updated(): void {
     const id = this.refocus;
@@ -120,17 +185,28 @@ export class StDesignerToolbox extends DesignerElement {
     const presets = host.textPresets ?? [{ label: strings.addText, init: {} }];
     const order = frontFirst(design.layers, this.drag);
     return html`<div class="tools" part="tools">
-      <div class="tabbar">
+      <div
+        class="tabbar"
+        @pointerover=${this.onOverTab}
+        @pointerdown=${(e: PointerEvent) => {
+          this.pressed = e.pointerType;
+        }}
+      >
         ${tabList(
-          [
-            { id: "elements", label: strings.elements },
-            { id: "layers", label: strings.layers },
-            { id: "align", label: strings.alignTab, disabled: selection.length === 0 },
-          ] as const,
+          // *Layers* first in the flyout's bar (the owner, 2026-12-11).
+          (this.flyout
+            ? (["layers", "elements", "align"] as const)
+            : (["elements", "layers", "align"] as const)
+          ).map((id) => ({
+            id,
+            label: id === "align" ? strings.alignTab : strings[id],
+            disabled: id === "align" && selection.length === 0,
+          })),
           this.tab,
           (tab: Tab) => {
-            this.tab = tab;
-            openTabs.set(this.instance, tab);
+            this.open = this.pressed === "mouse" || !this.open || tab !== this.tab;
+            this.pressed = null;
+            this.show(tab);
             return this.updateComplete;
           },
         )}
@@ -161,10 +237,12 @@ export class StDesignerToolbox extends DesignerElement {
         </div>`
         }
       </div>
+      <div class="body" part="body" ?hidden=${this.flyout && !this.open}>
       <div
         class="panel"
         role="tabpanel"
         id="panel-elements"
+        @click=${this.onPick}
         aria-labelledby="tab-elements"
         part="elements"
         ?hidden=${this.tab !== "elements"}
@@ -268,6 +346,7 @@ export class StDesignerToolbox extends DesignerElement {
           : nothing
       }
       <slot></slot>
+      </div>
     </div>`;
   }
 

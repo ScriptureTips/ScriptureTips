@@ -8,6 +8,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom";
 import { Modal } from "../annotations/Modal.tsx";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
+import { useMediaQuery } from "../useMediaQuery.ts";
 import type { Build } from "./api.ts";
 import {
   type Arrangement,
@@ -116,6 +117,8 @@ export function ArrangeView({
   const t = useTranslations("printing");
   const text = useErrorText();
   const at = api;
+  // The page editor's toolbox is a bar of its own, with undo and redo in it.
+  const narrow = useMediaQuery("(max-width: 72rem)");
   const [state, setState] = useState<ArrangementState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -382,6 +385,7 @@ export function ArrangeView({
   const editor =
     picked && pickedInsert && target && state ? (
       <PageEditor
+        history={narrow ? tools : undefined}
         key={`${target.insert}-${target.page}-${part ? "spread" : "page"}`}
         design={designOn(state, target.insert, target.page)}
         readOnly={readOnly}
@@ -624,7 +628,7 @@ export function ArrangeView({
         </div>
         {/* Undo and redo at the right, away from the back arrow. */}
         <div className="arrange-bar-end">
-          {turns ? tools : null}
+          {turns && !(editor && narrow) ? tools : null}
           {turns ? menu : null}
         </div>
       </div>

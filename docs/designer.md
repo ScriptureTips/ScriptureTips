@@ -220,6 +220,8 @@ Styling as in search: shadow DOM, the shared `--st-*` properties and `--st-desig
 
 **React:** the web app uses the elements in a thin client component (`DesignerHost` or similar) that loads `@scripturetips/designer/elements` on demand and passes the callbacks, as `HomeSearch` does with the search.
 
+**Flyout toolbox** (the owner, 2026-12-11): with the `flyout` attribute the toolbox is only its tabs, a bar; its panels open over the page on tapping a tab (again to close) or hovering it with a mouse, and close on tapping elsewhere, Escape, the mouse leaving, or choosing something to add. Bible printing uses it under 72rem, under the page editor's header, as a second toolbar across the width: *Layers* first of its tabs, undo and redo at its right.
+
 ## 8. Printing (Bible printing only)
 
 Unchanged in principle: stamp.typ draws the saved design when the print is arranged. The renderer (`apps/pdf-worker/src/render.ts`) maps each `asset` to its file in the work directory, and stamp.typ reads `layers`/`type`. Its geometry stays a copy of the core's `drawnPicture`, which a test should hold them to: one page compiled, its picture's position measured against `drawnPicture`'s. Each new property enabled for Bible pages needs its Typst counterpart and such a test first.

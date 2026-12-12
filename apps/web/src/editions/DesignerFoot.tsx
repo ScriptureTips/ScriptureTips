@@ -91,6 +91,7 @@ export function DesignerFoot({
                   onClick={() => views.choose(views.view === view ? "bleed" : view)}
                 >
                   {view === "trim" ? <TrimIcon /> : <SheetIcon />}
+                  <Label>{t(view === "trim" ? "trimShort" : "sheetShort")}</Label>
                 </button>
               );
             })}
@@ -106,6 +107,7 @@ export function DesignerFoot({
           onClick={() => setGridView((g) => (g ? { ...g, snap: !g.snap } : g))}
         >
           <SnapIcon />
+          <Label>{t("snapShort")}</Label>
         </button>
         <UnitToggle
           label={t("grid")}
@@ -119,6 +121,7 @@ export function DesignerFoot({
           }}
         >
           <GridIcon />
+          <Label>{t("gridShort")}</Label>
         </UnitToggle>
         {view.on ? (
           <label className="grid-size">
@@ -147,6 +150,18 @@ export function DesignerFoot({
         ) : null}
       </div>
     </div>
+  );
+}
+
+/**
+ * A word under a button's icon (the owner, 2026-12-11): a touch screen has no hovering to read
+ * its title. Hidden from readers: the button has its name already.
+ */
+function Label({ children }: { children: string }) {
+  return (
+    <span className="tool-label" aria-hidden="true">
+      {children}
+    </span>
   );
 }
 

@@ -1,3 +1,4 @@
+// cspell:words rrggbb
 import type { Canvas } from "../engine.ts";
 import type { BorderStyle, Box, Design, Layer } from "../format.ts";
 import { fill, type Strings } from "./strings.ts";
@@ -137,4 +138,41 @@ export function layerNames(
     names[layer.id] = words ? fill(withWords, { number, words }) : fill(alone, { number });
   }
   return names;
+}
+
+/** A color as hue (0 to 360), saturation and brightness (0 to 1), for the color picker. */
+export interface Hsv {
+  readonly h: number;
+  readonly s: number;
+  readonly v: number;
+}
+
+/** `#rrggbb` (checked by the caller) as hue, saturation and brightness. */
+export function hexToHsv(hex: string): Hsv {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map(
+    (i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255,
+  );
+  const v = Math.max(r, g, b);
+  const d = v - Math.min(r, g, b);
+  let h = 0;
+  if (d > 0) h = v === r ? (g - b) / d : v === g ? 2 + (b - r) / d : 4 + (r - g) / d;
+  return { h: (h * 60 + 360) % 360, s: v === 0 ? 0 : d / v, v };
+}
+
+export function hsvToHex({ h, s, v }: Hsv): string {
+  const part = (n: number) => {
+    const k = (n + h / 60) % 6;
+    const c = v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
+    return Math.round(c * 255)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${part(5)}${part(3)}${part(1)}`;
+}
+
+/** A typed color code as `#rrggbb` (with or without `#`, three digits or six), or null. */
+export function typedColor(text: string): string | null {
+  const hex = text.trim().replace(/^#/, "").toLowerCase();
+  if (/^[0-9a-f]{6}$/.test(hex)) return `#${hex}`;
+  return /^[0-9a-f]{3}$/.test(hex) ? `#${[...hex].map((c) => c + c).join("")}` : null;
 }

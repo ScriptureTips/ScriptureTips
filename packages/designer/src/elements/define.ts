@@ -1,10 +1,12 @@
 import { ScriptureTipsDesigner } from "../registry.ts";
 import { StDesignerCanvas } from "./canvas.ts";
+import { StColorField } from "./color.ts";
 import { StDesigner } from "./designer.ts";
 import { StDesignerToolbox } from "./toolbox.ts";
 import { StDesignerView } from "./view.ts";
 
 const ELEMENTS: readonly (readonly [string, CustomElementConstructor])[] = [
+  ["st-color-field", StColorField],
   ["st-designer-canvas", StDesignerCanvas],
   ["st-designer-toolbox", StDesignerToolbox],
   ["st-designer-view", StDesignerView],

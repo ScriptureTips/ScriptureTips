@@ -170,9 +170,14 @@ export const canvasStyles = css`
     font: inherit;
     color: inherit;
     cursor: move;
-    /* A finger drags the layer rather than scrolling. */
-    touch-action: none;
+    /* A finger scrolls over a layer not chosen. */
+    touch-action: manipulation;
     user-select: none;
+  }
+
+  /* A finger drags the chosen layer rather than scrolling. */
+  .pick[aria-pressed="true"] {
+    touch-action: none;
   }
 
   /* A picture is moved with its frame; with Shift held, it's dragged within its frame. */
@@ -449,13 +454,6 @@ export const canvasStyles = css`
     box-sizing: border-box;
   }
 
-  .bar input[type="color"] {
-    width: 3rem;
-    height: 2rem;
-    padding: 0.15rem;
-    cursor: pointer;
-  }
-
   .bar .unit {
     padding-bottom: 0.35rem;
   }
@@ -699,6 +697,59 @@ export const toolboxStyles = css`
     display: block;
   }
 
+  /* A bar of tabs, what's under them opening over what follows. */
+  :host([flyout]) {
+    position: relative;
+    z-index: 20;
+  }
+
+  .body {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+  }
+
+  .body[hidden] {
+    display: none;
+  }
+
+  :host([flyout]) .tabs [role="tab"] {
+    white-space: nowrap;
+  }
+
+  /* A phone: narrower tabs, leaving room for the host's buttons beside them. */
+  @media (max-width: 48rem) {
+    :host([flyout]) .tabs [role="tab"] {
+      padding-inline: clamp(0.3rem, 2vw, 1rem);
+    }
+  }
+
+  @media (max-width: 23rem) {
+    :host([flyout]) .tabs [role="tab"] {
+      font-size: 0.85rem;
+    }
+  }
+
+  /* The bar's rule is the host page's, across its whole width. */
+  :host([flyout]) .tabbar {
+    border-bottom: 0;
+  }
+
+  :host([flyout]) .body {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    box-sizing: border-box;
+    /* A fixed width, and no scrollbar: the panels' content is laid out to fit it. */
+    width: min(27.5rem, 100%);
+    padding: 0.75rem;
+    background: #fff;
+    border: 1px solid var(--_field);
+    border-radius: 0 0 var(--_radius) var(--_radius);
+    box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  }
+
   .tools {
     display: flex;
     flex-direction: column;
@@ -760,12 +811,6 @@ export const toolboxStyles = css`
     border: 0;
     background: transparent;
     accent-color: var(--_accent);
-  }
-
-  input[type="color"] {
-    width: 100%;
-    height: 2.5rem;
-    padding: 0.2rem;
   }
 
   .choice {

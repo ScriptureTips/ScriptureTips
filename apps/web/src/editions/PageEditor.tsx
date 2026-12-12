@@ -89,6 +89,7 @@ function FacingText({
  */
 export function PageEditor({
   design,
+  history,
   format,
   inner,
   number,
@@ -103,6 +104,8 @@ export function PageEditor({
   sheets,
   onTextPaper,
 }: {
+  /** Undo and redo, at the right of the toolbox's bar under 72rem. */
+  history?: ReactNode;
   /** The empty page before an insert's pictures: it prints on the text's paper. */
   onTextPaper?: boolean;
   /** As stored; undefined for a page with none. */
@@ -315,12 +318,8 @@ export function PageEditor({
     setSwitching(true);
     onMakeSpread(false, toPage(engine.state.committed, format.width, format.bleed));
   };
-  const controls = (
-    <div
-      className="arrange-design account-form"
-      data-pending={readOnly ? "" : undefined}
-      inert={readOnly}
-    >
+  const spreadButtons = (
+    <>
       {spread.on ? (
         <div className="page-version">
           <p>{t("spreadHere", pages)}</p>
@@ -340,174 +339,204 @@ export function PageEditor({
           </button>
         </div>
       ) : null}
-      {engine ? (
-        <st-designer-toolbox instance={NAME} inert={switching}>
-          {/* In the *Elements* tab, shown only with it. */}
-          <div slot="elements" className="page-host account-form">
-            <PageTemplates
-              empty={count === 0}
-              spread={spread.on}
-              page={format}
-              onApply={(next) => engine.apply(next)}
-            />
-          </div>
-        </st-designer-toolbox>
-      ) : (
-        <p role="status">{tp("designLoading")}</p>
-      )}
+    </>
+  );
+  const toolbox = engine ? (
+    <st-designer-toolbox instance={NAME} inert={switching} flyout={narrow}>
+      {/* In the *Elements* tab, shown only with it. */}
+      <div slot="elements" className="page-host account-form">
+        <PageTemplates
+          empty={count === 0}
+          spread={spread.on}
+          page={format}
+          onApply={(next) => engine.apply(next)}
+        />
+      </div>
+    </st-designer-toolbox>
+  ) : (
+    <p role="status">{tp("designLoading")}</p>
+  );
+  /** The design's controls: beside the page, in the toolbox pane. */
+  const framed = (children: ReactNode) => (
+    <div
+      className="arrange-design account-form"
+      data-pending={readOnly ? "" : undefined}
+      inert={readOnly}
+    >
+      {children}
     </div>
   );
 
   return (
-    <div className="page-editor" data-pending={readOnly ? "" : undefined} inert={readOnly}>
-      {/* Said beside the page, not asked each time (the owner, 2026-12-11): their choice. */}
-      {onTextPaper ? <p className="warning">{t("backWarning")}</p> : null}
-      {engine ? (
-        <div
-          className={
-            onSheet
-              ? "page-sheet"
-              : `${
-                  besideOn ? `page-pair facing-${right ? "left" : "right"}` : "page-single"
-                }${touching ? " touching" : ""}`
-          }
-          style={onSheet ? sheetStyle(onSheet) : undefined}
-        >
-          {besideOn ? (
-            <div className="page-facing">
-              {drawn && facing ? (
-                <FacingFrame
-                  facing={facing}
-                  label={t("facingOpen", { number: facing.number })}
-                  disabled={switching}
-                  style={{
-                    width: drawn.width,
-                    height: drawn.height,
-                    // As far apart as printed, both pages' inner bleed (§5.1), unless closed up.
-                    [right ? "marginRight" : "marginLeft"]: touching
-                      ? 0
-                      : (2 * format.bleed * drawn.width) / format.width,
-                  }}
-                >
-                  <span className="compare-page">
-                    {facing.kind === "picture" ? (
-                      <DesignView design={facing.design} format={format} half={facing.half} />
-                    ) : facing.kind === "text" ? (
-                      <FacingText
-                        at={facing.at}
-                        text={facing.text}
-                        query={facing.query}
-                        number={facing.number}
-                      />
-                    ) : (
-                      tp("flipBlank")
-                    )}
-                  </span>
-                </FacingFrame>
-              ) : null}
-            </div>
-          ) : onSheet ? (
-            <Sheet sheet={onSheet} format={format} live={live} editing />
-          ) : null}
-          <st-designer-canvas
-            ref={canvasEl}
-            inert={switching}
-            instance={NAME}
-            style={
-              onSheet && placed
-                ? {
-                    left: `${(100 * placed.x) / onSheet.width}%`,
-                    top: `${(100 * placed.y) / onSheet.height}%`,
-                    width: `${(100 * format.width) / onSheet.width}%`,
-                  }
-                : spread.on
-                  ? ({ "--st-designer-max-width": "72rem" } as CSSProperties)
-                  : undefined
+    <div className="page-editor">
+      {/* Under 72rem the toolbox is a bar of tabs under the header, opening over the page, with
+          undo and redo at its right (the owner, 2026-12-11). They stay usable while the pages
+          need generating again, when the rest is read-only. */}
+      {narrow ? (
+        <div className="design-bar">
+          {framed(toolbox)}
+          {history}
+        </div>
+      ) : null}
+      <div className="page-editor-body" data-pending={readOnly ? "" : undefined} inert={readOnly}>
+        {/* Said beside the page, not asked each time (the owner, 2026-12-11): their choice. */}
+        {onTextPaper ? <p className="warning">{t("backWarning")}</p> : null}
+        {engine ? (
+          <div
+            className={
+              onSheet
+                ? "page-sheet"
+                : `${
+                    besideOn ? `page-pair facing-${right ? "left" : "right"}` : "page-single"
+                  }${touching ? " touching" : ""}`
             }
-          />
-        </div>
-      ) : null}
-      {onSheet ? <p className="sheet-caption">{onSheet.caption}</p> : null}
-      {/* Each page's number under it (the owner, 2026-12-11): the sheet's caption has them. */}
-      {engine && !onSheet ? (
-        <p className={`page-numbers${besideOn || spread.on ? " pair" : ""}`}>
-          {(spread.on
-            ? [number, spread.next]
-            : !besideOn
-              ? [number]
-              : right
-                ? [facing?.number ?? null, number]
-                : [number, facing?.number ?? null]
-          ).map((n, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: left and right, always in this order.
-            <span key={i}>
-              <span
-                style={drawn ? { width: spread.on ? drawn.width / 2 : drawn.width } : undefined}
-              >
-                {n === null ? "" : tp("designPage", { number: n })}
-              </span>
-            </span>
-          ))}
-        </p>
-      ) : null}
-      {engine ? (
-        <DesignerFoot instance={NAME} views={{ view, choose, sheet: sheets.length > 0 }} />
-      ) : null}
-      {engine && view === "sheet" && spread.on ? (
-        <div className="spread-sheets">
-          {sheets.map((sheet) => (
-            <figure key={sheet.caption}>
-              <div className="page-sheet" style={sheetStyle(sheet)}>
-                <Sheet sheet={sheet} format={format} live={live} />
+            style={onSheet ? sheetStyle(onSheet) : undefined}
+          >
+            {besideOn ? (
+              <div className="page-facing">
+                {drawn && facing ? (
+                  <FacingFrame
+                    facing={facing}
+                    label={t("facingOpen", { number: facing.number })}
+                    disabled={switching}
+                    style={{
+                      width: drawn.width,
+                      height: drawn.height,
+                      // As far apart as printed, both pages' inner bleed (§5.1), unless closed up.
+                      [right ? "marginRight" : "marginLeft"]: touching
+                        ? 0
+                        : (2 * format.bleed * drawn.width) / format.width,
+                    }}
+                  >
+                    <span className="compare-page">
+                      {facing.kind === "picture" ? (
+                        <DesignView design={facing.design} format={format} half={facing.half} />
+                      ) : facing.kind === "text" ? (
+                        <FacingText
+                          at={facing.at}
+                          text={facing.text}
+                          query={facing.query}
+                          number={facing.number}
+                        />
+                      ) : (
+                        tp("flipBlank")
+                      )}
+                    </span>
+                  </FacingFrame>
+                ) : null}
               </div>
-              <figcaption className="sheet-caption">{sheet.caption}</figcaption>
-            </figure>
-          ))}
-        </div>
-      ) : null}
-      {engine && boundOn && drawn ? (
-        <figure className="page-bound">
-          <div role="img" aria-label={t("bound", pages)}>
-            {(["left", "right"] as const).map((half) => (
-              <span
-                key={half}
-                className="compare-page"
-                style={{
-                  width: (drawn.width * format.width) / canvasWidth(format, true),
-                  height: drawn.height,
-                }}
-              >
-                <DesignView design={live} format={format} half={half} />
+            ) : onSheet ? (
+              <Sheet sheet={onSheet} format={format} live={live} editing />
+            ) : null}
+            <st-designer-canvas
+              ref={canvasEl}
+              inert={switching}
+              instance={NAME}
+              style={
+                onSheet && placed
+                  ? {
+                      left: `${(100 * placed.x) / onSheet.width}%`,
+                      top: `${(100 * placed.y) / onSheet.height}%`,
+                      width: `${(100 * format.width) / onSheet.width}%`,
+                    }
+                  : spread.on
+                    ? ({ "--st-designer-max-width": "72rem" } as CSSProperties)
+                    : undefined
+              }
+            />
+          </div>
+        ) : null}
+        {onSheet ? <p className="sheet-caption">{onSheet.caption}</p> : null}
+        {/* Each page's number under it (the owner, 2026-12-11): the sheet's caption has them. */}
+        {engine && !onSheet ? (
+          <p className={`page-numbers${besideOn || spread.on ? " pair" : ""}`}>
+            {(spread.on
+              ? [number, spread.next]
+              : !besideOn
+                ? [number]
+                : right
+                  ? [facing?.number ?? null, number]
+                  : [number, facing?.number ?? null]
+            ).map((n, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: left and right, always in this order.
+              <span key={i}>
+                <span
+                  style={drawn ? { width: spread.on ? drawn.width / 2 : drawn.width } : undefined}
+                >
+                  {n === null ? "" : tp("designPage", { number: n })}
+                </span>
               </span>
             ))}
+          </p>
+        ) : null}
+        {engine ? (
+          <DesignerFoot instance={NAME} views={{ view, choose, sheet: sheets.length > 0 }} />
+        ) : null}
+        {engine && view === "sheet" && spread.on ? (
+          <div className="spread-sheets">
+            {sheets.map((sheet) => (
+              <figure key={sheet.caption}>
+                <div className="page-sheet" style={sheetStyle(sheet)}>
+                  <Sheet sheet={sheet} format={format} live={live} />
+                </div>
+                <figcaption className="sheet-caption">{sheet.caption}</figcaption>
+              </figure>
+            ))}
           </div>
-          <figcaption>{t("bound", pages)}</figcaption>
-        </figure>
-      ) : null}
-      {error ? (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      ) : null}
-      {narrow ? controls : null}
-      {slot
-        ? createPortal(
-            narrow ? <p className="arrange-design-hint">{t("below")}</p> : controls,
-            slot,
-          )
-        : null}
-      {picking ? (
-        <DocumentPicker
-          onClose={() => {
-            picking(null);
-            setPicking(null);
-          }}
-          onPick={(doc: Doc) => {
-            picking(chosen(doc));
-            setPicking(null);
-          }}
-        />
-      ) : null}
+        ) : null}
+        {engine && boundOn && drawn ? (
+          <figure className="page-bound">
+            <div role="img" aria-label={t("bound", pages)}>
+              {(["left", "right"] as const).map((half) => (
+                <span
+                  key={half}
+                  className="compare-page"
+                  style={{
+                    width: (drawn.width * format.width) / canvasWidth(format, true),
+                    height: drawn.height,
+                  }}
+                >
+                  <DesignView design={live} format={format} half={half} />
+                </span>
+              ))}
+            </div>
+            <figcaption>{t("bound", pages)}</figcaption>
+          </figure>
+        ) : null}
+        {error ? (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        ) : null}
+        {narrow ? framed(spreadButtons) : null}
+        {slot
+          ? createPortal(
+              narrow ? (
+                <p className="arrange-design-hint">{t("below")}</p>
+              ) : (
+                framed(
+                  <>
+                    {spreadButtons}
+                    {toolbox}
+                  </>,
+                )
+              ),
+              slot,
+            )
+          : null}
+        {picking ? (
+          <DocumentPicker
+            onClose={() => {
+              picking(null);
+              setPicking(null);
+            }}
+            onPick={(doc: Doc) => {
+              picking(chosen(doc));
+              setPicking(null);
+            }}
+          />
+        ) : null}
+      </div>
     </div>
   );
 }

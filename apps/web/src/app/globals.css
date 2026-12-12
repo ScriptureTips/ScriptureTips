@@ -7249,11 +7249,36 @@ button.edition-card:disabled {
   display: none;
 }
 
-.page-editor {
+.page-editor,
+.page-editor-body {
   display: flex;
   flex-direction: column;
   gap: 1rem;
   margin-top: 1rem;
+}
+
+.page-editor-body {
+  margin-top: 0;
+}
+
+/* The toolbox's bar and undo and redo: one toolbar, its rule across the whole width. */
+.design-bar {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.design-bar > .arrange-design {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+
+.design-bar > .build-history {
+  margin-bottom: 0.2rem;
 }
 
 /* Previous and Next, with the page's number between them. */
@@ -8379,4 +8404,73 @@ button.sheet-page:focus-visible .compare-page {
     grid-area: auto;
     justify-self: end;
   }
+}
+
+/* The toolbox's bar under the header: above the page it opens over. */
+.arrange-design:has(> st-designer-toolbox[flyout]) {
+  position: relative;
+  z-index: 20;
+}
+
+/* Under 72rem the toolbox's bar sits close under the page editor's header. */
+@media (max-width: 72rem) {
+  .arrange > .arrange-bar:has(+ .page-editor) {
+    margin-bottom: 0;
+  }
+
+  /* Less the section's own gap, leaving a quarter of it. */
+  .arrange > .arrange-bar + .page-editor {
+    margin-top: -0.75rem;
+  }
+}
+
+/* In the flyout toolbox the templates sit as small as the tiles above them. */
+st-designer-toolbox[flyout] .template-cards {
+  grid-template-columns: repeat(auto-fill, minmax(5rem, 1fr));
+}
+
+st-designer-toolbox[flyout] .template-card {
+  padding: 0.35rem;
+  font-size: 0.75rem;
+}
+
+/* A phone: the toolbox's tabs and undo and redo on one line. */
+@media (max-width: 48rem) {
+  .design-bar {
+    gap: 0.25rem;
+  }
+
+  .design-bar > .build-history {
+    flex: none;
+    gap: 0.15rem;
+  }
+
+  .design-bar > .build-history .tool-button {
+    width: 2rem;
+    height: 2rem;
+  }
+}
+
+/* The designer's footer buttons named under their icons. */
+.designer-foot .tool-label {
+  display: block;
+  font-size: 0.7rem;
+  line-height: 1.1;
+}
+
+.designer-foot .ruler-button:has(.tool-label) {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  width: auto;
+  min-width: 3rem;
+  height: auto;
+  padding: 0.3rem 0.35rem;
+}
+
+/* The grid's button is wrapped with its menu of units: as tall as those beside it. */
+.designer-foot .unit-toggle {
+  display: flex;
 }

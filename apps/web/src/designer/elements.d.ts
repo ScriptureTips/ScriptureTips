@@ -14,7 +14,7 @@ declare module "react" {
     interface IntrinsicElements {
       "st-designer": DesignerElementAttributes;
       "st-designer-canvas": DesignerElementAttributes;
-      "st-designer-toolbox": DesignerElementAttributes;
+      "st-designer-toolbox": DesignerElementAttributes & { flyout?: boolean };
       "st-designer-view": DesignerElementAttributes;
     }
   }
