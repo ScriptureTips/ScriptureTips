@@ -28,7 +28,8 @@ function open(options: ConstructorParameters<typeof DesignerEngine>[1] = {}) {
   return { engine, commits };
 }
 
-const texts = (d: Design) => d.layers.map((l) => (l.type === "text" ? l.text : l.asset));
+const texts = (d: Design) =>
+  d.layers.map((l) => (l.type === "text" ? l.text : l.type === "image" ? l.asset : l.style));
 
 describe("designer §4: loading and committing", () => {
   it("loads a design without a commit", () => {
@@ -81,7 +82,10 @@ describe("designer §4: loading and committing", () => {
     expect(id).toBe("l2");
     expect(engine.state.selected).toBe("l2");
     expect(commits.at(-1)?.layers.at(-1)).toMatchObject({ type: "image", asset: null });
-    expect(selected).toHaveBeenCalledWith({ layer: expect.objectContaining({ id: "l2" }) });
+    expect(selected).toHaveBeenCalledWith({
+      layer: expect.objectContaining({ id: "l2" }),
+      layers: [expect.objectContaining({ id: "l2" })],
+    });
   });
 
   it("asks before deleting a layer", async () => {
@@ -112,6 +116,71 @@ describe("designer §4: loading and committing", () => {
     expect(commits[0]?.layers.at(-1)).toMatchObject({ asset: "doc-2", assetPage: 1, fit: "fill" });
     engine.undo();
     expect(engine.state.design.layers).toHaveLength(1);
+  });
+});
+
+describe("designer §4: several layers chosen", () => {
+  it("adds a layer to those chosen and takes it out, with no one layer selected while several are", () => {
+    const { engine } = open();
+    engine.add("text");
+    engine.toggle("l1");
+    expect(engine.state.selection).toEqual(["l2", "l1"]);
+    expect(engine.state.selected).toBeNull();
+    engine.toggle("l2");
+    expect(engine.state.selection).toEqual(["l1"]);
+    expect(engine.state.selected).toBe("l1");
+    engine.toggle("l2");
+    engine.select("l2");
+    expect(engine.state.selection).toEqual(["l2"]);
+    engine.select(null);
+    expect(engine.state.selection).toEqual([]);
+  });
+
+  it("changes several layers as one step, and gives back the selection with it", () => {
+    const { engine, commits } = open();
+    engine.add("text");
+    engine.toggle("l1");
+    const moved = { x: 0.2, y: 0.2, w: 0.5, h: 0.1 };
+    engine.updateAll(
+      [
+        ["l1", { box: moved }],
+        ["l2", { box: moved }],
+      ],
+      { draft: true },
+    );
+    expect(commits).toHaveLength(1);
+    engine.flush();
+    expect(commits).toHaveLength(2);
+    expect(commits.at(-1)?.layers.map((l) => l.box)).toEqual([moved, moved]);
+    engine.select(null);
+    engine.undo();
+    expect(commits.at(-1)?.layers.map((l) => l.box.y)).toEqual([0.1, 0.45]);
+    expect(engine.state.selection).toEqual(["l2", "l1"]);
+  });
+
+  it("deletes the chosen layers as one step, asking about each, and none if one is refused", async () => {
+    const asked: string[] = [];
+    let answer = true;
+    const { engine, commits } = open({
+      confirmRemove: async (l) => {
+        asked.push(l.id);
+        return answer;
+      },
+    });
+    engine.add("text");
+    engine.add("text");
+    answer = false;
+    expect(await engine.removeAll(["l1", "l3"])).toBe(false);
+    expect(engine.state.design.layers).toHaveLength(3);
+    answer = true;
+    engine.toggle("l1");
+    expect(await engine.removeAll(["l1", "l3"])).toBe(true);
+    expect(asked).toEqual(["l1", "l1", "l3"]);
+    expect(commits.at(-1)?.layers.map((l) => l.id)).toEqual(["l2"]);
+    expect(engine.state.selection).toEqual([]);
+    engine.undo();
+    expect(engine.state.design.layers).toHaveLength(3);
+    expect(engine.state.selection).toEqual(["l3", "l1"]);
   });
 });
 
@@ -205,6 +274,18 @@ describe("designer §4: events and the registry", () => {
     engine.update("l1", { text: "One" });
     expect(after).toHaveBeenCalled();
     quiet.mockRestore();
+  });
+
+  it("tells a commit what the design was before it, undo and redo included", () => {
+    const e = new DesignerEngine("before", { design: start });
+    const seen: [Design, Design][] = [];
+    e.onCommit(({ design, previous }) => seen.push([previous, design]));
+    e.update("l1", { text: "Changed" });
+    e.undo();
+    expect(seen).toHaveLength(2);
+    expect(seen[0]?.[0]).toEqual(start);
+    expect(seen[1]?.[0]).toEqual(seen[0]?.[1]);
+    expect(seen[1]?.[1]).toEqual(start);
   });
 
   it("shares one engine by name, and commits what's only shown when it ends", () => {

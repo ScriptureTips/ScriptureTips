@@ -57,7 +57,7 @@ export interface TextPreset {
   readonly label: string;
   readonly init: LayerPatch;
   /** Its tile's icon: plain text without it. */
-  readonly icon?: Exclude<ElementIcon, "picture">;
+  readonly icon?: Exclude<ElementIcon, "picture" | "border">;
 }
 
 export interface DesignerHost {
@@ -70,6 +70,14 @@ export interface DesignerHost {
   readonly textPresets?: readonly TextPreset[];
   /** The unit the place and size fields are in: the canvas's own without it. */
   readonly displayUnit?: "mm" | "in" | "px";
+  /**
+   * Who gives the user undo and redo (designer.md §7). `widget` (the default): the toolbox's
+   * buttons, and Ctrl+Z, Ctrl+Shift+Z and Ctrl+Y on the canvas and toolbox. `host`: the widget has
+   * neither; the host shows the history's state (the engine's `canUndo` and `canRedo`, by
+   * `subscribe`), calls its `undo()` and `redo()`, and handles the keys (`historyKey`), so it can
+   * fold its own changes into the same history.
+   */
+  readonly history?: "widget" | "host";
   readonly strings?: Partial<Strings>;
 }
 
@@ -144,10 +152,54 @@ export const openTabs = new Map<string, string>();
  */
 export const ratioLocks = new Map<string, Map<string, boolean>>();
 
+/** Each instance's *Align* settings (what to line up with; as a group or each), kept as the tab is. */
+export const alignSettings = new Map<
+  string,
+  {
+    readonly to: "page" | "first" | "last";
+    readonly mode: "group" | "each";
+    /** Making them the same width or height keeps their proportions, stretches or crops them. */
+    readonly shape: "keep" | "stretch" | "crop";
+  }
+>();
+
+/** Each instance's grid: its cell in the canvas's unit, while it's shown. */
+const grids = new Map<string, number>();
+
+/**
+ * Shows a grid over the instance's canvas, `cell` in the canvas's unit (mm on a canvas in mm) apart,
+ * from the bleed's edges (the canvas's without it) in toward the middle; null hides it.
+ */
+export function setGrid(name: string, cell: number | null): void {
+  if (cell !== null && cell > 0 && Number.isFinite(cell)) grids.set(name, cell);
+  else grids.delete(name);
+  notify(entry(name));
+}
+
+export const gridOf = (name: string): number | null => grids.get(name) ?? null;
+
+/** The instances whose layers snap, as they're dragged, to the grid and to each other. */
+const snapping = new Set<string>();
+
+/**
+ * Turns snapping on or off: a layer dragged or resized puts its edges or middle on a grid line
+ * (while the grid shows) or on another layer's edges or middle when they come near.
+ */
+export function setSnap(name: string, on: boolean): void {
+  if (on) snapping.add(name);
+  else snapping.delete(name);
+  notify(entry(name));
+}
+
+export const snapOf = (name: string): boolean => snapping.has(name);
+
 /** Forgets an instance's host. */
 export function removeHost(name: string): void {
   openTabs.delete(name);
+  grids.delete(name);
+  snapping.delete(name);
   ratioLocks.delete(name);
+  alignSettings.delete(name);
   const e = entries().get(name);
   if (!e) return;
   for (const t of e.timers) clearTimeout(t);

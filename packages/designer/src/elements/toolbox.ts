@@ -1,16 +1,28 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
+import {
+  type AlignEdge,
+  type AlignMode,
+  type AlignTo,
+  type Axis,
+  alignLayers,
+  matchSize,
+  printArea,
+  type Shape,
+  type Spread,
+  spreadLayers,
+} from "../align.ts";
 import type { DesignerEngine } from "../engine.ts";
 import type { Layer } from "../format.ts";
 import { DesignerElement } from "./base.ts";
-import { assetInfo, hostOf, type LayerNote, openTabs } from "./host.ts";
-import { drawIcon, type ElementIcon } from "./icons.ts";
+import { alignSettings, assetInfo, hostOf, type LayerNote, openTabs } from "./host.ts";
+import { type AlignIcon, drawIcon, type ElementIcon } from "./icons.ts";
 import { historyKey, layerNames } from "./model.ts";
 import { fill } from "./strings.ts";
 import { tokens, toolboxStyles } from "./styles.ts";
 import { tabList } from "./tabs.ts";
 
-type Tab = "elements" | "layers";
+type Tab = "elements" | "layers" | "align";
 
 /** A layer being dragged in the list: where it was and is now (front first), and each row's middle. */
 interface Drag {
@@ -32,7 +44,7 @@ function frontFirst(layers: readonly Layer[], drag: Drag | null): Layer[] {
 }
 
 /**
- * `<st-designer-toolbox>` (designer.md §7): two tabs, with undo and redo as icons at their right: *Elements*, a tile for
+ * `<st-designer-toolbox>` (designer.md §7): two tabs, with undo and redo as icons at their right (unless the host leaves them out): *Elements*, a tile for
  * each kind of picture or text to add, and *Layers*, the layers front first, each dragged by its
  * handle (or moved with the arrow keys on it) to change the order, and deleted at once by its
  * trash button (Undo puts it back). Below them, the host's notes on the chosen layer (its fields
@@ -90,7 +102,7 @@ export class StDesignerToolbox extends DesignerElement {
     const target = e.composedPath()[0];
     if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return;
     const which = historyKey(e);
-    if (!which || !this.engine) return;
+    if (!which || !this.engine || hostOf(this.instance).history === "host") return;
     e.preventDefault();
     if (which === "undo") this.engine.undo();
     else this.engine.redo();
@@ -99,7 +111,7 @@ export class StDesignerToolbox extends DesignerElement {
   override render() {
     const engine = this.engine;
     if (!engine) return nothing;
-    const { design, selected, limits, canUndo, canRedo, error } = engine.state;
+    const { design, selected, selection, limits, canUndo, canRedo, error } = engine.state;
     const strings = this.strings;
     const host = hostOf(this.instance);
     const names = layerNames(design, strings, (a) => assetInfo(this.instance, a)?.name);
@@ -113,6 +125,7 @@ export class StDesignerToolbox extends DesignerElement {
           [
             { id: "elements", label: strings.elements },
             { id: "layers", label: strings.layers },
+            { id: "align", label: strings.alignTab, disabled: selection.length === 0 },
           ] as const,
           this.tab,
           (tab: Tab) => {
@@ -121,7 +134,10 @@ export class StDesignerToolbox extends DesignerElement {
             return this.updateComplete;
           },
         )}
-        <div class="history" part="history">
+        ${
+          host.history === "host"
+            ? nothing
+            : html`<div class="history" part="history">
           <button
             type="button"
             class="icon-button"
@@ -142,7 +158,8 @@ export class StDesignerToolbox extends DesignerElement {
           >
             ${drawIcon("redo")}
           </button>
-        </div>
+        </div>`
+        }
       </div>
       <div
         class="panel"
@@ -163,6 +180,11 @@ export class StDesignerToolbox extends DesignerElement {
               ? presets.map((p) =>
                   this.tile(p.label, p.icon ?? "text", full, () => engine.add("text", p.init)),
                 )
+              : nothing
+          }
+          ${
+            limits.types.includes("border")
+              ? this.tile(strings.addBorder, "border", full, () => engine.add("border"))
               : nothing
           }
         </div>
@@ -205,8 +227,9 @@ export class StDesignerToolbox extends DesignerElement {
                         <button
                           type="button"
                           class="item"
-                          aria-pressed=${selected === l.id ? "true" : "false"}
-                          @click=${() => engine.select(l.id)}
+                          aria-pressed=${selection.includes(l.id) ? "true" : "false"}
+                          @click=${(e: MouseEvent) =>
+                            e.ctrlKey || e.metaKey ? engine.toggle(l.id) : engine.select(l.id)}
                         >
                           ${name}${warned ? html`<span class="warning"> ⚠</span>` : nothing}
                         </button>
@@ -226,6 +249,16 @@ export class StDesignerToolbox extends DesignerElement {
         }
         <p class="visually-hidden" role="status">${this.status}</p>
       </div>
+      <div
+        class="panel"
+        role="tabpanel"
+        id="panel-align"
+        aria-labelledby="tab-align"
+        part="align"
+        ?hidden=${this.tab !== "align"}
+      >
+        ${this.tab === "align" ? this.alignPanel(engine) : nothing}
+      </div>
       ${layer ? this.properties(engine, layer, names[layer.id] ?? "") : nothing}
       ${
         error
@@ -236,6 +269,145 @@ export class StDesignerToolbox extends DesignerElement {
       }
       <slot></slot>
     </div>`;
+  }
+
+  /**
+   * The *Align* tab (designer.md §7): what the chosen layers line up with and whether they move as
+   * one, then buttons that line them up across and down, spread them across and down, and make them
+   * the same width or height (keeping their proportions, stretched, or cropped). Nothing
+   * chosen, it says so and its buttons wait; with one, it lines up with the page.
+   */
+  private alignPanel(engine: DesignerEngine): TemplateResult {
+    const strings = this.strings;
+    const { selection, canvas } = engine.state;
+    const settings = alignSettings.get(this.instance) ?? {
+      to: "page",
+      mode: "group",
+      shape: "keep",
+    };
+    const set = (next: Partial<typeof settings>) => {
+      alignSettings.set(this.instance, { ...settings, ...next });
+      this.requestUpdate();
+    };
+    const none = selection.length === 0;
+    // One chosen lines up with the page: what else it might be is kept for when there are more.
+    const to: AlignTo = selection.length < 2 ? "page" : settings.to;
+    const layers = selection.flatMap((id) => engine.layer(id) ?? []);
+    const commit = (moves: [string, { x: number; y: number; w: number; h: number }][]) =>
+      engine.updateAll(moves.map(([id, box]) => [id, { box }]));
+    const choice = <T extends string>(
+      name: string,
+      legend: string,
+      options: readonly [T, string, boolean][],
+      value: T,
+      pick: (v: T) => void,
+    ) =>
+      html`<fieldset class="segments">
+        <legend>${legend}</legend>
+        <div class="segment-row">
+          ${options.map(
+            ([v, label, disabled]) =>
+              html`<label class="segment"
+                ><input
+                  type="radio"
+                  name=${name}
+                  .checked=${v === value}
+                  ?disabled=${disabled}
+                  @change=${() => pick(v)}
+                /><span>${label}</span></label
+              >`,
+          )}
+        </div>
+      </fieldset>`;
+    const buttons = (legend: string, items: readonly [AlignIcon, () => void][]) =>
+      html`<fieldset class="align-buttons">
+        <legend>${legend}</legend>
+        <div class="align-row">
+          ${items.map(
+            ([icon, run]) =>
+              html`<button
+                type="button"
+                class="align-button"
+                aria-label=${strings[icon]}
+                title=${strings[icon]}
+                ?disabled=${none}
+                @click=${run}
+              >
+                ${drawIcon(icon)}
+              </button>`,
+          )}
+        </div>
+      </fieldset>`;
+    // The page is its print area, inside the host's margins (`printArea`).
+    const page = () =>
+      printArea(
+        (hostOf(this.instance).guides?.() ?? [])
+          .filter((g) => g.kind === "margin")
+          .map((g) => g.box),
+      );
+    const line = (axis: Axis, edge: AlignEdge) => () =>
+      commit(alignLayers(layers, canvas, axis, edge, to, settings.mode, page()));
+    const spread = (axis: Axis, how: Spread) => () =>
+      engine.updateAll(
+        spreadLayers(layers, canvas, axis, how, to, settings.mode, settings.shape, page()),
+      );
+    return html`${none ? html`<p class="hint">${strings.alignNone}</p>` : nothing}
+      ${choice<AlignTo>(
+        "align-to",
+        strings.alignTo,
+        [
+          ["page", strings.alignToPage, none],
+          ["first", strings.alignToFirst, selection.length < 2],
+          ["last", strings.alignToLast, selection.length < 2],
+        ],
+        to,
+        (v) => set({ to: v }),
+      )}
+      ${choice<AlignMode>(
+        "align-mode",
+        strings.alignMode,
+        [
+          ["group", strings.alignGroup, none],
+          ["each", strings.alignEach, none],
+        ],
+        settings.mode,
+        (v) => set({ mode: v }),
+      )}
+      ${buttons(strings.lineUpAcross, [
+        ["lineLeft", line("x", "start")],
+        ["lineCenterX", line("x", "center")],
+        ["lineRight", line("x", "end")],
+      ])}
+      ${buttons(strings.lineUpDown, [
+        ["lineTop", line("y", "start")],
+        ["lineCenterY", line("y", "center")],
+        ["lineBottom", line("y", "end")],
+      ])}
+      ${buttons(strings.spreadAcross, [
+        ["spreadEvenlyX", spread("x", "evenly")],
+        ["spreadBetweenX", spread("x", "between")],
+        ["spreadTouchingX", spread("x", "touching")],
+      ])}
+      ${buttons(strings.spreadDown, [
+        ["spreadEvenlyY", spread("y", "evenly")],
+        ["spreadBetweenY", spread("y", "between")],
+        ["spreadTouchingY", spread("y", "touching")],
+      ])}
+      ${buttons(strings.sameSize, [
+        ["sameWidth", () => engine.updateAll(matchSize(layers, "w", to, settings.shape))],
+        ["sameHeight", () => engine.updateAll(matchSize(layers, "h", to, settings.shape))],
+      ])}
+      ${choice<Shape>(
+        "align-shape",
+        strings.sameShape,
+        [
+          ["keep", strings.sameProportions, none],
+          ["stretch", strings.sameStretch, none],
+          ["crop", strings.sameCrop, none],
+        ],
+        settings.shape,
+        (v) => set({ shape: v }),
+      )}`;
   }
 
   private tile(

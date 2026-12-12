@@ -1,4 +1,7 @@
 import { type DesignerHost, removeHost, setHost } from "./elements/host.ts";
+
+export { setGrid, setSnap } from "./elements/host.ts";
+
 import type { Canvas, DesignerEngine, DesignerOptions } from "./engine.ts";
 import type { Design } from "./format.ts";
 import { getDesigner, removeDesigner } from "./registry.ts";

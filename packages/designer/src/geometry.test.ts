@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EMPTY_DESIGN, type Layer, type TextLayer } from "./format.ts";
 import {
   moveBox,
+  moveBoxes,
   newLayerId,
   panFocus,
   reordered,
@@ -55,6 +56,21 @@ describe("designer §5: boxes on the canvas", () => {
     expect(resizeBox(box, "se", -1, -1)).toEqual({ x: 0.1, y: 0.1, w: 0.01, h: 0.01 });
     expect(resizeBox(box, "nw", -0.09, -0.09)).toEqual({ x: 0, y: 0, w: 0.4, h: 0.4 });
     expect(tidyBox({ x: -3, y: 0, w: 9, h: 1 })).toMatchObject({ x: -0.5, w: 2 });
+  });
+
+  it("moves several boxes together, the box round them snapping to the edges as one", () => {
+    const a = { x: 0.1, y: 0.1, w: 0.2, h: 0.2 };
+    const b = { x: 0.5, y: 0.4, w: 0.3, h: 0.1 };
+    expect(moveBoxes([a, b], 0.1, 0.05)).toEqual([
+      { x: 0.2, y: 0.15, w: 0.2, h: 0.2 },
+      { x: 0.6, y: 0.45, w: 0.3, h: 0.1 },
+    ]);
+    // Near the left edge, the leftmost goes onto it and the other keeps its distance.
+    expect(moveBoxes([a, b], -0.095, 0)).toEqual([
+      { x: 0, y: 0.1, w: 0.2, h: 0.2 },
+      { x: 0.4, y: 0.4, w: 0.3, h: 0.1 },
+    ]);
+    expect(moveBoxes([], 0.1, 0.1)).toEqual([]);
   });
 
   it("resizes a turned box along its own sides, its opposite corner staying put", () => {

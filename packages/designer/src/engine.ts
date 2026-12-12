@@ -1,4 +1,5 @@
 import {
+  type BorderLayer,
   checkDesign,
   DEFAULT_LIMITS,
   type Design,
@@ -59,7 +60,10 @@ export interface DesignerState {
   /** The design as last committed: what the host saves. */
   readonly committed: Design;
   readonly drafting: boolean;
+  /** The chosen layer, or null when none is chosen, or several are. */
   readonly selected: string | null;
+  /** Every chosen layer, in the order chosen (Ctrl and a press adds one). */
+  readonly selection: readonly string[];
   readonly canUndo: boolean;
   readonly canRedo: boolean;
   readonly error: DesignerError | null;
@@ -71,21 +75,27 @@ export interface DesignerEvents {
   /** Every change of what's shown, drafts included: for live previews elsewhere. */
   readonly change: { readonly design: Design; readonly draft: boolean };
   /** A finished change, checked: the one the host saves. */
-  readonly commit: { readonly design: Design };
-  readonly select: { readonly layer: Layer | null };
+  readonly commit: {
+    readonly design: Design;
+    /** The design before it, for a host that describes the step (`describeChange`). */
+    readonly previous: Design;
+  };
+  /** `layer` the one chosen (null for none or several); `layers` every one chosen. */
+  readonly select: { readonly layer: Layer | null; readonly layers: readonly Layer[] };
   readonly error: DesignerError;
 }
 export type DesignerEventName = keyof DesignerEvents;
 
 /** A change to a layer: any of its properties but its ID and type. */
 export type LayerPatch = Partial<Omit<ImageLayer, "id" | "type">> &
-  Partial<Omit<TextLayer, "id" | "type">>;
+  Partial<Omit<TextLayer, "id" | "type">> &
+  Partial<Omit<BorderLayer, "id" | "type">>;
 
 type Handler<K extends DesignerEventName> = (event: DesignerEvents[K]) => void;
 
 interface Step {
   readonly design: Design;
-  readonly selected: string | null;
+  readonly selection: readonly string[];
 }
 
 const DEFAULT_CANVAS: Canvas = { width: 148, height: 210, unit: "mm" };
@@ -111,17 +121,33 @@ const NEW_LAYERS: { readonly [K in LayerType]: Omit<Extract<Layer, { type: K }>,
     italic: false,
     color: "#000000",
   },
+  border: {
+    type: "border",
+    box: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 },
+    style: "line",
+    color: "#000000",
+    weight: 1,
+    background: null,
+    opacity: 1,
+  },
 };
 
 /** A layer with a patch applied: its ID and type kept, a rotation tidied (0 is none). */
 function patched(layer: Layer, patch: LayerPatch): Layer {
   const next = { ...layer, ...patch, id: layer.id, type: layer.type } as Layer & {
     rotation?: number;
+    stretch?: number;
   };
   if (next.rotation !== undefined) {
     const rotation = tidyRotation(next.rotation);
     if (rotation === 0) delete next.rotation;
     else next.rotation = rotation;
+  }
+  // A picture drawn in its own shape has no stretch; nothing else has one.
+  if (next.stretch !== undefined) {
+    const stretch = Math.round(next.stretch * 100_000) / 100_000;
+    if (stretch === 1 || next.type !== "image") delete next.stretch;
+    else next.stretch = stretch;
   }
   return next;
 }
@@ -139,7 +165,7 @@ export class DesignerEngine {
   readonly name: string;
   private committed: Design = EMPTY_DESIGN;
   private draft: Design | null = null;
-  private selected: string | null = null;
+  private selection: readonly string[] = [];
   private error: DesignerError | null = null;
   private canvas: Canvas = DEFAULT_CANVAS;
   private limits: DesignLimits = DEFAULT_LIMITS;
@@ -174,6 +200,7 @@ export class DesignerEngine {
       committed: this.committed,
       drafting: this.draft !== null,
       selected: this.selected,
+      selection: this.selection,
       canUndo: this.past.length > 0,
       canRedo: this.future.length > 0,
       error: this.error,
@@ -276,7 +303,12 @@ export class DesignerEngine {
     this.draft = null;
     this.committed = design;
     this.emit("change", { design, draft: false });
-    if (this.selected && !design.layers.some((l) => l.id === this.selected)) this.choose(null);
+    this.choose(this.selection);
+  }
+
+  /** The one chosen layer, or null for none or several. */
+  private get selected(): string | null {
+    return this.selection.length === 1 ? (this.selection[0] ?? null) : null;
   }
 
   // Changes
@@ -284,8 +316,9 @@ export class DesignerEngine {
   /** The host replaces the design as the user's own change (a template chosen): can be undone. */
   apply(design: Design): boolean {
     this.flush();
-    this.choose(null);
-    return this.commit(design);
+    const before = this.selection;
+    this.choose([]);
+    return this.commit(design, before);
   }
 
   /** A new layer at the front, selected; its ID, or null when the limits refuse it. */
@@ -293,14 +326,14 @@ export class DesignerEngine {
     this.flush();
     const id = newLayerId(this.committed.layers);
     const layer = patched({ ...NEW_LAYERS[type], id } as Layer, init);
-    const before = this.selected;
-    this.selected = id;
+    const before = this.selection;
+    this.selection = [id];
     if (!this.commit(withLayer(this.committed, layer), before)) {
-      this.selected = before;
+      this.selection = before;
       this.notify();
       return null;
     }
-    this.emit("select", { layer });
+    this.emit("select", { layer, layers: [layer] });
     this.notify();
     return id;
   }
@@ -326,10 +359,21 @@ export class DesignerEngine {
 
   /** Changes a layer; with `draft` it's only shown, until it's committed (`flush`). */
   update(id: string, patch: LayerPatch, options: { draft?: boolean } = {}): void {
+    this.updateAll([[id, patch]], options);
+  }
+
+  /** Changes several layers at once (moving the chosen ones together): one step to undo. */
+  updateAll(
+    patches: Iterable<readonly [string, LayerPatch]>,
+    options: { draft?: boolean } = {},
+  ): void {
     const base = this.draft ?? this.committed;
-    const layer = base.layers.find((l) => l.id === id);
-    if (!layer) return;
-    const next = withLayer(base, patched(layer, patch));
+    let next = base;
+    for (const [id, patch] of patches) {
+      const layer = next.layers.find((l) => l.id === id);
+      if (layer) next = withLayer(next, patched(layer, patch));
+    }
+    if (next === base) return;
     if (!options.draft) {
       this.commit(next);
       return;
@@ -341,14 +385,28 @@ export class DesignerEngine {
 
   /** Asks first (`confirmRemove`), then deletes the layer. Whether it was deleted. */
   async remove(id: string): Promise<boolean> {
-    const layer = this.layer(id);
-    if (!layer) return false;
-    if (this.confirmRemove && !(await this.confirmRemove(layer))) return false;
+    return this.removeAll([id]);
+  }
+
+  /**
+   * Deletes several layers (the chosen ones) as one step to undo, each asked about first
+   * (`confirmRemove`); none if one is refused. Whether they were deleted.
+   */
+  async removeAll(ids: readonly string[]): Promise<boolean> {
+    const layers = ids.flatMap((id) => this.layer(id) ?? []);
+    if (layers.length === 0) return false;
+    for (const layer of layers)
+      if (this.confirmRemove && !(await this.confirmRemove(layer))) return false;
     this.flush();
-    if (!this.committed.layers.some((l) => l.id === id)) return false;
-    const before = this.selected;
-    if (this.selected === id) this.choose(null);
-    return this.commit(withoutLayer(this.committed, id), before);
+    const gone = new Set(layers.map((l) => l.id));
+    const next = {
+      ...this.committed,
+      layers: this.committed.layers.filter((l) => !gone.has(l.id)),
+    };
+    if (next.layers.length === this.committed.layers.length) return false;
+    const before = this.selection;
+    this.choose(this.selection.filter((id) => !gone.has(id)));
+    return this.commit(next, before);
   }
 
   /** Moves a layer to place `to` (0 the back). */
@@ -357,19 +415,32 @@ export class DesignerEngine {
     this.commit(reordered(this.committed, id, to));
   }
 
-  /** Selects a layer (or none); a change still only shown is committed first. */
+  /** Selects a layer (or none), alone; a change still only shown is committed first. */
   select(id: string | null): void {
     this.flush();
-    this.choose(id);
+    this.choose(id === null ? [] : [id]);
     this.notify();
   }
 
-  private choose(id: string | null): void {
-    const layer = id === null ? undefined : this.layer(id);
-    const next = layer ? layer.id : null;
-    if (next === this.selected) return;
-    this.selected = next;
-    this.emit("select", { layer: layer ?? null });
+  /** Adds a layer to those chosen, or takes it out if it's one of them (Ctrl and a press). */
+  toggle(id: string): void {
+    this.flush();
+    this.choose(
+      this.selection.includes(id)
+        ? this.selection.filter((s) => s !== id)
+        : [...this.selection, id],
+    );
+    this.notify();
+  }
+
+  /** Chooses the layers given that there are, in order, once each. */
+  private choose(ids: readonly string[]): void {
+    const layers = [...new Set(ids)].flatMap((id) => this.layer(id) ?? []);
+    const next = layers.map((l) => l.id);
+    if (next.length === this.selection.length && next.every((id, i) => this.selection[i] === id))
+      return;
+    this.selection = next;
+    this.emit("select", { layer: layers.length === 1 ? (layers[0] ?? null) : null, layers });
   }
 
   /** Commits what's only shown. Called on selection change, before the host navigates away. */
@@ -409,7 +480,7 @@ export class DesignerEngine {
    * for the host to save. One the same as what's committed is dropped. `selectedBefore` is the
    * selection the step to undo gives back (it differs when the change selected something).
    */
-  private commit(design: Design, selectedBefore: string | null = this.selected): boolean {
+  private commit(design: Design, selectedBefore: readonly string[] = this.selection): boolean {
     this.draft = null;
     const checked = checkDesign(design, this.limits);
     if (!checked) {
@@ -422,7 +493,7 @@ export class DesignerEngine {
       this.notify();
       return true;
     }
-    this.past.push({ design: this.committed, selected: selectedBefore });
+    this.past.push({ design: this.committed, selection: selectedBefore });
     if (this.past.length > this.historySize)
       this.past.splice(0, this.past.length - this.historySize);
     this.future = [];
@@ -430,11 +501,11 @@ export class DesignerEngine {
     return true;
   }
 
-  private publish(design: Design): void {
+  private publish(design: Design, previous: Design = this.committed): void {
     this.committed = design;
     this.error = null;
     this.emit("change", { design, draft: false });
-    this.emit("commit", { design });
+    this.emit("commit", { design, previous });
     this.notify();
   }
 
@@ -456,11 +527,12 @@ export class DesignerEngine {
   private step(from: Step[], to: Step[]): boolean {
     const target = from.pop();
     if (!target) return false;
-    to.push({ design: this.committed, selected: this.selected });
+    const previous = this.committed;
+    to.push({ design: previous, selection: this.selection });
     // The selection is the step's, looked up in the design it brings back.
     this.committed = target.design;
-    this.choose(target.selected);
-    this.publish(target.design);
+    this.choose(target.selection);
+    this.publish(target.design, previous);
     return true;
   }
 

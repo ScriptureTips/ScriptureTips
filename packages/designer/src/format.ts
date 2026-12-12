@@ -14,6 +14,10 @@
  * **Text** wraps within its box's width; its height is the editor's, and nothing is clipped.
  * Text is data, never markup.
  *
+ * **Borders** draw a frame of lines or ornaments just inside their box, in one of `BORDER_STYLES`,
+ * `weight` points thick, over a background color that may be see-through (`opacity`) or none.
+ * Screen and print draw the same SVG (`borderSvg`).
+ *
  * **Rotation** turns a layer about its box's center, in degrees clockwise; the box is its frame
  * before it's turned. Absent is 0. A host allows it only once it can draw it (`DesignLimits`).
  */
@@ -21,6 +25,8 @@
 export const DESIGN_VERSION = 1;
 
 export const ZOOM_LIMITS = { min: 1, max: 10 } as const;
+/** How much wider than its own shape a picture may be drawn (below 1, narrower). */
+export const STRETCH_LIMITS = { min: 0.05, max: 20 } as const;
 /** Text sizes, in points. */
 export const TEXT_SIZE = { min: 4, max: 200 } as const;
 /** A box's place and size, as fractions of the canvas: a little past the edges is allowed. */
@@ -32,10 +38,26 @@ export const TEXT_ALIGNS = ["left", "center", "right", "justify"] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
 export const IMAGE_FITS = ["fill", "fit"] as const;
 export type ImageFit = (typeof IMAGE_FITS)[number];
-export const LAYER_TYPES = ["image", "text"] as const;
+export const LAYER_TYPES = ["image", "text", "border"] as const;
 export type LayerType = (typeof LAYER_TYPES)[number];
+/** A border's styles: none (a background only), plain lines, and ornamental frames. */
+export const BORDER_STYLES = [
+  "none",
+  "line",
+  "double",
+  "dashed",
+  "dotted",
+  "rounded",
+  "certificate",
+  "corners",
+  "beaded",
+  "greek",
+] as const;
+export type BorderStyle = (typeof BORDER_STYLES)[number];
+/** A border's thickness, in points: its line, and the scale of its ornaments. */
+export const BORDER_WEIGHT = { min: 0.25, max: 12 } as const;
 /** Properties a host turns on only when it can draw them. */
-export const OPTIONAL_PROPERTIES = ["rotation"] as const;
+export const OPTIONAL_PROPERTIES = ["rotation", "stretch"] as const;
 export type OptionalProperty = (typeof OPTIONAL_PROPERTIES)[number];
 
 export interface Box {
@@ -72,6 +94,11 @@ export interface ImageLayer extends LayerBase {
   readonly fit: ImageFit;
   readonly zoom: number;
   readonly focus: Focus;
+  /**
+   * The picture drawn this many times wider than its own shape (an optional property: absent, or
+   * 1, it keeps its shape). Fit, zoom and focus work on the picture as stretched.
+   */
+  readonly stretch?: number;
 }
 
 export interface TextLayer extends LayerBase {
@@ -87,7 +114,20 @@ export interface TextLayer extends LayerBase {
   readonly color: string;
 }
 
-export type Layer = ImageLayer | TextLayer;
+export interface BorderLayer extends LayerBase {
+  readonly type: "border";
+  readonly style: BorderStyle;
+  /** The border's color: "#" and six digits. */
+  readonly color: string;
+  /** In points (`BORDER_WEIGHT`). */
+  readonly weight: number;
+  /** The color inside it, or none (see-through). */
+  readonly background: string | null;
+  /** How solid the background is, from 0 (not at all) to 1. */
+  readonly opacity: number;
+}
+
+export type Layer = ImageLayer | TextLayer | BorderLayer;
 
 export interface Design {
   readonly version: typeof DESIGN_VERSION;
@@ -127,6 +167,7 @@ const obj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 const within = (v: unknown, min: number, max: number): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
+const isColor = (v: unknown): v is string => typeof v === "string" && /^#[0-9a-fA-F]{6}$/.test(v);
 const oneOf = <T>(v: unknown, all: readonly T[]): v is T => (all as readonly unknown[]).includes(v);
 
 function checkBox(v: unknown): Box | null {
@@ -162,6 +203,14 @@ function checkLayer(v: unknown, limits: DesignLimits): Layer | null {
     if (!Number.isInteger(assetPage) || !within(assetPage, 1, 10000)) return null;
     if (!oneOf(fit, IMAGE_FITS) || !within(zoom, ZOOM_LIMITS.min, ZOOM_LIMITS.max)) return null;
     if (!obj(focus) || !within(focus["x"], 0, 1) || !within(focus["y"], 0, 1)) return null;
+    const stretch = v["stretch"];
+    const stretched = stretch === undefined || stretch === 1 ? {} : { stretch };
+    if (
+      "stretch" in stretched &&
+      (!limits.properties.includes("stretch") ||
+        !within(stretch, STRETCH_LIMITS.min, STRETCH_LIMITS.max))
+    )
+      return null;
     return {
       type,
       id,
@@ -172,14 +221,23 @@ function checkLayer(v: unknown, limits: DesignLimits): Layer | null {
       fit,
       zoom,
       focus: { x: focus["x"], y: focus["y"] },
-    };
+      ...stretched,
+    } as ImageLayer;
+  }
+  if (type === "border") {
+    const { style, color, weight, background, opacity } = v;
+    if (!oneOf(style, BORDER_STYLES) || !isColor(color)) return null;
+    if (!within(weight, BORDER_WEIGHT.min, BORDER_WEIGHT.max) || !within(opacity, 0, 1))
+      return null;
+    if (background !== null && !isColor(background)) return null;
+    return { type, id, box, ...turned, style, color, weight, background, opacity };
   }
   const { text, size, align, bold, italic, color } = v;
   // PostgreSQL can't store a NUL character.
   if (typeof text !== "string" || text.length > limits.maxText || text.includes("\0")) return null;
   if (!within(size, TEXT_SIZE.min, TEXT_SIZE.max) || !oneOf(align, TEXT_ALIGNS)) return null;
   if (typeof bold !== "boolean" || typeof italic !== "boolean") return null;
-  if (typeof color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(color)) return null;
+  if (!isColor(color)) return null;
   return { type, id, box, ...turned, text, size, align, bold, italic, color };
 }
 

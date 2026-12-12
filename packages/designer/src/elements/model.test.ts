@@ -110,6 +110,16 @@ describe("designer §6: names and the host", () => {
         zoom: 1,
         focus: { x: 0.5, y: 0.5 },
       },
+      {
+        type: "border",
+        id: "d",
+        box: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 },
+        style: "corners",
+        color: "#000000",
+        weight: 1,
+        background: null,
+        opacity: 1,
+      },
     ],
   };
 
@@ -121,6 +131,7 @@ describe("designer §6: names and the host", () => {
       a: "Picture 1: Jerusalem",
       b: "Text 1: In the beginning",
       c: "Picture 2",
+      d: "Border 1: Classic corners",
     });
   });
 

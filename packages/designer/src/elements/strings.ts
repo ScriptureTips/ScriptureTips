@@ -63,6 +63,61 @@ export interface Strings {
   readonly boxY: string;
   readonly boxW: string;
   readonly boxH: string;
+  readonly addBorder: string;
+  readonly borderName: string;
+  readonly borderNumber: string;
+  readonly openBorder: string;
+  readonly borderStyle: string;
+  readonly colors: string;
+  readonly borderColor: string;
+  readonly thickness: string;
+  readonly thicknessShort: string;
+  readonly background: string;
+  readonly noBackground: string;
+  readonly opacity: string;
+  readonly opacityShort: string;
+  readonly borderNone: string;
+  readonly borderLine: string;
+  readonly borderDouble: string;
+  readonly borderDashed: string;
+  readonly borderDotted: string;
+  readonly borderRounded: string;
+  readonly borderCertificate: string;
+  readonly borderCorners: string;
+  readonly borderBeaded: string;
+  readonly borderGreek: string;
+  readonly alignTab: string;
+  readonly alignNone: string;
+  readonly alignTo: string;
+  readonly alignToPage: string;
+  readonly alignToFirst: string;
+  readonly alignToLast: string;
+  readonly alignMode: string;
+  readonly alignGroup: string;
+  readonly alignEach: string;
+  readonly lineUpAcross: string;
+  readonly lineUpDown: string;
+  readonly lineLeft: string;
+  readonly lineCenterX: string;
+  readonly lineRight: string;
+  readonly lineTop: string;
+  readonly lineCenterY: string;
+  readonly lineBottom: string;
+  readonly spreadAcross: string;
+  readonly spreadDown: string;
+  readonly spreadEvenlyX: string;
+  readonly spreadBetweenX: string;
+  readonly spreadTouchingX: string;
+  readonly spreadEvenlyY: string;
+  readonly spreadBetweenY: string;
+  readonly spreadTouchingY: string;
+  readonly sameSize: string;
+  readonly sameWidth: string;
+  readonly sameHeight: string;
+  readonly sameProportions: string;
+  readonly sameStretch: string;
+  readonly sameCrop: string;
+  readonly sameShape: string;
   readonly invalid: string;
   readonly pickFailed: string;
 }
@@ -75,7 +130,7 @@ export const DEFAULT_STRINGS: Strings = {
   elements: "Elements",
   addPicture: "Picture",
   addText: "Text",
-  full: "A page holds up to {max} pictures and text boxes.",
+  full: "A page holds up to {max} pictures, text boxes and borders.",
   empty: "Nothing on this page yet: it prints blank.",
   layers: "Layers",
   layersHint:
@@ -128,6 +183,61 @@ export const DEFAULT_STRINGS: Strings = {
   boxY: "From the top ({unit})",
   boxW: "Width ({unit})",
   boxH: "Height ({unit})",
+  addBorder: "Border",
+  borderName: "Border {number}: {words}",
+  borderNumber: "Border {number}",
+  openBorder: "Border options: {name}",
+  borderStyle: "Border style",
+  colors: "Colours",
+  borderColor: "Border colour",
+  thickness: "Thickness (pt)",
+  thicknessShort: "Thickness",
+  background: "Background",
+  noBackground: "No background",
+  opacity: "Background opacity (%)",
+  opacityShort: "Opacity %",
+  borderNone: "None",
+  borderLine: "Line",
+  borderDouble: "Double",
+  borderDashed: "Dashed",
+  borderDotted: "Dotted",
+  borderRounded: "Rounded",
+  borderCertificate: "Certificate",
+  borderCorners: "Classic corners",
+  borderBeaded: "Beaded",
+  borderGreek: "Greek key",
+  alignTab: "Align",
+  alignNone: "Choose one or more elements to line them up.",
+  alignTo: "Relative to",
+  alignToPage: "Page",
+  alignToFirst: "First chosen",
+  alignToLast: "Last chosen",
+  alignMode: "Move them",
+  alignGroup: "As a group",
+  alignEach: "Individually",
+  lineUpAcross: "Line up across",
+  lineUpDown: "Line up down",
+  lineLeft: "Left edges",
+  lineCenterX: "Centres, across",
+  lineRight: "Right edges",
+  lineTop: "Top edges",
+  lineCenterY: "Centres, down",
+  lineBottom: "Bottom edges",
+  spreadAcross: "Spread across",
+  spreadDown: "Spread down",
+  spreadEvenlyX: "Evenly across, with space at the ends",
+  spreadBetweenX: "Across, from edge to edge",
+  spreadTouchingX: "Across, touching",
+  spreadEvenlyY: "Evenly down, with space at the ends",
+  spreadBetweenY: "Down, from edge to edge",
+  spreadTouchingY: "Down, touching",
+  sameSize: "Same size",
+  sameWidth: "Same width",
+  sameHeight: "Same height",
+  sameProportions: "Keep proportions",
+  sameStretch: "Stretch",
+  sameCrop: "Crop",
+  sameShape: "Shape",
   invalid: "That change couldn't be made.",
   pickFailed: "The picture couldn't be chosen. Try again.",
 };

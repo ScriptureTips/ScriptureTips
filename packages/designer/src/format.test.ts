@@ -85,6 +85,45 @@ describe("designer §3: the format", () => {
     ).toBeNull();
   });
 
+  it("takes a border of a known style, with a color and thickness in range, and a background or none", () => {
+    const border = {
+      type: "border",
+      id: "f",
+      box: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 },
+      style: "certificate",
+      color: "#9a7b2f",
+      weight: 1.5,
+      background: null,
+      opacity: 1,
+    };
+    expect(checkDesign(design(border))).toEqual(design(border));
+    expect(checkDesign(design({ ...border, background: "#ffffff", opacity: 0.4 }))).toEqual(
+      design({ ...border, background: "#ffffff", opacity: 0.4 }),
+    );
+    expect(checkDesign(design({ ...border, style: "wavy" }))).toBeNull();
+    expect(checkDesign(design({ ...border, color: "red" }))).toBeNull();
+    expect(checkDesign(design({ ...border, background: "url(x)" }))).toBeNull();
+    expect(checkDesign(design({ ...border, weight: 0.1 }))).toBeNull();
+    expect(checkDesign(design({ ...border, weight: 13 }))).toBeNull();
+    expect(checkDesign(design({ ...border, opacity: 1.5 }))).toBeNull();
+    expect(checkDesign(design(border), { ...DEFAULT_LIMITS, types: ["image", "text"] })).toBeNull();
+  });
+
+  it("takes a picture's stretch within its limits where the host allows it, dropping 1", () => {
+    expect(checkDesign(design({ ...image, stretch: 1.5 }))?.layers[0]).toMatchObject({
+      stretch: 1.5,
+    });
+    expect(checkDesign(design({ ...image, stretch: 1 }))).toEqual(design(image));
+    expect(checkDesign(design({ ...image, stretch: 0.01 }))).toBeNull();
+    expect(checkDesign(design({ ...image, stretch: 21 }))).toBeNull();
+    expect(
+      checkDesign(design({ ...image, stretch: 2 }), {
+        ...DEFAULT_LIMITS,
+        properties: ["rotation"],
+      }),
+    ).toBeNull();
+  });
+
   it("takes a rotation from 0 up to 360 where the host allows it", () => {
     expect(checkDesign(design({ ...image, rotation: 12.5 }))?.layers[0]).toMatchObject({
       rotation: 12.5,
@@ -101,6 +140,20 @@ describe("designer §3: crop, zoom and position", () => {
   it("covers the frame, cropping what falls outside, at the part in focus", () => {
     expect(drawnPicture(frame, wide, image)).toEqual({ width: 200, height: 100, x: -50, y: 0 });
     expect(drawnPicture(frame, wide, { ...image, focus: { x: 1, y: 0 } }).x).toBe(-100);
+  });
+
+  it("draws a stretched picture as a picture of its stretched shape", () => {
+    // Half as wide: a square, covering the frame exactly.
+    expect(drawnPicture(frame, wide, { ...image, stretch: 0.5 })).toEqual({
+      width: 100,
+      height: 100,
+      x: 0,
+      y: 0,
+    });
+    // A frame twice as wide with the picture stretched alike: the same picture, twice as wide.
+    expect(
+      drawnPicture({ width: 200, height: 100 }, wide, { ...image, fit: "fit", stretch: 2 }),
+    ).toEqual({ width: 200, height: 50, x: 0, y: 25 });
   });
 
   it("shows the whole picture when fitted, and zooms from there", () => {

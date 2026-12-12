@@ -87,6 +87,17 @@ export const artStyles = css`
     user-select: none;
   }
 
+  /* A border's SVG, stretched to its box (its view box is the box's own shape). */
+  .border-art {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    user-select: none;
+  }
+
   .frame-note {
     display: flex;
     align-items: center;
@@ -131,8 +142,9 @@ export const canvasStyles = css`
       calc(75vh * var(--_ratio))
     );
     background: #fff;
+    /* The paper's trimmed edge, clear to see on a white background (the owner, 2026-12-10). */
     box-shadow:
-      0 0 0 1px var(--_rule),
+      0 0 0 1px var(--st-designer-edge, #5c6670),
       0 1px 6px rgb(0 30 60 / 0.2);
     /* Room for the corners at the edges. */
     margin: 0.75rem;
@@ -163,17 +175,17 @@ export const canvasStyles = css`
     user-select: none;
   }
 
-  /* A picture is dragged within its frame; with Shift held, its frame is moved. */
+  /* A picture is moved with its frame; with Shift held, it's dragged within its frame. */
   .pick.picture {
-    cursor: grab;
-  }
-
-  .pick.picture:active {
-    cursor: grabbing;
+    cursor: move;
   }
 
   .page.shift .pick.picture {
-    cursor: move;
+    cursor: grab;
+  }
+
+  .page.shift .pick.picture:active {
+    cursor: grabbing;
   }
 
   .pick:hover,
@@ -215,12 +227,37 @@ export const canvasStyles = css`
     pointer-events: none;
   }
 
+  /* The print area: a solid line, over the grid, so it stands out from it. */
   .guide[data-kind="margin"] {
-    border: 1px dashed rgb(0 84 165 / 0.45);
+    border: 1.5px solid rgb(0 84 165 / 0.85);
   }
 
+  /* A host showing the page against its neighbor hides the bleed's line, and clips the grid. */
   .guide[data-kind="bleed"] {
-    border: 1px solid rgb(180 35 24 / 0.5);
+    border: 1px solid var(--st-designer-bleed-line, rgb(180 35 24 / 0.5));
+  }
+
+  /* The grid (setGrid): faint dotted lines under the guides, never in the way. */
+  .grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    clip-path: var(--st-designer-grid-clip, none);
+  }
+
+  .grid-line {
+    position: absolute;
+    box-sizing: border-box;
+  }
+
+  .grid-line[data-axis="x"] {
+    width: 0;
+    border-left: 1px dotted rgb(200 30 30 / 0.35);
+  }
+
+  .grid-line[data-axis="y"] {
+    height: 0;
+    border-top: 1px dotted rgb(200 30 30 / 0.35);
   }
 
   .guide[data-kind="fold"] {
@@ -229,8 +266,8 @@ export const canvasStyles = css`
   }
 
   /*
-   * The chosen layer's button (a picture's, a text's pencil), at its middle, over its corners: opens
-   * its menu. Hidden rather than removed (canvas.ts), and dragged as the layer's frame.
+   * The chosen layer's button (a picture's, a text's pencil), just inside its top right corner
+   * (placed by the canvas): opens its menu, and dragged moves a picture within its frame.
    */
   .open-layer {
     position: absolute;
@@ -269,7 +306,10 @@ export const canvasStyles = css`
     height: 1.5rem;
   }
 
-  /* What the layer's button opens: a menu under it, or a bar centered over it. */
+  /*
+   * What the layer's button opens: a menu, or a bar, under the button, as a flyout menu (moved by
+   * the canvas where the window hasn't room).
+   */
   .popup {
     position: absolute;
     z-index: 3;
@@ -298,7 +338,6 @@ export const canvasStyles = css`
 
   .layer-menu {
     min-width: 12rem;
-    transform: translate(-50%, 1.6rem);
   }
 
   .layer-menu button,
@@ -356,6 +395,22 @@ export const canvasStyles = css`
     min-width: 9rem;
   }
 
+  .submenu[data-place="left"] {
+    left: auto;
+    right: 100%;
+    margin-left: 0;
+    margin-right: 0.25rem;
+  }
+
+  /* No room beside the menu: the choices go inside it, under *Fit*. */
+  .submenu[data-place="under"] {
+    position: static;
+    margin: 0;
+    padding: 0 0 0 1.5rem;
+    border: 0;
+    box-shadow: none;
+  }
+
   .submenu [aria-checked="true"],
   .pages [aria-checked="true"] {
     color: var(--_accent);
@@ -371,7 +426,6 @@ export const canvasStyles = css`
     align-items: flex-end;
     gap: 0.4rem;
     padding: 0.35rem 0.5rem;
-    transform: translate(-50%, -50%);
     color: var(--_muted);
     font-size: 0.8rem;
     white-space: nowrap;
@@ -404,6 +458,43 @@ export const canvasStyles = css`
 
   .bar .unit {
     padding-bottom: 0.35rem;
+  }
+
+  /* The border style bar: a swatch of each style, five to a row, then the thickness. */
+  .border-bar .swatches {
+    display: grid;
+    grid-template-columns: repeat(5, auto);
+    gap: 0.2rem;
+  }
+
+  .swatch {
+    display: inline-flex;
+    padding: 0.15rem;
+    background: #fff;
+    border: 1px solid var(--_field);
+    border-radius: var(--_radius);
+    cursor: pointer;
+  }
+
+  .swatch img {
+    display: block;
+    width: 2.75rem;
+    height: 2rem;
+  }
+
+  .swatch:hover {
+    background: #eef2f5;
+  }
+
+  .swatch:focus-visible {
+    outline: 2px solid var(--_accent);
+    outline-offset: 1px;
+  }
+
+  .swatch[aria-pressed="true"] {
+    background: #e3edf7;
+    border-color: var(--_accent);
+    box-shadow: 0 0 0 1px var(--_accent);
   }
 
   /* The place and size panel: position above size, a row each. */
@@ -467,7 +558,6 @@ export const canvasStyles = css`
     gap: 0.25rem;
     max-width: 24rem;
     padding: 0.25rem 0.4rem;
-    transform: translate(-50%, -50%);
   }
 
   .document .name {
@@ -521,16 +611,47 @@ export const canvasStyles = css`
     box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
   }
 
+  /* Over the layer, the list of pages opens upward: away from it. */
+  .popup[data-side="above"] .pages {
+    top: auto;
+    bottom: 100%;
+    margin-top: 0;
+    margin-bottom: 0.25rem;
+  }
+
     /* The chosen layer's outline and corners, turned with it. */
   .chosen {
     position: absolute;
     pointer-events: none;
   }
 
+  /*
+   * The chosen layer's outline takes the presses inside it, over any layer in front of it: a
+   * layer chosen in the list is dragged where it's covered. Not while its text is typed in.
+   */
   .selection {
     position: absolute;
     inset: 0;
     border: 2px solid var(--_accent);
+    pointer-events: auto;
+    cursor: move;
+    touch-action: none;
+  }
+
+  .selection.picture {
+    cursor: move;
+  }
+
+  .page.shift .selection.picture {
+    cursor: grab;
+  }
+
+  .page.shift .selection.picture:active {
+    cursor: grabbing;
+  }
+
+  .selection.typing {
+    pointer-events: none;
   }
 
   /* A corner to resize by: a finger's width to press, a small square to see. */
@@ -752,6 +873,87 @@ export const toolboxStyles = css`
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
+  }
+
+  /* The *Align* tab: a row of choices that look like buttons, then rows of icon buttons. */
+  .segments,
+  .align-buttons {
+    gap: 0;
+  }
+
+  .segment-row {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .segment {
+    position: relative;
+    display: inline-flex;
+    flex-direction: row;
+  }
+
+  .segment input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .segment span {
+    padding: 0.35rem 0.75rem;
+    border: 1px solid #c9d0d6;
+    margin-left: -1px;
+    background: #fff;
+    color: var(--_accent);
+    font-size: 0.9rem;
+  }
+
+  .segment:first-child span {
+    margin-left: 0;
+    border-radius: 0.3rem 0 0 0.3rem;
+  }
+
+  .segment:last-child span {
+    border-radius: 0 0.3rem 0.3rem 0;
+  }
+
+  .segment input:checked + span {
+    position: relative;
+    background: #e3edf7;
+    border-color: var(--_accent);
+    font-weight: 600;
+  }
+
+  .segment input:focus-visible + span {
+    outline: 2px solid var(--_accent);
+    outline-offset: 1px;
+  }
+
+  .segment input:disabled + span {
+    opacity: 0.5;
+  }
+
+  .segment input:disabled {
+    cursor: default;
+  }
+
+  .align-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .align-button {
+    display: inline-flex;
+    padding: 0.35rem;
+    color: var(--_accent);
+    background: #fff;
+  }
+
+  .align-button .icon {
+    width: 1.5rem;
+    height: 1.5rem;
   }
 
   /* The elements to add: square tiles, an icon over the name. */

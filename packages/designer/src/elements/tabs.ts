@@ -3,6 +3,8 @@ import { html, type TemplateResult } from "lit";
 export interface TabItem<T extends string> {
   readonly id: T;
   readonly label: string;
+  /** Can't be chosen now (the *Align* tab with nothing chosen); skipped by the arrow keys. */
+  readonly disabled?: boolean;
 }
 
 /**
@@ -16,19 +18,20 @@ export function tabList<T extends string>(
   choose: (id: T) => Promise<unknown> | undefined,
 ): TemplateResult {
   const onKey = (e: KeyboardEvent) => {
-    const at = tabs.findIndex((t) => t.id === current);
-    const last = tabs.length - 1;
+    const open = tabs.filter((t) => !t.disabled || t.id === current);
+    const at = open.findIndex((t) => t.id === current);
+    const last = open.length - 1;
     const to =
       e.key === "Home"
         ? 0
         : e.key === "End"
           ? last
           : e.key === "ArrowLeft"
-            ? (at + last) % tabs.length
+            ? (at + last) % open.length
             : e.key === "ArrowRight"
-              ? (at + 1) % tabs.length
+              ? (at + 1) % open.length
               : null;
-    const tab = to === null ? undefined : tabs[to];
+    const tab = to === null ? undefined : open[to];
     if (!tab) return;
     e.preventDefault();
     const list = e.currentTarget as HTMLElement;
@@ -46,6 +49,7 @@ export function tabList<T extends string>(
           aria-selected=${t.id === current ? "true" : "false"}
           aria-controls=${`panel-${t.id}`}
           tabindex=${t.id === current ? "0" : "-1"}
+          ?disabled=${!!t.disabled && t.id !== current}
           @click=${() => choose(t.id)}
         >
           ${t.label}

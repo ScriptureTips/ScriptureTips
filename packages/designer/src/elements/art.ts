@@ -1,10 +1,11 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
+import { borderSvg } from "../border.ts";
 import type { Canvas } from "../engine.ts";
-import type { Design, ImageLayer, Layer, TextLayer } from "../format.ts";
+import type { BorderLayer, Design, ImageLayer, Layer, TextLayer } from "../format.ts";
 import { drawnPicture } from "../geometry.ts";
 import { assetImage, hostOf, stringsOf } from "./host.ts";
-import { boxPercent, textCqw } from "./model.ts";
+import { boxPercent, perPoint, textCqw } from "./model.ts";
 
 /** A layer's place on the canvas, turned about its center. */
 export const layerStyle = (layer: Layer) =>
@@ -54,9 +55,30 @@ function pictureArt(name: string, layer: ImageLayer, canvas: Canvas): TemplateRe
   /></span>`;
 }
 
+/** A border: its SVG (the one the PDF prints), filling its box. */
+function borderArt(layer: BorderLayer, canvas: Canvas): TemplateResult {
+  const svg = borderSvg(
+    layer,
+    layer.box.w * canvas.width,
+    layer.box.h * canvas.height,
+    perPoint(canvas),
+  );
+  return html`<img
+    class="border-art"
+    part="border"
+    src=${`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
+    alt=""
+    draggable="false"
+  />`;
+}
+
 /** What one layer shows, filling its box. */
 export const layerArt = (name: string, layer: Layer, canvas: Canvas): TemplateResult =>
-  layer.type === "text" ? textArt(layer, canvas) : pictureArt(name, layer, canvas);
+  layer.type === "text"
+    ? textArt(layer, canvas)
+    : layer.type === "border"
+      ? borderArt(layer, canvas)
+      : pictureArt(name, layer, canvas);
 
 /** The host's overlays (a picture's credit), drawn over the design. */
 export function overlays(name: string, design: Design, canvas: Canvas) {

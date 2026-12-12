@@ -1,6 +1,8 @@
 import type { Canvas } from "../engine.ts";
-import type { Box, Design, Layer } from "../format.ts";
+import type { BorderStyle, Box, Design, Layer } from "../format.ts";
 import { fill, type Strings } from "./strings.ts";
+
+export { historyKey } from "../keys.ts";
 
 /**
  * The elements' arithmetic, without the DOM, so it's tested on its own: text sizes on the canvas,
@@ -18,6 +20,9 @@ export function textCqw(size: number, canvas: Canvas): number {
   const across = canvas.unit === "mm" ? size * PT_MM : size;
   return (across / canvas.width) * 100;
 }
+
+/** A point in the canvas's units: a border's thickness is in points, as a text's size is. */
+export const perPoint = (canvas: Canvas): number => (canvas.unit === "mm" ? PT_MM : 1);
 
 /** A box as CSS percentages of the canvas. */
 export const boxPercent = (box: Box) => ({
@@ -65,21 +70,6 @@ export function rotateKey(e: {
   return (e.ctrlKey ? 1 : 5) * (e.shiftKey ? -1 : 1);
 }
 
-/** Undo (Ctrl+Z, ⌘Z), redo (Ctrl+Shift+Z, Ctrl+Y), or neither. */
-export function historyKey(e: {
-  readonly key: string;
-  readonly ctrlKey: boolean;
-  readonly metaKey: boolean;
-  readonly shiftKey: boolean;
-  readonly altKey: boolean;
-}): "undo" | "redo" | null {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey) return null;
-  const key = e.key.toLowerCase();
-  if (key === "z") return e.shiftKey ? "redo" : "undo";
-  if (key === "y" && !e.shiftKey) return "redo";
-  return null;
-}
-
 /**
  * The place and size fields' unit against the canvas: how many canvas units one of them is, and
  * how finely it's rounded.
@@ -109,13 +99,23 @@ export function boxField(
   };
 }
 
-/** A layer's few words: its text, or the host's name for its picture. */
-const wordsOf = (layer: Layer, describe: (asset: string) => string | undefined): string =>
+/** A border style's name: "Classic corners". */
+export const borderStyleName = (style: BorderStyle, strings: Strings): string =>
+  strings[`border${style[0]?.toUpperCase()}${style.slice(1)}` as keyof Strings];
+
+/** A layer's few words: its text, the host's name for its picture, or its border's style. */
+const wordsOf = (
+  layer: Layer,
+  strings: Strings,
+  describe: (asset: string) => string | undefined,
+): string =>
   layer.type === "text"
     ? layer.text.trim().replace(/\s+/g, " ").slice(0, 40)
-    : layer.asset
-      ? (describe(layer.asset) ?? "")
-      : "";
+    : layer.type === "border"
+      ? borderStyleName(layer.style, strings)
+      : layer.asset
+        ? (describe(layer.asset) ?? "")
+        : "";
 
 /** Each layer's name in the list and the canvas, by ID: "Picture 1: Jerusalem", "Text 2". */
 export function layerNames(
@@ -124,14 +124,17 @@ export function layerNames(
   describe: (asset: string) => string | undefined,
 ): Record<string, string> {
   const names: Record<string, string> = {};
-  const counts = { image: 0, text: 0 };
+  const counts = { image: 0, text: 0, border: 0 };
+  const named = {
+    image: [strings.pictureName, strings.pictureNumber],
+    text: [strings.textName, strings.textNumber],
+    border: [strings.borderName, strings.borderNumber],
+  } as const;
   for (const layer of design.layers) {
     const number = ++counts[layer.type];
-    const words = wordsOf(layer, describe);
-    const image = layer.type === "image";
-    names[layer.id] = words
-      ? fill(image ? strings.pictureName : strings.textName, { number, words })
-      : fill(image ? strings.pictureNumber : strings.textNumber, { number });
+    const words = wordsOf(layer, strings, describe);
+    const [withWords, alone] = named[layer.type];
+    names[layer.id] = words ? fill(withWords, { number, words }) : fill(alone, { number });
   }
   return names;
 }

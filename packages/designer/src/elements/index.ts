@@ -16,11 +16,15 @@ export {
   assetInfo,
   type DesignerHost,
   type Guide,
+  gridOf,
   hostOf,
   type LayerNote,
   type Overlay,
   removeHost,
+  setGrid,
   setHost,
+  setSnap,
+  snapOf,
   type TextPreset,
 } from "./host.ts";
 export { ELEMENT_ICONS, type ElementIcon } from "./icons.ts";

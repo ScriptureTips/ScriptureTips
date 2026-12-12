@@ -12,19 +12,27 @@ import {
 
 /**
  * Where a picture is drawn within its frame, in the frame's units: its size, and its top left
- * from the frame's (negative where it's cropped). `source` is any size with the picture's shape.
- * A host that prints (Bible printing's stamp.typ) works the same way.
+ * from the frame's (negative where it's cropped). `source` is any size with the picture's shape;
+ * a `stretch` draws it that many times wider. A host that prints (Bible printing's stamp.typ)
+ * works the same way.
  */
 export function drawnPicture(
   frame: Size,
   source: Size,
-  image: { readonly fit: ImageFit; readonly zoom: number; readonly focus: Focus },
+  image: {
+    readonly fit: ImageFit;
+    readonly zoom: number;
+    readonly focus: Focus;
+    readonly stretch?: number;
+  },
 ): Size & { x: number; y: number } {
-  const across = frame.width / source.width;
+  // A stretched picture is fitted, zoomed and placed as a picture of its stretched shape.
+  const wide = source.width * (image.stretch ?? 1);
+  const across = frame.width / wide;
   const down = frame.height / source.height;
   const scale =
     (image.fit === "fill" ? Math.max(across, down) : Math.min(across, down)) * image.zoom;
-  const width = source.width * scale;
+  const width = wide * scale;
   const height = source.height * scale;
   return {
     width,
@@ -43,7 +51,12 @@ export function drawnPicture(
 export function panFocus(
   frame: Size,
   source: Size,
-  image: { readonly fit: ImageFit; readonly zoom: number; readonly focus: Focus },
+  image: {
+    readonly fit: ImageFit;
+    readonly zoom: number;
+    readonly focus: Focus;
+    readonly stretch?: number;
+  },
   dx: number,
   dy: number,
   degrees = 0,
@@ -104,6 +117,26 @@ export function moveBox(box: Box, dx: number, dy: number): Box {
   const slide = (at: number, length: number) =>
     near(at, 0) ? 0 : near(at + length, 1) ? 1 - length : at;
   return tidyBox({ ...box, x: slide(box.x + dx, box.w), y: slide(box.y + dy, box.h) });
+}
+
+/**
+ * Several boxes moved together (the chosen layers): as one, the box round them all snapping to
+ * the canvas's edges as a single box does, so they keep their places to each other.
+ */
+export function moveBoxes(boxes: readonly Box[], dx: number, dy: number): Box[] {
+  if (boxes.length === 0) return [];
+  const x = Math.min(...boxes.map((b) => b.x));
+  const y = Math.min(...boxes.map((b) => b.y));
+  const all = {
+    x,
+    y,
+    w: Math.max(...boxes.map((b) => b.x + b.w)) - x,
+    h: Math.max(...boxes.map((b) => b.y + b.h)) - y,
+  };
+  const slide = (at: number, length: number) =>
+    near(at, 0) ? 0 : near(at + length, 1) ? 1 - length : at;
+  const by = { x: slide(all.x + dx, all.w) - all.x, y: slide(all.y + dy, all.h) - all.y };
+  return boxes.map((b) => tidyBox({ ...b, x: b.x + by.x, y: b.y + by.y }));
 }
 
 export const CORNERS = ["nw", "ne", "sw", "se"] as const;
@@ -177,6 +210,161 @@ export function resizeTurned(
     ...r,
     x: r.x + (tx - cx) / size.width,
     y: r.y + (ty - cy) / size.height,
+  });
+}
+
+/** The most grid lines drawn along one side; a finer grid isn't drawn. */
+export const GRID_MAX_LINES = 400;
+
+/**
+ * Where a grid of `cell` draws its lines along a side `length` long (the bleed's edge to edge), as
+ * distances from its start: counted in from both ends toward the middle, so the piece left over,
+ * with a cell when the whole cells are an odd number, is in the middle (the owner's design,
+ * 2026-12-08). The ends themselves aren't among them. None for a grid finer than
+ * `GRID_MAX_LINES` lines.
+ */
+export function gridLines(length: number, cell: number): number[] {
+  if (!(length > 0 && cell > 0)) return [];
+  // A hair's tolerance, so a side that's a whole number of cells meets in the middle.
+  const each = Math.floor(length / 2 / cell + 1e-9);
+  if (each * 2 > GRID_MAX_LINES) return [];
+  const lines: number[] = [];
+  for (let k = 1; k <= each; k++) lines.push(k * cell);
+  for (let k = each; k >= 1; k--) {
+    const at = length - k * cell;
+    // Both halves land on the middle when they meet there: one line.
+    if (Math.abs(at - each * cell) > 1e-9) lines.push(at);
+  }
+  return lines;
+}
+
+/** One part of the grid: the stretch of canvas it covers, and its lines in it, as fractions. */
+export interface GridZone {
+  /** What its lines cross: out to the bleed's edges (the canvas's), or to the fold on a spread. */
+  readonly box: Box;
+  /** Where its lines across (left to right) and down (top to bottom) are. */
+  readonly x: readonly number[];
+  readonly y: readonly number[];
+}
+
+/**
+ * The grid's lines (the owner's corrections, 2026-12-08): counted from the edges of each print
+ * area, inside the margins the host draws, in toward its middle (`gridLines`), and on out through
+ * the margins at the same spacing to the paper's edge and the bleed's. A spread's two pages each
+ * have their own, meeting halfway between their areas (the fold). Without margins, the bleed's
+ * edges (the canvas's) are the area. The areas' edges are among the lines (the margin guides
+ * draw them). None for a grid finer than `GRID_MAX_LINES`.
+ */
+export function gridZones(
+  guides: readonly { readonly kind: string; readonly box: Box }[],
+  canvas: { readonly width: number; readonly height: number },
+  cell: number,
+): GridZone[] {
+  if (!(cell > 0 && canvas.width > 0 && canvas.height > 0)) return [];
+  const outer = guides.find((g) => g.kind === "bleed")?.box ?? { x: 0, y: 0, w: 1, h: 1 };
+  const margins = guides
+    .filter((g) => g.kind === "margin")
+    .map((g) => g.box)
+    .sort((a, b) => a.x - b.x);
+  const areas = margins.length > 0 ? margins : [outer];
+  const zones: GridZone[] = [];
+  for (const [i, area] of areas.entries()) {
+    const before = areas[i - 1];
+    const after = areas[i + 1];
+    const left = before ? (before.x + before.w + area.x) / 2 : outer.x;
+    const right = after ? (area.x + area.w + after.x) / 2 : outer.x + outer.w;
+    const box = { x: left, y: outer.y, w: right - left, h: outer.h };
+    const x = along(area.x, area.w, box.x, box.w, cell / canvas.width);
+    const y = along(area.y, area.h, box.y, box.h, cell / canvas.height);
+    if (x === null || y === null) return [];
+    zones.push({ box, x, y });
+  }
+  return zones;
+}
+
+/** One side's lines: the area's own, its edges, then on out to the zone's edges (`gridZones`). */
+function along(start: number, length: number, from: number, span: number, cell: number) {
+  const inside = gridLines(length, cell);
+  if (inside.length === 0 && length > 2 * cell) return null;
+  const end = start + length;
+  // Lines out past each edge, but not on the zone's own edge, nor too many to draw.
+  const before = Math.floor((start - from) / cell - 1e-9);
+  const after = Math.floor((from + span - end) / cell - 1e-9);
+  if (inside.length + before + after > GRID_MAX_LINES) return null;
+  const lines: number[] = [];
+  for (let k = Math.max(before, 0); k >= 1; k--) lines.push(start - k * cell);
+  lines.push(start, ...inside.map((at) => start + at), end);
+  for (let k = 1; k <= after; k++) lines.push(end + k * cell);
+  return lines;
+}
+
+/** Lines a box snaps to (the grid's, other layers' edges and middles), as fractions of the canvas. */
+export interface SnapLines {
+  readonly x: readonly number[];
+  readonly y: readonly number[];
+}
+
+/** The move from `at` to the nearest line within `near`, or null when none is that near. */
+function nearest(at: number, lines: readonly number[], near: number): number | null {
+  let best: number | null = null;
+  for (const line of lines) {
+    const by = line - at;
+    if (Math.abs(by) <= near && (best === null || Math.abs(by) < Math.abs(best))) best = by;
+  }
+  return best;
+}
+
+/**
+ * How far to move a box so that its start, middle or end, whichever is nearest one, lies on a line,
+ * across and down, each only when a line is within `near` (fractions of the canvas); else 0.
+ */
+export function snapBy(
+  box: Box,
+  lines: SnapLines,
+  near: { readonly x: number; readonly y: number },
+): { x: number; y: number } {
+  const pull = (start: number, length: number, at: readonly number[], within: number) => {
+    let best: number | null = null;
+    for (const edge of [start, start + length / 2, start + length]) {
+      const by = nearest(edge, at, within);
+      if (by !== null && (best === null || Math.abs(by) < Math.abs(best))) best = by;
+    }
+    return best ?? 0;
+  };
+  return { x: pull(box.x, box.w, lines.x, near.x), y: pull(box.y, box.h, lines.y, near.y) };
+}
+
+/**
+ * A box being resized by a corner with the edges that corner moves put on a line within `near`,
+ * the opposite corner staying. With `keep`, its proportions are kept: by whichever of the two edges
+ * is nearer its line.
+ */
+export function snapResize(
+  box: Box,
+  corner: Corner,
+  lines: SnapLines,
+  near: { readonly x: number; readonly y: number },
+  keep: boolean,
+): Box {
+  const west = corner.endsWith("w");
+  const north = corner.startsWith("n");
+  const px = nearest(west ? box.x : box.x + box.w, lines.x, near.x);
+  const py = nearest(north ? box.y : box.y + box.h, lines.y, near.y);
+  if (px === null && py === null) return box;
+  let w = box.w + (px ?? 0) * (west ? -1 : 1);
+  let h = box.h + (py ?? 0) * (north ? -1 : 1);
+  if (keep) {
+    const byX = px !== null && (py === null || Math.abs(px) <= Math.abs(py));
+    if (byX) h = (box.h * w) / box.w;
+    else w = (box.w * h) / box.h;
+  }
+  const { min, max } = BOX_LIMITS.size;
+  if (w < min || h < min || w > max || h > max) return box;
+  return tidyBox({
+    x: west ? box.x + box.w - w : box.x,
+    y: north ? box.y + box.h - h : box.y,
+    w,
+    h,
   });
 }
 

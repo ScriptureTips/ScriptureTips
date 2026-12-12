@@ -1,8 +1,14 @@
 import { html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { styleMap } from "lit/directives/style-map.js";
+import { drawnBox } from "../align.ts";
+import { borderSvg } from "../border.ts";
 import type { DesignerEngine, LayerPatch } from "../engine.ts";
 import {
+  BORDER_STYLES,
+  BORDER_WEIGHT,
+  type BorderLayer,
+  type Box,
   type ImageLayer,
   type Layer,
   type Size,
@@ -14,19 +20,26 @@ import {
 import {
   CORNERS,
   type Corner,
+  type GridZone,
+  gridZones,
   moveBox,
+  moveBoxes,
   panFocus,
   resizeTurned,
+  type SnapLines,
+  snapBy,
+  snapResize,
   tidyBox,
   wheelZoom,
 } from "../geometry.ts";
 import { layerArt, layerStyle, overlays } from "./art.ts";
 import { DesignerElement } from "./base.ts";
 import { boxFields, numberField } from "./fields.ts";
-import { assetImage, assetInfo, hostOf, ratioLocks } from "./host.ts";
+import { assetImage, assetInfo, type Guide, gridOf, hostOf, ratioLocks, snapOf } from "./host.ts";
 import { drawIcon } from "./icons.ts";
 import {
   arrowStep,
+  borderStyleName,
   boxPercent,
   fieldUnit,
   historyKey,
@@ -39,6 +52,8 @@ import { artStyles, canvasStyles, tokens } from "./styles.ts";
 
 /** A pointer moved less than this (CSS pixels) is a press, not a drag. */
 const DRAG_AFTER = 4;
+/** How near a line, in pixels on the screen, a dragged edge or middle snaps to it. */
+const SNAP_PX = 6;
 
 /** Two presses on a text this close together (ms) open it for typing in place. */
 const DOUBLE_PRESS = 450;
@@ -60,8 +75,14 @@ type Drag = {
   readonly x: number;
   readonly y: number;
   moved: boolean;
+  /** The layer was already chosen when it was pressed: let go without moving, it's put down. */
+  readonly chosen: boolean;
+  /** Ctrl and the press added it to the layers chosen, or took it out: nothing else is done. */
+  readonly toggled: boolean;
 } & (
   | { readonly mode: "move" }
+  /** Several chosen layers moved together: each one's box as it was. */
+  | { readonly mode: "group"; readonly boxes: ReadonlyMap<string, Box> }
   | { readonly mode: "resize"; readonly corner: Corner }
   | {
       readonly mode: "pan";
@@ -77,7 +98,7 @@ type Drag = {
  */
 interface Popup {
   readonly layer: string;
-  readonly what: "menu" | "place" | "document" | "type" | "style";
+  readonly what: "menu" | "place" | "document" | "type" | "style" | "border" | "colors";
 }
 
 /**
@@ -88,41 +109,31 @@ const SETTLES = 400;
 
 /**
  * `<st-designer-canvas>` (designer.md §7): the design being edited, at the canvas's shape. Layers
- * are chosen and resized by their corners, by mouse, pen or touch. A drag moves a text, and a
- * picture within its frame; Shift and a drag (or a drag from the layer's middle button) move a
- * layer's frame, and Shift and the wheel zoom a picture. A drag is shown as a draft and committed
- * when it's let go (Escape gives it up). A text is typed in place: pressed twice (a double click
+ * are chosen and resized by their corners, by mouse, pen or touch. A drag moves a layer, a
+ * picture with its frame; Shift and a drag (or a drag from the picture's middle button) move a
+ * picture within its frame (the owner's swap, 2026-12-10), and Shift and the wheel zoom it. A
+ * drag is shown as a draft and committed when it's let go (Escape gives it up). A text is typed in place: pressed twice (a double click
  * or tap), or Enter on the chosen one, opens it; leaving it or Escape closes it. With the
  * keyboard, the arrows move the chosen layer 1 unit of the canvas (10 with Shift), R turns it 5°
  * (Shift+R back, with Ctrl 1°), Delete removes it (at once: Undo puts it back), and Ctrl+Z /
  * Ctrl+Shift+Z (or Ctrl+Y) undo and redo. The host's guides and overlays are drawn over it. The
- * chosen layer has a button at its middle (a picture's, a text's pencil), shown while the mouse is
- * over it, the keyboard is on it, or after a touch (with no mouse to hover), whose menu opens a
- * picture's size and position, fit and document, or a text's font size and alignment, style and
- * color, and size and position. It passes the engine's events on as `st-designer-change`,
+ * chosen layer has a button just inside its top right corner (a picture's, a text's pencil),
+ * whose flyout menu opens a picture's size and position, fit and document, or a text's font size
+ * and alignment, style and color, and size and position. It passes the engine's events on as
+ * `st-designer-change`,
  * `-commit`, `-select` and `-error`.
  */
 export class StDesignerCanvas extends DesignerElement {
   static override styles = [tokens, artStyles, canvasStyles];
   static override properties = {
     ...DesignerElement.properties,
-    hovered: { state: true },
-    overIcon: { state: true },
-    inIcon: { state: true },
     popup: { state: true },
     fitOpen: { state: true },
     pagesOpen: { state: true },
-    keyed: { state: true },
-    touched: { state: true },
     shift: { state: true },
     editing: { state: true },
   };
 
-  /** The layer the mouse is over. */
-  declare hovered: string | null;
-  /** The layer whose picture button the mouse is over, or the keyboard is on. */
-  declare overIcon: string | null;
-  declare inIcon: string | null;
   /** What the picture's button has open: its menu, or a panel. */
   declare popup: Popup | null;
   /** The menu's *Fit* submenu is open. */
@@ -131,10 +142,6 @@ export class StDesignerCanvas extends DesignerElement {
   declare pagesOpen: boolean;
   /** How tall the list of pages may be before it scrolls, in CSS pixels. */
   private pagesRoom = 0;
-  /** The layer the keyboard's focus is on. */
-  declare keyed: string | null;
-  /** The last pointer was a finger or a pen, which can't hover. */
-  declare touched: boolean;
   declare shift: boolean;
   /** The text being typed in place. */
   declare editing: string | null;
@@ -161,18 +168,15 @@ export class StDesignerCanvas extends DesignerElement {
   private lastPress: { readonly id: string; readonly at: number } | null = null;
   /** The last press moved what it pressed: the click that ends it isn't a press of the button. */
   private dragMoved = false;
+  /** A chosen text pressed once: put down unless a second press soon after opens it for typing. */
+  private putDown: ReturnType<typeof setTimeout> | undefined;
   private settleTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
     super();
-    this.hovered = null;
-    this.overIcon = null;
-    this.inIcon = null;
     this.popup = null;
     this.fitOpen = false;
     this.pagesOpen = false;
-    this.keyed = null;
-    this.touched = false;
     this.shift = false;
     this.editing = null;
   }
@@ -193,6 +197,7 @@ export class StDesignerCanvas extends DesignerElement {
     window.addEventListener("keyup", this.onShift);
     window.addEventListener("blur", this.onShift);
     window.addEventListener("pointerdown", this.onOutside, true);
+    window.addEventListener("click", this.onClickOutside, true);
   }
 
   override disconnectedCallback(): void {
@@ -201,6 +206,8 @@ export class StDesignerCanvas extends DesignerElement {
     window.removeEventListener("keyup", this.onShift);
     window.removeEventListener("blur", this.onShift);
     window.removeEventListener("pointerdown", this.onOutside, true);
+    window.removeEventListener("click", this.onClickOutside, true);
+    clearTimeout(this.putDown);
     clearTimeout(this.settleTimer);
     if (this.settleTimer) this.engine?.flush();
     super.disconnectedCallback();
@@ -217,7 +224,7 @@ export class StDesignerCanvas extends DesignerElement {
     if (this.editing) return;
     if (this.rotate(e)) return;
     const which = historyKey(e);
-    if (!which || !this.engine) return;
+    if (!which || !this.engine || hostOf(this.instance).history === "host") return;
     e.preventDefault();
     if (which === "undo") this.engine.undo();
     else this.engine.redo();
@@ -254,24 +261,50 @@ export class StDesignerCanvas extends DesignerElement {
   }
 
   /**
-   * A press on a layer. A corner resizes it. On a picture, a drag moves the picture within its frame,
-   * and with Shift held (or from the picture's middle button: `frame`) moves the frame on the page;
-   * a text, or a frame with no picture in it yet, moves with or without Shift.
+   * A press on a layer. A corner resizes it. A drag moves it on the page, a picture with its frame;
+   * on a picture, with Shift held (or from its middle button, `button`, so a finger can), it moves
+   * the picture within its frame (the owner's swap, 2026-12-10). A text, or a frame with no
+   * picture in it yet, moves with or without Shift.
    */
-  private down(e: PointerEvent, layer: Layer, corner: Corner | null, frame = false): void {
-    this.touched = e.pointerType !== "mouse";
+  private down(e: PointerEvent, layer: Layer, corner: Corner | null, button = false): void {
     const engine = this.engine;
     const page = this.page();
     if (e.button !== 0 || this.drag || !engine || !page) return;
-    engine.select(layer.id);
+    clearTimeout(this.putDown);
+    const { selected, selection } = engine.state;
+    const chosen = selected === layer.id;
+    // Ctrl (or Cmd) and a press adds the layer to those chosen, or takes it out; a press on one of
+    // several chosen keeps them all, to move together; any other press chooses the layer alone.
+    const toggled = (e.ctrlKey || e.metaKey) && !corner && !button;
+    if (toggled) {
+      engine.toggle(layer.id);
+      if (!engine.state.selection.includes(layer.id)) return;
+    } else if (!selection.includes(layer.id)) engine.select(layer.id);
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    const at = { pointer: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+    const at = {
+      pointer: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      moved: false,
+      chosen,
+      toggled,
+    };
+    const group = engine.state.selection;
+    if (group.length > 1) {
+      const boxes = new Map<string, Box>();
+      for (const id of group) {
+        const box = engine.layer(id)?.box;
+        if (box) boxes.set(id, box);
+      }
+      this.drag = { ...at, layer, mode: "group", boxes };
+      return;
+    }
     const image =
       layer.type === "image" && layer.asset
         ? assetImage(this.instance, layer.asset, layer.assetPage)
         : null;
     if (corner) this.drag = { ...at, layer, mode: "resize", corner };
-    else if (!frame && !e.shiftKey && layer.type === "image" && image && typeof image === "object")
+    else if ((button || e.shiftKey) && layer.type === "image" && image && typeof image === "object")
       this.drag = {
         ...at,
         layer,
@@ -286,7 +319,7 @@ export class StDesignerCanvas extends DesignerElement {
   private dragged(e: PointerEvent): LayerPatch | null {
     const d = this.drag;
     const size = this.page();
-    if (!d || d.pointer !== e.pointerId || !size) return null;
+    if (!d || d.mode === "group" || d.pointer !== e.pointerId || !size) return null;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     if (!d.moved && Math.hypot(dx, dy) < DRAG_AFTER) return null;
@@ -294,50 +327,161 @@ export class StDesignerCanvas extends DesignerElement {
     const turned = d.layer.rotation ?? 0;
     if (d.mode === "pan") return { focus: panFocus(d.frame, d.source, d.layer, dx, dy, turned) };
     // Ctrl held does the other: a picture stretched, a text kept in proportion.
-    if (d.mode === "resize")
-      return {
-        box: resizeTurned(
-          d.layer.box,
-          d.corner,
-          dx,
-          dy,
-          turned,
+    if (d.mode === "resize") {
+      const keep = this.keeps(d.layer) !== e.ctrlKey;
+      const box = resizeTurned(d.layer.box, d.corner, dx, dy, turned, size, keep);
+      // A turned box's edges aren't along the lines: it isn't snapped.
+      const lines = turned ? null : this.snapLines([d.layer.id]);
+      return { box: lines ? snapResize(box, d.corner, lines, this.snapNear(size), keep) : box };
+    }
+    return {
+      box:
+        this.snapped(
+          [d.layer],
+          [moveBox(d.layer.box, dx / size.width, dy / size.height)],
           size,
-          this.keeps(d.layer) !== e.ctrlKey,
-        ),
-      };
-    return { box: moveBox(d.layer.box, dx / size.width, dy / size.height) };
+        )[0] ?? d.layer.box,
+    };
+  }
+
+  /** How near a line an edge snaps to it: a few pixels on the screen, as fractions of the page. */
+  private snapNear(size: { width: number; height: number }) {
+    return { x: SNAP_PX / size.width, y: SNAP_PX / size.height };
+  }
+
+  /**
+   * The lines layers snap to when snapping is on (`setSnap`), the layers `moving` left out: the
+   * page's edges; the grid's lines and the bleed's edges while it shows; and each other layer's
+   * edges and middle, as drawn. Null when snapping is off.
+   */
+  private snapLines(moving: readonly string[]): SnapLines | null {
+    const engine = this.engine;
+    if (!engine || !snapOf(this.instance)) return null;
+    const { canvas, design } = engine.state;
+    const x = [0, 1];
+    const y = [0, 1];
+    const cell = gridOf(this.instance);
+    if (cell) {
+      const guides = hostOf(this.instance).guides?.() ?? [];
+      const bleed = guides.find((g) => g.kind === "bleed")?.box;
+      if (bleed) {
+        x.push(bleed.x, bleed.x + bleed.w);
+        y.push(bleed.y, bleed.y + bleed.h);
+      }
+      for (const zone of gridZones(guides, canvas, cell)) {
+        x.push(...zone.x);
+        y.push(...zone.y);
+      }
+    }
+    for (const layer of design.layers) {
+      if (moving.includes(layer.id)) continue;
+      const b = drawnBox(layer, canvas);
+      x.push(b.x, b.x + b.w / 2, b.x + b.w);
+      y.push(b.y, b.y + b.h / 2, b.y + b.h);
+    }
+    return { x, y };
+  }
+
+  /**
+   * Boxes being moved together (`boxes`, the `layers`' new boxes) moved on so the box round them,
+   * as drawn, snaps to the lines; as they are when snapping is off.
+   */
+  private snapped(layers: readonly Layer[], boxes: readonly Box[], size: DOMRect): Box[] {
+    const engine = this.engine;
+    const lines = this.snapLines(layers.map((l) => l.id));
+    if (!engine || !lines || boxes.length === 0) return [...boxes];
+    const drawn = layers.map((l, i) =>
+      drawnBox({ ...l, box: boxes[i] ?? l.box }, engine.state.canvas),
+    );
+    const x = Math.min(...drawn.map((b) => b.x));
+    const y = Math.min(...drawn.map((b) => b.y));
+    const around = {
+      x,
+      y,
+      w: Math.max(...drawn.map((b) => b.x + b.w)) - x,
+      h: Math.max(...drawn.map((b) => b.y + b.h)) - y,
+    };
+    const by = snapBy(around, lines, this.snapNear(size));
+    if (by.x === 0 && by.y === 0) return [...boxes];
+    return boxes.map((b) => tidyBox({ ...b, x: b.x + by.x, y: b.y + by.y }));
+  }
+
+  /** Where a drag of several chosen layers has put each of them; null before it's a drag. */
+  private groupDragged(e: PointerEvent): [string, LayerPatch][] | null {
+    const d = this.drag;
+    const size = this.page();
+    if (d?.mode !== "group" || d.pointer !== e.pointerId || !size) return null;
+    const dx = e.clientX - d.x;
+    const dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < DRAG_AFTER) return null;
+    d.moved = true;
+    const ids = [...d.boxes.keys()];
+    const layers = ids.flatMap((id) => this.engine?.layer(id) ?? []);
+    const moved = moveBoxes([...d.boxes.values()], dx / size.width, dy / size.height);
+    const boxes = layers.length === ids.length ? this.snapped(layers, moved, size) : moved;
+    return ids.flatMap((id, i) => {
+      const box = boxes[i];
+      return box ? [[id, { box }] as [string, LayerPatch]] : [];
+    });
   }
 
   private readonly move = (e: PointerEvent) => {
+    if (this.drag?.mode === "group") {
+      const patches = this.groupDragged(e);
+      if (patches) this.engine?.updateAll(patches, { draft: true });
+      return;
+    }
     const patch = this.dragged(e);
     if (patch && this.drag) this.engine?.update(this.drag.layer.id, patch, { draft: true });
   };
 
   private readonly up = (e: PointerEvent) => {
     if (this.drag?.pointer !== e.pointerId) return;
+    const engine = this.engine;
+    if (this.drag.mode === "group") {
+      const patches = this.groupDragged(e);
+      const { layer, moved, toggled } = this.drag;
+      this.dragMoved = moved;
+      this.drag = null;
+      this.lastPress = null;
+      if (patches) engine?.updateAll(patches, { draft: true });
+      // Moved, they're put where they are; pressed without moving (no Ctrl), it's chosen alone.
+      if (moved) engine?.flush();
+      else if (!toggled) engine?.select(layer.id);
+      return;
+    }
     const patch = this.dragged(e);
-    const { layer, moved } = this.drag;
+    const { layer, moved, chosen, toggled } = this.drag;
     this.dragMoved = moved;
     this.drag = null;
     if (patch) {
-      this.engine?.update(layer.id, patch, { draft: true });
-      this.engine?.flush();
+      engine?.update(layer.id, patch, { draft: true });
+      engine?.flush();
     }
-    // Pressed twice, by mouse, pen or finger, a text opens for typing: on it or its pencil (which
-    // shows at its middle once it's chosen, under the second press), not a corner.
-    if (
-      moved ||
-      layer.type !== "text" ||
-      !(e.currentTarget as Element).matches(".pick, .open-layer")
-    ) {
+    const target = e.currentTarget as Element;
+    if (moved || toggled || !target.matches(".pick, .selection, .open-layer")) {
       this.lastPress = null;
       return;
     }
-    const now = e.timeStamp;
-    const again = this.lastPress?.id === layer.id && now - this.lastPress.at < DOUBLE_PRESS;
-    this.lastPress = again ? null : { id: layer.id, at: now };
-    if (again) this.startEdit(layer.id);
+    // Pressed twice, by mouse, pen or finger, a text opens for typing: on it or its pencil (which
+    // shows at its middle once it's chosen, under the second press), not a corner.
+    if (layer.type === "text") {
+      const now = e.timeStamp;
+      const again = this.lastPress?.id === layer.id && now - this.lastPress.at < DOUBLE_PRESS;
+      this.lastPress = again ? null : { id: layer.id, at: now };
+      if (again) {
+        this.startEdit(layer.id);
+        return;
+      }
+    }
+    // A press on the chosen layer itself (not its button) puts it down; a chosen text once no
+    // second press has come, which would open it for typing.
+    if (!chosen || target.matches(".open-layer")) return;
+    if (layer.type !== "text") engine?.select(null);
+    else
+      this.putDown = setTimeout(() => {
+        if (engine?.state.selected === layer.id && this.editing !== layer.id) engine.select(null);
+      }, DOUBLE_PRESS);
   };
 
   /** Opens a text for typing in place, all of it chosen to type over. */
@@ -403,7 +547,6 @@ export class StDesignerCanvas extends DesignerElement {
   private key(e: KeyboardEvent, layer: Layer): void {
     const engine = this.engine;
     if (!engine) return;
-    this.keyed = layer.id;
     const chosen = layer.id === engine.state.selected;
     // Tab goes to the chosen layer's button, which is after every layer in the page's order.
     if (e.key === "Tab" && !e.shiftKey && chosen) {
@@ -424,16 +567,41 @@ export class StDesignerCanvas extends DesignerElement {
       engine.cancelDraft();
       return;
     }
+    // On one of several chosen, Delete and the arrows act on them all.
+    const { selection } = engine.state;
+    const all = selection.length > 1 && selection.includes(layer.id) ? selection : null;
     if (e.key === "Delete" || e.key === "Backspace") {
       e.preventDefault();
-      void engine.remove(layer.id);
+      void (all ? engine.removeAll(all) : engine.remove(layer.id));
       return;
     }
     const by = arrowStep(e.key, e.shiftKey);
     if (!by) return;
     e.preventDefault();
-    engine.select(layer.id);
     const { canvas } = engine.state;
+    if (all) {
+      engine.updateAll(
+        all.flatMap((id) => {
+          const box = engine.layer(id)?.box;
+          return box
+            ? [
+                [
+                  id,
+                  {
+                    box: tidyBox({
+                      ...box,
+                      x: box.x + by[0] / canvas.width,
+                      y: box.y + by[1] / canvas.height,
+                    }),
+                  },
+                ] as [string, LayerPatch],
+              ]
+            : [];
+        }),
+      );
+      return;
+    }
+    engine.select(layer.id);
     const now = engine.layer(layer.id)?.box ?? layer.box;
     // No snapping: a step near an edge has to be able to leave it.
     const box = { ...now, x: now.x + by[0] / canvas.width, y: now.y + by[1] / canvas.height };
@@ -458,10 +626,12 @@ export class StDesignerCanvas extends DesignerElement {
   override render() {
     const engine = this.engine;
     if (!engine) return nothing;
-    const { design, canvas, selected } = engine.state;
+    const { design, canvas, selected, selection } = engine.state;
     const strings = this.strings;
     const names = layerNames(design, strings, (a) => assetInfo(this.instance, a)?.name);
     const chosen = design.layers.find((l) => l.id === selected);
+    // Every chosen layer has its outline; one alone has its corners and its button too.
+    const outlined = design.layers.filter((l) => selection.includes(l.id));
     const typing = chosen?.type === "text" && chosen.id === this.editing ? chosen : null;
     const guides = hostOf(this.instance).guides?.() ?? [];
     return html`<div
@@ -497,28 +667,21 @@ export class StDesignerCanvas extends DesignerElement {
               data-id=${layer.id}
               style=${layerStyle(layer)}
               aria-label=${names[layer.id] ?? ""}
-              aria-pressed=${selected === layer.id ? "true" : "false"}
-              @click=${() => engine.select(layer.id)}
+              aria-pressed=${selection.includes(layer.id) ? "true" : "false"}
+              @click=${(e: MouseEvent) => {
+                // The pointer's presses are taken on letting go (up); this is the keyboard's
+                // (Space), which puts the chosen layer down as a second press does, and with Ctrl
+                // adds it to those chosen or takes it out.
+                if (e.detail !== 0) return;
+                if (e.ctrlKey || e.metaKey) engine.toggle(layer.id);
+                else engine.select(selected === layer.id ? null : layer.id);
+              }}
               @pointerdown=${(e: PointerEvent) => this.down(e, layer, null)}
               @pointermove=${this.move}
               @pointerup=${this.up}
               @pointercancel=${this.cancel}
               @keydown=${(e: KeyboardEvent) => this.key(e, layer)}
               @wheel=${(e: WheelEvent) => this.wheel(e, layer)}
-              @pointerenter=${(e: PointerEvent) => {
-                if (e.pointerType !== "mouse") return;
-                this.hovered = layer.id;
-                this.touched = false;
-              }}
-              @pointerleave=${() => {
-                if (this.hovered === layer.id) this.hovered = null;
-              }}
-              @focus=${(e: FocusEvent) => {
-                if ((e.currentTarget as Element).matches(":focus-visible")) this.keyed = layer.id;
-              }}
-              @blur=${() => {
-                if (this.keyed === layer.id) this.keyed = null;
-              }}
             >
               ${layerArt(this.instance, layer, canvas)}
             </button>`,
@@ -526,6 +689,7 @@ export class StDesignerCanvas extends DesignerElement {
         ${typing ? this.textEdit(typing) : nothing}
         ${overlays(this.instance, design, canvas)}
       </div>
+      ${this.grid(guides)}
       ${guides.map(
         (g) =>
           html`<span
@@ -536,13 +700,76 @@ export class StDesignerCanvas extends DesignerElement {
             style=${styleMap(boxPercent(g.box))}
           ></span>`,
       )}
+      ${outlined.map((one) => this.outline(one, outlined.length === 1, typing?.id === one.id))}
       ${
-        chosen
-          ? html`<span class="chosen" style=${layerStyle(chosen)}
-              ><span class="selection" part="selection" aria-hidden="true"></span>
-              ${CORNERS.map(
-                (corner) =>
-                  html`<span
+        // Kept in the page while the layer is chosen, hidden rather than removed: taking it out
+        // from under the pointer sets Firefox off redrawing it every frame (leave, enter, again).
+        chosen ? this.layerButton(chosen, names[chosen.id] ?? "") : nothing
+      }
+    </div>`;
+  }
+
+  /**
+   * The grid, when the host shows one (`setGrid`): dashed lines counted from each print area's
+   * edges, in to its middle and out to the paper's and the bleed's edges (`gridZones`).
+   */
+  private grid(guides: readonly Guide[]) {
+    const cell = gridOf(this.instance);
+    const canvas = this.engine?.state.canvas;
+    if (!cell || !canvas) return nothing;
+    const lines = gridZones(guides, canvas, cell).map((zone) => this.gridIn(zone));
+    return html`<span class="grid" part="grid" aria-hidden="true">${lines}</span>`;
+  }
+
+  /** One zone's grid lines, across and down it. */
+  private gridIn({ box, x, y }: GridZone) {
+    const pct = (v: number) => `${v * 100}%`;
+    const across = x.map(
+      (at) =>
+        html`<span
+          class="grid-line"
+          data-axis="x"
+          style=${styleMap({ left: pct(at), top: pct(box.y), height: pct(box.h) })}
+        ></span>`,
+    );
+    const down = y.map(
+      (at) =>
+        html`<span
+          class="grid-line"
+          data-axis="y"
+          style=${styleMap({ top: pct(at), left: pct(box.x), width: pct(box.w) })}
+        ></span>`,
+    );
+    return html`${across}${down}`;
+  }
+
+  /**
+   * A chosen layer's outline, taking the presses inside it over the layers in front of it; a layer
+   * chosen alone has corners to resize it by.
+   */
+  private outline(chosen: Layer, alone: boolean, typing: boolean) {
+    return html`<span class="chosen" style=${layerStyle(chosen)}
+              ><span
+                class=${
+                  typing
+                    ? "selection typing"
+                    : chosen.type === "image" && chosen.asset
+                      ? "selection picture"
+                      : "selection"
+                }
+                part="selection"
+                aria-hidden="true"
+                @pointerdown=${(e: PointerEvent) => this.down(e, chosen, null)}
+                @pointermove=${this.move}
+                @pointerup=${this.up}
+                @pointercancel=${this.cancel}
+                @wheel=${(e: WheelEvent) => this.wheel(e, chosen)}
+              ></span>
+              ${
+                alone
+                  ? CORNERS.map(
+                      (corner) =>
+                        html`<span
                     class="handle"
                     part="handle"
                     data-corner=${corner}
@@ -559,16 +786,10 @@ export class StDesignerCanvas extends DesignerElement {
                     @pointerup=${this.up}
                     @pointercancel=${this.cancel}
                   ></span>`,
-              )}</span
-            >`
-          : nothing
-      }
-      ${
-        // Kept in the page while the layer is chosen, hidden rather than removed: taking it out
-        // from under the pointer sets Firefox off redrawing it every frame (leave, enter, again).
-        chosen ? this.layerButton(chosen, names[chosen.id] ?? "") : nothing
-      }
-    </div>`;
+                    )
+                  : nothing
+              }</span
+            >`;
   }
 
   /**
@@ -616,49 +837,33 @@ export class StDesignerCanvas extends DesignerElement {
   }
 
   /**
-   * The chosen layer's button, at its middle (where it stays inside it however it's turned): a
-   * picture's, or a text's pencil. Shown while the mouse is over the layer or the button, while the
-   * keyboard is on either, after a touch, and while what it opened is open; not while the text is
-   * being typed. It opens a menu: for a picture, *Size and position* and *Document* open a bar over
-   * it, and *Fit* a submenu that sets the fit at once; for a text, *Font size and alignment*,
-   * *Style and color* and *Size and position* open a bar. A drag that starts on it moves the
-   * layer's frame.
+   * The chosen layer's button, just inside its top right corner (the owner, 2026-12-10): a
+   * picture's, or a text's pencil. Shown while the layer is chosen, not while its text is typed. It
+   * opens a flyout menu under itself: for a picture, *Size and position* and *Document* open a bar,
+   * and *Fit* a submenu that sets the fit at once; for a text, *Font size and alignment*, *Style
+   * and color* and *Size and position* open a bar. A drag that starts on it moves a picture within
+   * its frame.
    */
   private layerButton(layer: Layer, name: string) {
     const id = layer.id;
     const open = this.popup?.layer === id ? this.popup.what : null;
-    const shown =
-      this.editing !== id &&
-      (this.hovered === id ||
-        this.overIcon === id ||
-        this.keyed === id ||
-        this.inIcon === id ||
-        this.touched ||
-        open !== null);
-    const picture = layer.type === "image";
-    const label = fill(picture ? this.strings.openPicture : this.strings.openText, { name });
+    const opens = {
+      image: [this.strings.openPicture, "open-picture", "picture"],
+      text: [this.strings.openText, "open-text", "pencil"],
+      border: [this.strings.openBorder, "open-border", "border"],
+    } as const;
+    const [words, part, icon] = opens[layer.type];
+    const label = fill(words, { name });
     return html`<button
         type="button"
         class="open-layer"
-        part=${picture ? "open-picture" : "open-text"}
-        ?hidden=${!shown}
+        part=${part}
+        ?hidden=${this.editing === id}
         aria-label=${label}
         title=${label}
         aria-haspopup="menu"
         aria-expanded=${open === "menu" ? "true" : "false"}
-        style=${styleMap(this.middle(layer))}
-        @pointerenter=${() => {
-          this.overIcon = id;
-        }}
-        @pointerleave=${() => {
-          this.overIcon = null;
-        }}
-        @focus=${() => {
-          this.inIcon = id;
-        }}
-        @blur=${() => {
-          this.inIcon = null;
-        }}
+        style=${styleMap(this.corner(layer))}
         @pointerdown=${(e: PointerEvent) => this.down(e, layer, null, true)}
         @pointermove=${this.move}
         @pointerup=${this.up}
@@ -676,7 +881,7 @@ export class StDesignerCanvas extends DesignerElement {
           else this.openPopup(id, "menu");
         }}
       >
-        ${drawIcon(picture ? "picture" : "pencil")}
+        ${drawIcon(icon)}
       </button>
       ${
         open === "menu"
@@ -691,16 +896,99 @@ export class StDesignerCanvas extends DesignerElement {
                 ? this.typePanel(layer)
                 : open === "style" && layer.type === "text"
                   ? this.stylePanel(layer)
-                  : nothing
+                  : open === "border" && layer.type === "border"
+                    ? this.borderPanel(layer)
+                    : open === "colors" && layer.type === "border"
+                      ? this.colorsPanel(layer)
+                      : nothing
       }`;
   }
 
-  /** The middle of a layer, where its button is and what it opens is centered. */
-  private middle(layer: Layer) {
+  /**
+   * The middle of a layer's button: just inside its top right corner as drawn (a turned layer's
+   * corner furthest up and to the right, in along its own sides), clear of the corner's handle.
+   */
+  private corner(layer: Layer) {
+    const { x, y, w, h } = layer.box;
+    const page = this.page();
+    const turn = ((layer.rotation ?? 0) * Math.PI) / 180;
+    const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+    const [rx, ry] =
+      page && page.width > 0 && page.height > 0
+        ? [(w * page.width) / 2, (h * page.height) / 2]
+        : [w / 2, h / 2];
+    // The corners from the middle, as their signs across and down; the top right one first.
+    let best = { sx: 1, sy: -1, far: Number.NEGATIVE_INFINITY };
+    for (const [sx, sy] of [
+      [1, -1],
+      [-1, -1],
+      [1, 1],
+      [-1, 1],
+    ] as const) {
+      const far = sx * rx * cos - sy * ry * sin - (sx * rx * sin + sy * ry * cos);
+      if (far > best.far + 0.001) best = { sx, sy, far };
+    }
+    const { sx, sy } = best;
+    const at =
+      page && layer.rotation && page.width > 0 && page.height > 0
+        ? {
+            x: x + w / 2 + (sx * rx * cos - sy * ry * sin) / page.width,
+            y: y + h / 2 + (sx * rx * sin + sy * ry * cos) / page.height,
+          }
+        : { x: x + w, y };
+    // Half the button, and a little, in from the corner.
+    const inward = 1.625;
     return {
-      left: `${(layer.box.x + layer.box.w / 2) * 100}%`,
-      top: `${(layer.box.y + layer.box.h / 2) * 100}%`,
+      left: `calc(${at.x * 100}% + ${(-sx * cos + sy * sin) * inward}rem)`,
+      top: `calc(${at.y * 100}% + ${(-sx * sin - sy * cos) * inward}rem)`,
     };
+  }
+
+  /** A menu or bar opens under the button, its left side with the button's. */
+  private placed(layer: Layer) {
+    const { left, top } = this.corner(layer);
+    return { left: `calc(${left} - 1.375rem)`, top: `calc(${top} + 1.625rem)` };
+  }
+
+  /**
+   * Keeps the button and what it opens in the window, as a flyout menu is: a menu or bar past the
+   * window's right goes with the button's right side, and past its foot over the button. The fit's
+   * submenu past the right opens to the left, and with no room there either (a phone) inside the
+   * menu, under *Fit*.
+   */
+  private keepInView(): void {
+    const button = this.renderRoot.querySelector<HTMLElement>(".open-layer");
+    if (!button) return;
+    const edge = 4;
+    const right = document.documentElement.clientWidth - edge;
+    button.style.marginLeft = "";
+    const over = button.getBoundingClientRect().right - right;
+    if (over > 0) button.style.marginLeft = `${-over}px`;
+    const popup = this.renderRoot.querySelector<HTMLElement>(".popup:not(.submenu)");
+    if (!popup) return;
+    popup.style.translate = "";
+    const submenu = popup.querySelector<HTMLElement>(".submenu");
+    if (submenu) delete submenu.dataset["place"];
+    const at = popup.getBoundingClientRect();
+    const by = button.getBoundingClientRect();
+    let dx = at.right > right ? by.right - at.width - at.left : 0;
+    dx = Math.max(dx, edge - at.left);
+    if (dx) popup.style.translate = `${dx}px`;
+    if (submenu && submenu.getBoundingClientRect().right > right) {
+      submenu.dataset["place"] = "left";
+      if (submenu.getBoundingClientRect().left < edge) submenu.dataset["place"] = "under";
+    }
+    // Measured again: the submenu inside the menu makes it taller.
+    const now = popup.getBoundingClientRect();
+    const above = now.bottom > window.innerHeight - edge && by.top - now.height - edge > 0;
+    const dy = above ? by.top - edge - now.height - now.top : 0;
+    if (dx || dy) popup.style.translate = `${dx}px ${dy}px`;
+    popup.dataset["side"] = above ? "above" : "below";
+  }
+
+  protected override updated(changed: PropertyValues): void {
+    super.updated(changed);
+    this.keepInView();
   }
 
   /** Shift+Tab goes back to the picture, Tab on to the layer after it (or out of the canvas). */
@@ -739,8 +1027,6 @@ export class StDesignerCanvas extends DesignerElement {
   private closePopup(back = true): void {
     if (!this.popup) return;
     this.lastPress = null;
-    // Shown for the focus to land on it (the pointer may be still, over the bar that's closing).
-    if (back) this.inIcon = this.popup.layer;
     this.popup = null;
     this.fitOpen = false;
     this.pagesOpen = false;
@@ -757,6 +1043,27 @@ export class StDesignerCanvas extends DesignerElement {
       .composedPath()
       .some((n) => n instanceof Element && n.matches(".popup, .open-layer"));
     if (!inside) this.closePopup(false);
+  };
+
+  /**
+   * A click outside the designer puts the chosen layer down: anywhere but this canvas, this
+   * instance's other elements (its toolbox, with the host's sections slotted in it) and a dialog
+   * (a picker or a question the designer asked). A click, not a press, so a scroll bar dragged
+   * doesn't.
+   */
+  private readonly onClickOutside = (e: MouseEvent) => {
+    const engine = this.engine;
+    if (!engine?.state.selection.length || this.drag) return;
+    const inside = e
+      .composedPath()
+      .some(
+        (n) =>
+          n === this ||
+          (n instanceof DesignerElement && n.instance === this.instance) ||
+          (n instanceof Element &&
+            (n.localName === "dialog" || n.matches('[role="dialog"], [role="alertdialog"]'))),
+      );
+    if (!inside) engine.select(null);
   };
 
   /** Escape closes the menu or panel (a submenu or page list first); Tab leaves it, closed. */
@@ -835,7 +1142,7 @@ export class StDesignerCanvas extends DesignerElement {
       part="picture-menu"
       role="menu"
       aria-label=${label}
-      style=${styleMap(this.middle(layer))}
+      style=${styleMap(this.placed(layer))}
       @keydown=${(e: KeyboardEvent) => {
         this.menuKey(e);
         this.popupKey(e);
@@ -864,7 +1171,7 @@ export class StDesignerCanvas extends DesignerElement {
             this.fitOpen = true;
           }}
           @click=${() => {
-            this.fitOpen = !this.fitOpen;
+            this.fitOpen = true;
           }}
         >
           ${drawIcon(cover ? "cover" : "contain")}<span>${strings.fit}</span>${drawIcon("chevron")}
@@ -914,7 +1221,7 @@ export class StDesignerCanvas extends DesignerElement {
    * The text's button's menu, under it: *Font size and alignment*, *Style and color*, and *Size
    * and position*, each a bar over the button.
    */
-  private textMenu(layer: TextLayer, label: string) {
+  private textMenu(layer: TextLayer | BorderLayer, label: string) {
     const strings = this.strings;
     const item = (icon: Parameters<typeof drawIcon>[0], words: string, what: Popup["what"]) =>
       html`<button
@@ -930,14 +1237,117 @@ export class StDesignerCanvas extends DesignerElement {
       part="text-menu"
       role="menu"
       aria-label=${label}
-      style=${styleMap(this.middle(layer))}
+      style=${styleMap(this.placed(layer))}
       @keydown=${(e: KeyboardEvent) => {
         this.menuKey(e);
         this.popupKey(e);
       }}
     >
-      ${item("fontSize", strings.fontSizeAlign, "type")}
-      ${item("palette", strings.styleColor, "style")} ${item("move", strings.placeSize, "place")}
+      ${
+        layer.type === "text"
+          ? [
+              item("fontSize", strings.fontSizeAlign, "type"),
+              item("palette", strings.styleColor, "style"),
+            ]
+          : [
+              item("border", strings.borderStyle, "border"),
+              item("palette", strings.colors, "colors"),
+            ]
+      }
+      ${item("move", strings.placeSize, "place")}
+    </div>`;
+  }
+
+  /** The border's style, a swatch of each, and its thickness, in a bar centered over its button. */
+  private borderPanel(layer: BorderLayer) {
+    const engine = this.engine;
+    if (!engine) return nothing;
+    const strings = this.strings;
+    // Each swatch is the style itself, small, in the border's color; None, a background alone.
+    const swatch = (style: BorderLayer["style"]) => {
+      const shown = style === "none" ? { background: "#d5dce3", opacity: 1 } : { background: null };
+      const svg = borderSvg({ ...layer, style, weight: 1.6, ...shown }, 44, 32, 1);
+      const name = borderStyleName(style, strings);
+      return html`<button
+        type="button"
+        class="swatch"
+        aria-label=${name}
+        title=${name}
+        aria-pressed=${layer.style === style ? "true" : "false"}
+        @click=${() => {
+          if (layer.style !== style) engine.update(layer.id, { style });
+        }}
+      >
+        <img src=${`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} alt="" />
+      </button>`;
+    };
+    return html`<div
+      class="popup bar border-bar"
+      part="border-style"
+      role="group"
+      aria-label=${strings.borderStyle}
+      style=${styleMap(this.placed(layer))}
+      @keydown=${(e: KeyboardEvent) => this.popupKey(e)}
+    >
+      <span class="swatches">${BORDER_STYLES.map(swatch)}</span>
+      ${numberField(
+        strings.thickness,
+        layer.weight,
+        { ...BORDER_WEIGHT, step: 0.25 },
+        (weight) => engine.update(layer.id, { weight }),
+        strings.thicknessShort,
+      )}
+    </div>`;
+  }
+
+  /**
+   * The border's colors, in a bar centered over its button: the border's, and the background's
+   * (or none) with how solid it is.
+   */
+  private colorsPanel(layer: BorderLayer) {
+    const engine = this.engine;
+    if (!engine) return nothing;
+    const strings = this.strings;
+    const color = (label: string, value: string, set: (v: string) => LayerPatch) =>
+      html`<label
+        ><span>${label}</span
+        ><input
+          type="color"
+          .value=${live(value)}
+          @input=${(e: Event) =>
+            engine.update(layer.id, set((e.currentTarget as HTMLInputElement).value), {
+              draft: true,
+            })}
+          @change=${() => engine.flush()}
+      /></label>`;
+    return html`<div
+      class="popup bar"
+      part="colors"
+      role="group"
+      aria-label=${strings.colors}
+      style=${styleMap(this.placed(layer))}
+      @keydown=${(e: KeyboardEvent) => this.popupKey(e)}
+    >
+      ${color(strings.borderColor, layer.color, (color) => ({ color }))}
+      ${color(strings.background, layer.background ?? "#ffffff", (background) => ({ background }))}
+      <button
+        type="button"
+        class="toggle"
+        aria-label=${strings.noBackground}
+        title=${strings.noBackground}
+        aria-pressed=${layer.background === null ? "true" : "false"}
+        @click=${() =>
+          engine.update(layer.id, { background: layer.background === null ? "#ffffff" : null })}
+      >
+        ${drawIcon("noFill")}
+      </button>
+      ${numberField(
+        strings.opacity,
+        Math.round(layer.opacity * 100),
+        { min: 0, max: 100, step: 1 },
+        (percent) => engine.update(layer.id, { opacity: percent / 100 }),
+        strings.opacityShort,
+      )}
     </div>`;
   }
 
@@ -951,7 +1361,7 @@ export class StDesignerCanvas extends DesignerElement {
       part="type"
       role="group"
       aria-label=${strings.fontSizeAlign}
-      style=${styleMap(this.middle(layer))}
+      style=${styleMap(this.placed(layer))}
       @keydown=${(e: KeyboardEvent) => this.popupKey(e)}
     >
       ${numberField(
@@ -1002,7 +1412,7 @@ export class StDesignerCanvas extends DesignerElement {
       part="style"
       role="group"
       aria-label=${strings.styleColor}
-      style=${styleMap(this.middle(layer))}
+      style=${styleMap(this.placed(layer))}
       @keydown=${(e: KeyboardEvent) => this.popupKey(e)}
     >
       <span class="toggles">${toggle("bold")}${toggle("italic")}</span>
@@ -1037,7 +1447,7 @@ export class StDesignerCanvas extends DesignerElement {
       part="place"
       role="group"
       aria-label=${fill(strings.placeSizeOf, { unit })}
-      style=${styleMap(this.middle(layer))}
+      style=${styleMap(this.placed(layer))}
       @keydown=${(e: KeyboardEvent) => this.popupKey(e)}
     >
       ${(() => {
@@ -1086,7 +1496,7 @@ export class StDesignerCanvas extends DesignerElement {
       part="document"
       role="group"
       aria-label=${strings.document}
-      style=${styleMap(this.middle(layer))}
+      style=${styleMap(this.placed(layer))}
       @keydown=${(e: KeyboardEvent) => {
         if (this.pagesOpen) this.menuKey(e);
         this.popupKey(e);
@@ -1099,7 +1509,7 @@ export class StDesignerCanvas extends DesignerElement {
               class="name"
               aria-haspopup="menu"
               aria-expanded=${this.pagesOpen ? "true" : "false"}
-              @click=${() => this.togglePages(layer)}
+              @click=${() => this.togglePages()}
             >
               <span>${fill(strings.documentPage, { name, page: layer.assetPage })}</span
               >${drawIcon("caret")}
@@ -1151,11 +1561,11 @@ export class StDesignerCanvas extends DesignerElement {
   }
 
   /**
-   * Opens or closes the list of pages, under the name. It scrolls past the picture's lower half (the
-   * room from its middle, where the bar is, to its foot) or 30rem, whichever is smaller; never
-   * less than a few pages' worth.
+   * Opens or closes the list of pages, under the name (over it when the bar is over the picture):
+   * away from the picture. It scrolls past 30rem or the room the window has that way, whichever is
+   * smaller; never less than a few pages' worth.
    */
-  private togglePages(layer: ImageLayer): void {
+  private togglePages(): void {
     if (this.pagesOpen) {
       this.pagesOpen = false;
       return;
@@ -1163,7 +1573,8 @@ export class StDesignerCanvas extends DesignerElement {
     const page = this.page();
     const bar = this.renderRoot.querySelector<HTMLElement>(".popup.document");
     if (!page || !bar) return;
-    const room = (layer.box.h * page.height) / 2 - bar.getBoundingClientRect().height / 2 - 8;
+    const at = bar.getBoundingClientRect();
+    const room = bar.dataset["side"] === "above" ? at.top - 8 : window.innerHeight - at.bottom - 8;
     this.pagesRoom = Math.max(Math.round(room), 120);
     this.pagesOpen = true;
     void this.updateComplete.then(() => {

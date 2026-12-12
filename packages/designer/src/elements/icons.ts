@@ -1,13 +1,58 @@
 import { svg, type TemplateResult } from "lit";
 
 /** The element tiles' icons: a picture, and the kinds of text a host's presets name. */
-export const ELEMENT_ICONS = ["picture", "text", "heading", "caption"] as const;
+export const ELEMENT_ICONS = ["picture", "text", "heading", "caption", "border"] as const;
 export type ElementIcon = (typeof ELEMENT_ICONS)[number];
 
 /** Drawn in the text color, 24 units square, hidden from assistive technology (the tile is named). */
-const icon = (body: TemplateResult): TemplateResult =>
+const icon = (body: TemplateResult | readonly TemplateResult[]): TemplateResult =>
   svg`<svg class="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"
     fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+
+/**
+ * The *Align* tab's icons, drawn across (`x`) and turned a quarter for down (`y`): a line for what
+ * they line up with, and two bars or three blocks, light, for the layers.
+ */
+const rect = (axis: "x" | "y", x: number, y: number, w: number, h: number) =>
+  axis === "x"
+    ? svg`<rect x=${x} y=${y} width=${w} height=${h} rx="0.6" fill="currentColor" fill-opacity="0.25" />`
+    : svg`<rect x=${y} y=${x} width=${h} height=${w} rx="0.6" fill="currentColor" fill-opacity="0.25" />`;
+const rule = (axis: "x" | "y", at: number) =>
+  axis === "x" ? svg`<path d=${`M${at} 3v18`} />` : svg`<path d=${`M3 ${at}h18`} />`;
+const lined = (axis: "x" | "y", at: number, left: [number, number]) => [
+  rule(axis, at),
+  rect(axis, left[0], 6, 13, 4),
+  rect(axis, left[1], 14, 8, 4),
+];
+const spread = (axis: "x" | "y", starts: readonly number[], walls: readonly number[]) => [
+  ...walls.map((at) => rule(axis, at)),
+  ...starts.map((at) => rect(axis, at, 7, 3.4, 10)),
+];
+const ALIGN_BODIES = {
+  lineLeft: lined("x", 4, [4, 4]),
+  lineCenterX: lined("x", 12, [5.5, 8]),
+  lineRight: lined("x", 20, [7, 12]),
+  lineTop: lined("y", 4, [4, 4]),
+  lineCenterY: lined("y", 12, [5.5, 8]),
+  lineBottom: lined("y", 20, [7, 12]),
+  spreadEvenlyX: spread("x", [5.85, 10.3, 14.75], [3, 21]),
+  spreadBetweenX: spread("x", [3.9, 10.3, 16.7], [3, 21]),
+  spreadTouchingX: spread("x", [3.9, 7.3, 10.7], [3]),
+  spreadEvenlyY: spread("y", [5.85, 10.3, 14.75], [3, 21]),
+  spreadBetweenY: spread("y", [3.9, 10.3, 16.7], [3, 21]),
+  spreadTouchingY: spread("y", [3.9, 7.3, 10.7], [3]),
+  sameWidth: [
+    svg`<path d="M4 3v18M20 3v18" stroke-dasharray="2 2" stroke-width="1.2" />`,
+    rect("x", 4, 5, 16, 5),
+    rect("x", 4, 14, 16, 5),
+  ],
+  sameHeight: [
+    svg`<path d="M3 4h18M3 20h18" stroke-dasharray="2 2" stroke-width="1.2" />`,
+    rect("y", 4, 5, 16, 5),
+    rect("y", 4, 14, 16, 5),
+  ],
+} as const;
+export type AlignIcon = keyof typeof ALIGN_BODIES;
 
 const BODIES: Record<
   | ElementIcon
@@ -31,7 +76,8 @@ const BODIES: Record<
   | "bold"
   | "italic"
   | "chain"
-  | "chainBroken",
+  | "chainBroken"
+  | "noFill",
   TemplateResult
 > = {
   picture: svg`<rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="15.5" cy="9" r="1.8" />
@@ -69,9 +115,14 @@ const BODIES: Record<
   alignJustify: svg`<path d="M4 6h16M4 10h16M4 14h16M4 18h16" />`,
   bold: svg`<path d="M7 4.5h5.5a3.75 3.75 0 0 1 0 7.5H7zM7 12h6.5a3.75 3.75 0 0 1 0 7.5H7z" stroke-width="2.4" />`,
   italic: svg`<path d="M10 4.5h8M6 19.5h8M14 4.5l-4 15" />`,
+  border: svg`<rect x="3.5" y="3.5" width="17" height="17" rx="1" /><rect x="7" y="7" width="10" height="10" stroke-width="1.2" />`,
+  noFill: svg`<rect x="4" y="4" width="16" height="16" rx="1" /><path d="M4 20L20 4" />`,
   chain: svg`<path d="M9 15l6-6M11 6l.46-.54a5 5 0 0 1 7.08 7.08l-.54.46M13 18l-.4.53a5.07 5.07 0 0 1-7.12 0 4.97 4.97 0 0 1 0-7.07l.52-.46" />`,
   chainBroken: svg`<path d="M11 6l.46-.54a5 5 0 0 1 7.08 7.08l-.54.46M13 18l-.4.53a5.07 5.07 0 0 1-7.12 0 4.97 4.97 0 0 1 0-7.07l.52-.46M16 21v-2M3 8h2M8 3v2M21 16h-2" />`,
   trash: svg`<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />`,
 };
 
-export const drawIcon = (name: keyof typeof BODIES): TemplateResult => icon(BODIES[name]);
+export const drawIcon = (name: keyof typeof BODIES | AlignIcon): TemplateResult =>
+  icon(
+    name in ALIGN_BODIES ? ALIGN_BODIES[name as AlignIcon] : BODIES[name as keyof typeof BODIES],
+  );
