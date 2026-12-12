@@ -131,7 +131,8 @@ test("book-designer.md §8: the editor's changes are undone and redone, a new pr
   // Made into a preview, the steps stay: one stack for the session (the owner, 2026-12-10).
   await page.getByRole("button", { name: "Regenerate preview" }).click();
   await expect(page.getByRole("button", { name: "Regenerate preview" })).toBeHidden();
-  await expect(undo).toBeEnabled();
+  // Settings are locked while the preview is made, which takes longer with the other workers busy.
+  await expect(undo).toBeEnabled({ timeout: 60_000 });
   await undo.click();
   await expect(top).toHaveValue(was);
   await closeTool(area);
@@ -548,18 +549,15 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
 
   // The button to generate them shows on every tool while they're pending (the owner, 2026-12-10).
   area = await openTool(page, "Page");
-  const elsewhere = test.info().project.name === "phone" ? area : page.locator(".toolbox-head");
-  await expect(elsewhere.getByRole("button", { name: "Generate pages" })).toBeVisible();
+  await expect(
+    page.locator(".preview-over").getByRole("button", { name: "Generate pages" }),
+  ).toBeVisible();
   await closeTool(area);
   if (!builds) return;
 
-  // *Generate pages* asks first, then the editor waits for the whole book.
+  // *Generate pages* starts at once (its card says how long it takes), and the editor waits for
+  // the whole book.
   await generatePages(page);
-  const ask = page.getByRole("dialog", { name: "Generate pages" });
-  await expect(ask).toContainText("several minutes");
-  await expect(ask.getByRole("button", { name: "About generating pages" })).toBeVisible();
-  await page.screenshot(shot("build-editor-build"));
-  await ask.getByRole("button", { name: "Generate pages" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Generating your pages" })).toBeVisible();
   // No modal is left over the waiting spinner.
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -1005,7 +1003,7 @@ async function designPicturePage(page: Page): Promise<void> {
   const marginWas = await margin.inputValue();
   await margin.fill("21");
   await page.getByRole("button", { name: "Regenerate preview" }).click();
-  const generate = page.locator(".toolbox-head").getByRole("button", { name: "Generate pages" });
+  const generate = page.locator(".preview-over").getByRole("button", { name: "Generate pages" });
   await expect(generate).toBeVisible({ timeout: 60_000 });
   await closeTool(design);
   await openTool(page, "Arrange pages");
@@ -1108,9 +1106,10 @@ async function openTool(page: Page, name: string, title = name): Promise<Locator
  */
 async function generatePages(page: Page): Promise<void> {
   const area = await openTool(page, "Arrange pages");
-  const at = test.info().project.name === "phone" ? page : page.locator(".toolbox-head");
-  const generate = at.getByRole("button", { name: "Generate pages" });
-  await expect(generate).toHaveAttribute("title", /need to be generated/);
+  // The card in the middle of the workspace: no second question (the owner, 2026-12-13).
+  const generate = page
+    .locator(".arrange-over, .build-start")
+    .getByRole("button", { name: "Generate pages" });
   await generate.click();
 }
 

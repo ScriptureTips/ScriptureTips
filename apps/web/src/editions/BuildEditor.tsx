@@ -85,7 +85,6 @@ import { settingsLines } from "./keepCompare.ts";
 import { MarginsBook } from "./MarginsBook.tsx";
 import { Compensation, MeasureInput, usePresetLabel } from "./measure.tsx";
 import { openDesigner } from "./openDesigner.ts";
-import { PreviewStatus } from "./PreviewStatus.tsx";
 import {
   HEAD_POSITIONS,
   type HeadPosition,
@@ -284,7 +283,7 @@ export function BuildEditor({
   const [generation, setGeneration] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [section, setSection] = useState(sections[0]?.id ?? "ot");
-  const [asking, setAsking] = useState<"build" | "publish" | null>(null);
+  const [asking, setAsking] = useState<"publish" | null>(null);
   const [error, setError] = useState<string | null>(null);
   // What the release holds, for *Content* (book-designer.md §8).
   const [held, setHeld] = useState<ReleaseContentView | null>(null);
@@ -1787,22 +1786,6 @@ export function BuildEditor({
         })
       : t("previewStaleText");
 
-  // The preview's state, in the toolbox's header.
-  const previewStatus = (
-    <PreviewStatus
-      phase={phase}
-      boost={boost}
-      disabled={!hydrated || controls.covered}
-      // On every tool but the arrangement, whose workspace has it in the middle, whenever a build
-      // is pending (the owner, 2026-12-10 and 2026-12-12).
-      build={{
-        needed: pending && !showArrange,
-        disabled: controls.buildOff,
-        onBuild: () => setAsking("build"),
-      }}
-    />
-  );
-
   // The accordion's open tool closed by pressing it again; another one shown opens.
   const [folded, setFolded] = useState(false);
   // One group open at a time (the owner, 2026-12-11), with none of its tools: a heading only shows
@@ -1840,10 +1823,7 @@ export function BuildEditor({
           <header className="toolbox-head">
             {head}
             {/* What's done to the release: the header's top right (the owner's design, 2026-12-09). */}
-            <div className="toolbox-actions">
-              {previewStatus}
-              {actions}
-            </div>
+            <div className="toolbox-actions">{actions}</div>
           </header>
           {figure ? <div className="toolbox-figure">{figure}</div> : null}
           <div className="toolbox-accordion">
@@ -2125,7 +2105,6 @@ export function BuildEditor({
               {/* The help icon is a button, so it sits beside the label rather than in it. */}
               {/* Under 72rem, where the toolbox's tabs aren't: before quick mode; on a phone,
                   beside the tools menu. */}
-              {previewStatus}
               <div className="boost-field">
                 <label className="choice">
                   <input
@@ -2298,6 +2277,24 @@ export function BuildEditor({
                 </div>
               </div>
             ) : null}
+            {/* The preview is current but the book's pages aren't: the same card as the
+                workspace's, with no icon in the header (the owner, 2026-12-13). */}
+            {phase === "current" && pending && !showArrange ? (
+              <div className="preview-over stale">
+                <div className="build-start-card">
+                  <p>{t("rebuildPending")}</p>
+                  <button
+                    type="button"
+                    className="action-button"
+                    title={t("buildStale")}
+                    disabled={!hydrated || controls.buildOff}
+                    onClick={() => void startBuild()}
+                  >
+                    {t("buildPdf")}
+                  </button>
+                </div>
+              </div>
+            ) : null}
             {phase === "previewFailed" ? (
               <div role="alert" className="preview-over">
                 <p>{failed && failed !== "unavailable" ? text(failed) : t("previewFailed")}</p>
@@ -2365,31 +2362,6 @@ export function BuildEditor({
           <p>{t(remaking ? "arrangeMaking" : "building")}</p>
         </div>
       ) : null}
-      {asking === "build" ? (
-        <Modal
-          title={t("buildPdf")}
-          closeLabel={t("close")}
-          onClose={() => setAsking(null)}
-          // Not the last step: its help says what comes after (the owner, 2026-12-05), beside
-          // the title (2026-12-08).
-          help={<HelpTip label={t("buildHelpLabel")}>{t("buildHelp")}</HelpTip>}
-        >
-          {built ? <p>{t("buildNeeded")}</p> : null}
-          <p>{t("buildWarning")}</p>
-          <div className="actions">
-            <button
-              type="button"
-              className="action-button secondary"
-              onClick={() => setAsking(null)}
-            >
-              {t("cancel")}
-            </button>
-            <button type="button" className="action-button" onClick={startBuild}>
-              {t("buildPdf")}
-            </button>
-          </div>
-        </Modal>
-      ) : null}
       {asking === "publish" ? (
         <PublishModal
           api={api}
@@ -2405,9 +2377,6 @@ export function BuildEditor({
           onClose={() => setToolModal(null)}
         >
           <div className="account-form toolbox-modal">
-            {/* The preview's state, the header's being behind the modal: on every tool, to
-                generate the pages whenever a build is pending (the owner, 2026-12-10). */}
-            <div className="modal-status">{previewStatus}</div>
             {panelContent(toolModal)}
             {/* *Download* has its own buttons; × closes it. */}
             {toolModal === "download" ? null : (

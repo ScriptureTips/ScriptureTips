@@ -5539,45 +5539,6 @@ button.edition-card:disabled {
   border-bottom: 1px solid var(--rule);
 }
 
-/* The preview's state (`PreviewStatus`): a deep blue refresh to press, turning; none when current. */
-.preview-status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
-  margin-left: auto;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--muted);
-}
-
-.preview-status.stale {
-  color: var(--deep);
-  cursor: pointer;
-}
-
-.preview-status.stale:hover:not(:disabled) {
-  background: #eef1f4;
-}
-
-.preview-status.busy svg {
-  animation: spin 1s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .preview-status.busy svg {
-    animation: none;
-  }
-}
-
-/* Under 72rem it's before quick mode, the toolbox's tabs being away. */
-.preview-modes .preview-status {
-  display: none;
-}
-
 /* The toolbox's accordion: a heading for each group, its tools under it, one open. */
 .toolbox-accordion {
   flex: 1;
@@ -6094,12 +6055,6 @@ button.edition-card:disabled {
 
   .preview-bar .boost-field {
     grid-area: 2 / 3;
-    justify-self: end;
-  }
-
-  /* The preview's state, beside the tools menu. */
-  .preview-bar .preview-status {
-    grid-area: 1 / 1;
     justify-self: end;
   }
 }
@@ -6721,15 +6676,6 @@ button.edition-card:disabled {
 }
 
 /* *Arrange pages*' in a modal: its state at the top right. */
-.modal-status {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.modal-status:empty {
-  display: none;
-}
-
 /* Over stale pages: faded only, the pages under it still used. */
 .preview-over.stale {
   pointer-events: none;
@@ -6966,16 +6912,8 @@ button.edition-card:disabled {
     height: auto;
   }
 
-  .build-editor .toolbox-accordion,
-  .build-editor .toolbox-head .preview-status {
+  .build-editor .toolbox-accordion {
     display: none;
-  }
-
-  .build-editor .preview-modes .preview-status {
-    display: inline-flex;
-    width: 2.25rem;
-    height: 2.25rem;
-    margin: 0;
   }
 
   .build-editor .toolbox-head {
@@ -7308,6 +7246,15 @@ button.edition-card:disabled {
   border: 0;
   box-shadow: 0 0 0 1px var(--muted, #5c6670);
   opacity: 0.85;
+}
+
+/* A text or blank facing page offers to add pictures after it when pointed at. */
+.page-facing-page.still {
+  position: relative;
+}
+
+.page-facing-page.still:hover .flip-insert {
+  opacity: 1;
 }
 
 .page-facing-page:hover .compare-page,
@@ -8271,10 +8218,6 @@ button.sheet-page:focus-visible .compare-page {
   cursor: pointer;
 }
 
-.arrange-booklet > .shelf-add {
-  align-self: center;
-}
-
 /* A booklet's name and verses open it: a button over them. */
 .booklet-open {
   position: relative;
@@ -8289,13 +8232,6 @@ button.sheet-page:focus-visible .compare-page {
   border-radius: 6px;
   background: transparent;
   cursor: pointer;
-}
-
-.booklet-leaves {
-  display: grid;
-  gap: 0.35rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--rule);
 }
 
 /* The flip-through's header: back at the left, the tools menu at the right, on one row. */
@@ -8824,18 +8760,15 @@ st-designer-toolbox[flyout] .template-card {
  */
 @media (hover: hover) {
   .shelf-gap .shelf-add,
-  .shelf-remove,
-  .arrange-booklet .shelf-add {
+  .shelf-remove {
     opacity: 0;
     transition: opacity 0.15s ease;
   }
 
   .shelf-gap:hover .shelf-add,
   .shelf-leaves:hover .shelf-remove,
-  .arrange-booklet:hover .shelf-add,
   .shelf-gap .shelf-add:focus-visible,
-  .shelf-remove:focus-visible,
-  .arrange-booklet .shelf-add:focus-visible {
+  .shelf-remove:focus-visible {
     opacity: 1;
   }
 }
@@ -8932,27 +8865,22 @@ section:has(> .shelf) {
 
 /* The add buttons stay in view, grey and faint until pointed at (the × stays hidden). */
 @media (hover: hover) {
-  .shelf-gap .shelf-add,
-  .arrange-booklet .shelf-add {
+  .shelf-gap .shelf-add {
     opacity: 0.45;
     color: var(--muted);
   }
 
   .shelf-gap:hover .shelf-add,
-  .arrange-booklet:hover .shelf-add,
-  .shelf-gap .shelf-add:focus-visible,
-  .arrange-booklet .shelf-add:focus-visible {
+  .shelf-gap .shelf-add:focus-visible {
     opacity: 1;
   }
 
-  .shelf-gap:hover .shelf-add:not(:disabled),
-  .arrange-booklet:hover .shelf-add:not(:disabled) {
+  .shelf-gap:hover .shelf-add:not(:disabled) {
     color: var(--deep);
   }
 }
 
-.shelf-gap .shelf-add:hover:not(:disabled),
-.arrange-booklet .shelf-add:hover:not(:disabled) {
+.shelf-gap .shelf-add:hover:not(:disabled) {
   box-shadow: 0 2px 8px rgb(0 30 60 / 0.25);
 }
 
@@ -9281,4 +9209,29 @@ section:has(> .shelf) {
   border: 1px solid var(--rule);
   border-radius: 6px;
   background: #fff;
+}
+
+/* A booklet card's first picture pages, small, with a + for the rest. */
+.booklet-thumbs {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  pointer-events: none;
+}
+
+.booklet-thumb {
+  position: relative;
+  display: block;
+  width: 1.5rem;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+}
+
+/* A booklet's arrangement: its header sits on the page, with no grey bar behind it. */
+.arrange-bar-plain {
+  padding-inline: 0;
+  background: none;
+  border-bottom: 0;
 }

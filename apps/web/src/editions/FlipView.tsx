@@ -63,6 +63,41 @@ export function useFlipBlock(
   return state;
 }
 
+/**
+ * A page screens over when hovered, with a card to insert picture leaves after its leaf. A photo
+ * with a + on it: pictures are what's added (the owner, 2026-12-11).
+ */
+export function InsertCard({ onInsert }: { onInsert: () => void }) {
+  const t = useTranslations("printing");
+  return (
+    <button
+      type="button"
+      className="flip-insert"
+      aria-label={t("flipInsert")}
+      title={t("flipInsert")}
+      onClick={onInsert}
+    >
+      <span className="flip-insert-plus" aria-hidden="true">
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          {/* The photo, its top right corner left open for the +. */}
+          <path d="M12.5 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7.5" />
+          <circle cx="7.5" cy="10" r="1.6" />
+          <path d="M3 19l5.5-5.5 3.5 3.5 3-3 5 5" />
+          <path d="M19 2v7M15.5 5.5h7" strokeWidth="2" />
+        </svg>
+      </span>
+    </button>
+  );
+}
+
 /** One page of a booklet: the text page's image, or a stand-in for a picture or blank page. */
 function FlipPage({
   at,
@@ -159,39 +194,14 @@ function FlipPage({
   if (page.kind === "blank")
     return (
       <div className="flip-page flip-page-blank">
+        <InsertCard onInsert={() => onInsert(number)} />
         {t("flipBlank")}
         {over}
       </div>
     );
   return (
     <div className="flip-page">
-      {/* A text page screens over when hovered, with a card to insert picture leaves after its leaf. */}
-      <button
-        type="button"
-        className="flip-insert"
-        aria-label={t("flipInsert")}
-        title={t("flipInsert")}
-        onClick={() => onInsert(number)}
-      >
-        {/* A photo with a + on it: pictures are what's added (the owner, 2026-12-11). */}
-        <span className="flip-insert-plus" aria-hidden="true">
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            {/* The photo, its top right corner left open for the +. */}
-            <path d="M12.5 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7.5" />
-            <circle cx="7.5" cy="10" r="1.6" />
-            <path d="M3 19l5.5-5.5 3.5 3.5 3-3 5 5" />
-            <path d="M19 2v7M15.5 5.5h7" strokeWidth="2" />
-          </svg>
-        </span>
-      </button>
+      <InsertCard onInsert={() => onInsert(number)} />
       {images === "done" ? (
         <>
           {/* biome-ignore lint/performance/noImgElement: a private, per-user image the API serves. */}

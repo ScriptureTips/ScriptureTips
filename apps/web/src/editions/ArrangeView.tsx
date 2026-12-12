@@ -37,6 +37,7 @@ import {
   PICTURE_PAPERS,
   type PlannedBooklet,
   partVerses,
+  type ShelfItem,
   shelfOf,
   shownOn,
   spreadOn,
@@ -59,11 +60,8 @@ import { sheetSide } from "./sheetView.ts";
 import { TextGrid } from "./TextGrid.tsx";
 import { designAt, shownAt, turn, type ViewerLayout, type ViewerPage } from "./viewer.ts";
 
-/** How *Add pictures* was asked for: a page to give, a place between books, or in a booklet. */
-type Adding =
-  | { kind: "page" }
-  | { kind: "at"; after: number; ahead?: string | undefined }
-  | { kind: "booklet"; booklet: PlannedBooklet };
+/** How *Add pictures* was asked for: a page to give, or a place in the workspace. */
+type Adding = { kind: "page" } | { kind: "at"; after: number; ahead?: string | undefined };
 
 /**
  * Arranging a built print (book-designer.md §6.6), in the build editor's main column: the
@@ -147,6 +145,8 @@ export function ArrangeView({
   // The *Add pictures* dialog: after a page the user gives, at a place between two books, or in
   // one booklet.
   const [adding, setAdding] = useState<Adding | null>(null);
+  // A saddle stitch's booklet whose arrangement is shown, in place of the booklets (its number).
+  const [openBooklet, setOpenBooklet] = useState<number | null>(null);
   const pageView = usePageView();
   const [textGrid, setTextGrid] = useState<GridView | null>(null);
   // The booklet being flipped through (its number), in place of the cards.
@@ -374,15 +374,11 @@ export function ArrangeView({
   const boundary = state
     ? boundaryAfterBookPage(state.plan, state.arrangement.inserts, pageNumber)
     : null;
-  const inBook = adding?.kind === "booklet" ? adding.booklet : null;
   // Where the new leaves go, as the pages of text before them; null where none can.
   const newAt =
     adding?.kind === "at"
       ? adding.after
-      : Number.isInteger(pageNumber) &&
-          pageNumber >= 0 &&
-          boundary !== null &&
-          (!inBook || inBooklet(inBook, boundary))
+      : Number.isInteger(pageNumber) && pageNumber >= 0 && boundary !== null
         ? boundary
         : null;
 
@@ -476,6 +472,11 @@ export function ArrangeView({
           ),
         )
       : [];
+  /** Asks where pictures go, after the leaf of this page (from 1). */
+  function askInsert(afterPage: number) {
+    setAfter(String(afterPage));
+    setAdding({ kind: "page" });
+  }
   // The page facing the one being designed, whatever it is.
   const facing = ((): Facing | null => {
     if (!state || !picked) return null;
@@ -490,8 +491,9 @@ export function ArrangeView({
         at,
         text: page.text,
         query: flipQuery(page.mirrored, mirrorMade),
+        onInsert: () => askInsert(number),
       };
-    if (page.kind === "blank") return { kind: "blank", number };
+    if (page.kind === "blank") return { kind: "blank", number, onInsert: () => askInsert(number) };
     const side = page.kind === "back" ? BACK_PAGE : page.page;
     return {
       kind: "picture",
@@ -575,45 +577,6 @@ export function ArrangeView({
         )
       : null;
 
-  /** An insert's leaves in a booklet's card: its paper, its pages to design, and removing it. */
-  const insertCard = (i: LeafInsert, title: string) =>
-    state ? (
-      <>
-        <strong>{title}</strong>
-        <span>
-          {t(`paper.${i.paper.kind}`)} {i.paper.gsm} {t("gsm")}
-        </span>
-        {/* Its pages, each designed in the toolbox once chosen. */}
-        <fieldset className="arrange-pages">
-          <legend className="visually-hidden">{t("designPages")}</legend>
-          {insertPageNumbers(state.plan, i.id).map((pg) => {
-            const chosen = selected?.insert === i.id && selected.page === pg.page;
-            return (
-              <button
-                key={pg.page}
-                type="button"
-                className="arrange-page"
-                aria-pressed={chosen}
-                data-designed={isDesigned(shownOn(state, i.id, pg.page)) ? "" : undefined}
-                onClick={() => openPage(i.id, pg.page)}
-              >
-                {pg.page === BACK_PAGE ? t("backPage") : t("designPage", { number: pg.at })}
-              </button>
-            );
-          })}
-        </fieldset>
-        {splitSpreads(i)}
-        <button
-          type="button"
-          className="action-button secondary"
-          disabled={busy}
-          onClick={() => void removeInsert(i)}
-        >
-          {t("arrangeRemove")}
-        </button>
-      </>
-    ) : null;
-
   // The leaves the last build moved, following their verses (book-designer.md §2).
   // One line, its details folded and the moves that are alike counted together, with a way to put
   // it away (the owner, 2026-12-12); put away on the server, so no device shows it again.
@@ -679,7 +642,14 @@ export function ArrangeView({
             current: b === reading,
             jump: () => goTo(0, b.index),
           }));
+  // The booklet whose arrangement is shown: asked for, and still there after a change.
+  const bookletOpen =
+    saddle && !editor && !flipped && state && openBooklet !== null
+      ? (state.plan.booklets.find((b) => b.number === openBooklet) ?? null)
+      : null;
   const turns = !!editor || !!flipped;
+  // The header with a back arrow: flipping, a page open, or one booklet.
+  const headed = turns || !!bookletOpen;
   // Flipping through, or a page open: back at the left, the rest at the right, and no heading
   // but a booklet flipped through (the owner, 2026-12-11).
   // The one place in the book, and the one way of turning from it (viewer.ts; the owner,
@@ -711,6 +681,8 @@ export function ArrangeView({
   const layout: ViewerLayout = pageView.kept === "sheet" && hasSheet ? "sheet" : "facing";
   /** Goes to a page; turned to, a picture page opens its design (an empty one only if chosen). */
   function goTo(booklet: number, page: number, design = false) {
+    // Going back from flipping through it lands on its arrangement.
+    if (saddle && booklet > 0) setOpenBooklet(booklet);
     onFlipping({ booklet, page });
     const picture = design ? designAt(viewed, page) : null;
     onSelect(
@@ -739,7 +711,160 @@ export function ArrangeView({
     layout === "sheet" && !editor && flippedBooklet
       ? sheetsFor(new Map([[flippedBooklet.start + pageAt, false]]), textGrid)
       : [];
-  const title = flipped && saddle ? t("arrangeBooklet", { number: flipping ?? 0 }) : heading;
+  const title =
+    flipped && saddle
+      ? t("arrangeBooklet", { number: flipping ?? 0 })
+      : bookletOpen
+        ? t("arrangeBooklet", { number: bookletOpen.number })
+        : heading;
+
+  /**
+   * A workspace's line of cards: books, parts and picture leaves with a place to add more between
+   * them. `flipAt` opens a book's or a part's pages from the page at an index of the plan.
+   */
+  const shelfView = (items: ShelfItem[], flipAt: (index: number) => void) =>
+    state ? (
+      <ol className="shelf">
+        {shelfUnits(
+          items.map((item, at, shelf) => {
+            if (item.kind === "gap") {
+              const { before } = item;
+              const label = before
+                ? t("shelfAdd", {
+                    book:
+                      before.kind === "front"
+                        ? t(`shelfFront.${before.page}`)
+                        : (before.part && partVerses(before.first, before.last)) || before.name,
+                  })
+                : item.page
+                  ? t("shelfAddPage", { page: item.page })
+                  : t("shelfAddEnd");
+              return (
+                <div key={`gap-${item.page ?? before?.index ?? "end"}`} className="shelf-gap">
+                  <button
+                    type="button"
+                    className="shelf-add shelf-insert"
+                    aria-haspopup="dialog"
+                    aria-label={label}
+                    title={label}
+                    disabled={busy}
+                    onClick={() => setAdding({ kind: "at", after: item.after, ahead: item.ahead })}
+                  >
+                    <AddPictureIcon />
+                    <span aria-hidden="true">{t("arrangeAdd")}</span>
+                  </button>
+                </div>
+              );
+            }
+            if (item.kind === "leaves" || item.kind === "back") {
+              const i = state.arrangement.inserts.find((x) => x.id === item.insert);
+              if (!i) return null;
+              const paper = `${t(`paper.${i.paper.kind}`)} ${i.paper.gsm} ${t("gsm")}`;
+              const pages = insertPageNumbers(state.plan, i.id).filter(
+                (pg) => (pg.page === BACK_PAGE) === (item.kind === "back"),
+              );
+              // A set of two leaves is one item, so one tile, as wide as two and the space
+              // between (the owner, 2026-12-11): each leaf's two pages stay together.
+              const pairs = Array.from({ length: Math.ceil(pages.length / 2) }, (_, n) =>
+                pages.slice(2 * n, 2 * n + 2),
+              );
+              return (
+                <div
+                  key={`${item.kind}-${i.id}`}
+                  className={`shelf-tile shelf-leaves${pairs.length > 2 ? " shelf-row" : pairs.length > 1 ? " shelf-two" : ""}`}
+                >
+                  {pairs.map((pair) => (
+                    <span key={pair[0]?.page} className="shelf-sides">
+                      {pair.map((pg) => {
+                        const design = shownOn(state, i.id, pg.page);
+                        const side = pg.page === BACK_PAGE ? "back" : pg.page;
+                        const version = state.thumbnails?.[`${i.id}/${side}`];
+                        const label =
+                          pg.page === BACK_PAGE
+                            ? t("backPage")
+                            : t("designPage", { number: pg.at });
+                        return (
+                          <button
+                            key={pg.page}
+                            type="button"
+                            className="shelf-card shelf-page"
+                            aria-label={label}
+                            title={pg.page === BACK_PAGE ? label : `${label} · ${paper}`}
+                            aria-pressed={selected?.insert === i.id && selected.page === pg.page}
+                            data-designed={isDesigned(design) ? "" : undefined}
+                            onClick={() => openPage(i.id, pg.page)}
+                          >
+                            {isDesigned(design) && version ? (
+                              <Thumbnail src={`${api}/thumbnails/${i.id}/${side}?v=${version}`} />
+                            ) : (
+                              <PageSkeleton />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </span>
+                  ))}
+                  {item.kind === "back" ? (
+                    // Nobody asked for this page: say why it's there (the owner, 2026-12-11).
+                    <HelpTip label={t("backHelpLabel")}>{t("backHelp")}</HelpTip>
+                  ) : (
+                    <button
+                      type="button"
+                      className="shelf-remove"
+                      aria-label={t("arrangeRemove")}
+                      title={`${t("arrangeRemove")}: ${t("shelfLeaves", { leaves: i.leaves })}`}
+                      disabled={busy}
+                      onClick={() => void removeInsert(i)}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              );
+            }
+            if (item.kind === "front") {
+              // The title page and credits, one leaf, share a tile.
+              if (shelf[at - 1]?.kind === "front") return null;
+              const next = shelf[at + 1];
+              const leaf = next?.kind === "front" ? [item, next] : [item];
+              return (
+                <div key={`front-${item.index}`} className="shelf-tile shelf-pair">
+                  {leaf.map((side) => {
+                    const name = t(`shelfFront.${side.page}`);
+                    return (
+                      <button
+                        key={side.index}
+                        type="button"
+                        className="shelf-card shelf-front"
+                        aria-label={t("shelfOpen", { name })}
+                        onClick={() => flipAt(side.index)}
+                      >
+                        {name}
+                      </button>
+                    );
+                  })}
+                </div>
+              );
+            }
+            // A part of a split book is named by its verses.
+            const name = (item.part && partVerses(item.first, item.last)) || item.name;
+            return (
+              <div key={`book-${item.index}`} className="shelf-tile">
+                <button
+                  type="button"
+                  className="shelf-card shelf-book"
+                  aria-label={t("shelfOpen", { name })}
+                  onClick={() => flipAt(item.index)}
+                >
+                  <BookIcon />
+                  <span>{name}</span>
+                </button>
+              </div>
+            );
+          }),
+        )}
+      </ol>
+    ) : null;
 
   return (
     <section className="arrange account-form" aria-label={heading}>
@@ -762,16 +887,18 @@ export function ArrangeView({
       ) : null}
       {/* While a page is open, the toolbox's *Arrange pages* goes back to the arrangement. */}
       {/* The header, as the preview's: undo and redo before the title, the page turns centered. */}
-      <div className={`preview-bar arrange-bar${turns ? " arrange-bar-flip" : ""}`}>
+      <div
+        className={`preview-bar arrange-bar${headed ? " arrange-bar-flip" : ""}${bookletOpen || !turns ? " arrange-bar-plain" : ""}`}
+      >
         <div className="preview-book">
           <div className="preview-title">
-            {turns ? (
+            {headed ? (
               <button
                 type="button"
                 className="arrange-back"
                 aria-label={t("backToWorkspace")}
                 title={t("backToWorkspace")}
-                onClick={() => onBack()}
+                onClick={() => (bookletOpen ? setOpenBooklet(null) : onBack())}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -790,9 +917,9 @@ export function ArrangeView({
             ) : (
               menu
             )}
-            {turns ? null : tools}
+            {headed ? null : tools}
             {/* Only a booklet flipped through is named: the tab says the rest (the owner, 2026-12-12). */}
-            {!editor && flipped && saddle ? <h2>{title}</h2> : null}
+            {!editor && ((flipped && saddle) || bookletOpen) ? <h2>{title}</h2> : null}
           </div>
         </div>
         <div className="preview-turn">
@@ -821,8 +948,8 @@ export function ArrangeView({
         </div>
         {/* Undo and redo at the right, away from the back arrow. */}
         <div className="arrange-bar-end">
-          {turns && !(editor && narrow) ? tools : null}
-          {turns ? menu : null}
+          {headed && !(editor && narrow) ? tools : null}
+          {headed ? menu : null}
         </div>
       </div>
       {editor}
@@ -865,25 +992,31 @@ export function ArrangeView({
               selected,
               format,
               onSelect: (page) => openPage(page.insert, page.page),
-              onInsert: (afterPage) => {
-                setAfter(String(afterPage));
-                setAdding({ kind: "page" });
-              },
+              onInsert: askInsert,
             }}
           />
         ) : (
           <>
             {moved}
             {/* Beside the workspace these are in *Arrange*'s panel; said here where it isn't. */}
-            <p className="arrange-summary">
-              {t("arrangeSummary", { pages: state.plan.pages.length, text: textPages })}
-            </p>
-            {state.plan.dropped.length > 0 ? (
+            {bookletOpen ? null : (
+              <p className="arrange-summary">
+                {t("arrangeSummary", { pages: state.plan.pages.length, text: textPages })}
+              </p>
+            )}
+            {!bookletOpen && state.plan.dropped.length > 0 ? (
               <p className="warning">{t("arrangeDropped", { count: state.plan.dropped.length })}</p>
             ) : null}
-            {saddle ? (
+            {saddle && bookletOpen ? (
+              <section aria-label={t("arrangeBooklet", { number: bookletOpen.number })}>
+                {state.arrangement.inserts.map(splitSpreads)}
+                {/* The booklet's text between its picture leaves, as a bound book's workspace. */}
+                {shelfView(shelfOf(state, bookletOpen), (index) =>
+                  goTo(bookletOpen.number, index - bookletOpen.start),
+                )}
+              </section>
+            ) : saddle ? (
               <section aria-label={t("arrangeBooklets")}>
-                <h3>{t("arrangeBooklets")}</h3>
                 <ul className="arrange-booklets">
                   {state.plan.booklets.map((b) => (
                     <li key={b.number} className="arrange-booklet">
@@ -904,6 +1037,40 @@ export function ArrangeView({
                               <th scope="row">{t("arrangeLast")}</th>
                               <td>{bookletVerses(state, b)?.last ?? "—"}</td>
                             </tr>
+                            <tr>
+                              <th scope="row">{t("arrangeLeavesLabel")}</th>
+                              <td>
+                                {(() => {
+                                  const all = state.plan.pages
+                                    .slice(b.start, b.start + b.length)
+                                    .flatMap((p) => (p.kind === "picture" ? [p] : []));
+                                  if (all.length === 0) return "—";
+                                  return (
+                                    <span className="booklet-thumbs">
+                                      {all.slice(0, 3).map((p) => {
+                                        const version = state.thumbnails?.[`${p.insert}/${p.page}`];
+                                        return (
+                                          <span
+                                            key={`${p.insert}-${p.page}`}
+                                            className="booklet-thumb"
+                                          >
+                                            {isDesigned(shownOn(state, p.insert, p.page)) &&
+                                            version ? (
+                                              <Thumbnail
+                                                src={`${api}/thumbnails/${p.insert}/${p.page}?v=${version}`}
+                                              />
+                                            ) : (
+                                              <PageSkeleton />
+                                            )}
+                                          </span>
+                                        );
+                                      })}
+                                      {all.length > 3 ? <span>+{all.length - 3}</span> : null}
+                                    </span>
+                                  );
+                                })()}
+                              </td>
+                            </tr>
                           </tbody>
                         </table>
                         <button
@@ -911,7 +1078,7 @@ export function ArrangeView({
                           aria-label={t("shelfOpen", {
                             name: t("arrangeBooklet", { number: b.number }),
                           })}
-                          onClick={() => goTo(b.number, 0)}
+                          onClick={() => setOpenBooklet(b.number)}
                         />
                       </div>
                       <BookletSlider
@@ -932,34 +1099,6 @@ export function ArrangeView({
                           {t("arrangeAuto")}
                         </button>
                       ) : null}
-                      {state.arrangement.inserts
-                        .filter((i) => inBooklet(b, i.after))
-                        .map((i) => (
-                          <div key={i.id} className="booklet-leaves">
-                            {insertCard(
-                              i,
-                              t("arrangeInsert", {
-                                leaves: i.leaves,
-                                page: i.after,
-                                pages: state.plan.insertPages[i.id] ?? 0,
-                              }),
-                            )}
-                          </div>
-                        ))}
-                      <button
-                        type="button"
-                        className="shelf-add"
-                        aria-haspopup="dialog"
-                        aria-label={t("shelfAddBooklet", { number: b.number })}
-                        title={t("shelfAddBooklet", { number: b.number })}
-                        disabled={busy}
-                        onClick={() => {
-                          setAfter(String(b.start + b.length / 2));
-                          setAdding({ kind: "booklet", booklet: b });
-                        }}
-                      >
-                        +
-                      </button>
                     </li>
                   ))}
                 </ul>
@@ -969,156 +1108,7 @@ export function ArrangeView({
                 {state.arrangement.inserts.map(splitSpreads)}
                 {/* Books, parts and picture pages as cards of one size, in rows (the owner,
                     2026-12-11). */}
-                <ol className="shelf">
-                  {shelfUnits(
-                    shelfOf(state).map((item, at, shelf) => {
-                      if (item.kind === "gap") {
-                        const { before } = item;
-                        const label = before
-                          ? t("shelfAdd", {
-                              book:
-                                before.kind === "front"
-                                  ? t(`shelfFront.${before.page}`)
-                                  : (before.part && partVerses(before.first, before.last)) ||
-                                    before.name,
-                            })
-                          : item.page
-                            ? t("shelfAddPage", { page: item.page })
-                            : t("shelfAddEnd");
-                        return (
-                          <div
-                            key={`gap-${item.page ?? before?.index ?? "end"}`}
-                            className="shelf-gap"
-                          >
-                            <button
-                              type="button"
-                              className="shelf-add shelf-insert"
-                              aria-haspopup="dialog"
-                              aria-label={label}
-                              title={label}
-                              disabled={busy}
-                              onClick={() =>
-                                setAdding({ kind: "at", after: item.after, ahead: item.ahead })
-                              }
-                            >
-                              <AddPictureIcon />
-                              <span aria-hidden="true">{t("arrangeAdd")}</span>
-                            </button>
-                          </div>
-                        );
-                      }
-                      if (item.kind === "leaves" || item.kind === "back") {
-                        const i = state.arrangement.inserts.find((x) => x.id === item.insert);
-                        if (!i) return null;
-                        const paper = `${t(`paper.${i.paper.kind}`)} ${i.paper.gsm} ${t("gsm")}`;
-                        const pages = insertPageNumbers(state.plan, i.id).filter(
-                          (pg) => (pg.page === BACK_PAGE) === (item.kind === "back"),
-                        );
-                        // A set of two leaves is one item, so one tile, as wide as two and the space
-                        // between (the owner, 2026-12-11): each leaf's two pages stay together.
-                        const pairs = Array.from({ length: Math.ceil(pages.length / 2) }, (_, n) =>
-                          pages.slice(2 * n, 2 * n + 2),
-                        );
-                        return (
-                          <div
-                            key={`${item.kind}-${i.id}`}
-                            className={`shelf-tile shelf-leaves${pairs.length > 2 ? " shelf-row" : pairs.length > 1 ? " shelf-two" : ""}`}
-                          >
-                            {pairs.map((pair) => (
-                              <span key={pair[0]?.page} className="shelf-sides">
-                                {pair.map((pg) => {
-                                  const design = shownOn(state, i.id, pg.page);
-                                  const side = pg.page === BACK_PAGE ? "back" : pg.page;
-                                  const version = state.thumbnails?.[`${i.id}/${side}`];
-                                  const label =
-                                    pg.page === BACK_PAGE
-                                      ? t("backPage")
-                                      : t("designPage", { number: pg.at });
-                                  return (
-                                    <button
-                                      key={pg.page}
-                                      type="button"
-                                      className="shelf-card shelf-page"
-                                      aria-label={label}
-                                      title={pg.page === BACK_PAGE ? label : `${label} · ${paper}`}
-                                      aria-pressed={
-                                        selected?.insert === i.id && selected.page === pg.page
-                                      }
-                                      data-designed={isDesigned(design) ? "" : undefined}
-                                      onClick={() => openPage(i.id, pg.page)}
-                                    >
-                                      {isDesigned(design) && version ? (
-                                        <Thumbnail
-                                          src={`${api}/thumbnails/${i.id}/${side}?v=${version}`}
-                                        />
-                                      ) : (
-                                        <PageSkeleton />
-                                      )}
-                                    </button>
-                                  );
-                                })}
-                              </span>
-                            ))}
-                            {item.kind === "back" ? (
-                              // Nobody asked for this page: say why it's there (the owner, 2026-12-11).
-                              <HelpTip label={t("backHelpLabel")}>{t("backHelp")}</HelpTip>
-                            ) : (
-                              <button
-                                type="button"
-                                className="shelf-remove"
-                                aria-label={t("arrangeRemove")}
-                                title={`${t("arrangeRemove")}: ${t("shelfLeaves", { leaves: i.leaves })}`}
-                                disabled={busy}
-                                onClick={() => void removeInsert(i)}
-                              >
-                                ×
-                              </button>
-                            )}
-                          </div>
-                        );
-                      }
-                      if (item.kind === "front") {
-                        // The title page and credits, one leaf, share a tile.
-                        if (shelf[at - 1]?.kind === "front") return null;
-                        const next = shelf[at + 1];
-                        const leaf = next?.kind === "front" ? [item, next] : [item];
-                        return (
-                          <div key={`front-${item.index}`} className="shelf-tile shelf-pair">
-                            {leaf.map((side) => {
-                              const name = t(`shelfFront.${side.page}`);
-                              return (
-                                <button
-                                  key={side.index}
-                                  type="button"
-                                  className="shelf-card shelf-front"
-                                  aria-label={t("shelfOpen", { name })}
-                                  onClick={() => goTo(0, side.index)}
-                                >
-                                  {name}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        );
-                      }
-                      // A part of a split book is named by its verses.
-                      const name = (item.part && partVerses(item.first, item.last)) || item.name;
-                      return (
-                        <div key={`book-${item.index}`} className="shelf-tile">
-                          <button
-                            type="button"
-                            className="shelf-card shelf-book"
-                            aria-label={t("shelfOpen", { name })}
-                            onClick={() => goTo(0, item.index)}
-                          >
-                            <BookIcon />
-                            <span>{name}</span>
-                          </button>
-                        </div>
-                      );
-                    }),
-                  )}
-                </ol>
+                {shelfView(shelfOf(state), (index) => goTo(0, index))}
               </section>
             )}
             {error ? (
@@ -1155,8 +1145,8 @@ export function ArrangeView({
                 <span>{t("arrangeAfter")}</span>
                 <input
                   type="number"
-                  min={inBook && inBook.number > 1 ? inBook.start + 1 : 0}
-                  max={inBook ? inBook.start + inBook.length : bookPages}
+                  min={0}
+                  max={bookPages}
                   value={after}
                   onChange={(e) => setAfter(e.currentTarget.value)}
                 />

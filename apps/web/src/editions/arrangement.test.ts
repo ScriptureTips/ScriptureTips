@@ -322,6 +322,39 @@ describe("the workspace of a bound book (the owner's design, 2026-12-11)", () =>
     ]);
   });
 
+  it("lists one saddle-stitched booklet's pages, its books named by their verses (the owner, 2026-12-12)", () => {
+    // Text pages 1 to 8; the second booklet is pages 5 to 8 (index 4 to 7) with leaves after page 6.
+    const pages = [
+      at(1),
+      at(2),
+      at(3),
+      at(4),
+      at(5),
+      at(6),
+      pic("p1", 0),
+      pic("p1", 1),
+      at(7),
+      at(8),
+    ];
+    const second = { number: 2, start: 4, length: 6, firstLeaf: 2, textLeaves: 2 };
+    const list = shelfOf({ plan: { pages } as unknown as Plan, map }, second).map((i) =>
+      i.kind === "book"
+        ? [i.name, partVerses(i.first, i.last), i.index]
+        : i.kind === "gap"
+          ? ["+", i.after, ...(i.ahead ? [i.ahead] : [])]
+          : [i.kind, "insert" in i ? i.insert : i.page],
+    );
+    expect(list).toEqual([
+      // No place at its start: leaves there belong to the booklet before it. Ruth began before.
+      ["Ruth", "Ruth 4:22 – 4:22", 4],
+      ["+", 6, "p1"],
+      ["leaves", "p1"],
+      ["+", 6],
+      ["Jonah", "Jonah 1:1 – 3:2", 8],
+      ["+", 8],
+    ]);
+  });
+
   it("keeps the design of the empty page with its leaves", () => {
     const design = { version: 1, layers: [] } as unknown as PageDesign;
     const a = { fixed: {}, inserts: [insert("p2", 9)] };

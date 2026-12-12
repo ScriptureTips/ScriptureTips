@@ -6,6 +6,15 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-13
+
+### Fixed
+
+- The refresh icon beside the edition's settings is gone: when the book's pages need generating again, the preview is covered by a card with a *Generate pages* button, as the workspace's is.
+- Saddle-stitch Arrange: a booklet card now shows only its first three picture pages as thumbnails with a + for any more (a dash when none); opening a booklet shows its own arrangement, like a perfect-bound book's, with its text between the picture leaves.
+- A page facing the picture page being designed (page 6, say) offers the same *add pictures* card on hover as it does flipping through.
+- Flipping through a saddle-stitched booklet, a blank page offers the same *add pictures* card on hover as a text page does, so pictures can be added after the blank pages at the end of a booklet.
+
 ## [1.9.0] - 2026-12-12
 
 Bible printing's release editor, rebuilt around one book per release.
@@ -390,7 +399,8 @@ The first tagged version: the extension release.
 ### Security
 - Next.js, nodemailer and NestJS upgraded for security advisories.
 
-[Unreleased]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.8.1...v1.9.0
 [1.8.1]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.8.0...v1.8.1
 [1.8.0]: https://github.com/ScriptureTips/ScriptureTips/compare/v1.7.2...v1.8.0

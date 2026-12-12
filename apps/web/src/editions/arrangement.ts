@@ -355,19 +355,36 @@ const firstPicture = (pages: Plan["pages"], from: number): string | undefined =>
  * the end. Where two books share a sheet, the leaves put between them come after an empty page,
  * which one of them holds (`LeafInsert.back`).
  */
-export function shelfOf(state: Pick<ArrangementState, "plan" | "map">): ShelfItem[] {
+export function shelfOf(
+  state: Pick<ArrangementState, "plan" | "map">,
+  /**
+   * Only these pages of the plan: one saddle-stitched booklet's (the owner, 2026-12-12). Its
+   * books are named by their verses, and a place for leaves only where its booklet takes them.
+   */
+  booklet?: Pick<PlannedBooklet, "number" | "start" | "length" | "firstLeaf" | "textLeaves">,
+): ShelfItem[] {
   const items: ShelfItem[] = [];
+  const from = booklet?.start ?? 0;
+  const to = booklet ? booklet.start + booklet.length : state.plan.pages.length;
+  // The book in force where the pages begin: the last one opened before them.
   let current: string | null = null;
-  // The book or part the pages are being added to; none after leaves.
-  let open: ShelfBook | null = null;
   // The text pages so far: where a place for leaves is.
   let texts = 0;
+  for (const p of state.plan.pages.slice(0, from)) {
+    if (p.kind !== "text") continue;
+    texts = p.text;
+    const books = state.map[p.text - 1]?.books;
+    if (books?.length) current = books.join(", ");
+  }
+  // The book or part the pages are being added to; none after leaves.
+  let open: ShelfBook | null = null;
   const book = (name: string, index: number): ShelfBook => {
     const made: ShelfBook = { kind: "book", name, index, part: false, first: null, last: null };
     items.push({ kind: "gap", after: texts, before: made }, made);
     return made;
   };
   state.plan.pages.forEach((p, index) => {
+    if (index < from || index >= to) return;
     if (p.kind === "back" || p.kind === "picture") {
       open = null;
       const last = items.at(-1);
@@ -408,10 +425,12 @@ export function shelfOf(state: Pick<ArrangementState, "plan" | "map">): ShelfIte
       open.last = page?.last ?? open.last;
     }
   });
-  if (current) items.push({ kind: "gap", after: state.map.length, before: null });
+  if (current) items.push({ kind: "gap", after: booklet ? texts : state.map.length, before: null });
   const books = items.flatMap((i) => (i.kind === "book" ? [i] : []));
-  for (const b of books) b.part = books.filter((x) => x.name === b.name).length > 1;
-  return items;
+  // In a booklet, every book is a part of the whole: named by its verses.
+  for (const b of books) b.part = !!booklet || books.filter((x) => x.name === b.name).length > 1;
+  // A place between two booklets belongs to the one before it (`inBooklet`): not shown in the next.
+  return booklet ? items.filter((i) => i.kind !== "gap" || inBooklet(booklet, i.after)) : items;
 }
 
 /** A part's verses: "Genesis 1:1 – 11:32". */

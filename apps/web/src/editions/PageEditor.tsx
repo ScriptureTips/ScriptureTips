@@ -28,7 +28,7 @@ import { DesignView } from "./DesignView.tsx";
 import { DocumentPicker } from "./DocumentPicker.tsx";
 import { bibleHost, canvasWidth, chosen } from "./designerHost.ts";
 import { useDesignerStrings } from "./designerStrings.ts";
-import { useFlipBlock } from "./FlipView.tsx";
+import { InsertCard, useFlipBlock } from "./FlipView.tsx";
 import type { GridView } from "./grid.ts";
 import type { MeasureUnit } from "./measure.tsx";
 import { setOpenDesigner } from "./openDesigner.ts";
@@ -49,8 +49,15 @@ export type Facing = { readonly number: number } & (
       readonly onOpen: () => void;
     }
   /** A text page, as flipping through shows it: `at` the release's API, `text` the page's own. */
-  | { readonly kind: "text"; readonly at: string; readonly text: number; readonly query: string }
-  | { readonly kind: "blank" }
+  | {
+      readonly kind: "text";
+      readonly at: string;
+      readonly text: number;
+      readonly query: string;
+      /** Asks where pictures go after this page's leaf, as hovering it flipping through does. */
+      readonly onInsert: () => void;
+    }
+  | { readonly kind: "blank"; readonly onInsert: () => void }
 );
 
 export function FacingText({
@@ -580,6 +587,8 @@ function FacingFrame({
   ) : (
     <div className="page-facing-page still" style={style}>
       {children}
+      {/* Hovered, the page offers to add pictures after it, as flipping through does. */}
+      <InsertCard onInsert={facing.onInsert} />
     </div>
   );
 }
