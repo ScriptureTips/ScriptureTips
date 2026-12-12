@@ -34,7 +34,7 @@ async function firstRelease(page: Page, binding = "perfect"): Promise<string> {
 
 /** The preview in the main column: the editor opens on the workspace (*Arrange pages*). */
 async function showPreview(page: Page): Promise<void> {
-  await closeTool(await openTool(page, "Design", "Page"));
+  await closeTool(await openTool(page, "Page"));
 }
 
 /** The preview's "Making the preview" states, while one is being made. */
@@ -66,7 +66,7 @@ test("book-designer.md §8: an account in inches sees the page's margins in inch
   expect((await saved).ok()).toBe(true);
   await page.goto(await firstRelease(page));
   await showPreview(page);
-  const area = await openTool(page, "Design", "Page");
+  const area = await openTool(page, "Page");
   await wake(area, "Margins");
   // The margins and the space between columns in inches, as the page's size is: a margin of
   // a few millimeters is a fraction of an inch.
@@ -95,7 +95,7 @@ test("book-designer.md §8: the editor's changes are undone and redone, a new pr
   const undo = history.getByRole("button", { name: "Undo", exact: true });
   const redo = history.getByRole("button", { name: "Redo", exact: true });
   await expect(undo).toBeDisabled();
-  let area = await openTool(page, "Design", "Page");
+  let area = await openTool(page, "Page");
   await wake(area, "Margins");
   const top = area.getByRole("spinbutton", { name: "Top (mm)" });
   const was = await top.inputValue();
@@ -110,7 +110,7 @@ test("book-designer.md §8: the editor's changes are undone and redone, a new pr
   await expect(top).toHaveValue("25");
   // A choice from a list is a step too, undone by the button. (The page number's place: the font
   // list has one font only.)
-  area = await openTool(page, "Design", "Font");
+  area = await openTool(page, "Font");
   await wake(area, "Page numbers");
   const numbersAt = area.getByRole("combobox", { name: "Page number" });
   const numbersWas = await numbersAt.inputValue();
@@ -124,7 +124,7 @@ test("book-designer.md §8: the editor's changes are undone and redone, a new pr
   await numbersAt.selectOption(other);
   await undo.click();
   await expect(numbersAt).toHaveValue(numbersWas);
-  area = await openTool(page, "Design", "Page");
+  area = await openTool(page, "Page");
   await wake(area, "Margins");
   await expect(top).toHaveValue("25");
   // Made into a preview, the steps stay: one stack for the session (the owner, 2026-12-10).
@@ -159,7 +159,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expectEditionLayout(page);
   // It has no name of its own yet.
   await expect(page.locator(".edition-subtitle")).toHaveCount(0);
-  const tools = page.getByRole("toolbar", { name: "Tools", exact: true });
+  const tools = page.locator(".toolbox-accordion");
   if (narrow) {
     // Under 72rem the tools are a burger menu in the preview's header, two levels deep.
     await expect(tools).toBeHidden();
@@ -167,36 +167,35 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
     const menu = page.locator(".tools-menu-panel");
     await expect(menu.getByRole("group")).toHaveCount(4);
     await expect(menu.getByRole("button")).toHaveText([
-      "Page",
       "Font",
+      "Page",
+      "Paper",
       "Books",
       "Annotations",
       "Translator's notes",
       "Notes on this page",
-      "Picture pages",
-      "Image",
-      "Arrange pages",
+      "Arrange",
       "Download",
     ]);
     await page.screenshot(shot("build-editor-tools-menu"));
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
   } else {
-    // *Design*, *Content*, *Images* and *Export PDF*.
-    await expect(tools.getByRole("button")).toHaveCount(4);
-    // *Design* is open first, with its own tools: page (with the page numbers) and font.
-    await expect(tools.getByRole("button", { name: "Design" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
+    // An accordion: a heading for each group, its tools under it. It opens on *Arrange pages*.
+    await expect(tools.getByRole("heading", { level: 3 })).toHaveText([
+      "Design",
+      "Content",
+      "Arrange",
+      "Compile",
+    ]);
+    await expect(tools.getByRole("button", { name: "Arrange", exact: true })).toHaveAttribute(
+      "data-active",
+      "",
     );
-    await expect(
-      page.getByRole("toolbar", { name: "Design tools" }).getByRole("button"),
-    ).toHaveCount(2);
-    await expect(page.getByRole("region", { name: "Page", exact: true })).toBeVisible();
   }
   // The page size is at the top of *Page*: a common size fills in the width and
   // height; they're typed in only for a custom size.
-  let area = await openTool(page, "Design", "Page");
+  let area = await openTool(page, "Page");
   if (!narrow) await expect(page.getByRole("region", { name: "Page", exact: true })).toBeVisible();
   // book-designer.md §8: each section at rest is a summary of its settings, woken to its fields.
   const sizeSection = area.getByRole("button", { name: "Page size", exact: true });
@@ -436,7 +435,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(rulerToggle).toHaveAttribute("aria-pressed", "false");
 
   // The text size and line spacing go up and down by a tenth of a point.
-  area = await openTool(page, "Design", "Font");
+  area = await openTool(page, "Font");
   await wake(area, "Font");
   for (const name of ["Text size (points)", "Line spacing (points)"]) {
     const field = area.getByRole("spinbutton", { name });
@@ -451,7 +450,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   // book-designer.md §6.6: the page number goes in one of four places, the running head in one of
   // two, never the same: putting the number at the top centre moves the head to the outer corner.
   // They're in *Font*, under the type (the owner's place for them, 2026-12-08).
-  area = await openTool(page, "Design", "Font");
+  area = await openTool(page, "Font");
   await expect(
     area.getByRole("button", { name: "Page numbers", exact: true }),
   ).toHaveAccessibleDescription(/Page number: .+ Running head: .+/);
@@ -481,8 +480,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   // *Content* (book-designer.md §8): the books under their sections, each ticked, with a tick
   // for all of a section beside its name, which opens to its books. Ticks are settings: they show
   // after *Regenerate preview*.
-  area = await openTool(page, "Content", "Books");
-  await expect(area.getByRole("heading", { name: "Included books" })).toBeVisible();
+  area = await openTool(page, "Books");
   // Under it, what's printed: its books, their chapters and words.
   await expect(area.locator(".content-size")).toHaveText(
     /^\d+ books, [\d,]+ chapters, [\d,]+ words$/,
@@ -499,7 +497,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await showOt.click();
   await expect(showOt).toHaveAttribute("aria-expanded", "false");
   await page.reload();
-  area = await openTool(page, "Content", "Books");
+  area = await openTool(page, "Books");
   await expect(showOt).toHaveAttribute("aria-expanded", "false");
   await showOt.click();
   const genesis = area.getByRole("checkbox", { name: "Genesis" });
@@ -513,15 +511,13 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(page.getByRole("button", { name: "Regenerate preview" })).toBeHidden();
   await closeTool(area);
   // *Translator's notes*: each translation's, by book, headed by their words.
-  area = await openTool(page, "Content", "Translator's notes");
-  // The tool's heading (on a phone, under the modal's title, which is the same).
-  await expect(area.getByRole("heading", { name: "Translator's notes" }).last()).toBeVisible();
+  area = await openTool(page, "Translator's notes");
   await expect(area.locator(".content-size")).toHaveText(/^[\d,]+ words?$/);
   await page.screenshot(shot("build-editor-content-notes"));
   await closeTool(area);
 
   // A change isn't applied by itself: *Regenerate preview* saves it on the release.
-  area = await openTool(page, "Design", "Page");
+  area = await openTool(page, "Page");
   await wake(area, "Margins");
   await area.getByRole("spinbutton", { name: "Top (mm)" }).fill("20");
   await closeTool(area);
@@ -533,9 +529,9 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(page.locator(".preview-over.stale")).toHaveCount(1);
   await expect(page.getByRole("checkbox", { name: "Quick", exact: true })).toBeDisabled();
   await page.screenshot(shot("build-editor-stale"));
-  // *Export PDF*, a tool of its own after *Images*, has *Arrange pages*, whose pages are generated
+  // *Arrange*, a tool of its own after *Content*, has *Arrange pages*, whose pages are generated
   // from the preview's state once the preview is made (the owner's design, 2026-12-08).
-  area = await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  area = await openTool(page, "Arrange pages");
   await expect(page.getByRole("button", { name: "Generate pages" })).toHaveCount(0);
   await closeTool(area);
   await regenerate.click();
@@ -547,8 +543,8 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   ).toBeVisible();
 
   // The button to generate them shows on every tool while they're pending (the owner, 2026-12-10).
-  area = await openTool(page, "Design", "Page");
-  const elsewhere = test.info().project.name === "phone" ? area : page.locator(".toolbox-tabs");
+  area = await openTool(page, "Page");
+  const elsewhere = test.info().project.name === "phone" ? area : page.locator(".toolbox-head");
   await expect(elsewhere.getByRole("button", { name: "Generate pages" })).toBeVisible();
   await closeTool(area);
   if (!builds) return;
@@ -570,8 +566,8 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   const generating = page.getByRole("status").filter({ hasText: "Generating your pages" });
   await expect(generating).toBeVisible();
   await expect(generating).toBeHidden({ timeout: 600_000 });
-  // Built: *Export PDF* has *Arrange pages* and *Download*, which holds the PDFs.
-  await openTool(page, "Export PDF", "Download", "Download", "Export tools");
+  // Built: *Compile* has *Download*, which holds the PDFs.
+  await openTool(page, "Download");
   const results = page.locator(".build-results dd").first();
   await expect(page.locator(".build-results")).toBeVisible({ timeout: 600_000 });
   await expect(results).toHaveText(/^\d+$/);
@@ -654,7 +650,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
  * again. Then the leaves are removed and the PDFs made again. For the wide layout.
  */
 async function designPicturePage(page: Page): Promise<void> {
-  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  await openTool(page, "Arrange pages");
   // A perfect-bound book's workspace lists its books with a + between them; choosing one flips
   // through it, with a + on its pages to insert leaves there (the owner's design, 2026-12-11).
   const books = page.getByRole("region", { name: "Books" });
@@ -673,7 +669,7 @@ async function designPicturePage(page: Page): Promise<void> {
   const jumps = page.getByRole("list", { name: "Books" });
   await jumps.getByRole("button").last().click();
   await expect(jumps.getByRole("button").last()).toHaveAttribute("aria-current", "true");
-  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  await openTool(page, "Arrange pages");
   await expect(jumps).toBeHidden();
   // The + before the first book.
   await books
@@ -685,28 +681,16 @@ async function designPicturePage(page: Page): Promise<void> {
   await adding.getByRole("combobox", { name: /^Leaves/ }).selectOption("2");
   await adding.getByRole("button", { name: "Add", exact: true }).click();
   await expect(adding).toBeHidden();
-  // *Images* opens on the list of picture pages, a card for each and a + card (the owner's
-  // design, 2026-12-10); *Image* waits for a page to be chosen.
-  await openTool(page, "Images", "Picture pages", "Picture pages", "Image tools");
-  await expect(page.getByRole("heading", { name: "Picture pages", level: 2 })).toBeVisible();
-  await expect(
-    page.getByRole("toolbar", { name: "Image tools" }).getByRole("button", { name: "Image" }),
-  ).toBeDisabled();
-  const cards = page.locator(".picture-card");
-  // A leaf is one card holding its two sides.
-  await expect(page.locator(".picture-leaf").first().locator(".picture-card")).toHaveCount(2);
-  await expect(cards.first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add pictures" })).toBeVisible();
-  await page.screenshot(shot("picture-pages"));
-  // Choosing one opens it in *Image*, its design loaded in the editor.
-  await cards.first().click();
-  await expect(
-    page.getByRole("toolbar", { name: "Image tools" }).getByRole("button", { name: "Image" }),
-  ).toHaveAttribute("aria-pressed", "true");
+  // A picture page is opened from the workspace; *Image*, its design's tool, is there while it is.
+  await page.locator(".shelf-page").first().click();
+  if (test.info().project.name !== "phone")
+    await expect(
+      page.locator(".toolbox-accordion").getByRole("region", { name: "Image", exact: true }),
+    ).toBeVisible();
 
   const editor = page.locator(".page-editor");
   const canvas = editor.locator("st-designer-canvas");
-  const controls = page.locator(".toolbox");
+  const controls = page.locator(".collapse[data-open] > div > .toolbox");
   // Undo and redo are the build editor's (`history: "host"`), above the page editor.
   const history = page.locator(".build-history");
   await expect(canvas).toBeVisible();
@@ -942,7 +926,7 @@ async function designPicturePage(page: Page): Promise<void> {
 
   // The insert's second page, a left-hand one, spread across it and the next.
   // The toolbox's *Arrange pages* closes the page (the editor has no button of its own for it).
-  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  await openTool(page, "Arrange pages");
   await expect(page.getByRole("heading", { name: "Arrange the pages" })).toBeVisible();
   // Once the arrangement has loaded again: the designed first page marked (its ✓ widens it, which
   // moves the pages after it). The leaves are at the front, so their second page is the book's 2nd.
@@ -1004,36 +988,34 @@ async function designPicturePage(page: Page): Promise<void> {
   // A build pending (book-designer.md §8, the owner, 2026-12-10): the picture pages, the page
   // editor, the arrangement and the PDFs stay in view, faded and read-only, with the button to
   // generate the pages on every tool; Undo steps back instead.
-  const design = await openTool(page, "Design", "Page");
+  const design = await openTool(page, "Page");
   await wake(design, "Margins");
   const margin = design.getByRole("spinbutton", { name: "Top (mm)" });
   const marginWas = await margin.inputValue();
   await margin.fill("21");
   await page.getByRole("button", { name: "Regenerate preview" }).click();
-  const generate = page.locator(".toolbox-tabs").getByRole("button", { name: "Generate pages" });
+  const generate = page.locator(".toolbox-head").getByRole("button", { name: "Generate pages" });
   await expect(generate).toBeVisible({ timeout: 60_000 });
   await closeTool(design);
-  await openTool(page, "Images", "Picture pages", "Picture pages", "Image tools");
+  await openTool(page, "Arrange pages");
   await expect(generate).toBeVisible();
   const pendingList = page.locator(".arrange-body[data-pending]");
   await expect(pendingList).toBeVisible();
   await expect(pendingList.locator(".arrange-body")).toHaveAttribute("inert", "");
   await page.screenshot(shot("build-editor-pending"));
-  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
-  await expect(page.locator(".arrange-body[data-pending]")).toHaveAttribute("inert", "");
-  await openTool(page, "Export PDF", "Download", "Download", "Export tools");
+  await openTool(page, "Download");
   await expect(page.locator(".build-actions[data-pending]")).toHaveAttribute("inert", "");
   // Undone, the settings are those the pages were generated with: nothing is pending, read-only.
   // (The button stays: the picture pages changed, so the PDFs are made again.)
   await history.getByRole("button", { name: "Undo", exact: true }).click();
   await page.getByRole("button", { name: "Regenerate preview" }).click();
   await expect(page.locator("[data-pending]")).toHaveCount(0, { timeout: 60_000 });
-  const check = await openTool(page, "Design", "Page");
+  const check = await openTool(page, "Page");
   await wake(check, "Margins");
   await expect(check.getByRole("spinbutton", { name: "Top (mm)" })).toHaveValue(marginWas);
   await closeTool(check);
 
-  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  await openTool(page, "Arrange pages");
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   put = saved();
   await page
@@ -1044,39 +1026,56 @@ async function designPicturePage(page: Page): Promise<void> {
   await generatePages(page);
   // The tools wait, disabled, while the PDFs are made again: tried until they're back.
   await expect(async () => {
-    await openTool(page, "Export PDF", "Download", "Download", "Export tools");
+    await openTool(page, "Download");
   }).toPass({ timeout: 300_000 });
   await expect(page.getByRole("list", { name: "Download PDF" })).toBeVisible({ timeout: 300_000 });
 }
 
+/** Each tool's group in the accordion. */
+const GROUP_OF: Record<string, string> = {
+  Books: "Content",
+  Annotations: "Content",
+  "Translator's notes": "Content",
+  "Notes on this page": "Content",
+  Page: "Design",
+  Font: "Design",
+  Paper: "Design",
+  "Arrange pages": "Arrange",
+  "Flip through": "Arrange",
+  Image: "Arrange",
+  Download: "Compile",
+};
+
 /**
- * Opens a build editor tool and gives where its fields are: on a wide screen its tab (and its
- * group's) in the toolbox; under 72rem (the phone) its item in the *Tools* menu, in a modal.
+ * Opens a build editor tool and gives where its fields are: on a wide screen its item in the
+ * toolbox's accordion; under 72rem (the phone) its item in the *Tools* menu, in a modal.
  */
-async function openTool(
-  page: Page,
-  group: string | null,
-  name: string,
-  /** The panel's title, when it isn't the tool's name. */
-  title = name,
-  /** The group's second row, when it isn't named `{group} tools`. */
-  toolbar = `${group} tools`,
-): Promise<Locator> {
-  if (test.info().project.name === "phone") {
+async function openTool(page: Page, name: string, title = name): Promise<Locator> {
+  const phone = test.info().project.name === "phone";
+  // *Arrange* has no tools under it: pressing it shows the workspace.
+  if (name === "Arrange pages") {
+    if (phone) await page.getByRole("button", { name: "Tools", exact: true }).click();
+    await page
+      .locator(phone ? ".tools-menu-panel" : ".toolbox-accordion")
+      .getByRole("button", { name: "Arrange", exact: true })
+      .click();
+    return page.locator(".edition-main");
+  }
+  if (phone) {
     await page.getByRole("button", { name: "Tools", exact: true }).click();
     await page.locator(".tools-menu-panel").getByRole("button", { name, exact: true }).click();
     const modal = page.getByRole("dialog", { name: title, exact: true });
     await expect(modal).toBeVisible();
     return modal;
   }
-  const tools = page.getByRole("toolbar", { name: "Tools", exact: true });
-  await tools.getByRole("button", { name: group ?? name, exact: true }).click();
-  if (group)
-    await page
-      .getByRole("toolbar", { name: toolbar })
-      .getByRole("button", { name, exact: true })
-      .click();
-  return page.locator(".toolbox");
+  const accordion = page.locator(".toolbox-accordion");
+  const group = accordion.getByRole("button", { name: GROUP_OF[name], exact: true });
+  // One group is open at a time.
+  if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
+  const item = accordion.getByRole("button", { name, exact: true });
+  // Pressing the open one would close it.
+  if ((await item.getAttribute("aria-expanded")) !== "true") await item.click();
+  return page.locator(".collapse[data-open] > div > .toolbox");
 }
 
 /**
@@ -1084,8 +1083,8 @@ async function openTool(
  * 2026-12-08): at the right of the toolbox's tabs, or at the top of the tool's modal on a phone.
  */
 async function generatePages(page: Page): Promise<void> {
-  const area = await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
-  const at = test.info().project.name === "phone" ? area : page.locator(".toolbox-tabs");
+  const area = await openTool(page, "Arrange pages");
+  const at = test.info().project.name === "phone" ? page : page.locator(".toolbox-head");
   const generate = at.getByRole("button", { name: "Generate pages" });
   await expect(generate).toHaveAttribute("title", /need to be generated/);
   await generate.click();
@@ -1102,13 +1101,15 @@ async function wake(area: Locator, name: string): Promise<void> {
 }
 
 /**
- * Closes a tool opened in a modal with *Done*, or × for *Export PDF*, which has its own buttons
+ * Closes a tool opened in a modal with *Done*, or × for *Download*, which has its own buttons
  * instead; a toolbox tab stays as it is.
  */
 async function closeTool(area: Locator): Promise<void> {
   if (test.info().project.name !== "phone") return;
+  // The workspace isn't a modal.
+  if ((await area.evaluate((e) => e.tagName)) !== "DIALOG") return;
   const downloads =
-    (await area.getAttribute("aria-label")) === "Export PDF" ||
+    (await area.getAttribute("aria-label")) === "Download" ||
     (await area.getByRole("heading", { name: "Download", exact: true }).count()) > 0;
   if (downloads) {
     await expect(area.getByRole("button", { name: "Done" })).toHaveCount(0);
@@ -1133,8 +1134,8 @@ test("book-designer.md §8: the user's collections are listed with the release's
   expect(note.ok()).toBe(true);
   await page.goto(editor);
   await showPreview(page);
-  const area = await openTool(page, "Content", "Annotations");
-  await expect(area.getByRole("heading", { name: "Your annotations" })).toBeVisible();
+  const area = await openTool(page, "Annotations");
+  await expect(area.locator(".content-size")).toBeAttached();
   await expect(area.locator(".content-size")).toHaveText("0 words");
   // Not in the release yet: listed, unticked, with no *Import* button.
   const all = area.getByRole("checkbox", { name: "All of Trumpets" });
@@ -1161,7 +1162,7 @@ test("book-designer.md §8: the binding, booklets and paper rest as summaries, t
   await signUp(page);
   // A saddle stitch is chosen when the release is made, and stays.
   await page.goto(await firstRelease(page, "saddle"));
-  let area = await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  let area = await openTool(page, "Paper");
   const binding = area.getByRole("button", { name: "Binding", exact: true });
   await expect(
     area.getByRole("button", { name: "Paper thickness", exact: true }),
@@ -1175,9 +1176,9 @@ test("book-designer.md §8: the binding, booklets and paper rest as summaries, t
     /Saddle-stitched.*sheets?, \d+ pages, [\d.]+ mm thick/,
   );
   await closeTool(area);
-  area = await openTool(page, "Design", "Page");
+  area = await openTool(page, "Paper");
   const sizes = area.locator(".rest-section .rest-title");
-  await expect(sizes.nth(1)).toHaveText("Sheet paper");
+  await expect(sizes.nth(0)).toHaveText("Sheet paper");
   await expect(
     area.getByRole("button", { name: "Sheet paper", exact: true }),
   ).toHaveAccessibleDescription(/×.+mm/);
@@ -1198,7 +1199,7 @@ test("book-designer.md §8: the binding, booklets and paper rest as summaries, t
   });
   const made = await added.json();
   await page.goto(`/bible-printing/${made.edition.id}/releases/${made.release.id}`);
-  area = await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  area = await openTool(page, "Paper");
   await expect(binding).toHaveAccessibleDescription(/bound/);
   // Booklets only for a saddle-stitched book.
   await expect(binding).not.toHaveAccessibleDescription(/sheet/);
@@ -1206,7 +1207,7 @@ test("book-designer.md §8: the binding, booklets and paper rest as summaries, t
   await expect(area.getByRole("option", { name: "Saddle-stitched" })).toHaveCount(0);
   await area.getByRole("combobox", { name: "Binding" }).selectOption("coil");
   await closeTool(area);
-  area = await openTool(page, "Design", "Page");
+  area = await openTool(page, "Paper");
   const sheet = area.getByRole("button", { name: "Sheet paper", exact: true });
   await expect(sheet).toHaveAccessibleDescription("Same as the page");
   await wake(area, "Sheet paper");

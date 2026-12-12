@@ -5346,6 +5346,8 @@ button.edition-card:disabled {
 
 .toolbox-head .toolbox-actions {
   position: absolute;
+  display: flex;
+  align-items: center;
   top: 0.5rem;
   right: 0.5rem;
 }
@@ -5359,8 +5361,9 @@ button.edition-card:disabled {
   fill: none;
 }
 
+/* Clear of the preview's state and the cog. */
 .toolbox-head .toolbox-names {
-  padding-right: 2.5rem;
+  padding-right: 5.5rem;
 }
 
 /* A published release's editor: what it was published as, and its PDFs. */
@@ -5536,29 +5539,6 @@ button.edition-card:disabled {
   border-bottom: 1px solid var(--rule);
 }
 
-/*
- * The tool's own tools, tabs along the top of its panel, on the grey, outside the panel (the
- * owner's design, 2026-12-08). Inset by the rail, in line with the panel's left edge: its padding
- * either side of a tab's width, less the overlap.
- */
-.toolbox-tabs {
-  position: relative;
-  z-index: 1;
-  padding: 0.5rem 0.5rem 0 calc(0.5rem + 2.75rem + 0.5rem - 1px);
-  background: #f6f8fa;
-}
-
-/* The tabs at the left, the preview's state at the right. */
-.toolbox-tabs {
-  display: flex;
-  align-items: flex-end;
-}
-
-/* A tool with no tabs (*History*) still has its state at the right. */
-.toolbox-tabs .preview-status {
-  margin-left: auto;
-}
-
 /* The preview's state (`PreviewStatus`): a deep blue refresh to press, turning; none when current. */
 .preview-status {
   display: inline-flex;
@@ -5598,57 +5578,90 @@ button.edition-card:disabled {
   display: none;
 }
 
-.toolbox-body {
-  display: flex;
+/* The toolbox's accordion: a heading for each group, its tools under it, one open. */
+.toolbox-accordion {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
   background: #f6f8fa;
 }
 
-.build-tools {
+.accordion-heading,
+.accordion-tool {
   display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  /* The right padding is the room the chosen tab moves into (`left`), joining the panel. */
-  padding: 0.5rem;
-  /* The chosen tab covers the panel's left edge, joining them. */
-  margin-right: -1px;
-  position: relative;
-  z-index: 1;
+  align-items: center;
+  gap: 0.5rem;
 }
 
-/*
- * The tools: bare at rest; hovered, a grey tab; chosen, the panel's white paper, moved right by
- * the rail's padding so it joins the panel (the owner's design, 2026-12-08).
- */
-.build-tools > .tool-button {
-  border-color: transparent;
-  border-radius: 6px 0 0 6px;
-  background: transparent;
+.accordion-heading {
+  margin: 0;
+  padding: 0.75rem 0.75rem 0.35rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 
-.build-tools > .tool-button:hover:not(:disabled) {
-  border-color: var(--rule);
-  border-right-color: transparent;
+.accordion-heading svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.accordion-item h4 {
+  margin: 0;
+}
+
+.accordion-tool {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.75rem;
+  border: 0;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.accordion-tool::after {
+  content: "";
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-left: auto;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+.accordion-tool:hover:not(:disabled) {
   background: #eef1f4;
 }
 
-.build-tools > .tool-button[aria-pressed="true"] {
-  position: relative;
-  left: 0.5rem;
-  border-color: var(--rule);
-  border-right-color: transparent;
-  background: #fff;
+.accordion-tool:focus-visible {
+  outline: 2px solid var(--deep);
+  outline-offset: -3px;
 }
 
-/* The tool's panel, inside a light grey border, which the chosen tab joins. */
-.build-editor .toolbox-body > .toolbox {
-  flex: 1;
-  min-width: 0;
-  overflow-y: auto;
-  margin: 0 0.5rem 0.5rem 0;
-  border: 1px solid var(--rule);
-  border-radius: 0 6px 6px 6px;
+.accordion-tool[aria-expanded="true"] {
+  color: var(--deep);
+  font-weight: 600;
+}
+
+.accordion-tool[aria-expanded="true"]::after {
+  transform: rotate(45deg);
+}
+
+.accordion-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.build-editor .accordion-item .toolbox {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
   box-shadow: none;
 }
 
@@ -5733,10 +5746,6 @@ button.edition-card:disabled {
   margin: -0.25rem 0 0.25rem;
   color: var(--muted);
   font-size: 0.9rem;
-}
-
-.content-group {
-  border-bottom: 1px solid var(--rule);
 }
 
 .content-group-head {
@@ -5931,7 +5940,7 @@ button.edition-card:disabled {
   gap: 0.5rem;
 }
 
-/* Export PDF's files: a row each, its name and size, its download icon at the right. */
+/* Download's files: a row each, its name and size, its download icon at the right. */
 .pdf-files {
   display: flex;
   flex-direction: column;
@@ -6025,48 +6034,6 @@ button.edition-card:disabled {
  * The first page's side, as two buttons in the header, and *Design*'s own tools in its panel:
  * small buttons, not tabs as the tools are.
  */
-/*
- * A tool's own tools as tabs (the owner's design, 2026-12-08): bare, finer icons in the muted ink
- * at rest; a soft grey tab on hover; the chosen one the panel's white paper, deep blue, its edge
- * joined to the panel's top.
- */
-.design-tools {
-  display: flex;
-  gap: 0.125rem;
-  /* The chosen tab covers the panel's top edge, joining them. */
-  margin-bottom: -1px;
-}
-
-/* The rail's tabs' size (2.75rem, `.tool-button`), its icons' too; their line finer. */
-.design-tools .tool-button {
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 1px solid transparent;
-  border-radius: 6px 6px 0 0;
-  background: transparent;
-  color: var(--muted);
-}
-
-.design-tools .tool-button svg {
-  stroke-width: 1.5;
-}
-
-.design-tools .tool-button:hover:not(:disabled) {
-  border-color: var(--rule);
-  border-bottom-color: transparent;
-  background: #eef1f4;
-  color: var(--ink);
-}
-
-.design-tools .tool-button[aria-pressed="true"],
-.design-tools .tool-button[aria-pressed="true"]:hover {
-  border-color: var(--rule);
-  border-bottom-color: #fff;
-  background: #fff;
-  color: var(--deep);
-}
-
-/* The first page's side, in the preview's header: small boxed buttons. */
 .page-view .tool-button {
   width: 2.5rem;
   height: 2.25rem;
@@ -6955,10 +6922,8 @@ button.edition-card:disabled {
     height: auto;
   }
 
-  /* The tabs too: the tools menu has them (they were left showing when they moved out of the
-     body, 2026-12-08). */
-  .build-editor .toolbox-body,
-  .build-editor .toolbox-tabs {
+  .build-editor .toolbox-accordion,
+  .build-editor .toolbox-head .preview-status {
     display: none;
   }
 
@@ -6971,6 +6936,10 @@ button.edition-card:disabled {
 
   .build-editor .toolbox-head {
     border-bottom: 0;
+  }
+
+  .build-editor .toolbox-head .toolbox-names {
+    padding-right: 2.5rem;
   }
 
   .tools-menu {
@@ -7160,76 +7129,6 @@ button.edition-card:disabled {
 
 .arrange-page[data-designed]::after {
   content: " ✓";
-}
-
-/* The *Images* tool's picture pages: a card for each, drawn as printed, and the + card (`PictureList`). */
-.picture-pages {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
-  gap: 0.75rem;
-  margin: 0 0 1rem;
-  padding: 0;
-  list-style: none;
-}
-
-/* A leaf of pictures: one bordered card holding its two sides. */
-.picture-leaf {
-  display: flex;
-  flex-direction: column;
-  padding: 0.35rem;
-  border: 1px solid var(--rule);
-  border-radius: 8px;
-  background: #fff;
-}
-
-.picture-leaf ul {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  flex: 1;
-  gap: 0.25rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.picture-leaf p {
-  margin: 0.25rem 0.35rem 0.15rem;
-  font-size: 0.85rem;
-  color: var(--muted, #5c6670);
-}
-
-.picture-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  width: 100%;
-  height: 100%;
-  padding: 0.3rem;
-  border: 2px solid transparent;
-  border-radius: 6px;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.picture-card[aria-pressed="true"] {
-  border-color: var(--deep);
-}
-
-.picture-card small {
-  color: var(--muted, #5c6670);
-}
-
-.picture-add-card {
-  display: flex;
-  min-height: 8rem;
-}
-
-.picture-add-card .edition-card {
-  width: 100%;
-  min-height: 0;
 }
 
 /* The design of the chosen page, in the toolbox: no heading or rule above it (the designer's tabs start it). */
@@ -7792,12 +7691,7 @@ button.edition-card:disabled {
 .rest-section {
   display: flex;
   flex-direction: column;
-  border-bottom: 1px solid var(--rule);
   padding-bottom: 0.5rem;
-}
-
-.rest-section:last-child {
-  border-bottom: 0;
 }
 
 .rest-head {
@@ -7849,7 +7743,7 @@ button.edition-card:disabled {
   border-right: 1.5px solid var(--muted);
   border-bottom: 1.5px solid var(--muted);
   transform: translateY(-0.15rem) rotate(45deg);
-  transition: transform 0.2s ease;
+  transition: transform 0.4s ease;
 }
 
 .rest-section[data-awake] .rest-title::after {
@@ -7865,8 +7759,8 @@ button.edition-card:disabled {
   grid-template-rows: 1fr;
   opacity: 1;
   transition:
-    grid-template-rows 0.2s ease,
-    opacity 0.2s ease;
+    grid-template-rows 0.4s ease,
+    opacity 0.4s ease;
 }
 
 .rest-section[data-awake] .rest-fold {
@@ -7897,15 +7791,15 @@ button.edition-card:disabled {
   grid-template-rows: 0fr;
   visibility: hidden;
   transition:
-    grid-template-rows 0.2s ease,
-    visibility 0s linear 0.2s;
+    grid-template-rows 0.4s ease,
+    visibility 0s linear 0.4s;
 }
 
 .rest-section[data-awake] > .rest-fields {
   grid-template-rows: 1fr;
   visibility: visible;
   transition:
-    grid-template-rows 0.2s ease,
+    grid-template-rows 0.4s ease,
     visibility 0s;
 }
 
@@ -7933,8 +7827,11 @@ button.edition-card:disabled {
 .margins-book {
   display: flex;
   justify-content: center;
+  width: 100%;
   max-width: 15rem;
-  margin: 0.4rem 0 0.2rem;
+  /* Centered in the panel it's in. */
+  align-self: center;
+  margin: 0.4rem auto 0.2rem;
   filter: drop-shadow(0 1px 2px rgb(0 30 60 / 0.15));
 }
 
@@ -8473,4 +8370,398 @@ st-designer-toolbox[flyout] .template-card {
 /* The grid's button is wrapped with its menu of units: as tall as those beside it. */
 .designer-foot .unit-toggle {
   display: flex;
+}
+
+/* A tool's icon the size of its group's, so their names line up. */
+.accordion-tool svg {
+  width: 1rem;
+  height: 1rem;
+  flex: none;
+}
+
+/* The groups' headings, standing out from their tools. */
+.accordion-heading {
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.tools-menu-heading {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.accordion-heading,
+.tools-menu-heading {
+  color: var(--ink);
+}
+
+/* *Content*'s section headers (Old Testament, a collection …) in grey. */
+.account-form .content-tool .content-group-name {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* A section's own tick, smaller than its books'. */
+.content-tool .content-group-head .content-tick-icon,
+.account-form .content-tool .content-group-head .content-tick input {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.content-tool .content-group-head .content-tick-icon svg {
+  width: 11px;
+  height: 11px;
+}
+
+/* *Content*'s ticks, the sections' and each item's: a blue check on grey. */
+.content-tool .content-tick input:checked + .content-tick-icon,
+.content-tool .content-tick input:indeterminate + .content-tick-icon {
+  border-color: var(--rule);
+  background: var(--rule);
+  color: var(--deep);
+}
+
+/* A collection or notes not included yet is named as those that are: only its tick differs. */
+.content-offer .content-tick {
+  align-items: center;
+  padding: 0.5rem 0;
+}
+
+.content-offer .content-item {
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* A section's name on one line, cut off, scrolling across when asked (`OneLine`). */
+.one-line {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.one-line > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.one-line[data-scrolling] > span {
+  display: inline-block;
+  overflow: visible;
+  animation: one-line var(--time) linear infinite alternate;
+}
+
+@keyframes one-line {
+  0%,
+  15% {
+    transform: translateX(0);
+  }
+
+  85%,
+  100% {
+    transform: translateX(calc(-1 * var(--by)));
+  }
+}
+
+.content-offer .content-group-head > .content-tick,
+.content-offer .content-item {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The line under the margins preview, centered with it. */
+.margins-book ~ .rest-line {
+  align-self: center;
+  text-align: center;
+}
+
+/* The words a tool prints, in its heading: small grey text before the fold's arrow. */
+.tool-words {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+  /* *Books*' books, chapters and words run to a second line. */
+  text-align: right;
+}
+
+.tool-words + * {
+  margin-left: 0;
+}
+
+.accordion-tool:has(.tool-words)::after {
+  margin-left: 0;
+}
+
+.accordion-item .content-words {
+  display: none;
+}
+
+/* A group's heading opens it, closing the others. */
+.accordion-heading {
+  padding: 0;
+}
+
+.accordion-heading button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.accordion-heading button::after {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-left: auto;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+.accordion-heading button[aria-expanded="true"]::after {
+  transform: rotate(45deg);
+}
+
+.accordion-heading button:hover:not(:disabled) {
+  background: #eef1f4;
+}
+
+.accordion-heading button:focus-visible {
+  outline: 2px solid var(--deep);
+  outline-offset: -3px;
+}
+
+.accordion-heading button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* No top edge: it hangs from its heading, as wide as it. */
+.build-editor .accordion-item .toolbox {
+  margin: 0 0 0.5rem;
+  border: 1px solid var(--rule);
+  border-top: 0;
+  border-radius: 0 0 6px 6px;
+}
+
+/* The open tool's heading and its toolbox, one bordered box (the toolbox has the lower half). */
+.accordion-tool {
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+}
+
+.accordion-tool[aria-expanded="true"] {
+  border-color: var(--rule);
+}
+
+/* *Content*'s expandable section headers grey under the pointer, as the settings sections do. */
+.account-form .content-group-name {
+  margin: 0 -0.5rem;
+  padding-inline: 0.5rem;
+  border-radius: 6px;
+}
+
+.account-form .content-group-name:hover:not(:disabled) {
+  background: #f3f5f7;
+}
+
+/* One not included yet greys too: pressing it imports it. */
+.account-form .content-offer .content-tick {
+  margin: 0 -0.5rem;
+  padding-inline: 0.5rem;
+  border-radius: 6px;
+}
+
+.account-form .content-offer .content-tick:hover:not(:has(input:disabled)) {
+  background: #f3f5f7;
+}
+
+.content-tool .content-group .spinner {
+  flex: none;
+  align-self: center;
+}
+
+/* *Arrange* in the menu is its heading, pressed. */
+.tools-menu-heading button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.tools-menu-heading:has(button) {
+  width: 100%;
+}
+
+/*
+ * The settings sections close together. A shut section's fields keep no padding (it doesn't
+ * collapse with its row, and left a gap under each section).
+ */
+.rest-inner {
+  transition: padding 0.4s ease;
+}
+
+.rest-section:not([data-awake]) > .rest-fields > .rest-inner {
+  padding-block: 0;
+}
+
+.rest-section {
+  padding-bottom: 0;
+}
+
+.account-form:has(> .rest-section) {
+  gap: 0.25rem;
+}
+
+/* Sliding open and shut (`Collapse`). */
+.collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  grid-template-columns: minmax(0, 1fr);
+  transition: grid-template-rows 0.4s ease;
+}
+
+.collapse[data-open] {
+  grid-template-rows: 1fr;
+}
+
+.collapse > div {
+  display: flow-root;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.collapse[data-settled] > div {
+  overflow: visible;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .collapse {
+    transition: none;
+  }
+}
+
+/* Room inside the open tool's border, around its contents. */
+.build-editor .accordion-item .toolbox {
+  padding: 1.25rem;
+}
+
+/*
+ * A group's contents: white to the edges, with room around them. The padding is on the items,
+ * as padding on the sliding box wouldn't shut.
+ */
+.accordion-group > .collapse > div {
+  background: #fff;
+}
+
+.accordion-group > .collapse > div > .accordion-item {
+  padding-inline: 1rem;
+}
+
+.accordion-group > .collapse > div > .accordion-item:first-child {
+  padding-top: 1rem;
+}
+
+.accordion-group > .collapse > div > .accordion-item:last-child {
+  padding-bottom: 1rem;
+}
+
+/* An open section's title casts a shadow on its contents. */
+.accordion-heading button[aria-expanded="true"] {
+  position: relative;
+  z-index: 2;
+  box-shadow: 0 3px 6px -2px rgb(0 30 60 / 0.25);
+}
+
+/* A tool's heading shades the top of its toolbox: inset, so nothing shows past the border. */
+.build-editor .accordion-item .toolbox {
+  box-shadow: inset 0 10px 12px -10px rgb(0 0 0 / 0.16);
+}
+
+.accordion-card {
+  border-radius: 6px;
+  transition: margin 0.4s ease;
+}
+
+.accordion-card[data-open] {
+  margin-block: 0.75rem 1rem;
+  /* Wider than those shut, reaching into the room around them. */
+  margin-inline: -0.5rem;
+}
+
+.build-editor .accordion-card .toolbox {
+  margin: 0;
+}
+
+/* A line under the open tool's heading, lighter than the box's own. */
+.accordion-tool[aria-expanded="true"] {
+  border-bottom: 1px solid #d5e5f5;
+}
+
+/* A pale blue behind the open tool's heading. */
+.accordion-tool[aria-expanded="true"],
+.accordion-tool[aria-expanded="true"]:hover:not(:disabled) {
+  background: #eef5fc;
+}
+
+/* The top level's buttons, slightly beveled: lit along the top, shaded along the foot. */
+.accordion-heading button {
+  background: linear-gradient(to bottom, #fcfdfe, #e9edf1);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -1px 0 rgb(0 0 0 / 0.1);
+}
+
+.accordion-heading button:hover:not(:disabled) {
+  background: linear-gradient(to bottom, #fff, #eef1f5);
+}
+
+/* Open, it also casts its shadow on its contents. */
+.accordion-heading button[aria-expanded="true"] {
+  box-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 -1px 0 rgb(0 0 0 / 0.1),
+    0 3px 6px -2px rgb(0 30 60 / 0.25);
+}
+
+/* The top-level button last pressed: a blue stripe down its left, its name and icon blue. */
+.accordion-heading button[data-active] {
+  position: relative;
+  color: var(--deep);
+}
+
+.accordion-heading button[data-active]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--deep);
+}
+
+/* The workspace's own count of pages: only where *Arrange*'s panel isn't beside it. */
+@media (min-width: 72.0625rem) {
+  .arrange-summary {
+    display: none;
+  }
 }

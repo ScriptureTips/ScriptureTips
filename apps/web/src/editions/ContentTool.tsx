@@ -21,8 +21,9 @@ import { CSS } from "@dnd-kit/utilities";
 import { parseOsisRef } from "@scripturetips/passage";
 import { formatPassage } from "@scripturetips/reference";
 import { useTranslations } from "next-intl";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
+import { Collapse } from "../ui/Collapse.tsx";
 import type { ContentChoice, ImportChoices, PageNotes, ReleaseContentView } from "./api.ts";
 import {
   annotationWords,
@@ -83,6 +84,7 @@ export function ContentTool({
   disabled,
   draft,
   pages = { state: "waiting" },
+  pageNotes = { notes: null, error: null },
   handle,
 }: {
   panel: ContentPanel;
@@ -102,6 +104,8 @@ export function ContentTool({
   draft: boolean;
   /** What the preview shows, for *Notes on this page*. */
   pages?: ShownPages;
+  /** The translator's notes on those pages. */
+  pageNotes?: LoadedPageNotes;
   /** The user's handle, for what's remembered on this device. */
   handle: string;
 }) {
@@ -120,7 +124,7 @@ export function ContentTool({
   if (panel === "page")
     return (
       <OnThesePages
-        api={api}
+        pageNotes={pageNotes}
         view={view}
         pages={pages}
         value={value}
@@ -135,9 +139,10 @@ export function ContentTool({
     const order = bookOrder(value, held);
     return (
       <div className="content-tool">
-        <h2>{t("content.includedBooks")}</h2>
-        <p className="content-size">
-          {t("content.booksSize", includedBooks(view.books, value.books))}
+        {/* In the accordion's heading; here for the phone's modal. */}
+        <p className="content-size content-words">
+          {t("content.booksCount", includedBooks(view.books, value.books))},{" "}
+          {t("content.annotationsSize", includedBooks(view.books, value.books))}
         </p>
         {sections
           .map((s) => {
@@ -224,8 +229,7 @@ export function ContentTool({
       : [];
     return (
       <div className="content-tool">
-        <h2>{t("content.notesHeading")}</h2>
-        <p className="content-size">
+        <p className="content-size content-words">
           {t("content.annotationsSize", { words: noteWords(view.notes, value.notes) })}
         </p>
         {status}
@@ -261,8 +265,11 @@ export function ContentTool({
                   }}
                 >
                   <span className="content-item">
-                    {n.allowed ? name(n) : t("content.notAllowed", { name: name(n) })}
+                    <OneLine
+                      text={n.allowed ? name(n) : t("content.notAllowed", { name: name(n) })}
+                    />
                   </span>
+                  {adding.busy === n.id ? <span className="spinner" aria-hidden="true" /> : null}
                 </Tick>
               </div>
             </div>
@@ -279,8 +286,9 @@ export function ContentTool({
                 }}
               >
                 <span className="content-item">
-                  {t("content.notesElsewhere", { name: name(c) })}
+                  <OneLine text={t("content.notesElsewhere", { name: name(c) })} />
                 </span>
+                {adding.busy === c.id ? <span className="spinner" aria-hidden="true" /> : null}
               </Tick>
             </div>
           </div>
@@ -313,8 +321,7 @@ export function ContentTool({
   ].sort((a, b) => a.title.localeCompare(b.title) || a.key.localeCompare(b.key));
   return (
     <div className="content-tool">
-      <h2>{t("content.yourAnnotations")}</h2>
-      <p className="content-size">
+      <p className="content-size content-words">
         {t("content.annotationsSize", {
           words: annotationWords(view.collections, value.annotations),
         })}
@@ -325,6 +332,7 @@ export function ContentTool({
         <Group
           key={c.key}
           name={c.title}
+          importing={adding.busy === c.key}
           ids={c.items.map((i) => i.id)}
           out={c.held ? value.annotations?.[c.key] : c.items.map((i) => i.id)}
           disabled={disabled || busy || (!c.held && c.items.length === 0)}
@@ -354,41 +362,16 @@ export function ContentTool({
   );
 }
 
-/** A verse "Gen.3.16" as its chapter and verse; null if it can't be read. */
-const chapterVerse = (osis: string) => {
-  const m = /^[^.]+\.(\d+)\.(\d+)/.exec(osis);
-  return m ? { book: osis.split(".")[0] ?? "", chapter: Number(m[1]) } : null;
-};
+/** The translator's notes on the chapters shown, as far as they've been read. */
+export interface LoadedPageNotes {
+  readonly notes: PageNotes | null;
+  readonly error: string | null;
+}
 
-/**
- * *Notes on this page* (the *Content* tool): the translator's notes, by translation, and the
- * annotations and links, by collection, on the chapters the preview's pages show, each ticked to
- * print it. Read again as the preview turns its pages. A note is left out one by one
- * (`ContentChoice.entries`); an item in several collections, from all of them, since it prints
- * once. A translation's notes left out for the whole book can't be ticked here.
- */
-function OnThesePages({
-  api,
-  view,
-  pages,
-  value,
-  onChange,
-  disabled,
-  bookName,
-}: {
-  api: string;
-  view: ReleaseContentView;
-  pages: ShownPages;
-  value: ContentChoice;
-  onChange: (next: ContentChoice) => void;
-  disabled: boolean;
-  bookName: (osis: string) => string;
-}) {
-  const t = useTranslations("printing");
+/** Reads the notes on the chapters the preview's pages show, again when they show others. */
+export function usePageNotes(api: string, pages: ShownPages): LoadedPageNotes {
   const [notes, setNotes] = useState<PageNotes | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const errorText = useErrorText();
-  // Read again when the pages show other chapters.
   const url =
     pages.state === "ready"
       ? `${api}/content/notes/${pages.book}?from=${pages.from}&to=${pages.to}`
@@ -412,6 +395,74 @@ function OnThesePages({
       live = false;
     };
   }, [url]);
+  return { notes, error };
+}
+
+/** The release's collections as far as their items are on the chapters shown. */
+function pageCollections(
+  view: ReleaseContentView,
+  { book, from, to }: { book: string; from: number; to: number },
+) {
+  const on = (osis: string) => {
+    const v = chapterVerse(osis);
+    return v !== null && v.book === book && v.chapter >= from && v.chapter <= to;
+  };
+  return view.collections
+    .map((c) => ({ ...c, items: c.items.filter((i) => on(i.source.start)) }))
+    .filter((c) => c.items.length > 0);
+}
+
+/** What *Notes on this page* prints, for its heading; null with no pages shown. */
+export function shownPageSize(
+  view: ReleaseContentView,
+  pages: ShownPages,
+  { notes }: LoadedPageNotes,
+  value: ContentChoice,
+): { book: string; chapters: string; words: number; any: boolean } | null {
+  if (pages.state !== "ready") return null;
+  const { book, from, to } = pages;
+  return {
+    book,
+    chapters: from === to ? String(from) : `${from}–${to}`,
+    words: pageWords(pageCollections(view, pages), notes?.sources ?? [], value, book),
+    // Notes or annotations on them at all, ticked or not.
+    any: pageCollections(view, pages).length > 0 || (notes?.sources.length ?? 0) > 0,
+  };
+}
+
+/** A verse "Gen.3.16" as its chapter and verse; null if it can't be read. */
+const chapterVerse = (osis: string) => {
+  const m = /^[^.]+\.(\d+)\.(\d+)/.exec(osis);
+  return m ? { book: osis.split(".")[0] ?? "", chapter: Number(m[1]) } : null;
+};
+
+/**
+ * *Notes on this page* (the *Content* tool): the translator's notes, by translation, and the
+ * annotations and links, by collection, on the chapters the preview's pages show, each ticked to
+ * print it. Read again as the preview turns its pages. A note is left out one by one
+ * (`ContentChoice.entries`); an item in several collections, from all of them, since it prints
+ * once. A translation's notes left out for the whole book can't be ticked here.
+ */
+function OnThesePages({
+  pageNotes,
+  view,
+  pages,
+  value,
+  onChange,
+  disabled,
+  bookName,
+}: {
+  pageNotes: LoadedPageNotes;
+  view: ReleaseContentView;
+  pages: ShownPages;
+  value: ContentChoice;
+  onChange: (next: ContentChoice) => void;
+  disabled: boolean;
+  bookName: (osis: string) => string;
+}) {
+  const t = useTranslations("printing");
+  const errorText = useErrorText();
+  const { notes, error } = pageNotes;
   if (pages.state !== "ready")
     return (
       <div className="content-tool">
@@ -421,19 +472,12 @@ function OnThesePages({
       </div>
     );
   const { book, from, to } = pages;
-  const on = (osis: string) => {
-    const v = chapterVerse(osis);
-    return v !== null && v.book === book && v.chapter >= from && v.chapter <= to;
-  };
-  const collections = view.collections
-    .map((c) => ({ ...c, items: c.items.filter((i) => on(i.source.start)) }))
-    .filter((c) => c.items.length > 0);
+  const collections = pageCollections(view, pages);
   const entries = value.entries?.[book];
   const sources = notes?.sources ?? [];
   return (
     <div className="content-tool">
-      <h2>{t("tool.page")}</h2>
-      <p className="content-size">
+      <p className="content-size content-words">
         {t("content.pageSize", {
           book: bookName(book),
           chapters: from === to ? String(from) : `${from}–${to}`,
@@ -540,6 +584,7 @@ function Group({
   open: opened = false,
   onOpen,
   headTick = true,
+  importing = false,
 }: {
   name: string;
   ids: readonly string[];
@@ -558,6 +603,8 @@ function Group({
   /** A tick beside its name for all its items (*Notes on this page* has none: they're ticked in
    * *Annotations* and *Translator's notes*). */
   headTick?: boolean;
+  /** It's being imported: a spinner beside its name. */
+  importing?: boolean;
 }) {
   const t = useTranslations("printing");
   const [own, setOwn] = useState(opened);
@@ -593,7 +640,7 @@ function Group({
           aria-label={t("content.open", { name })}
           onClick={() => setOpen(!open)}
         >
-          <span>{name}</span>
+          <OneLine text={name} />
           <span className="content-group-count">
             {t("content.items", {
               count: ids.length - ids.filter((id) => out?.includes(id)).length,
@@ -605,18 +652,21 @@ function Group({
             {open ? "▾" : "▸"}
           </span>
         </button>
+        {importing ? <span className="spinner" aria-hidden="true" /> : null}
       </div>
-      {open && sort ? (
-        <SortableItems ids={ids} disabled={disabled} label={sort.label} onSort={sort.onSort}>
-          {row}
-        </SortableItems>
-      ) : open ? (
-        <ul className="content-items">
-          {ids.map((id) => (
-            <li key={id}>{row(id)}</li>
-          ))}
-        </ul>
-      ) : null}
+      <Collapse open={open}>
+        {sort ? (
+          <SortableItems ids={ids} disabled={disabled} label={sort.label} onSort={sort.onSort}>
+            {row}
+          </SortableItems>
+        ) : (
+          <ul className="content-items">
+            {ids.map((id) => (
+              <li key={id}>{row(id)}</li>
+            ))}
+          </ul>
+        )}
+      </Collapse>
     </div>
   );
 }
@@ -729,6 +779,74 @@ function SortableRow({
  * A round check, ticked, unticked or (`mixed`) some of a heading's items ticked: before its text,
  * or (`toc`) after it, at the right, a dotted leader between them.
  */
+/** How long a finger holds a cut-off name before it scrolls. */
+const HOLD_MS = 400;
+
+/**
+ * A name kept to one line, cut off with "…"; under the mouse, or a finger held on it, it scrolls
+ * across so all of it can be read (the owner, 2026-12-11). Letting go of a held finger doesn't
+ * press what it's on.
+ */
+function OneLine({ text }: { text: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  // How far it's cut off, while it scrolls; 0 at rest.
+  const [by, setBy] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef(false);
+  const scroll = () => {
+    const inner = box.current?.firstElementChild;
+    if (inner) setBy(Math.max(0, inner.scrollWidth - inner.clientWidth));
+  };
+  const rest = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    setBy(0);
+  };
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: only shows the rest of the name, which is already read in full
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the click only swallows the end of a held finger
+    <span
+      ref={box}
+      className="one-line"
+      data-scrolling={by > 0 ? "" : undefined}
+      style={{ "--by": `${by}px`, "--time": `${2 + by / 40}s` } as CSSProperties}
+      onPointerEnter={(e) => {
+        if (e.pointerType === "mouse") scroll();
+      }}
+      onPointerDown={(e) => {
+        held.current = false;
+        if (e.pointerType === "mouse") return;
+        timer.current = setTimeout(() => {
+          held.current = true;
+          scroll();
+        }, HOLD_MS);
+      }}
+      onPointerUp={(e) => {
+        if (e.pointerType !== "mouse") rest();
+      }}
+      onPointerCancel={rest}
+      onPointerLeave={rest}
+      onContextMenu={(e) => {
+        if (held.current) e.preventDefault();
+      }}
+      onClick={(e) => {
+        if (!held.current) return;
+        held.current = false;
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      <span>{text}</span>
+    </span>
+  );
+}
+
 function Tick({
   checked,
   mixed = false,
@@ -786,12 +904,15 @@ function Tick({
  * hydrated, then what this device remembers for the user, saved as it changes.
  */
 function useOpenSections(handle: string) {
-  const [open, setOpen] = useState<Record<string, boolean>>(() => ({ ...OPEN_SECTIONS }));
-  useEffect(() => {
+  // Read before the first drawing: read afterwards, a section left shut would show open and then
+  // slide shut. The panel is only drawn in the browser (the editor opens on the workspace).
+  const [open, setOpen] = useState<Record<string, boolean>>(() => {
     try {
-      setOpen(readOpenSections(window.localStorage.getItem(openSectionsKey(handle))));
-    } catch {}
-  }, [handle]);
+      return readOpenSections(window.localStorage.getItem(openSectionsKey(handle)));
+    } catch {
+      return { ...OPEN_SECTIONS };
+    }
+  });
   const set = (id: string, next: boolean) =>
     setOpen((was) => {
       const now = { ...was, [id]: next };

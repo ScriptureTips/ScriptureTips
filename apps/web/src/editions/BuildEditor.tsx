@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import {
   type CSSProperties,
+  Fragment,
   type ReactNode,
   useCallback,
   useEffect,
@@ -14,6 +15,7 @@ import {
 import { Modal } from "../annotations/Modal.tsx";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
 import { useHydrated } from "../hydrated.ts";
+import { Collapse } from "../ui/Collapse.tsx";
 import { HelpTip } from "../ui/HelpTip.tsx";
 import { RestingSection } from "../ui/RestingSection.tsx";
 import { ArrangeView } from "./ArrangeView.tsx";
@@ -28,6 +30,7 @@ import type {
 import { type ArrangementState, type Flipping, hasMirrored } from "./arrangement.ts";
 import type { BookChoice } from "./buildEditor.ts";
 import {
+  annotationWords,
   boostKey,
   buildPending,
   CALIBRATION_RANGE,
@@ -39,10 +42,12 @@ import {
   type FirstPage,
   flipEdge,
   formOf,
+  includedBooks,
   inUnit,
   keepSpread,
   leafFits,
   type MovableState,
+  noteWords,
   PRINT_FIELDS,
   type PreviewView,
   paperFits,
@@ -63,7 +68,13 @@ import {
   ZOOMS,
   type Zoom,
 } from "./buildEditor.ts";
-import { type ContentPanel, ContentTool, type ShownPages } from "./ContentTool.tsx";
+import {
+  type ContentPanel,
+  ContentTool,
+  type ShownPages,
+  shownPageSize,
+  usePageNotes,
+} from "./ContentTool.tsx";
 import { PDF_FILES, type PdfName, pdfFilesFor } from "./DownloadButton.tsx";
 import type { Snapshot } from "./editorHistory.ts";
 import type { PictureSelection } from "./FlipView.tsx";
@@ -98,32 +109,33 @@ interface Preview {
 }
 
 /** The tools, each grouping its own, in a second row at the top of its panel. */
-type Tool = "content" | "design" | "images" | "downloads";
-const TOOLS: readonly Tool[] = ["design", "content", "images", "downloads"];
+type Tool = "content" | "design" | "layout" | "compile";
+const TOOLS: readonly Tool[] = ["design", "content", "layout", "compile"];
 /** How long quick mode waits after a change before previewing it (ms): typing a number. */
 const QUICK_DELAY_MS = 300;
 type SubTool =
   | ContentPanel
   | "margins"
   | "font"
-  | "pictures"
+  | "paper"
   | "image"
   | "arrange"
   | "flip"
   | "download";
 /**
  * What a tool's panel shows: one of *Content*'s tools (*Books*, *Annotations*, *Translator's
- * notes*), one of *Design*'s (*Page*, with the page numbers, and *Font*), one of *Images*'
- * (*Picture pages*, the list of them, and *Image*, the chosen page's design), or one of
- * *Export PDF*'s: *Arrange pages* and *Download*. What's done to the release (renaming, copying
+ * notes*), one of *Design*'s (*Page*, with the page numbers, *Font*, and *Paper*, with the
+ * binding), one of *Arrange*'s
+ * (*Arrange pages*, with *Flip through* while flipping and *Image*, the open picture page's
+ * design, while one is), or *Compile*'s *Download*. What's done to the release (renaming, copying
  * and deleting it) is the cog menu in the toolbox's header (`actions`).
  */
 type Panel = SubTool;
 const SUB_TOOLS: Record<Tool, readonly SubTool[]> = {
   content: ["books", "annotations", "notes", "page"],
-  design: ["margins", "font"],
-  images: ["pictures", "image"],
-  downloads: ["arrange", "download"],
+  design: ["font", "margins", "paper"],
+  layout: ["arrange"],
+  compile: ["download"],
 };
 
 const waiting = (status: string) => status === "queued" || status === "building";
@@ -174,40 +186,38 @@ export function BuildEditor({
   const [build, setBuild] = useState<Build>(state.build);
   const [form, setForm] = useState<SettingsForm>(() => formOf(state.build.settings));
   // A release opens on its workspace, *Arrange pages* (the owner's design, 2026-12-11).
-  const [tool, setTool] = useState<Tool>("downloads");
+  const [tool, setTool] = useState<Tool>("layout");
   // Each group's chosen tool, kept while another tool is open.
   const [subTool, setSubTool] = useState<Record<Tool, SubTool>>({
     content: "books",
-    design: "margins",
-    images: "pictures",
-    downloads: "arrange",
+    design: "font",
+    layout: "arrange",
+    compile: "download",
   });
-  // Flipping through, and where: its own tool of *Export PDF*, there only while it is (the owner's
+  // Flipping through, and where: its own tool of *Arrange*, there only while it is (the owner's
   // design, 2026-12-11), listing the books or booklets to jump to.
   const [flipping, setFlipping] = useState<Flipping | null>(null);
   const [flipSlot, setFlipSlot] = useState<HTMLElement | null>(null);
-  const subTools = (k: Tool): readonly SubTool[] =>
-    k === "downloads" && flipping ? ["arrange", "flip", "download"] : SUB_TOOLS[k];
   // *Arrange pages* chosen: back to the arrangement, from a page or from flipping through.
   const toArrangement = () => {
     setPicture(null);
     setFlipping(null);
   };
-  // The picture page being worked on, chosen in *Images*' list (or the arranging view); choosing
-  // one opens *Image*, which loads its design.
+  // The picture page being designed, opened from the workspace or flipping through: *Image*, a
+  // tool of *Arrange* while it is, loads its design.
   const [picture, setPicture] = useState<PictureSelection | null>(null);
   const choosePicture = (page: PictureSelection | null) => {
     setPicture(page);
-    if (!page) {
-      // Turned from a page being designed to a pair with no picture: back to flipping through.
-      if (flipping?.editing) {
-        setTool("downloads");
-        setSubTool((s) => ({ ...s, downloads: "arrange" }));
-      }
-      return;
-    }
-    setTool("images");
-    setSubTool((s) => ({ ...s, images: "image" }));
+    if (page) setTool("layout");
+    setSubTool((s) => ({
+      ...s,
+      layout: page ? "image" : s.layout === "image" ? "arrange" : s.layout,
+    }));
+  };
+  const subTools = (k: Tool): readonly SubTool[] => {
+    if (k !== "layout") return SUB_TOOLS[k];
+    if (picture) return ["arrange", "image"];
+    return flipping ? ["arrange", "flip"] : SUB_TOOLS[k];
   };
   // The panel shown: the chosen tool's chosen tool.
   // Under 72rem: the *Tools* menu, and the tool it opened in a modal.
@@ -275,7 +285,7 @@ export function BuildEditor({
   const built = build.builtSettings !== null;
   // A build is pending (book-designer.md §8): the pages are shown as they are, read-only.
   const pending = buildPending(build, form);
-  // The built PDFs' sizes in bytes, for *Export PDF*.
+  // The built PDFs' sizes in bytes, for *Download*.
   const [sizes, setSizes] = useState<Partial<Record<PdfName, number | null>>>({});
   // The PDFs being made again with an arrangement (book-designer.md §6.6): the editor is
   // covered, as for a build.
@@ -329,15 +339,12 @@ export function BuildEditor({
   // *Download* waits for the first build; while another is pending it's shown, read-only.
   // Open while the PDFs are being finished too, to say so.
   const downloadOff = !controls.hasPdf && !finishing;
-  // *Image* works on the picture page chosen in *Picture pages* (or the arranging view): off
-  // until one is.
-  const imageOff = !picture || !built;
   const panel: Panel =
-    tool === "downloads" && subTool.downloads === "download" && downloadOff
+    tool === "compile" && downloadOff
       ? "arrange"
-      : tool === "images" && subTool.images === "image" && imageOff
-        ? "pictures"
-        : tool === "downloads" && subTool.downloads === "arrange" && flipping
+      : tool === "layout" && subTool.layout === "image" && !(picture && built)
+        ? "arrange"
+        : tool === "layout" && subTool.layout === "arrange" && flipping
           ? "flip"
           : subTool[tool];
   // The settings section woken from its summary (`RestingSection`), one at a time: all rest again
@@ -345,10 +352,9 @@ export function BuildEditor({
   const [awake, setAwake] = useState<string | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: rests when the tool shown changes
   useEffect(() => setAwake(null), [panel, toolModal]);
-  // The arrangement fills the main column once pages are generated; so does *Picture pages*' list
-  // of it, and *Image* works on a page of it. While a build is pending they're read-only.
-  const showArrange =
-    (panel === "arrange" || panel === "flip" || panel === "pictures" || panel === "image") && built;
+  // The arrangement fills the main column once pages are generated, and *Image* works on a page
+  // of it. While a build is pending they're read-only.
+  const showArrange = (panel === "arrange" || panel === "flip" || panel === "image") && built;
 
   const reload = useCallback(async () => {
     const res = await fetch(api).catch(() => null);
@@ -547,11 +553,11 @@ export function BuildEditor({
   // text. A binding that sets the text differently needs a whole build instead.
   const needsMaking =
     build.status === "done" && !pending && !build.ready && !remaking && !finishing;
-  // The workspace, or *Images*, with no pages generated yet: a card to generate them. Nothing is
+  // The workspace with no pages generated yet: a card to generate them. Nothing is
   // generated until it's chosen (the owner, 2026-12-11); the button waits for the preview of the
   // settings as they are, and a change not previewed yet shows the preview, which says so.
   const startCard =
-    (panel === "arrange" || panel === "pictures" || panel === "image") &&
+    (panel === "arrange" || panel === "image") &&
     !built &&
     !building &&
     (shown === null || phase === "current" || phase === "generating");
@@ -562,6 +568,12 @@ export function BuildEditor({
     await reload();
   };
   const [designSlot, setDesignSlot] = useState<HTMLElement | null>(null);
+  // The pages as the arranging view last had them.
+  const [arranged, setArranged] = useState<{
+    pages: number;
+    text: number;
+    pictures: number;
+  } | null>(null);
   const sheetsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /**
    * Saves the print settings on the release (`record`: as the user's change, a step to undo);
@@ -782,6 +794,11 @@ export function BuildEditor({
     };
   }, [api, previewKey, generation]);
   const shownPages = pagesShown(preview, chapters, pages);
+  const pageNotes = usePageNotes(api, shownPages);
+  const onPage = held ? shownPageSize(held, shownPages, pageNotes, form.content) : null;
+  // *Notes on this page* is only for a page being looked at that has some (the owner,
+  // 2026-12-11): off in the arranging view. Left on while it's open, to close it.
+  const pageOff = panel !== "page" && (showArrange || startCard || !onPage?.any);
   // Zoomed in, a new spread starts at its first page (its right one when the left is blank).
   const leftBlank = pages.left === null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the spread or zoom changes
@@ -928,6 +945,14 @@ export function BuildEditor({
     </label>
   );
 
+  /** The words a *Content* tool prints, for its heading in the accordion; null for the rest. */
+  const wordsOf = (k: SubTool): number | null => {
+    if (!held) return null;
+    if (k === "books") return includedBooks(held.books, form.content.books).words;
+    if (k === "annotations") return annotationWords(held.collections, form.content.annotations);
+    return k === "notes" ? noteWords(held.notes, form.content.notes) : null;
+  };
+
   /** A tool's fields and actions: in the left column's toolbox, or in a modal under 72rem. */
   const panelContent = (p: Panel) => (
     <>
@@ -964,6 +989,7 @@ export function BuildEditor({
           disabled={controls.settingsLocked}
           draft={state.release.publishedAt === null}
           pages={shownPages}
+          pageNotes={pageNotes}
         />
       ) : null}
       {p === "margins" ? (
@@ -1012,8 +1038,145 @@ export function BuildEditor({
               </div>
             </>,
           )}
+          {restSection(
+            "margins",
+            t("marginsHeading"),
+            <>
+              <MarginsBook
+                width={String(form.width)}
+                height={String(form.height)}
+                top={String(form.top)}
+                bottom={String(form.bottom)}
+                inner={String(form.inner)}
+                outer={String(form.outer)}
+                gutter={String(form.gutter)}
+                shown={margins}
+              />
+              <span className="visually-hidden">{t("marginsAtRest", { ...margins, unit })}</span>
+              <span className="rest-line">
+                {t("gutterAtRest", { value: shownLength(String(form.gutter)), unit })}
+              </span>
+              {form.bleed ? <span className="rest-line">{t("bleedAtRest")}</span> : null}
+            </>,
+            (["top", "bottom", "inner", "outer"] as const).some((k) => outOfLimits(k, "margin")) ||
+              outOfLimits("gutter", "gutter"),
+            <>
+              {/* Two columns, each half the width: top and bottom on the left, inside and outside on
+              the right; the space between the columns alone below, at the left. */}
+              <div className="field-pair margins-grid">
+                <div className="margin-column">
+                  {length("top", "top")}
+                  {length("bottom", "bottom")}
+                </div>
+                <div className="margin-column">
+                  {length("inner", "inside")}
+                  {length("outer", "outside")}
+                </div>
+              </div>
+              <div className="field-pair">{length("gutter", "gutter", "gutter")}</div>
+              <div className="help-row">
+                <label className="choice">
+                  <input
+                    type="checkbox"
+                    checked={form.bleed}
+                    disabled={controls.settingsLocked}
+                    onChange={(e) => setField({ bleed: e.currentTarget.checked })}
+                  />
+                  <span>{t("bleed")}</span>
+                </label>
+                <HelpTip label={t("bleedHelpLabel")}>{t("bleedHelp")}</HelpTip>
+              </div>
+            </>,
+            <HelpTip label={t("insideHelpLabel")}>{t("insideHelp")}</HelpTip>,
+          )}
+        </>
+      ) : null}
+      {p === "font" ? (
+        <>
+          {restSection(
+            "font",
+            t("font"),
+            t("fontAtRest", { font: form.font, size: form.fontSize, leading: form.leading }),
+            outOfLimits("fontSize", "fontSize") || outOfLimits("leading", "leading"),
+            <>
+              <label>
+                <span>{t("font")}</span>
+                <select
+                  value={form.font}
+                  disabled={controls.settingsLocked}
+                  onChange={(e) => setField({ font: e.currentTarget.value })}
+                >
+                  {options.fonts.body.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {number("fontSize", t("fontSize"), "fontSize", { step: "0.1" })}
+              {number("leading", t("leading"), "leading", { step: "0.1" })}
+            </>,
+          )}
+          {/* The page numbers and the running head, with the type (the owner's place for them, 2026-12-08). */}
+          {restSection(
+            "numbers",
+            t("tool.numbers"),
+            <>
+              <span className="rest-line">
+                {t("atRest", { label: t("numbersAt"), value: t(`positions.${form.numbers}`) })}
+              </span>
+              <span className="rest-line">
+                {t("atRest", { label: t("headAt"), value: t(`positions.${form.head}`) })}
+              </span>
+            </>,
+            false,
+            <>
+              <label>
+                <span>{t("numbersAt")}</span>
+                <select
+                  value={form.numbers}
+                  disabled={controls.settingsLocked}
+                  onChange={(e) => {
+                    const numbers = e.currentTarget.value as NumberPosition;
+                    // The running head moves out of the page number's way.
+                    const head =
+                      numbers === form.head
+                        ? (HEAD_POSITIONS.find((h) => h !== numbers) ?? form.head)
+                        : form.head;
+                    setField({ numbers, head });
+                  }}
+                >
+                  {NUMBER_POSITIONS.map((v) => (
+                    <option key={v} value={v}>
+                      {t(`positions.${v}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                <span>{t("headAt")}</span>
+                <select
+                  value={form.head}
+                  disabled={controls.settingsLocked}
+                  onChange={(e) => setField({ head: e.currentTarget.value as HeadPosition })}
+                >
+                  {HEAD_POSITIONS.filter((v) => v !== form.numbers).map((v) => (
+                    <option key={v} value={v}>
+                      {t(`positions.${v}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <small>{t("numbersHelp")}</small>
+            </>,
+          )}
+        </>
+      ) : null}
+      {p === "flip" ? <div ref={setFlipSlot} /> : null}
+      {p === "paper" ? (
+        <>
           {/*
-           * The sheets the book is printed on, under the page size: a saddle stitch's hold two
+           * The sheets the book is printed on, first in *Paper*: a saddle stitch's hold two
            * pages a side (the owner's place, 2026-12-08), another binding's one (2026-12-10).
            */}
           {form.binding === "saddle"
@@ -1154,143 +1317,6 @@ export function BuildEditor({
                   )}
                 </>,
               )}
-          {restSection(
-            "margins",
-            t("marginsHeading"),
-            <>
-              <MarginsBook
-                width={String(form.width)}
-                height={String(form.height)}
-                top={String(form.top)}
-                bottom={String(form.bottom)}
-                inner={String(form.inner)}
-                outer={String(form.outer)}
-                gutter={String(form.gutter)}
-                shown={margins}
-              />
-              <span className="visually-hidden">{t("marginsAtRest", { ...margins, unit })}</span>
-              <span className="rest-line">
-                {t("gutterAtRest", { value: shownLength(String(form.gutter)), unit })}
-              </span>
-              {form.bleed ? <span className="rest-line">{t("bleedAtRest")}</span> : null}
-            </>,
-            (["top", "bottom", "inner", "outer"] as const).some((k) => outOfLimits(k, "margin")) ||
-              outOfLimits("gutter", "gutter"),
-            <>
-              {/* Two columns, each half the width: top and bottom on the left, inside and outside on
-              the right; the space between the columns alone below, at the left. */}
-              <div className="field-pair margins-grid">
-                <div className="margin-column">
-                  {length("top", "top")}
-                  {length("bottom", "bottom")}
-                </div>
-                <div className="margin-column">
-                  {length("inner", "inside")}
-                  {length("outer", "outside")}
-                </div>
-              </div>
-              <div className="field-pair">{length("gutter", "gutter", "gutter")}</div>
-              <div className="help-row">
-                <label className="choice">
-                  <input
-                    type="checkbox"
-                    checked={form.bleed}
-                    disabled={controls.settingsLocked}
-                    onChange={(e) => setField({ bleed: e.currentTarget.checked })}
-                  />
-                  <span>{t("bleed")}</span>
-                </label>
-                <HelpTip label={t("bleedHelpLabel")}>{t("bleedHelp")}</HelpTip>
-              </div>
-            </>,
-            <HelpTip label={t("insideHelpLabel")}>{t("insideHelp")}</HelpTip>,
-          )}
-        </>
-      ) : null}
-      {p === "font" ? (
-        <>
-          {restSection(
-            "font",
-            t("font"),
-            t("fontAtRest", { font: form.font, size: form.fontSize, leading: form.leading }),
-            outOfLimits("fontSize", "fontSize") || outOfLimits("leading", "leading"),
-            <>
-              <label>
-                <span>{t("font")}</span>
-                <select
-                  value={form.font}
-                  disabled={controls.settingsLocked}
-                  onChange={(e) => setField({ font: e.currentTarget.value })}
-                >
-                  {options.fonts.body.map((f) => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {number("fontSize", t("fontSize"), "fontSize", { step: "0.1" })}
-              {number("leading", t("leading"), "leading", { step: "0.1" })}
-            </>,
-          )}
-          {/* The page numbers and the running head, with the type (the owner's place for them, 2026-12-08). */}
-          {restSection(
-            "numbers",
-            t("tool.numbers"),
-            <>
-              <span className="rest-line">
-                {t("atRest", { label: t("numbersAt"), value: t(`positions.${form.numbers}`) })}
-              </span>
-              <span className="rest-line">
-                {t("atRest", { label: t("headAt"), value: t(`positions.${form.head}`) })}
-              </span>
-            </>,
-            false,
-            <>
-              <label>
-                <span>{t("numbersAt")}</span>
-                <select
-                  value={form.numbers}
-                  disabled={controls.settingsLocked}
-                  onChange={(e) => {
-                    const numbers = e.currentTarget.value as NumberPosition;
-                    // The running head moves out of the page number's way.
-                    const head =
-                      numbers === form.head
-                        ? (HEAD_POSITIONS.find((h) => h !== numbers) ?? form.head)
-                        : form.head;
-                    setField({ numbers, head });
-                  }}
-                >
-                  {NUMBER_POSITIONS.map((v) => (
-                    <option key={v} value={v}>
-                      {t(`positions.${v}`)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                <span>{t("headAt")}</span>
-                <select
-                  value={form.head}
-                  disabled={controls.settingsLocked}
-                  onChange={(e) => setField({ head: e.currentTarget.value as HeadPosition })}
-                >
-                  {HEAD_POSITIONS.filter((v) => v !== form.numbers).map((v) => (
-                    <option key={v} value={v}>
-                      {t(`positions.${v}`)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <small>{t("numbersHelp")}</small>
-            </>,
-          )}
-        </>
-      ) : null}
-      {p === "flip" ? <div ref={setFlipSlot} /> : null}
-      {p === "arrange" ? (
-        <>
           {/* A saddle-stitched book's booklets with its binding (the owner's place, 2026-12-08). */}
           {restSection(
             "binding",
@@ -1401,23 +1427,34 @@ export function BuildEditor({
               </div>
             </div>,
           )}
-          {/* The build: on whenever one has to be run, the first time or after a change. */}
-          <div className="build-actions">
-            {controls.buildFailed ? (
-              <p role="alert" className="error">
-                {t("buildFailed")}
-              </p>
-            ) : null}
-            {/* Generated from the preview's state, its icon, which asks first, saying what it
-                does (the owner's design, 2026-12-08). */}
-          </div>
         </>
       ) : null}
-      {p === "pictures" ? (
+      {p === "arrange" ? (
+        // How to use the workspace, and the book's pages (the owner, 2026-12-11).
         <>
-          {/* The picture pages themselves are in the main column. */}
-          <p className="arrange-design-hint">{t("picturesHint")}</p>
+          <p>{t(form.binding === "saddle" ? "arrangeHelpBooklets" : "arrangeHelpBooks")}</p>
+          <dl className="build-results" aria-label={t("results")}>
+            {(
+              [
+                ["pictures", arranged?.pictures ?? null],
+                ["text", arranged?.text ?? null],
+                ["pages", arranged?.pages ?? build.pages],
+              ] as const
+            ).map(([key, value]) => (
+              <Fragment key={key}>
+                <dt>{t(`totals.${key}`)}</dt>
+                <dd>{value === null ? "—" : t("totals.value", { value })}</dd>
+              </Fragment>
+            ))}
+          </dl>
         </>
+      ) : null}
+      {p === "arrange" && controls.buildFailed ? (
+        <div className="build-actions">
+          <p role="alert" className="error">
+            {t("buildFailed")}
+          </p>
+        </div>
       ) : null}
       {p === "image" ? (
         // The chosen picture page's image: filled in by the arranging view.
@@ -1444,8 +1481,8 @@ export function BuildEditor({
                 disabled={remaking}
                 onClick={() => {
                   setToolModal(null);
-                  setTool("downloads");
-                  setSubTool((s) => ({ ...s, downloads: "arrange" }));
+                  setTool("layout");
+                  setSubTool((s) => ({ ...s, layout: "arrange" }));
                 }}
               >
                 {t("tool.arrange")}
@@ -1542,6 +1579,26 @@ export function BuildEditor({
       disabled={controls.covered || controls.settingsLocked || !hydrated}
     />
   );
+  /** A tool chosen in the *Tools* menu (under 72rem): it opens in a modal. */
+  const openFromMenu = (k: Tool, sk: SubTool) => {
+    setToolsOpen(false);
+    // A tool also fills the main column behind its modal (the preview, or the
+    // workspace): the editor opens on the workspace. *Download* leaves it as is.
+    if (sk !== "flip" && sk !== "download") {
+      // *Arrange pages* closes the page open in the page editor.
+      if (sk === "arrange") toArrangement();
+      setTool(k);
+      setSubTool((s) => ({ ...s, [k]: sk }));
+    }
+    if (sk === "flip") {
+      setTool(k);
+      setSubTool((s) => ({ ...s, layout: "arrange" }));
+    }
+    if (sk === "download") setFlipping(null);
+    // The workspace has no settings of its own to show in a modal.
+    if (sk !== "arrange" || controls.buildFailed) setToolModal(sk);
+  };
+
   const toolsMenuEl = (
     <div className="tools-menu" ref={toolsMenu}>
       <button
@@ -1572,38 +1629,33 @@ export function BuildEditor({
           {TOOLS.map((k) => (
             <fieldset key={k} className="tools-menu-group">
               <legend className="tools-menu-heading">
-                <ToolIcon tool={k} />
-                {t(`tool.${k}`)}
+                {k === "layout" ? (
+                  <button type="button" onClick={() => openFromMenu(k, "arrange")}>
+                    <ToolIcon tool={k} />
+                    {t(`tool.${k}`)}
+                  </button>
+                ) : (
+                  <>
+                    <ToolIcon tool={k} />
+                    {t(`tool.${k}`)}
+                  </>
+                )}
               </legend>
-              {subTools(k).map((sk) => (
-                <button
-                  key={sk}
-                  type="button"
-                  className="tools-menu-item"
-                  aria-haspopup="dialog"
-                  disabled={(sk === "download" && downloadOff) || (sk === "image" && imageOff)}
-                  onClick={() => {
-                    setToolsOpen(false);
-                    // A tool also fills the main column behind its modal (the preview, or the
-                    // workspace): the editor opens on the workspace. *Download* leaves it as is.
-                    if (sk !== "flip" && sk !== "download") {
-                      // *Arrange pages* closes the page open in the page editor.
-                      if (sk === "arrange") toArrangement();
-                      setTool(k);
-                      setSubTool((s) => ({ ...s, [k]: sk }));
-                    }
-                    if (sk === "flip") {
-                      setTool(k);
-                      setSubTool((s) => ({ ...s, downloads: "arrange" }));
-                    }
-                    if (sk === "download") setFlipping(null);
-                    setToolModal(sk);
-                  }}
-                >
-                  <ToolIcon tool={sk} />
-                  {t(`tool.${sk}`)}
-                </button>
-              ))}
+              {subTools(k)
+                .filter((sk) => sk !== "arrange")
+                .map((sk) => (
+                  <button
+                    key={sk}
+                    type="button"
+                    className="tools-menu-item"
+                    aria-haspopup="dialog"
+                    disabled={(sk === "download" && downloadOff) || (sk === "page" && pageOff)}
+                    onClick={() => openFromMenu(k, sk)}
+                  >
+                    <ToolIcon tool={sk} />
+                    {t(`tool.${sk}`)}
+                  </button>
+                ))}
             </fieldset>
           ))}
         </div>
@@ -1611,7 +1663,7 @@ export function BuildEditor({
     </div>
   );
 
-  // The preview's state, at the right of the toolbox's tabs (the owner's design, 2026-12-08).
+  // The preview's state, in the toolbox's header.
   const previewStatus = (
     <PreviewStatus
       phase={phase}
@@ -1627,86 +1679,156 @@ export function BuildEditor({
     />
   );
 
+  // The accordion's open tool closed by pressing it again; another one shown opens.
+  const [folded, setFolded] = useState(false);
+  // One group open at a time (the owner, 2026-12-11), with none of its tools: a heading only shows
+  // its list. The tool shown some other way (a page opened) opens its group and itself.
+  const shownGroup = TOOLS.find((k) => subTools(k).includes(panel));
+  // What *Arrange*'s box holds, kept while it slides shut.
+  const layoutPanel = subTools("layout").includes(panel) ? panel : "arrange";
+  const [openGroup, setOpenGroup] = useState<Tool | null>(shownGroup ?? null);
+  // The top-level button last pressed, deep blue, shut or open (the owner, 2026-12-11).
+  const [chosenGroup, setChosenGroup] = useState<Tool | null>(shownGroup ?? null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: follows the tool shown
+  useEffect(() => {
+    setFolded(false);
+    if (shownGroup) setChosenGroup(shownGroup);
+    setOpenGroup(shownGroup ?? null);
+  }, [panel]);
+  /** A tool of the toolbox's accordion chosen: it opens, and the main column follows it. */
+  const openPanel = (k: Tool, sk: SubTool) => {
+    // *Arrange pages* closes the page open in the page editor.
+    if (sk === "arrange") toArrangement();
+    if (sk === "download") setFlipping(null);
+    setTool(k);
+    // *Flip through* is the arrangement's, shown while it is.
+    setSubTool((s) => ({ ...s, [k]: sk === "flip" ? "arrange" : sk }));
+  };
+
   return (
     <div className="edition-editor build-editor">
       {crumbs}
       <aside className="edition-aside">
         {/* The toolbox, the column's full height (the owner's design, 2026-12-08): the edition's
-         name and the release's as its header; the tools down its left, tabbing its panel; each
-         tool's own tools a second row across the panel's top. */}
+         name and the release's as its header, then an accordion (the owner, 2026-12-11): a heading
+         for each group, its tools under it, the chosen one opening to its panel. */}
         <div className="toolbox-frame">
           <header className="toolbox-head">
             {head}
             {/* What's done to the release: the header's top right (the owner's design, 2026-12-09). */}
-            <div className="toolbox-actions">{actions}</div>
+            <div className="toolbox-actions">
+              {previewStatus}
+              {actions}
+            </div>
           </header>
           {figure ? <div className="toolbox-figure">{figure}</div> : null}
-          {/* The chosen tool's name, joined to the body under it (the owner's design, 2026-12-08). */}
-          {/* The tool's own tools: tabs along the panel's top, outside it, the chosen one joined to
-           it (the owner's design, 2026-12-08). The panel is named by the tool, with no heading. */}
-          <div className="toolbox-tabs">
-            {
-              <div role="toolbar" aria-label={t(`subTools.${tool}`)} className="design-tools">
-                {subTools(tool).map((k) => (
+          <div className="toolbox-accordion">
+            {TOOLS.map((k) => (
+              <div key={k} className="accordion-group">
+                <h3 className="accordion-heading">
                   <button
-                    key={k}
                     type="button"
-                    className="tool-button"
-                    aria-pressed={panel === k}
-                    aria-label={t(`tool.${k}`)}
-                    title={
-                      k === "download" && downloadOff
-                        ? t("downloadBuildFirst")
-                        : k === "image" && imageOff
-                          ? t("imageChoosePage")
-                          : t(`tool.${k}`)
-                    }
-                    disabled={
-                      controls.covered ||
-                      !hydrated ||
-                      (k === "download" && downloadOff) ||
-                      (k === "image" && imageOff)
-                    }
+                    aria-expanded={openGroup === k}
+                    data-active={chosenGroup === k ? "" : undefined}
+                    title={k === "compile" && downloadOff ? t("downloadBuildFirst") : undefined}
+                    disabled={controls.covered || !hydrated || (k === "compile" && downloadOff)}
                     onClick={() => {
-                      // *Arrange pages* closes the page open in the page editor.
-                      if (k === "arrange") toArrangement();
-                      if (k === "download") setFlipping(null);
-                      // *Flip through* is the arrangement's, shown while it is.
-                      if (k !== "flip") setSubTool((s) => ({ ...s, [tool]: k }));
+                      setChosenGroup(k);
+                      // *Arrange* is its own tool: it shows the workspace and its settings, and
+                      // pressed again with them showing, closes.
+                      if (k === "layout" && !(openGroup === k && panel === "arrange")) {
+                        openPanel(k, "arrange");
+                        setOpenGroup(k);
+                        return;
+                      }
+                      setOpenGroup((g) => (g === k ? null : k));
+                      setFolded(true);
                     }}
                   >
                     <ToolIcon tool={k} />
+                    {t(`tool.${k}`)}
                   </button>
-                ))}
+                </h3>
+                {/* Flipping through or a page open, their content takes its place. */}
+                {k === "layout" ? (
+                  <Collapse open={openGroup === k && subTools(k).includes(panel)}>
+                    <div className="accordion-item">
+                      <section
+                        className="toolbox account-form"
+                        aria-label={t(`tool.${layoutPanel}`)}
+                      >
+                        {panelContent(layoutPanel)}
+                      </section>
+                    </div>
+                  </Collapse>
+                ) : null}
+                <Collapse open={openGroup === k && k !== "layout"}>
+                  {(k === "layout" ? [] : subTools(k)).map((sk) => {
+                    const open = panel === sk && !folded;
+                    const off = (sk === "download" && downloadOff) || (sk === "page" && pageOff);
+                    const count = sk === "page" && !pageOff ? onPage : null;
+                    const words = wordsOf(sk);
+                    return (
+                      <div key={sk} className="accordion-item">
+                        {/* Its heading and toolbox, one card, shadowed while open. */}
+                        <div className="accordion-card" data-open={open ? "" : undefined}>
+                          <h4>
+                            <button
+                              type="button"
+                              className="accordion-tool"
+                              aria-label={t(`tool.${sk}`)}
+                              aria-describedby={
+                                words === null && !count ? undefined : `words-${sk}`
+                              }
+                              aria-expanded={open}
+                              title={off && sk === "download" ? t("downloadBuildFirst") : undefined}
+                              disabled={controls.covered || !hydrated || off}
+                              onClick={() => {
+                                // The open one closes, the main column left as it is.
+                                setFolded(open);
+                                if (!open) openPanel(k, sk);
+                              }}
+                            >
+                              <ToolIcon tool={sk} />
+                              {t(`tool.${sk}`)}
+                              {count ? (
+                                <span id={`words-${sk}`} className="tool-words">
+                                  {t("content.pageSize", {
+                                    chapters: count.chapters,
+                                    words: count.words,
+                                    book:
+                                      books.find((b) => b.osis === count.book)?.name ?? count.book,
+                                  })}
+                                </span>
+                              ) : null}
+                              {words === null ? null : (
+                                <span id={`words-${sk}`} className="tool-words">
+                                  {sk === "books" && held ? (
+                                    <>
+                                      {t(
+                                        "content.booksCount",
+                                        includedBooks(held.books, form.content.books),
+                                      )}
+                                      ,{" "}
+                                    </>
+                                  ) : null}
+                                  {t("content.annotationsSize", { words })}
+                                </span>
+                              )}
+                            </button>
+                          </h4>
+                          <Collapse open={open}>
+                            <section className="toolbox account-form" aria-label={t(`tool.${sk}`)}>
+                              {panelContent(sk)}
+                            </section>
+                          </Collapse>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </Collapse>
               </div>
-            }
-            {previewStatus}
-          </div>
-          <div className="toolbox-body">
-            <div
-              role="toolbar"
-              aria-label={t("tools")}
-              aria-orientation="vertical"
-              className="build-tools"
-            >
-              {TOOLS.map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  className="tool-button"
-                  aria-pressed={tool === k}
-                  aria-label={t(`tool.${k}`)}
-                  title={t(`tool.${k}`)}
-                  disabled={controls.covered || !hydrated}
-                  onClick={() => setTool(k)}
-                >
-                  <ToolIcon tool={k} />
-                </button>
-              ))}
-            </div>
-            <section className="toolbox account-form" aria-label={t(`tool.${panel}`)}>
-              {panelContent(panel)}
-            </section>
+            ))}
           </div>
         </div>
         {error ? (
@@ -1751,14 +1873,15 @@ export function BuildEditor({
             }}
             flipSlot={flipSlot}
             menu={toolsMenuEl}
+            onCounts={setArranged}
             onBack={() => {
               if (flipping?.editing) {
                 setFlipping({ ...flipping, editing: false });
                 choosePicture(null);
               } else {
                 toArrangement();
-                setTool("downloads");
-                setSubTool((s) => ({ ...s, downloads: "arrange" }));
+                setTool("layout");
+                setSubTool((s) => ({ ...s, layout: "arrange" }));
               }
             }}
             tools={historyButtons}
@@ -1770,7 +1893,6 @@ export function BuildEditor({
             selected={picture}
             onSelect={choosePicture}
             designing={panel === "image"}
-            listing={panel === "pictures"}
             unit={unit}
           />
         ) : null}
@@ -2134,7 +2256,7 @@ export function BuildEditor({
                 generate the pages whenever a build is pending (the owner, 2026-12-10). */}
             <div className="modal-status">{previewStatus}</div>
             {panelContent(toolModal)}
-            {/* *Export PDF* has its own buttons; × closes it. */}
+            {/* *Download* has its own buttons; × closes it. */}
             {toolModal === "download" ? null : (
               <button
                 type="button"
@@ -2293,39 +2415,30 @@ function ToolIcon({ tool }: { tool: Tool | SubTool }) {
           <rect x="8" y="6" width="8" height="12" strokeDasharray="2 2" />
         </>
       ) : null}
+      {tool === "paper" ? (
+        <>
+          <path d="M7 3h9l3 3v11H7z" />
+          <path d="M16 3v3h3" />
+          <path d="M4 7v14h11" />
+        </>
+      ) : null}
       {tool === "font" ? (
         <>
           <path d="M5 20L12 4l7 16" />
           <path d="M8 14h8" />
         </>
       ) : null}
-      {tool === "arrange" ? (
+      {tool === "arrange" || tool === "layout" ? (
         <>
           <rect x="3" y="4" width="8" height="16" rx="1" />
           <rect x="13" y="4" width="8" height="16" rx="1" />
         </>
       ) : null}
-      {tool === "downloads" ? (
+      {tool === "compile" ? (
         <>
           <path d="M6 9V3h12v6" />
           <rect x="3" y="9" width="18" height="8" rx="1" />
           <path d="M7 14h10v7H7z" />
-        </>
-      ) : null}
-      {tool === "images" ? (
-        <>
-          <rect x="7" y="3" width="14" height="12" rx="1" />
-          <path d="M5 7H3v14h14v-2" />
-          <circle cx="12" cy="7" r="1.5" />
-          <path d="M7 13l4-3 3 2 3-2 4 3" />
-        </>
-      ) : null}
-      {tool === "pictures" ? (
-        <>
-          <rect x="3" y="3" width="8" height="8" rx="1" />
-          <rect x="13" y="3" width="8" height="8" rx="1" />
-          <rect x="3" y="13" width="8" height="8" rx="1" />
-          <rect x="13" y="13" width="8" height="8" rx="1" />
         </>
       ) : null}
       {tool === "image" ? (

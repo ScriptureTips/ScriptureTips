@@ -405,7 +405,7 @@ describe("book-designer.md §8, build editor: the screen's calibration, remember
   });
 });
 
-describe("book-designer.md §8, build editor: Export PDF's file sizes", () => {
+describe("book-designer.md §8, build editor: Download's file sizes", () => {
   it("are in kilobytes under a megabyte, and megabytes above", () => {
     expect(sizeText(12)).toBe("1 KB");
     expect(sizeText(840_400)).toBe("840 KB");

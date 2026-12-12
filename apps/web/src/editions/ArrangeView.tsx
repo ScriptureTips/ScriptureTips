@@ -46,7 +46,6 @@ import {
 import { FlipJumps, FlipView, flipQuery, flipSpreads, type PictureSelection } from "./FlipView.tsx";
 import type { MeasureUnit } from "./measure.tsx";
 import { type Facing, PageEditor } from "./PageEditor.tsx";
-import { PictureList } from "./PictureList.tsx";
 import { asLayers } from "./pageDesign.ts";
 import type { SheetDrawn, SheetPage } from "./SheetDrawing.tsx";
 import { BookIcon, PageSkeleton, Thumbnail } from "./ShelfArt.tsx";
@@ -69,6 +68,7 @@ export function ArrangeView({
   tools,
   menu,
   onBack,
+  onCounts,
   flipping: place,
   onFlipping,
   flipSlot,
@@ -80,9 +80,10 @@ export function ArrangeView({
   selected,
   onSelect,
   designing,
-  listing,
   unit,
 }: {
+  /** The book's pages and picture pages as arranged, for the *Arrange* totals. */
+  onCounts: (counts: { pages: number; text: number; pictures: number }) => void;
   /** Before the header's title: undo and redo. */
   tools: ReactNode;
   /** The tools menu (under 72rem): first in the header, but last with a back arrow there. */
@@ -96,8 +97,6 @@ export function ArrangeView({
   flipSlot: HTMLElement | null;
   /** The *Image* tool is chosen: the selected picture page is shown to be designed. */
   designing: boolean;
-  /** The *Images* tool's list is chosen: the picture pages as cards, in place of the arrangement. */
-  listing: boolean;
   /** The account's preferred unit. */
   unit: MeasureUnit;
   /** `/api/releases/{id}`. */
@@ -239,6 +238,16 @@ export function ArrangeView({
   // The release's own binding decides, not a plan loaded before it changed.
   const saddle = build.print.binding === "saddle";
   const textPages = state?.map.length ?? 0;
+  const planned = state?.plan.pages;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onCounts is the parent's setter.
+  useEffect(() => {
+    if (planned)
+      onCounts({
+        pages: planned.length,
+        text: textPages,
+        pictures: planned.filter((p) => p.kind === "picture").length,
+      });
+  }, [planned]);
   // A picture page whose leaf was removed is no longer one to work on.
   const selectedGone =
     state !== null &&
@@ -493,11 +502,7 @@ export function ArrangeView({
       </div>
     ) : null;
 
-  const heading = editor
-    ? t("pageEditorTitle")
-    : listing
-      ? t("picturePagesTitle")
-      : t("arrangeTitle");
+  const heading = editor ? t("pageEditorTitle") : t("arrangeTitle");
   // In the page editor the header's arrows turn through the picture pages.
   // The booklet flipped through is gone (the binding or the booklets changed): the arrangement.
   const flipGone = state !== null && flipping !== null && !flippedBooklet;
@@ -505,7 +510,7 @@ export function ArrangeView({
   useEffect(() => {
     if (flipGone) onFlipping(null);
   }, [flipGone]);
-  const flipped = !editor && !listing ? flippedBooklet : null;
+  const flipped = editor ? null : flippedBooklet;
   // The places to jump to: a saddle stitch's booklets, or any other binding's books.
   const starts = state && flipped && !saddle ? bookStarts(state) : [];
   const reading = starts.findLast((b) => leafHolding(b.index) <= leaf);
@@ -654,27 +659,6 @@ export function ArrangeView({
           ) : (
             <p role="status">{t("arrangeLoading")}</p>
           )
-        ) : listing ? (
-          <>
-            {moved}
-            <PictureList
-              state={state}
-              format={format}
-              inner={inner}
-              selected={selected}
-              busy={busy}
-              onSelect={(page) => {
-                if (place?.editing) onFlipping({ ...place, editing: false });
-                onSelect(page);
-              }}
-              onAdd={() => setAdding({ kind: "page" })}
-            />
-            {error ? (
-              <p role="alert" className="error">
-                {error}
-              </p>
-            ) : null}
-          </>
         ) : flippedBooklet && state ? (
           <FlipView
             mirrorMade={mirrorMade}
@@ -696,7 +680,10 @@ export function ArrangeView({
         ) : (
           <>
             {moved}
-            <p>{t("arrangeSummary", { pages: state.plan.pages.length, text: textPages })}</p>
+            {/* Beside the workspace these are in *Arrange*'s panel; said here where it isn't. */}
+            <p className="arrange-summary">
+              {t("arrangeSummary", { pages: state.plan.pages.length, text: textPages })}
+            </p>
             {state.plan.dropped.length > 0 ? (
               <p className="warning">{t("arrangeDropped", { count: state.plan.dropped.length })}</p>
             ) : null}
