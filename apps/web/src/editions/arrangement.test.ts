@@ -305,7 +305,6 @@ describe("the workspace of a bound book (the owner's design, 2026-12-11)", () =>
     expect(shelf([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(at))).toEqual([
       ["+", 0],
       ["title", 0],
-      ["+", 1],
       ["credits", 1],
       ["+", 2],
       ["Ruth", "whole", 2],
@@ -320,14 +319,13 @@ describe("the workspace of a bound book (the owner's design, 2026-12-11)", () =>
 
   it("has a place before each group of leaves, even the first thing in the book", () => {
     const pages = [pic("p1", 0), pic("p1", 1), pic("p2", 0), pic("p2", 1), at(1), at(2), at(3)];
-    expect(shelf(pages).slice(0, 10)).toEqual([
+    expect(shelf(pages).slice(0, 9)).toEqual([
       ["+", 0, "p1"],
       ["leaves", "p1"],
       ["+", 0, "p2"],
       ["leaves", "p2"],
       ["+", 0],
       ["title", 4],
-      ["+", 1],
       ["credits", 5],
       ["+", 2],
       ["Ruth", "whole", 6],
@@ -339,7 +337,6 @@ describe("the workspace of a bound book (the owner's design, 2026-12-11)", () =>
     expect(shelf([...pages, at(7), at(8), at(9), back("p2"), pic("p2", 0), at(10)])).toEqual([
       ["+", 0],
       ["title", 0],
-      ["+", 1],
       ["credits", 1],
       ["+", 2],
       ["Ruth", "Ruth 1:1 – 2:3", 2],

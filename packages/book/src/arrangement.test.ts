@@ -419,7 +419,14 @@ describe("book-designer §6.6: an arrangement sent to the API", () => {
       checkArrangement({ fixed: {}, inserts: [{ ...leaf, after: n }] }, stitched);
     expect(put(1)).toEqual({ problem: "insert-out-of-range" });
     expect(put(4)).toHaveProperty("arrangement");
-    expect(sent([{ ...leaf, leaves: 3 }])).toEqual({ problem: "insert-out-of-range" });
+    // Any binding takes a long section, such as maps.
+    expect(sent([{ ...leaf, leaves: 32 }])).toHaveProperty("arrangement");
+    expect(sent([{ ...leaf, leaves: 33 }])).toEqual({ problem: "insert-out-of-range" });
+    expect(
+      checkArrangement({ fixed: {}, inserts: [{ ...leaf, after: 4, leaves: 20 }] }, stitched),
+    ).toHaveProperty("arrangement");
+    const many = Array.from({ length: 13 }, (_, i) => ({ ...leaf, id: `m${i}`, leaves: 32 }));
+    expect(sent(many)).toEqual({ problem: "too-many-inserts" });
     expect(sent([{ ...leaf, paper: { kind: "foil", gsm: 170 } }])).toEqual({
       problem: "paper-invalid",
     });
@@ -486,5 +493,61 @@ describe("designer.md §9: a page design's content", () => {
     expect(checkPageDesign({ ...single, caption: "x".repeat(301) })).toBeNull();
     expect(checkPageDesign({ elements: [] })).toBeNull();
     expect(checkPageDesign(null)).toBeNull();
+  });
+});
+
+describe("a long run of picture leaves in a bound book (the owner, 2026-12-11)", () => {
+  it("places every page, with the back left empty after a right-hand page", () => {
+    const maps = {
+      id: "maps",
+      after: 1,
+      leaves: 20,
+      paper: { kind: "gloss" as const, gsm: 170 },
+      anchor: null,
+    };
+    const plan = planBook({
+      binding: "perfect",
+      textPages: 4,
+      sheets: 8,
+      arrangement: { fixed: {}, inserts: [maps] },
+    });
+    expect(plan.insertPages["maps"]).toBe(40);
+    expect(plan.pages.slice(0, 3).map((x) => x.kind)).toEqual(["text", "back", "picture"]);
+    expect(plan.pages.filter((x) => x.kind === "picture")).toHaveLength(40);
+    expect(plan.leaves.filter((x) => x.kind === "picture")).toHaveLength(20);
+  });
+});
+
+describe("a long run in a saddle stitch's booklet (the owner, 2026-12-11)", () => {
+  const at = (after: number, leaves: number) =>
+    planBook({
+      binding: "saddle",
+      textPages: 16,
+      sheets: 8,
+      arrangement: {
+        fixed: {},
+        inserts: [{ id: "maps", after, leaves, paper: { kind: "gloss", gsm: 170 }, anchor: null }],
+      },
+    });
+  const read = (plan: ReturnType<typeof at>) =>
+    plan.pages.flatMap((p) => (p.kind === "picture" ? [p.page] : []));
+  const run = (from: number, length: number) => Array.from({ length }, (_, i) => from + i);
+
+  it("reads straight through at the middle, in as many sheets as its leaves need", () => {
+    for (const [leaves, sheets] of [
+      [2, 1],
+      [6, 3],
+      [5, 3],
+    ] as const) {
+      const plan = at(8, leaves);
+      expect(plan.insertPages["maps"]).toBe(4 * sheets);
+      expect(read(plan)).toEqual(run(0, 4 * sheets));
+    }
+  });
+
+  it("brings a partner for every leaf away from the middle", () => {
+    const plan = at(4, 6);
+    expect(plan.insertPages["maps"]).toBe(24);
+    expect(read(plan)).toEqual(run(0, 24));
   });
 });

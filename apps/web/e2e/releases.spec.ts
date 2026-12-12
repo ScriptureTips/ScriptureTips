@@ -678,7 +678,7 @@ async function designPicturePage(page: Page): Promise<void> {
     .click();
   const adding = page.getByRole("dialog", { name: "Add pictures" });
   // Two leaves: their second and third pages face, for a spread.
-  await adding.getByRole("combobox", { name: /^Leaves/ }).selectOption("2");
+  await adding.getByRole("spinbutton", { name: /^Leaves/ }).fill("2");
   await adding.getByRole("button", { name: "Add", exact: true }).click();
   await expect(adding).toBeHidden();
   // A picture page is opened from the workspace; *Image*, its design's tool, is there while it is.

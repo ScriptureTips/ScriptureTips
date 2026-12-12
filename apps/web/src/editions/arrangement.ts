@@ -37,7 +37,7 @@ export interface LeafInsert {
   id: string;
   /** The pages of text before it (a saddle stitch's: an even number). */
   after: number;
-  leaves: 1 | 2;
+  leaves: number;
   paper: { kind: PicturePaperKind; gsm: number };
   anchor: string | null;
   /** The design of each page, by its place in the insert (from 0); a page without one is blank. */
@@ -435,7 +435,9 @@ export function shelfOf(state: Pick<ArrangementState, "plan" | "map">): ShelfIte
         page: p.text === 1 ? "title" : "credits",
         index,
       };
-      items.push({ kind: "gap", after: texts, before: front }, front);
+      // The title page and credits are one leaf: nothing goes between them.
+      if (items.at(-1)?.kind === "front") items.push(front);
+      else items.push({ kind: "gap", after: texts, before: front }, front);
     }
     texts = p.text;
     if (open) {

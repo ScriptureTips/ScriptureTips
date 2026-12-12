@@ -8765,3 +8765,159 @@ st-designer-toolbox[flyout] .template-card {
     display: none;
   }
 }
+
+/*
+ * With a mouse, the workspace's round buttons show only where the pointer is (or the keyboard):
+ * all at once they're clutter. A touch screen, which can't hover, keeps them in view.
+ */
+@media (hover: hover) {
+  .shelf-gap .shelf-add,
+  .shelf-remove,
+  .arrange-booklet .shelf-add {
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .shelf-gap:hover .shelf-add,
+  .shelf-leaves:hover .shelf-remove,
+  .arrange-booklet:hover .shelf-add,
+  .shelf-gap .shelf-add:focus-visible,
+  .shelf-remove:focus-visible,
+  .arrange-booklet .shelf-add:focus-visible {
+    opacity: 1;
+  }
+}
+
+/*
+ * Even spacing (the owner, 2026-12-11): a grid of places, each the space for a + and a tile two
+ * cards wide. A leaf's two pages fill the tile; a book, or a single page, sits in its middle.
+ */
+section:has(> .shelf) {
+  container-type: inline-size;
+}
+
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, calc(14.75rem + 2px));
+  justify-content: start;
+}
+
+.shelf-unit {
+  position: relative;
+  display: flex;
+  min-height: 6.25rem;
+  padding-left: 3.5rem;
+}
+
+/* The whole space before a tile is the place to hover for its +. */
+.shelf-gap {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+}
+
+.shelf-tile {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  justify-content: center;
+  gap: 0.25rem;
+  width: calc(11.25rem + 2px);
+  padding: 0.5rem;
+  background: #eef1f4;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  transition: box-shadow 0.15s ease;
+}
+
+.shelf-tile:hover {
+  box-shadow: 0 2px 8px rgb(0 30 60 / 0.25);
+}
+
+.shelf-sides {
+  display: flex;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+/* Two leaves: as wide as two places, where two fit; else its pairs stack in the one. */
+@container (min-width: 30rem) {
+  .shelf-wide {
+    grid-column: span 2;
+  }
+
+  .shelf-wide > .shelf-tile {
+    width: 100%;
+    justify-content: space-around;
+  }
+}
+
+/* A space's button between two tiles, as the editor's footer buttons: an icon over its word. */
+.shelf-gap .shelf-insert {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  width: 3rem;
+  height: auto;
+  padding: 0.3rem 0.25rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.1;
+}
+
+.shelf-gap .shelf-insert:hover:not(:disabled) {
+  color: var(--deep);
+}
+
+/* The add buttons stay in view, grey and faint until pointed at (the × stays hidden). */
+@media (hover: hover) {
+  .shelf-gap .shelf-add,
+  .arrange-booklet .shelf-add {
+    opacity: 0.45;
+    color: var(--muted);
+  }
+
+  .shelf-gap:hover .shelf-add,
+  .arrange-booklet:hover .shelf-add,
+  .shelf-gap .shelf-add:focus-visible,
+  .arrange-booklet .shelf-add:focus-visible {
+    opacity: 1;
+  }
+
+  .shelf-gap:hover .shelf-add:not(:disabled),
+  .arrange-booklet:hover .shelf-add:not(:disabled) {
+    color: var(--deep);
+  }
+}
+
+.shelf-gap .shelf-add:hover:not(:disabled),
+.arrange-booklet .shelf-add:hover:not(:disabled) {
+  box-shadow: 0 2px 8px rgb(0 30 60 / 0.25);
+}
+
+/* A long run of leaves, such as maps: a row of its own, its pairs wrapping in it. */
+.shelf-full {
+  grid-column: 1 / -1;
+}
+
+.shelf-full > .shelf-tile {
+  justify-content: flex-start;
+  width: 100%;
+  gap: 0.5rem 1rem;
+}
+
+/* The empty page's help, in its tile's corner. */
+.shelf-leaves > .help-tip {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+}

@@ -42,8 +42,14 @@ export type PageArea = (typeof PAGE_AREAS)[number];
 /** The longest caption, in characters. */
 export const CAPTION_MAX = 300;
 
-/** The most pages an insert has: 2 leaves, each with a partner in a saddle-stitched booklet. */
-export const MAX_INSERT_PAGES = 8;
+/** The most leaves one insert has: a long section, such as maps, in any binding. */
+export const MAX_INSERT_LEAVES = 32;
+
+/** The most pages an insert has: in a saddle stitch each leaf brings a partner leaf. */
+export const MAX_INSERT_PAGES = 4 * MAX_INSERT_LEAVES;
+
+/** The most picture leaves one arrangement has, which bounds the PDFs' size. */
+export const MAX_PICTURE_LEAVES = 400;
 
 /**
  * A page with one document, as picture pages were designed before layers (1.7): a PDF's page or
@@ -80,7 +86,8 @@ export interface LeafInsert {
    * even number, between two leaves of the text.
    */
   readonly after: number;
-  readonly leaves: 1 | 2;
+  /** 1 to `MAX_INSERT_LEAVES`. */
+  readonly leaves: number;
   readonly paper: PicturePaper;
   /**
    * The last verse before it ("Exodus 13:22"), so it can follow its place when the text is set
@@ -254,8 +261,11 @@ export function bookletSizes(
   return sizes;
 }
 
-/** How many sheets an insert takes in a booklet: one at its middle, else one for each leaf. */
-const sheetsAt = (leaves: 1 | 2, middle: boolean) => (middle ? 1 : leaves);
+/**
+ * How many sheets an insert takes in a booklet: at its middle a sheet holds two of its leaves,
+ * elsewhere one, with its partner.
+ */
+const sheetsAt = (leaves: number, middle: boolean) => (middle ? Math.ceil(leaves / 2) : leaves);
 
 /**
  * The whole book's plan: its pages in reading order with their printed numbers, and either a
@@ -367,8 +377,9 @@ export function planBook(input: {
         for (let s = 0; s < n; s++) {
           const outward = 2 * s;
           const inward = 2 * (n - 1 - s);
-          const aPage = middle ? 0 : back ? 2 * n + outward : outward;
-          const bPage = middle ? 2 : back ? inward : 2 * n + inward;
+          // At the middle `back` is never set, so the pages run straight through.
+          const aPage = back ? 2 * n + outward : outward;
+          const bPage = back ? inward : 2 * n + inward;
           stack.push({
             sheet: { kind: "picture", insert: x.id, paper: x.paper },
             a: { page: (side) => ({ kind: "picture", insert: x.id, page: aPage + side }) },
@@ -599,7 +610,7 @@ export function checkArrangement(
     if (
       !whole(after, 0, end) ||
       (saddle && after % 2 === 1) ||
-      (x["leaves"] !== 1 && x["leaves"] !== 2)
+      !whole(x["leaves"], 1, MAX_INSERT_LEAVES)
     )
       return { problem: "insert-out-of-range" };
     const paper = x["paper"];
@@ -617,6 +628,8 @@ export function checkArrangement(
       anchor: anchorAt(after, book.map),
     });
   }
+  if (inserts.reduce((n, x) => n + x.leaves, 0) > MAX_PICTURE_LEAVES)
+    return { problem: "too-many-inserts" };
   return { arrangement: { fixed, inserts } };
 }
 
