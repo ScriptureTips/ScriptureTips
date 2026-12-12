@@ -252,7 +252,7 @@ export interface Build {
   arrangement: {
     revision: number;
     made: number;
-    status: "none" | "queued" | "building" | "done" | "failed";
+    status: "none" | "waiting" | "queued" | "building" | "done" | "failed";
     error: string | null;
   };
   /** Its PDFs are made, with its arrangement: they may be downloaded. */

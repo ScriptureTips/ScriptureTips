@@ -28,7 +28,7 @@ import type {
   ReleaseContentView,
   ReleaseState,
 } from "./api.ts";
-import { type ArrangementState, type Flipping, hasMirrored } from "./arrangement.ts";
+import type { ArrangementState, Flipping } from "./arrangement.ts";
 import { useKeepMine } from "./askKeepMine.tsx";
 import type { BookChoice } from "./buildEditor.ts";
 import {
@@ -315,25 +315,9 @@ export function BuildEditor({
   // The text set again with its sides swapped (for leaves between books that share a sheet), made
   // behind: nothing waits for it but the PDFs, and the pages shown that need it.
   const mirroring = build.status === "done" && waiting(build.mirror);
-  // Only an arrangement with pages on their other side waits for it: any other is made now.
-  const [needsMirror, setNeedsMirror] = useState(false);
-  const unmade = mirroring && !build.ready;
-  const arrangedAs = build.arrangement.revision;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again as the arrangement changes.
-  useEffect(() => {
-    if (!unmade) return setNeedsMirror(false);
-    let live = true;
-    void fetch(`${api}/arrangement`)
-      .then(async (res) => (res.ok ? ((await res.json()) as ArrangementState) : null))
-      .catch(() => null)
-      .then((state) => {
-        if (live && state) setNeedsMirror(hasMirrored(state.plan));
-      });
-    return () => {
-      live = false;
-    };
-  }, [api, unmade, arrangedAs]);
-  const finishing = unmade && needsMirror;
+  // Asked for the PDFs, and waiting for the mirrored text they need (the owner, 2026-12-12: the
+  // PDFs are made only when asked for, at the download).
+  const finishing = build.arrangement.status === "waiting";
   // The tab says so, for a tab left behind (the owner's request, 2026-12-10).
   useTabTitle(
     building || finishing,
@@ -359,7 +343,8 @@ export function BuildEditor({
   const controls = controlsOf({ phase, build, boost, spread, first, images });
   // *Download* waits for the first build; while another is pending it's shown, read-only.
   // Open while the PDFs are being finished too, to say so.
-  const downloadOff = !controls.hasPdf && !finishing;
+  // The PDFs themselves are made there when they're asked for, so it's open once the pages are built.
+  const downloadOff = build.status !== "done" && !finishing;
   const panel: Panel =
     tool === "compile" && downloadOff
       ? "arrange"
@@ -647,11 +632,6 @@ export function BuildEditor({
     setForm((f) => ({ ...f, ...printFormOf(build.print) }));
     synced.current = { ...synced.current, ...printFormOf(build.print) };
   }, [printKey]);
-  // Binding, paper thickness and booklets are saved on the release at once, with no new preview.
-  // A built book's arrangement or print settings changed: its PDFs are made again from the kept
-  // text. A binding that sets the text differently needs a whole build instead.
-  const needsMaking =
-    build.status === "done" && !pending && !build.ready && !remaking && !finishing;
   // The workspace with no pages generated yet: a card to generate them. Nothing is
   // generated until it's chosen (the owner, 2026-12-11); the button waits for the preview of the
   // settings as they are, and a change not previewed yet shows the preview, which says so.
@@ -1602,17 +1582,14 @@ export function BuildEditor({
               ) : (
                 <p>{t("arrangeOutdated")}</p>
               )}
+              {/* The PDFs are made when they're asked for, here (the owner, 2026-12-12). */}
               <button
                 type="button"
                 className="action-button"
-                disabled={remaking}
-                onClick={() => {
-                  setToolModal(null);
-                  setTool("layout");
-                  setSubTool((s) => ({ ...s, layout: "arrange" }));
-                }}
+                disabled={remaking || !hydrated}
+                onClick={() => void makeFiles()}
               >
-                {t("tool.arrange")}
+                {t("arrangeMake")}
               </button>
             </>
           ) : controls.hasPdf ? (
@@ -1790,18 +1767,38 @@ export function BuildEditor({
     </div>
   );
 
+  // What the stale preview doesn't show yet, said as the changes themselves (the owner,
+  // 2026-12-12: nothing vague), the first few.
+  const staleLines = shown
+    ? settingsLines(
+        form,
+        { ...formOf(shown.settings), ...printFormOf(build.print) },
+        Object.keys(form) as (keyof SettingsForm)[],
+        tr,
+        unit,
+      ).mine
+    : [];
+  const staleText =
+    staleLines.length > 0
+      ? t("previewStaleChanged", {
+          changes:
+            staleLines.slice(0, 3).join(", ") +
+            (staleLines.length > 3 ? ` +${staleLines.length - 3}` : ""),
+        })
+      : t("previewStaleText");
+
   // The preview's state, in the toolbox's header.
   const previewStatus = (
     <PreviewStatus
       phase={phase}
       boost={boost}
       disabled={!hydrated || controls.covered}
-      onRun={() => run(settingsOf(form))}
-      // On every tool whenever a build is pending (the owner, 2026-12-10).
+      // On every tool but the arrangement, whose workspace has it in the middle, whenever a build
+      // is pending (the owner, 2026-12-10 and 2026-12-12).
       build={{
-        needed: pending || needsMaking,
+        needed: pending && !showArrange,
         disabled: controls.buildOff,
-        onBuild: pending ? () => setAsking("build") : () => void makeFiles(),
+        onBuild: () => setAsking("build"),
       }}
     />
   );
@@ -1988,9 +1985,9 @@ export function BuildEditor({
               <button
                 type="button"
                 className="action-button"
-                aria-haspopup="dialog"
                 disabled={controls.buildOff || !hydrated}
-                onClick={() => setAsking("build")}
+                // The card says it takes a few minutes: no question first (the owner, 2026-12-12).
+                onClick={() => void startBuild()}
               >
                 {t("buildNow")}
               </button>
@@ -2018,6 +2015,17 @@ export function BuildEditor({
             api={api}
             build={build}
             readOnly={pending}
+            rebuild={
+              pending
+                ? {
+                    text: t("rebuildPending"),
+                    label: t("buildPdf"),
+                    title: t("buildStale"),
+                    disabled: controls.buildOff || !hydrated,
+                    onClick: () => void startBuild(),
+                  }
+                : undefined
+            }
             onChanged={reload}
             designSlot={designSlot}
             selected={picture}
@@ -2275,7 +2283,20 @@ export function BuildEditor({
             {/* Stale: the pages faded (the owner's design, 2026-12-08), still turned, scrolled and
                 used; the preview's state says how to make them again. */}
             {phase === "stale" && !boost ? (
-              <div className="preview-over stale" aria-hidden="true" />
+              <div className="preview-over stale">
+                <div className="build-start-card">
+                  <p>{staleText}</p>
+                  <button
+                    type="button"
+                    className="action-button"
+                    title={t("previewStale")}
+                    disabled={!hydrated || controls.covered}
+                    onClick={() => run(settingsOf(form))}
+                  >
+                    {t("regenerate")}
+                  </button>
+                </div>
+              </div>
             ) : null}
             {phase === "previewFailed" ? (
               <div role="alert" className="preview-over">

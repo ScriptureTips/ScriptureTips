@@ -298,8 +298,9 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
       "Ruth 1:8",
       "Ruth 1:9",
     ]);
-    expect(arranged.build.arrangement).toMatchObject({ revision: 2, status: "queued" });
-    expect(builds.queues.arrange.jobs.has(`${releases[0].id}.2`)).toBe(true);
+    // Its PDFs are made when they're asked for (the owner, 2026-12-12), not after the build.
+    expect(arranged.build.arrangement).toMatchObject({ revision: 2, status: "none" });
+    expect(builds.queues.arrange.jobs.has(`${releases[0].id}.2`)).toBe(false);
   });
 
   it("designs the pictures from the library, where it's loaded (testing.md §2)", () => {

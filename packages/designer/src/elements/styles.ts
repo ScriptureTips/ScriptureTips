@@ -325,6 +325,8 @@ export const canvasStyles = css`
     box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
     color: var(--_ink);
     font-size: 0.9rem;
+    /* Never wider than the window: a bar wraps on a phone (the owner, 2026-12-12). */
+    max-width: calc(100vw - 8px);
   }
 
   .popup .icon {
@@ -428,6 +430,7 @@ export const canvasStyles = css`
    */
   .bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
     gap: 0.4rem;
     padding: 0.35rem 0.5rem;

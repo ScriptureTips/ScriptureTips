@@ -207,12 +207,15 @@ test("book-designer.md §8: a release is renamed, copied and deleted in its edit
     await page.getByRole("link", { name: `Open ${name}` }).click();
     await expect(page.locator(".edition-subtitle")).toHaveText(name);
     await page.waitForLoadState("networkidle");
-    // The editor previews the first book as it opens, and a release isn't deleted while it's
-    // made. The last editor's preview may still be running (one at a time): try again till then.
+    // The editor previews the first book as it opens, out of sight behind the workspace's card
+    // (the owner, 2026-12-11), and a release isn't deleted while it's made: the card's button
+    // waits for it, so it's enabled once the preview is done (one at a time: it may be a while).
     const tryAgain = page.getByRole("button", { name: "Try again" });
     await expect(async () => {
       if (await tryAgain.isVisible()) await tryAgain.click();
-      await expect(page.getByRole("img", { name: "Page 1" })).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByRole("button", { name: "Generate pages" }).first()).toBeEnabled({
+        timeout: 5_000,
+      });
     }).toPass({ timeout: 120_000 });
     await openActions(page);
     await page.getByRole("menuitem", { name: "Delete release" }).click();

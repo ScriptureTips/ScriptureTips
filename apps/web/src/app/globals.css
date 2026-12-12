@@ -6735,6 +6735,50 @@ button.edition-card:disabled {
   pointer-events: none;
 }
 
+/* The button that makes the preview again, in the middle of the faded pages (the owner, 2026-12-12). */
+.preview-over.stale .build-start-card {
+  pointer-events: auto;
+}
+
+/* The button that generates the pages again, in the middle of the faded workspace. */
+.arrange {
+  position: relative;
+}
+
+/* A line with no height that sticks to the top of the window while the workspace scrolls past, its
+   button in the middle of the window: a long workspace still shows it (the owner, 2026-12-12). */
+.arrange-over {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 0;
+  pointer-events: none;
+}
+
+.arrange-over-card {
+  position: absolute;
+  top: 50vh;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(calc(100% - 2rem), var(--card-width));
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 2px 12px rgb(0 30 60 / 0.3);
+  text-align: center;
+  pointer-events: auto;
+}
+
+.arrange-over-card p {
+  margin: 0;
+}
+
 /*
  * The pages, picture pages and PDFs while a build is pending (book-designer.md §8): shown as the
  * last build left them, faded as a stale preview is, and read-only (`inert`).
@@ -9150,4 +9194,78 @@ section:has(> .shelf) {
   place-items: center;
   color: #6b7686;
   font-size: 0.85rem;
+}
+
+/* A notice in the page (`ui/Notice.tsx`): a color for its kind, a dismiss button at the right. */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--notice-edge);
+  border-left-width: 4px;
+  border-radius: 6px;
+  background: var(--notice-bg);
+  color: var(--notice-ink);
+  --notice-edge: #9db8d6;
+  --notice-bg: #eef4fb;
+  --notice-ink: var(--deep);
+}
+
+.notice-warning {
+  --notice-edge: #e0b050;
+  --notice-bg: #fff6e5;
+  --notice-ink: #7a4a00;
+}
+
+.notice-error {
+  --notice-edge: #d99a9a;
+  --notice-bg: #fdeeee;
+  --notice-ink: #8a1c1c;
+}
+
+.notice-success {
+  --notice-edge: #8fc79b;
+  --notice-bg: #edf7ef;
+  --notice-ink: #1d5e2a;
+}
+
+.notice-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.notice-message {
+  margin: 0;
+}
+
+.notice-details {
+  margin-top: 0.4rem;
+}
+
+.notice-details summary {
+  cursor: pointer;
+}
+
+.notice-details ul {
+  margin: 0.4rem 0 0;
+  padding-left: 1.2rem;
+}
+
+.notice-close {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.notice-close:hover {
+  background: rgb(0 0 0 / 0.08);
 }

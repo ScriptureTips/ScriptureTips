@@ -911,9 +911,13 @@ export const editionRelease = pgTable(
     })
       .notNull()
       .default("none"),
-    /** Making its PDFs again with the arrangement: `none` until it's asked for. */
+    /**
+     * Making its PDFs again with the arrangement: `none` until it's asked for (the owner,
+     * 2026-12-12: only when the user wants to download, never after a build or a change);
+     * `waiting` once asked for, until the mirrored text it needs is made.
+     */
     arrangeStatus: text("arrange_status", {
-      enum: ["none", "queued", "building", "done", "failed"],
+      enum: ["none", "waiting", "queued", "building", "done", "failed"],
     })
       .notNull()
       .default("none"),

@@ -384,6 +384,10 @@ A release open in several tabs or on several devices stays in step, and one neve
 - **Open editors ask** `GET /api/releases/{id}/stamp` every 5 seconds while visible, and on focus or reconnecting: an empty 304 while nothing changed. A change is read in, noted (*Updated from another device*), and the settings' undo history is cleared. Published elsewhere, the page reloads; deleted, it returns to *Bible printing*.
 - Polling, not a WebSocket: one person switching devices is the case it's for. A one-editor lock was set aside.
 
+### The PDFs are made when they're asked for (the owner, 2026-12-12)
+
+Neither a build nor a change to the arrangement makes the PDFs: a picture page is edited after the arrangement is made, so making them each time wasted minutes and offered a *Generate pages* button on the Arrange page for nothing. The *Download* tool offers *Make the PDFs* while they're out of date (`POST …/arrange`); `arrangeStatus` is `none` until then, `waiting` once asked for while the mirrored text they need is made (made as soon as it's there), then `queued`, `building`, `done` or `failed`. The Arrange page offers *Generate pages* only when the text itself must be set again (a pending build), as a card with no question first.
+
 ## 9. Rendering engine: Typst (decided)
 
 The prototype used LaTeX (as did `tex-bible`). Typst is the strongest alternative. **This is the most important technical decision for the designer**, and should be settled with a short trial before any designer UI is built.

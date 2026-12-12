@@ -254,6 +254,16 @@ export class ReleasesController {
     await this.builds.removeRelease(await this.user(headers), id);
   }
 
+  /** The leaves the last build moved have been seen: told no more, with the arrangement as it is. */
+  @Delete(":id/moved")
+  @HttpCode(204)
+  async seenMoved(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+  ): Promise<void> {
+    await this.builds.seenMoved(await this.user(headers), id);
+  }
+
   /** Saves the settings on the release and previews a book with them. */
   @Post(":id/previews")
   async preview(

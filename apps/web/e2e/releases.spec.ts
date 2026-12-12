@@ -94,7 +94,8 @@ test("book-designer.md §8: the editor's changes are undone and redone, a new pr
   const history = page.locator(".build-history");
   const undo = history.getByRole("button", { name: "Undo", exact: true });
   const redo = history.getByRole("button", { name: "Redo", exact: true });
-  await expect(undo).toBeDisabled();
+  // Undo and redo are there only when there is something to move (the owner, 2026-12-11).
+  await expect(undo).toHaveCount(0);
   let area = await openTool(page, "Page");
   await wake(area, "Margins");
   const top = area.getByRole("spinbutton", { name: "Top (mm)" });
@@ -153,6 +154,11 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   // until asked (the owner's design, 2026-12-11).
   await page.goto(editor);
   await expect(page.getByText("It may take a few minutes.")).toBeVisible({ timeout: 60_000 });
+  // The accordion opens on *Arrange*, before any other tool has been looked at.
+  if (test.info().project.name !== "phone")
+    await expect(
+      page.locator(".toolbox-accordion").getByRole("button", { name: "Arrange", exact: true }),
+    ).toHaveAttribute("aria-expanded", "true");
   await showPreview(page);
   const trail = page.getByRole("navigation", { name: "Breadcrumbs" }).getByRole("listitem");
   await expect(trail).toHaveText(["Home", "Bible printing", "Family Bible"]);
@@ -188,10 +194,6 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
       "Arrange",
       "Compile",
     ]);
-    await expect(tools.getByRole("button", { name: "Arrange", exact: true })).toHaveAttribute(
-      "data-active",
-      "",
-    );
   }
   // The page size is at the top of *Page*: a common size fills in the width and
   // height; they're typed in only for a custom size.
@@ -322,6 +324,8 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
     page.getByRole("group", { name: "Zoom" }).getByRole("button", { name });
   await zoomTo("One page").click();
   await page.reload();
+  // It reopens on the workspace: the preview is under the tools that show it.
+  await showPreview(page);
   await expect(pageImage(page, 1)).toBeVisible({ timeout: 60_000 });
   await expect(zoomTo("One page")).toHaveAttribute("aria-pressed", "true");
   await expect(rulers).toHaveCount(6);
@@ -418,6 +422,7 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await page.screenshot(shot("build-editor-calibrated"));
   // The ruler (its turn and length) and the calibration are remembered on this device.
   await page.reload();
+  await showPreview(page);
   await expect(pageImage(page, 1)).toBeVisible({ timeout: 60_000 });
   await expect(zoomTo("Actual size")).toHaveAttribute("aria-pressed", "true");
   await zoomTo("Two pages").click();
@@ -536,7 +541,6 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await closeTool(area);
   await regenerate.click();
   await expect(regenerate).toBeHidden();
-  await expect(pageImage(page, 1)).toBeVisible({ timeout: 60_000 });
   // Made, with *Arrange pages* still open: no pages to arrange yet, so it offers to generate them.
   await expect(
     page.locator(".build-start").getByRole("button", { name: "Generate pages" }),
@@ -568,6 +572,11 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(generating).toBeHidden({ timeout: 600_000 });
   // Built: *Compile* has *Download*, which holds the PDFs.
   await openTool(page, "Download");
+  // The PDFs are made when they're asked for (the owner, 2026-12-12): with no arrangement saved
+  // there's nothing to make, and they're there; otherwise the tool offers to make them.
+  const make = page.getByRole("button", { name: "Make the PDFs" });
+  await expect(make.or(page.locator(".build-results"))).toBeVisible({ timeout: 600_000 });
+  if (await make.isVisible()) await make.click();
   const results = page.locator(".build-results dd").first();
   await expect(page.locator(".build-results")).toBeVisible({ timeout: 600_000 });
   await expect(results).toHaveText(/^\d+$/);
@@ -690,7 +699,8 @@ async function designPicturePage(page: Page): Promise<void> {
 
   const editor = page.locator(".page-editor");
   const canvas = editor.locator("st-designer-canvas");
-  const controls = page.locator(".collapse[data-open] > div > .toolbox");
+  // The design tool's box: its pieces are the designer toolbox's, slotted in.
+  const controls = page.getByRole("region", { name: "Image", exact: true });
   // Undo and redo are the build editor's (`history: "host"`), above the page editor.
   const history = page.locator(".build-history");
   await expect(canvas).toBeVisible();
@@ -706,7 +716,7 @@ async function designPicturePage(page: Page): Promise<void> {
         r.ok(),
     );
   // The templates: a square card for each, under their heading (no *Image* or *Page design* one).
-  const templates = controls.getByRole("region", { name: "Templates" });
+  const templates = page.locator(".page-templates");
   await expect(templates.getByRole("button")).toHaveText([
     "Title page",
     "Picture with caption",
@@ -927,14 +937,15 @@ async function designPicturePage(page: Page): Promise<void> {
   // The insert's second page, a left-hand one, spread across it and the next.
   // The toolbox's *Arrange pages* closes the page (the editor has no button of its own for it).
   await openTool(page, "Arrange pages");
-  await expect(page.getByRole("heading", { name: "Arrange the pages" })).toBeVisible();
+  // The workspace has no title: the tab says what it is (the owner, 2026-12-12).
+  await expect(page.locator(".arrange-body")).toBeVisible();
   // Once the arrangement has loaded again: the designed first page marked (its ✓ widens it, which
   // moves the pages after it). The leaves are at the front, so their second page is the book's 2nd.
-  const insertPages = page.getByRole("group", { name: "Pages" }).getByRole("button");
+  const insertPages = page.locator(".shelf-page");
   await expect(insertPages.first()).toHaveAttribute("data-designed", "");
   await insertPages.nth(1).click();
-  // The page chosen (its button, hidden now under the page editor).
-  await expect(page.locator(".arrange-page").nth(1)).toHaveAttribute("aria-pressed", "true");
+  // The page editor opens on it.
+  await expect(page.getByRole("region", { name: "Page editor" })).toBeVisible();
   // The page itself, inside the canvas element (which fills the column either way).
   const paper = canvas.locator(".page");
   const single = await paper.boundingBox();
@@ -998,16 +1009,20 @@ async function designPicturePage(page: Page): Promise<void> {
   await expect(generate).toBeVisible({ timeout: 60_000 });
   await closeTool(design);
   await openTool(page, "Arrange pages");
-  await expect(generate).toBeVisible();
+  // The workspace has it in a card of its own, with the reason (the owner, 2026-12-12).
+  const rebuild = page.locator(".arrange-over");
+  await expect(rebuild).toContainText("need to be generated again");
+  await expect(rebuild.getByRole("button", { name: "Generate pages" })).toBeVisible();
   const pendingList = page.locator(".arrange-body[data-pending]");
   await expect(pendingList).toBeVisible();
-  await expect(pendingList.locator(".arrange-body")).toHaveAttribute("inert", "");
   await page.screenshot(shot("build-editor-pending"));
   await openTool(page, "Download");
   await expect(page.locator(".build-actions[data-pending]")).toHaveAttribute("inert", "");
   // Undone, the settings are those the pages were generated with: nothing is pending, read-only.
-  // (The button stays: the picture pages changed, so the PDFs are made again.)
+  // (The PDFs are made again from the Download tool, when they're asked for.)
   await history.getByRole("button", { name: "Undo", exact: true }).click();
+  // The undone settings are saved by the preview, on the workspace's other view.
+  await showPreview(page);
   await page.getByRole("button", { name: "Regenerate preview" }).click();
   await expect(page.locator("[data-pending]")).toHaveCount(0, { timeout: 60_000 });
   const check = await openTool(page, "Page");
@@ -1023,8 +1038,14 @@ async function designPicturePage(page: Page): Promise<void> {
     .getByRole("button", { name: "Remove" })
     .click();
   await put;
-  await generatePages(page);
-  // The tools wait, disabled, while the PDFs are made again: tried until they're back.
+  // Nothing offers to generate pages for a change to the arrangement (the owner, 2026-12-12): the
+  // PDFs are made at the download.
+  await expect(page.locator(".arrange-over")).toHaveCount(0);
+  await expect(async () => {
+    await openTool(page, "Download");
+  }).toPass({ timeout: 300_000 });
+  await page.getByRole("button", { name: "Make the PDFs" }).click();
+  // The tools wait, disabled, while the PDFs are made: tried until they're back.
   await expect(async () => {
     await openTool(page, "Download");
   }).toPass({ timeout: 300_000 });
@@ -1072,7 +1093,10 @@ async function openTool(page: Page, name: string, title = name): Promise<Locator
   const group = accordion.getByRole("button", { name: GROUP_OF[name], exact: true });
   // One group is open at a time.
   if ((await group.getAttribute("aria-expanded")) !== "true") await group.click();
-  const item = accordion.getByRole("button", { name, exact: true });
+  // The tool's own button: a section inside it can be named the same (*Font*).
+  const item = accordion
+    .locator("button.accordion-tool")
+    .and(accordion.getByRole("button", { name, exact: true }));
   // Pressing the open one would close it.
   if ((await item.getAttribute("aria-expanded")) !== "true") await item.click();
   return page.locator(".collapse[data-open] > div > .toolbox");

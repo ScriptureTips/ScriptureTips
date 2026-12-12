@@ -10,6 +10,7 @@ import { createPortal } from "react-dom";
 import { Modal } from "../annotations/Modal.tsx";
 import { errorCode, useErrorText } from "../compilations/errors.ts";
 import { HelpTip } from "../ui/HelpTip.tsx";
+import { Notice } from "../ui/Notice.tsx";
 import { useMediaQuery } from "../useMediaQuery.ts";
 import type { Build } from "./api.ts";
 import {
@@ -91,6 +92,7 @@ export function ArrangeView({
   onElsewhere,
   designing,
   unit,
+  rebuild,
 }: {
   /** The first and last verse on the pages being flipped through ("Genesis 1:1"). */
   onVerses: (first: string | null, last: string | null) => void;
@@ -128,6 +130,10 @@ export function ArrangeView({
   sync: number;
   /** Says what's shown has been updated from another device. */
   onElsewhere: () => void;
+  /** The pages need generating again: a button in the middle of the workspace. */
+  rebuild?:
+    | { text: string; label: string; title: string; disabled: boolean; onClick: () => void }
+    | undefined;
 }) {
   const t = useTranslations("printing");
   const keepMine = useKeepMine((k) => t(k));
@@ -609,16 +615,37 @@ export function ArrangeView({
     ) : null;
 
   // The leaves the last build moved, following their verses (book-designer.md §2).
+  // One line, its details folded and the moves that are alike counted together, with a way to put
+  // it away (the owner, 2026-12-12); put away on the server, so no device shows it again.
+  const movedKey = JSON.stringify(build.moved);
+  const [movedSeen, setMovedSeen] = useState<string | null>(null);
+  const groups = new Map<string, { from: number; to: number; count: number }>();
+  for (const m of build.moved) {
+    const key = `${m.from}-${m.to}`;
+    const group = groups.get(key);
+    if (group) group.count++;
+    else groups.set(key, { from: m.from - 1, to: m.to - 1, count: 1 });
+  }
   const moved =
-    build.moved.length > 0 ? (
-      <div className="warning" role="status">
-        <p>{t("movedLeaves", { count: build.moved.length })}</p>
-        <ul>
-          {build.moved.map((m) => (
-            <li key={m.insert}>{t("movedLeaf", { from: m.from - 1, to: m.to - 1 })}</li>
-          ))}
-        </ul>
-      </div>
+    build.moved.length > 0 && movedSeen !== movedKey ? (
+      <Notice
+        tone="warning"
+        message={t("movedSummary", { count: build.moved.length })}
+        dismissLabel={t("noticeDismiss")}
+        onDismiss={() => {
+          setMovedSeen(movedKey);
+          void fetch(`${at}/moved`, { method: "DELETE" }).then(() => onChanged());
+        }}
+      >
+        <details className="notice-details">
+          <summary>{t("movedDetails")}</summary>
+          <ul>
+            {[...groups.values()].map((g) => (
+              <li key={`${g.from}-${g.to}`}>{t("movedLeaf", g)}</li>
+            ))}
+          </ul>
+        </details>
+      </Notice>
     ) : null;
 
   const heading = editor ? t("pageEditorTitle") : t("arrangeTitle");
@@ -717,6 +744,22 @@ export function ArrangeView({
   return (
     <section className="arrange account-form" aria-label={heading}>
       {keepMine.node}
+      {rebuild ? (
+        <div className="arrange-over">
+          <div className="arrange-over-card">
+            <p>{rebuild.text}</p>
+            <button
+              type="button"
+              className="action-button"
+              title={rebuild.title}
+              disabled={rebuild.disabled}
+              onClick={rebuild.onClick}
+            >
+              {rebuild.label}
+            </button>
+          </div>
+        </div>
+      ) : null}
       {/* While a page is open, the toolbox's *Arrange pages* goes back to the arrangement. */}
       {/* The header, as the preview's: undo and redo before the title, the page turns centered. */}
       <div className={`preview-bar arrange-bar${turns ? " arrange-bar-flip" : ""}`}>
@@ -748,7 +791,8 @@ export function ArrangeView({
               menu
             )}
             {turns ? null : tools}
-            {editor || (flipped && !saddle) ? null : <h2>{title}</h2>}
+            {/* Only a booklet flipped through is named: the tab says the rest (the owner, 2026-12-12). */}
+            {!editor && flipped && saddle ? <h2>{title}</h2> : null}
           </div>
         </div>
         <div className="preview-turn">
@@ -792,7 +836,8 @@ export function ArrangeView({
       <div
         className="arrange-body"
         hidden={!!editor}
-        data-pending={readOnly ? "" : undefined}
+        // Faded whenever the button to generate the pages shows, as a stale preview is.
+        data-pending={readOnly || rebuild ? "" : undefined}
         inert={readOnly}
       >
         {!state ? (

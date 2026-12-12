@@ -508,7 +508,9 @@ describe("Make a copy (book-designer.md §8)", () => {
     expect(after.arrangement.inserts).toEqual([
       { ...leaf("a", 2), anchor: "Joel 2:20", designs: { "0": text("Copied") } },
     ]);
-    expect(after.build.arrangement).toMatchObject({ revision: 2, status: "queued" });
+    // Its PDFs are made when they're asked for, not after the build (the owner, 2026-12-12).
+    expect(after.build.arrangement).toMatchObject({ revision: 2, status: "none" });
+    expect((await call("POST", `/api/releases/${copy.id}/arrange`)).statusCode).toBe(201);
     builds.queues.arrange.finish(arrangeJobId({ releaseId: copy.id, revision: 2 }), {
       revision: 2,
       pages: 12,
@@ -954,9 +956,10 @@ describe("book-designer.md §8: one build per release, made again when the setti
         { insert: "a", anchor: "Joel 2:20", from: 5, to: 3 },
         { insert: "b", anchor: "Joel 5:20", from: 11, to: 7 },
       ],
-      arrangement: { revision: 3, made: 0, status: "queued" },
+      arrangement: { revision: 3, made: 0, status: "none" },
     });
     const view = (await call("GET", `${at}/arrangement`)).json();
+    expect((await call("POST", `${at}/arrange`)).statusCode).toBe(201);
     expect(view.arrangement.inserts).toEqual([
       { ...leaf("a", 1), anchor: "Joel 2:20", designs: { "0": text("Wider", 30) } },
       { ...leaf("b", 3), anchor: "Joel 5:20" },
@@ -973,7 +976,10 @@ describe("book-designer.md §8: one build per release, made again when the setti
       pages: 10,
       spine: 0.9,
     });
-    // The leaves moved are told until the arrangement is next saved.
+    // The leaves moved are told until they're dismissed, or the arrangement is next saved.
+    expect((await call("GET", `${at}/arrangement`)).json().build.moved).toHaveLength(2);
+    expect((await call("DELETE", `${at}/moved`)).statusCode).toBe(204);
+    expect((await call("GET", `${at}/arrangement`)).json().build.moved).toEqual([]);
     const saved = await call("PUT", `${at}/arrangement`, view.arrangement);
     expect(saved.json().build.moved).toEqual([]);
     expect(saved.json().arrangement.inserts[0].designs).toEqual({ "0": text("Wider", 30) });
@@ -1262,11 +1268,12 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
     // The three PDFs are there, but without the text it may be built again.
     expect((await call("POST", `${at}/build`)).statusCode).toBe(201);
     await finishBuild(r);
-    // Carried over to the new text: the next revision, made at once.
+    // Carried over to the new text: the next revision, made when it's asked for.
     expect(await buildOf(r)).toMatchObject({
-      arrangement: { revision: 2, made: 0, status: "queued" },
+      arrangement: { revision: 2, made: 0, status: "none" },
       moved: [],
     });
+    expect((await call("POST", `${at}/arrange`)).statusCode).toBe(201);
     expect(builds.queues.arrange.added.at(-1)?.id).toBe(
       arrangeJobId({ releaseId: r, revision: 2 }),
     );
@@ -1881,7 +1888,7 @@ describe("book-designer §6.6: leaves between the pages of a sheet, and the mirr
     const before = builds.queues.arrange.added.length;
     const asked = await call("POST", `${at()}/arrange`);
     expect(asked.statusCode).toBe(201);
-    expect(asked.json().build).toMatchObject({ ready: false, arrangement: { status: "none" } });
+    expect(asked.json().build).toMatchObject({ ready: false, arrangement: { status: "waiting" } });
     expect(builds.queues.arrange.added).toHaveLength(before);
     const flip = await call("POST", `${at()}/flip/0?mirrored=1`);
     expect([flip.statusCode, flip.json().code]).toEqual([409, "mirror-not-ready"]);

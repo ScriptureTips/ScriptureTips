@@ -5,22 +5,21 @@ import type { Phase } from "./buildEditor.ts";
 
 /**
  * Whether the preview shows the settings (the owner's design, 2026-12-08): nothing when it does;
- * a deep blue refresh when a change needs it made again, pressed to make it (the preview
- * stays uncovered until then); turning while it's made, the preview covered. In quick mode a
- * change is previewed by itself, so it turns at once. At the right of the toolbox's tabs, or
- * before quick mode under 72rem.
+ * turning while it's made, the preview covered. In quick mode a change is previewed by itself, so
+ * it turns at once. At the right of the toolbox's tabs, or before quick mode under 72rem. The
+ * button that makes the preview again is in the middle of the pages (the owner, 2026-12-12, as
+ * it was first), and the one that generates the book's pages is in the middle of the workspace
+ * (`build` here only on the other tools).
  */
 export function PreviewStatus({
   phase,
   boost,
   disabled,
-  onRun,
   build,
 }: {
   phase: Phase;
   boost: boolean;
   disabled: boolean;
-  onRun: () => void;
   /**
    * The whole book's pages, which the same icon generates once the preview is up to date (the
    * owner's design, 2026-12-08, in place of a *Generate pages* button): on every tool whenever a
@@ -43,20 +42,7 @@ export function PreviewStatus({
         <RefreshIcon />
       </button>
     );
-  if ((phase === "stale" && !boost) || phase === "previewFailed")
-    return (
-      <button
-        type="button"
-        className="preview-status stale"
-        aria-label={t("regenerate")}
-        title={t("previewStale")}
-        disabled={disabled}
-        onClick={onRun}
-      >
-        <RefreshIcon />
-      </button>
-    );
-  if (phase === "generating" || phase === "stale")
+  if (phase === "generating" || (phase === "stale" && boost))
     return (
       <span
         className="preview-status busy"

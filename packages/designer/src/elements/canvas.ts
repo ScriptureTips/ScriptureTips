@@ -1011,7 +1011,13 @@ export class StDesignerCanvas extends DesignerElement {
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
     this.keepInView();
+    // Measured again once what's inside it (the color field's own elements) has taken its width:
+    // on a phone a bar made wider than it was is kept in the window too.
+    cancelAnimationFrame(this.viewFrame);
+    this.viewFrame = requestAnimationFrame(() => this.keepInView());
   }
+
+  private viewFrame = 0;
 
   /** Shift+Tab goes back to the picture, Tab on to the layer after it (or out of the canvas). */
   private iconKey(e: KeyboardEvent, layer: Layer): void {

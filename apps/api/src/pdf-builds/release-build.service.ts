@@ -821,10 +821,23 @@ export class ReleaseBuildService {
           release.buildStatus,
           release.builtAt,
           release.mirrorStatus,
+          release.moved,
         ]),
       )
       .digest("base64url")
       .slice(0, 22);
+  }
+
+  /**
+   * The leaves the last build moved have been seen (the owner, 2026-12-12: the note has a way to
+   * dismiss it): the arrangement and its PDFs are left as they are, even while a build is pending.
+   */
+  async seenMoved(owner: User, releaseId: string): Promise<void> {
+    const { release } = await this.draft(owner, releaseId);
+    await this.db
+      .update(editionRelease)
+      .set({ moved: null })
+      .where(eq(editionRelease.id, release.id));
   }
 
   async arrangement(owner: User, releaseId: string): Promise<ArrangementView> {
@@ -1362,7 +1375,7 @@ export class ReleaseBuildService {
     if (planned.some((p) => p.kind === "text" && p.mirrored) && row.mirrorStatus !== "done") {
       const [waiting] = await this.db
         .update(editionRelease)
-        .set({ arrangeStatus: "none", arrangeError: null })
+        .set({ arrangeStatus: "waiting", arrangeError: null })
         .where(eq(editionRelease.id, row.id))
         .returning();
       return waiting ?? row;
@@ -1498,10 +1511,11 @@ export class ReleaseBuildService {
       const [now] = await this.db.select().from(editionRelease).where(eq(editionRelease.id, r.id));
       return now ?? r;
     }
+    // Made as soon as the mirrored text is there, when the user asked for the PDFs before.
     if (
       status !== "done" ||
+      updated.arrangeStatus !== "waiting" ||
       needsBuild(updated) ||
-      pending(updated.arrangeStatus) ||
       updated.arrangedRevision === updated.arrangementRevision
     )
       return updated;
@@ -1559,7 +1573,7 @@ export class ReleaseBuildService {
    * Brings a waiting or running full build up to date with its queue. Once it's done, the
    * arrangement is carried over to its text (`reanchor`, book-designer.md §6.6): each picture leaf
    * follows its verse, the leaves that moved kept to tell the user, the designs' text sized for its
-   * page; and its PDFs are made again with it.
+   * page. Its PDFs are made when they are asked for, at the download.
    */
   private async refreshBuild(r: ReleaseRow): Promise<ReleaseRow> {
     if (!pending(r.buildStatus)) return r;
@@ -1597,9 +1611,7 @@ export class ReleaseBuildService {
       const [now] = await this.db.select().from(editionRelease).where(eq(editionRelease.id, r.id));
       return now ?? r;
     }
-    // Built with no arrangement: the one saved is made next.
-    if (updated.buildStatus === "done" && updated.arrangementRevision > 0)
-      return this.arrangeNow(updated);
+    // Its PDFs are made when they're asked for, at the download (the owner, 2026-12-12).
     return updated;
   }
 
