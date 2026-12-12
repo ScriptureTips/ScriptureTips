@@ -1,7 +1,7 @@
 /**
  * Tears down what the seeder made (seed.ts), and everything added to those accounts since: their
- * compilations, editions, releases, checkpoints and previews, publications, links, annotations and
- * collections, documents and document collections, page designs (with their releases), sessions and sign-in codes, the PDF builds'
+ * compilations, editions, releases with their builds and previews, publications, links, annotations
+ * and collections, documents and document collections, sessions and sign-in codes, the PDF builds'
  * and the documents' files in the file store and their jobs in the queues. Only accounts at exactly the addresses given (a `+tag` is another address) that
  * are also in `seeded_account`: a real account at an address given is reported and left alone.
  *
@@ -14,11 +14,16 @@
  * is left at the same address without its `+tag`, which shares the hash.
  */
 
-import { checkpointPrefix, documentJobId, previewJobId } from "@scripturetips/book";
+import {
+  arrangeJobId,
+  buildPrefix,
+  documentJobId,
+  fullJobId,
+  previewJobId,
+} from "@scripturetips/book";
 import {
   annotation,
   annotationCollection,
-  checkpointPreview,
   compilation,
   type Database,
   document,
@@ -34,7 +39,7 @@ import {
   publicationChapter,
   publicationVersion,
   publishRequest,
-  releaseCheckpoint,
+  releasePreview,
   scriptureLink,
   seededAccount,
   session,
@@ -69,7 +74,7 @@ export interface TeardownPlan {
   readonly skipped: readonly { readonly email: string; readonly reason: string }[];
   /** The users' IDs. */
   readonly userIds: readonly string[];
-  readonly checkpointIds: readonly string[];
+  readonly releaseIds: readonly string[];
   /** Queue jobs that may still be there: the queue, and the job's ID. */
   readonly jobs: readonly { readonly queue: keyof PdfQueues; readonly id: string }[];
   readonly publicationIds: readonly string[];
@@ -99,27 +104,26 @@ export async function planTeardown(
   const seeded = rows.filter((r) => r.persona !== null);
   const userIds = seeded.map((r) => r.id);
 
-  const checkpoints = userIds.length
+  const releases = userIds.length
     ? await db
         .select({
-          id: releaseCheckpoint.id,
+          id: editionRelease.id,
           owner: edition.ownerId,
-          status: releaseCheckpoint.status,
+          revision: editionRelease.arrangementRevision,
         })
-        .from(releaseCheckpoint)
-        .innerJoin(editionRelease, eq(editionRelease.id, releaseCheckpoint.releaseId))
+        .from(editionRelease)
         .innerJoin(edition, eq(edition.id, editionRelease.editionId))
         .where(inArray(edition.ownerId, userIds))
     : [];
-  const checkpointIds = checkpoints.map((c) => c.id);
-  const previews = checkpointIds.length
-    ? await db
-        .select()
-        .from(checkpointPreview)
-        .where(inArray(checkpointPreview.checkpointId, checkpointIds))
+  const releaseIds = releases.map((c) => c.id);
+  const previews = releaseIds.length
+    ? await db.select().from(releasePreview).where(inArray(releasePreview.releaseId, releaseIds))
     : [];
   const jobs = [
-    ...checkpointIds.map((id) => ({ queue: "full" as const, id })),
+    ...releases.flatMap((r) => [
+      { queue: "full" as const, id: fullJobId({ releaseId: r.id }) },
+      { queue: "arrange" as const, id: arrangeJobId({ releaseId: r.id, revision: r.revision }) },
+    ]),
     ...previews.map((p) => ({
       queue: p.boost ? ("boost" as const) : ("preview" as const),
       id: previewJobId(p),
@@ -148,7 +152,7 @@ export async function planTeardown(
 
   const accounts: AccountPlan[] = [];
   for (const r of seeded) {
-    const mine = checkpoints.filter((c) => c.owner === r.id).map((c) => c.id);
+    const mine = releases.filter((c) => c.owner === r.id).map((c) => c.id);
     accounts.push({
       email: r.email,
       handle: r.handle,
@@ -160,8 +164,8 @@ export async function planTeardown(
         editions: await count(
           db.select({ id: edition.id }).from(edition).where(eq(edition.ownerId, r.id)),
         ),
-        checkpoints: mine.length,
-        previews: previews.filter((p) => mine.includes(p.checkpointId)).length,
+        releases: mine.length,
+        previews: previews.filter((p) => mine.includes(p.releaseId)).length,
         publications: publications.filter((p) => p.owner === r.id).length,
         collections: await count(
           db
@@ -197,7 +201,7 @@ export async function planTeardown(
     accounts,
     skipped,
     userIds,
-    checkpointIds,
+    releaseIds,
     jobs,
     publicationIds,
     versionIds: versions.map((v) => v.id),
@@ -215,7 +219,7 @@ export async function applyTeardown(s: TeardownSettings, plan: TeardownPlan): Pr
       `The PDF worker is running ${running.length} of their jobs (${running.join(", ")}): run this again when it's done`,
     );
   for (const j of plan.jobs) await s.queues[j.queue].remove(j.id);
-  for (const id of plan.checkpointIds) await s.store.removeAll(checkpointPrefix(id));
+  for (const id of plan.releaseIds) await s.store.removeAll(buildPrefix(id));
   // Their documents' files and thumbnails (documents.service.ts keeps them under the owner's ID).
   for (const id of plan.userIds) await s.store.removeAll(`documents/${id}/`);
 
@@ -281,9 +285,9 @@ export function describePlan(plan: TeardownPlan, applied: boolean): string {
       `${applied ? "Deleted" : "Would delete"} ${a.email} (@${a.handle ?? "?"}, ${a.persona}): ${held || "nothing else"}`,
     );
   }
-  if (plan.checkpointIds.length)
+  if (plan.releaseIds.length)
     lines.push(
-      `${applied ? "Removed" : "Would remove"} the files of ${plan.checkpointIds.length} checkpoints and up to ${plan.jobs.length} queue jobs`,
+      `${applied ? "Removed" : "Would remove"} the files of ${plan.releaseIds.length} releases and up to ${plan.jobs.length} queue jobs`,
     );
   for (const s of plan.skipped) lines.push(`Skipped ${s.email}: ${s.reason}`);
   if (!applied && plan.accounts.length)

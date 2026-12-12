@@ -12,18 +12,14 @@ import {
   layoutSettings,
   noteEntry,
   noteFrom,
-  settingsKey,
 } from "@scripturetips/book";
 import {
   and,
-  annotationCollection,
-  annotationCollectionItem,
   asc,
   editionRelease,
   editionReleaseChapter,
   eq,
   inArray,
-  releaseCheckpoint,
   sql,
   translation,
   translatorNote,
@@ -33,12 +29,19 @@ import { attributionFor, canIncludeNotes } from "@scripturetips/licenses";
 import type { User } from "../auth/session.ts";
 import { plainText } from "../compilations/wording.ts";
 import { DATABASE, type Database } from "../database.ts";
-import { CheckpointsService } from "./checkpoints.service.ts";
-import { type ContentVerse, EditionContentService } from "./edition-content.service.ts";
+import {
+  type ContentCollection,
+  type ContentVerse,
+  EditionContentService,
+} from "./edition-content.service.ts";
 import { EditionTranslatorNotesService } from "./edition-translator-notes.service.ts";
+import { ReleaseBuildService } from "./release-build.service.ts";
 import {
   abbreviations,
+  type ContentWords,
   collectionKey,
+  contentWords,
+  isRef,
   itemsOf,
   noteSources,
   type ReleaseNoteSource,
@@ -54,23 +57,24 @@ interface Span {
 
 /** What the build editor's *Content* tool shows of a release (book-designer.md §8). */
 export interface ContentView {
-  /** Its books, in order, with their chapter counts. */
-  readonly books: ReleaseContent["contents"];
-  /** The translations whose notes it has (`own`: the compilation's), and the books they're in. */
-  readonly notes: readonly Omit<ReleaseNoteSource, "text">[];
+  /** Its books, in order, with their chapter and word counts. */
+  readonly books: readonly {
+    readonly osis: string;
+    readonly chapters: number;
+    readonly words: number;
+  }[];
+  /**
+   * The translations whose notes it has (`own`: the compilation's), the books they're in, and
+   * their words in each book.
+   */
+  readonly notes: readonly (Omit<ReleaseNoteSource, "text"> & {
+    readonly words: Readonly<Record<string, number>>;
+  })[];
   /** Its collections, by key, with their links and annotations. */
   readonly collections: readonly {
     readonly key: string;
     readonly title: string;
-    readonly items: readonly {
-      readonly id: string;
-      readonly kind: "link" | "annotation";
-      readonly source: Span;
-      /** A link's other end. */
-      readonly target: Span | null;
-      /** An annotation's text, or a link's note. */
-      readonly text: string | null;
-    }[];
+    readonly items: readonly ContentItem[];
   }[];
 }
 
@@ -93,7 +97,8 @@ export interface PageNotes {
 
 /** What can be imported into a release: the user's collections, and translations' notes. */
 export interface ImportChoices {
-  readonly collections: readonly { id: string; title: string; items: number }[];
+  /** The user's collections it hasn't, with their items as they read now (shown to tick). */
+  readonly collections: readonly { id: string; title: string; items: readonly ContentItem[] }[];
   /** Translations with notes it hasn't: those whose license doesn't let them in aren't `allowed`. */
   readonly translations: readonly {
     id: string;
@@ -106,14 +111,15 @@ export interface ImportChoices {
 /**
  * A release's content for the build editor's *Content* tool (book-designer.md §8): what it holds,
  * and importing a collection or another translation's notes into a draft. An import is left out of
- * the checkpoints made before it, so each still describes what it was previewed and built with.
+ * the release's settings and its build's, so they still describe what it was previewed and built
+ * with.
  */
 @Injectable()
 export class ReleaseContentService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(ReleasesService) private readonly releases: ReleasesService,
-    @Inject(CheckpointsService) private readonly checkpoints: CheckpointsService,
+    @Inject(ReleaseBuildService) private readonly builds: ReleaseBuildService,
     @Inject(EditionContentService) private readonly editionContent: EditionContentService,
     @Inject(EditionTranslatorNotesService)
     private readonly translatorNotes: EditionTranslatorNotesService,
@@ -185,20 +191,10 @@ export class ReleaseContentService {
     const held = release.content as ReleaseContent;
     const notes = await noteSources(this.db, release);
     const taken = new Set(held.collections.flatMap((c) => (c.id ? [c.id] : [])));
-    const mine = await this.db
-      .select({
-        id: annotationCollection.id,
-        title: annotationCollection.title,
-        items: sql<number>`count(${annotationCollectionItem.id})::int`,
-      })
-      .from(annotationCollection)
-      .leftJoin(
-        annotationCollectionItem,
-        eq(annotationCollectionItem.collectionId, annotationCollection.id),
-      )
-      .where(eq(annotationCollection.ownerId, owner.id))
-      .groupBy(annotationCollection.id)
-      .orderBy(asc(annotationCollection.title));
+    // Each with its items, shown to tick before it's imported (the owner's design, 2026-12-08).
+    const mine = (await this.editionContent.ownCollections(owner))
+      .filter((c) => c.id !== undefined && !taken.has(c.id))
+      .map((c) => ({ id: c.id as string, title: c.title, items: itemsView(c) }));
     const noted = await this.db
       .selectDistinct({ id: verseText.translationId })
       .from(translatorNote)
@@ -234,12 +230,12 @@ export class ReleaseContentService {
         name: t.name,
         allowed: canIncludeNotes(t.licenseKey),
       }));
-    return { collections: mine.filter((c) => !taken.has(c.id)), translations };
+    return { collections: mine, translations };
   }
 
   /** Copies the user's collection into a draft release, its items as they read now. */
   async importCollection(owner: User, releaseId: string, id: string): Promise<ContentView> {
-    const { release } = await this.checkpoints.idleDraft(owner, releaseId);
+    const { release } = await this.builds.idleDraft(owner, releaseId);
     const held = release.content as ReleaseContent;
     if (held.collections.some((c) => c.id === id))
       throw new ConflictException({ code: "collection-already-imported" });
@@ -262,7 +258,7 @@ export class ReleaseContentService {
    * is on, where its license lets them in. Credited like a translation that supplies only notes.
    */
   async importNotes(owner: User, releaseId: string, catalogId: string): Promise<ContentView> {
-    const { release } = await this.checkpoints.idleDraft(owner, releaseId);
+    const { release } = await this.builds.idleDraft(owner, releaseId);
     const held = release.content as ReleaseContent;
     const notes = await noteSources(this.db, release);
     // Its notes may be in already with its text, on the books it's the text of: they're added to
@@ -280,8 +276,8 @@ export class ReleaseContentService {
       const books: string[] = [];
       // A Bible book at a time: a whole Bible's chapters take too much memory at once.
       for (const { osis } of held.contents) {
-        // A book that has its notes already (with its text) is left as it is, so the checkpoints
-        // made before print it as they did.
+        // A book that has its notes already (with its text) is left as it is, so the settings
+        // saved before print it as they did.
         if (had?.books.includes(osis)) continue;
         const rows = await tx
           .select({
@@ -327,8 +323,10 @@ export class ReleaseContentService {
       if (books.length === 0) throw new BadRequestException({ code: "no-notes-in-release" });
       const text = held.sources.some((s) => s.catalogId === t.catalogId);
       const a = attributionFor(t.licenseKey);
+      // Its notes' words are counted again with the notes added (`contentWords`).
+      const { noteWords: _counted, ...kept } = held;
       const content: ReleaseContent = {
-        ...held,
+        ...kept,
         notes: had
           ? notes.map((n) =>
               n.id === catalogId
@@ -387,28 +385,20 @@ export class ReleaseContentService {
   private async viewOf(release: ReleaseRow): Promise<ContentView> {
     const held = release.content as ReleaseContent;
     const notes = await noteSources(this.db, release);
+    const words: ContentWords = await contentWords(this.db, release);
     return {
-      books: held.contents,
-      notes: notes.map(({ id, abbreviation, name, books }) => ({ id, abbreviation, name, books })),
+      books: held.contents.map((b) => ({ ...b, words: words.books[b.osis] ?? 0 })),
+      notes: notes.map(({ id, abbreviation, name, books }) => ({
+        id,
+        abbreviation,
+        name,
+        books,
+        words: words.notes[id] ?? {},
+      })),
       collections: held.collections.map((c, i) => ({
         key: collectionKey(c, i),
         title: c.title,
-        items: [
-          ...c.links.map((l) => ({
-            id: l.id,
-            kind: "link" as const,
-            source: l.source,
-            target: l.target,
-            text: l.note,
-          })),
-          ...c.annotations.map((a) => ({
-            id: a.id,
-            kind: "annotation" as const,
-            source: a.source,
-            target: null,
-            text: a.body,
-          })),
-        ],
+        items: itemsView(c),
       })),
     };
   }
@@ -416,18 +406,50 @@ export class ReleaseContentService {
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
+/** A link or annotation of a collection, as the *Content* tool shows it. */
+export interface ContentItem {
+  readonly id: string;
+  readonly kind: "link" | "annotation";
+  readonly source: Span;
+  /** A link's other end. */
+  readonly target: Span | null;
+  /** An annotation's text, or a link's note. */
+  readonly text: string | null;
+}
+
+/** A collection's items as the *Content* tool shows them: its links, then its annotations. */
+function itemsView(c: ContentCollection): ContentItem[] {
+  return [
+    ...c.links.map((l) => ({
+      id: l.id,
+      kind: "link" as const,
+      source: l.source,
+      target: l.target,
+      text: l.note,
+    })),
+    ...c.annotations.map((a) => ({
+      id: a.id,
+      kind: "annotation" as const,
+      source: a.source,
+      target: null,
+      text: a.body,
+    })),
+  ];
+}
+
 /**
- * Leaves what was imported out of the release's checkpoints: each still describes what it was
- * previewed and built with, and keeps its previews and PDFs.
+ * Leaves what was imported out of the release's settings and its build's: they still describe
+ * what it was previewed and built with, and it keeps its previews and PDFs.
  */
 async function leaveOut(tx: Tx, releaseId: string, out: ContentChoice): Promise<void> {
   if (!out.notes && !out.annotations) return;
-  const rows = await tx
-    .select({ id: releaseCheckpoint.id, settings: releaseCheckpoint.settings })
-    .from(releaseCheckpoint)
-    .where(eq(releaseCheckpoint.releaseId, releaseId));
-  // Added to what each leaves out already: a translation imported onto more books may have some
-  // of its books left out, and two checkpoints that differed only there would come out the same.
+  const [r] = await tx
+    .select({ settings: editionRelease.settings, builtSettings: editionRelease.builtSettings })
+    .from(editionRelease)
+    .where(eq(editionRelease.id, releaseId));
+  if (!r) return;
+  // Added to what they leave out already: a translation imported onto more books may have some
+  // of its books left out.
   const joined = (
     had: Readonly<Record<string, readonly string[]>> | undefined,
     more: Readonly<Record<string, readonly string[]>> | undefined,
@@ -439,9 +461,10 @@ async function leaveOut(tx: Tx, releaseId: string, out: ContentChoice): Promise<
       all[k] = [...new Set([...(all[k] ?? []), ...ids])];
     return all;
   };
-  for (const r of rows) {
-    const s = layoutSettings(r.settings as LayoutSettings);
-    const settings = layoutSettings({
+  const without = (stored: unknown): LayoutSettings | null => {
+    if (!stored) return null;
+    const s = layoutSettings(stored as LayoutSettings);
+    return layoutSettings({
       ...s,
       content: {
         ...s.content,
@@ -449,12 +472,11 @@ async function leaveOut(tx: Tx, releaseId: string, out: ContentChoice): Promise<
         annotations: joined(s.content?.annotations, out.annotations),
       },
     });
-    await tx
-      .update(releaseCheckpoint)
-      .set({ settings, key: settingsKey(settings) })
-      .where(eq(releaseCheckpoint.id, r.id));
-  }
+  };
+  await tx
+    .update(editionRelease)
+    .set({ settings: without(r.settings), builtSettings: without(r.builtSettings) })
+    .where(eq(editionRelease.id, releaseId));
 }
 
 /** A note's reference to its verse (USFM `fr`). */
-const isRef = (n: Inline) => typeof n !== "string" && n.type === "char" && n.marker === "fr";

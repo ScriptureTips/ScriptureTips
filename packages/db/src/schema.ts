@@ -824,9 +824,12 @@ export const edition = pgTable(
 /**
  * A release of an edition (domain-model §8, book-designer.md §8): a copy of the edition's content
  * as it was when the release was made, which nothing changes (its text is in
- * `edition_release_chapter`). A draft has checkpoints, the print settings tried on it; publishing
- * locks it, gives it the edition's next release version, the name from the publishing
- * declaration, and the checkpoint it was published from. Deleted with its edition.
+ * `edition_release_chapter`). It has one set of print settings (`settings`, packages/book
+ * `LayoutSettings`; null until a preview is made: the defaults on its paper size) and one full PDF
+ * build, made with `built_settings`, whose files are in the file store under
+ * `pdf-builds/{id}/` (packages/book `buildPrefix`), and the user's arrangement of it. Publishing
+ * locks it, gives it the edition's next release version and the name from the publishing
+ * declaration, and keeps its build. Deleted with its edition.
  */
 export const editionRelease = pgTable(
   "edition_release",
@@ -856,10 +859,56 @@ export const editionRelease = pgTable(
     declaredAt: timestamp("declared_at", { withTimezone: true }),
     /** When it was published, which locks it; null for a draft. Makes nothing public. */
     publishedAt: timestamp("published_at", { withTimezone: true }),
-    /** The checkpoint whose PDFs it was published with. */
-    checkpointId: uuid("checkpoint_id").references((): AnyPgColumn => releaseCheckpoint.id, {
-      onDelete: "set null",
-    }),
+    /** Its print settings (book-designer.md §8): null until a preview is made with some. */
+    settings: jsonb("settings"),
+    /**
+     * How it's printed (packages/book `PrintSettings`): its binding, paper thickness and booklets
+     * when they're not the settings' own (null). Changing them doesn't change what's previewed.
+     */
+    print: jsonb("print"),
+    /** The settings its build was made with: null until a full build is asked for. */
+    builtSettings: jsonb("built_settings"),
+    /** The full PDF build: `none` until it's asked for. */
+    buildStatus: text("build_status", { enum: ["none", "queued", "building", "done", "failed"] })
+      .notNull()
+      .default("none"),
+    pages: integer("pages"),
+    /** The cover's spine width, in mm. */
+    spine: real("spine"),
+    /** The renderer and its version, as the worker reports it ("typst 0.15.1"). */
+    renderer: text("renderer"),
+    /** The inner margin it was set with, in mm: the settings', widened for the page count. */
+    innerMargin: real("inner_margin"),
+    /** The binding its text was set with: a build is made with the print settings' binding. */
+    textBinding: text("text_binding"),
+    buildError: text("build_error"),
+    buildRequestedAt: timestamp("build_requested_at", { withTimezone: true }),
+    builtAt: timestamp("built_at", { withTimezone: true }),
+    /** When its print or reading PDF was first downloaded: publishing needs it. */
+    downloadedAt: timestamp("downloaded_at", { withTimezone: true }),
+    /**
+     * The user's arrangement of the built print (packages/book `Arrangement`, book-designer.md
+     * §6.6), its picture pages' designs in it: null until one is saved. `arrangementRevision`
+     * counts the saves (0: none); `arrangedRevision` is the one its PDFs were made with (a full
+     * build makes them with none, 0). They're ready to download only when the two agree.
+     */
+    arrangement: jsonb("arrangement"),
+    arrangementRevision: integer("arrangement_revision").notNull().default(0),
+    arrangedRevision: integer("arranged_revision").notNull().default(0),
+    /** The page width, in mm, the arrangement's designs have their text sized for. */
+    designWidth: real("design_width"),
+    /**
+     * The picture leaves the last build moved, carrying the arrangement over to its text
+     * (packages/book `reanchor`): shown until the arrangement is saved again. Null for none.
+     */
+    moved: jsonb("moved"),
+    /** Making its PDFs again with the arrangement: `none` until it's asked for. */
+    arrangeStatus: text("arrange_status", {
+      enum: ["none", "queued", "building", "done", "failed"],
+    })
+      .notNull()
+      .default("none"),
+    arrangeError: text("arrange_error"),
     ...timestamps,
   },
   (t) => [
@@ -889,82 +938,17 @@ export const editionReleaseChapter = pgTable(
 );
 
 /**
- * A checkpoint of a draft release (domain-model §8, book-designer.md §8): print settings as they
- * were when a preview was first made with them (packages/book `LayoutSettings`; `key` tells two
- * apart), with the state of its full PDF build. Its previews are in `checkpoint_preview`, its files
- * in the file store under `pdf-builds/{id}/` (packages/book). At most 50 per release, the oldest
- * dropped. Deleted with its release.
+ * A preview of one book of a release with its settings (book-designer.md §8): the whole book or,
+ * in quick mode, its first two pages, with its first page on the left or the right. Its page
+ * images are in the file store (packages/book `previewPrefix`). Deleted when the release's
+ * settings change what's previewed, when it's published, and with the release.
  */
-export const releaseCheckpoint = pgTable(
-  "release_checkpoint",
+export const releasePreview = pgTable(
+  "release_preview",
   {
-    id: id(),
     releaseId: uuid("release_id")
       .notNull()
       .references(() => editionRelease.id, { onDelete: "cascade" }),
-    settings: jsonb("settings").notNull(),
-    /** The settings as canonical JSON: unique within the release. */
-    key: text("key").notNull(),
-    /** The full PDF build: `none` until it's asked for. */
-    status: text("status", { enum: ["none", "queued", "building", "done", "failed"] })
-      .notNull()
-      .default("none"),
-    pages: integer("pages"),
-    /** The cover's spine width, in mm. */
-    spine: real("spine"),
-    /** The renderer and its version, as the worker reports it ("typst 0.15.1"). */
-    renderer: text("renderer"),
-    /** The inner margin it was set with, in mm: the settings', widened for the page count. */
-    innerMargin: real("inner_margin"),
-    error: text("error"),
-    buildRequestedAt: timestamp("build_requested_at", { withTimezone: true }),
-    builtAt: timestamp("built_at", { withTimezone: true }),
-    /** When its print or reading PDF was first downloaded: publishing needs it. */
-    downloadedAt: timestamp("downloaded_at", { withTimezone: true }),
-    /**
-     * The user's arrangement of the built print (packages/book `Arrangement`, book-designer.md
-     * §6.6): null until one is saved. `arrangementRevision` counts the saves (0: none);
-     * `arrangedRevision` is the one its PDFs were made with (a full build makes them with none,
-     * 0). They're ready to download only when the two agree.
-     */
-    arrangement: jsonb("arrangement"),
-    arrangementRevision: integer("arrangement_revision").notNull().default(0),
-    arrangedRevision: integer("arranged_revision").notNull().default(0),
-    /**
-     * How it's printed (packages/book `PrintSettings`): its binding, paper thickness and booklets
-     * when they're not the settings' own (null). Apart from `settings`, so changing them makes no
-     * new checkpoint.
-     */
-    print: jsonb("print"),
-    /** The binding its text was set with: a build is queued with the print settings' binding. */
-    textBinding: text("text_binding"),
-    /** Making its PDFs again with the arrangement: `none` until it's asked for. */
-    arrangeStatus: text("arrange_status", {
-      enum: ["none", "queued", "building", "done", "failed"],
-    })
-      .notNull()
-      .default("none"),
-    arrangeError: text("arrange_error"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("release_checkpoint_key_uq").on(t.releaseId, t.key),
-    index("release_checkpoint_release_idx").on(t.releaseId, t.createdAt),
-  ],
-);
-
-/**
- * A preview of one book with a checkpoint's settings (book-designer.md §8): the whole book or, in
- * quick mode, its first two pages, with its first page on the left or the right. Its page images
- * are in the file store (packages/book `previewPrefix`). Deleted with its checkpoint, and when the
- * release is published.
- */
-export const checkpointPreview = pgTable(
-  "checkpoint_preview",
-  {
-    checkpointId: uuid("checkpoint_id")
-      .notNull()
-      .references(() => releaseCheckpoint.id, { onDelete: "cascade" }),
     /** The book's OSIS ID. */
     book: text("book").notNull(),
     boost: boolean("boost").notNull(),
@@ -982,14 +966,14 @@ export const checkpointPreview = pgTable(
     finishedAt: timestamp("finished_at", { withTimezone: true }),
   },
   (t) => [
-    primaryKey({ columns: [t.checkpointId, t.book, t.boost, t.first] }),
-    index("checkpoint_preview_user_idx").on(t.requestedBy, t.status),
+    primaryKey({ columns: [t.releaseId, t.book, t.boost, t.first] }),
+    index("release_preview_user_idx").on(t.requestedBy, t.status),
   ],
 );
 
 /**
  * Each full PDF build a user asked for in the last 24 hours, for the daily limit (vision §7.1):
- * apart from the checkpoints, so that deleting one changes nothing about the count. Older rows are
+ * apart from the releases, so that deleting one changes nothing about the count. Older rows are
  * removed. Previews don't count.
  */
 export const pdfBuildRun = pgTable(
@@ -1028,21 +1012,21 @@ export const pdfWorker = pgTable(
 
 /**
  * The queue of full PDF builds, taken by workers over HTTPS (apps/api/src/workers): one job per
- * checkpoint. It's added `preparing`: the server's `api-jobs` process writes its `book.json`
+ * release. It's added `preparing`: the server's `api-jobs` process writes its `book.json`
  * (apps/api/src/prepare), using `claimed_at` and `heartbeat_at` meanwhile, and makes it
  * `waiting`. A worker claims the next waiting job, which records it and the attempt; it then
  * keeps it with heartbeats, and one that stops beating loses it to the next worker. `files` are
  * what it declared when done, `uploaded` what arrived, by name with size and SHA-256. Deleted with
- * its checkpoint.
+ * its release.
  */
 export const pdfJob = pgTable(
   "pdf_job",
   {
     id: text("id").primaryKey(),
     kind: text("kind", { enum: ["full"] }).notNull(),
-    checkpointId: uuid("checkpoint_id")
+    releaseId: uuid("release_id")
       .notNull()
-      .references(() => releaseCheckpoint.id, { onDelete: "cascade" }),
+      .references(() => editionRelease.id, { onDelete: "cascade" }),
     payload: jsonb("payload").notNull(),
     state: text("state", { enum: ["preparing", "waiting", "active", "completed", "failed"] })
       .notNull()
@@ -1488,43 +1472,4 @@ export const documentCollectionItem = pgTable(
     unique().on(t.collectionId, t.documentId),
     index("document_collection_item_document_idx").on(t.documentId),
   ],
-);
-
-/**
- * A picture page's design (docs/designer.md §9): the release's own, placed on its checkpoints'
- * picture pages by version (`release_checkpoint.arrangement`, packages/book `LeafInsert.pages`).
- * One no page places stays in the release until the user deletes it. `spread` is a design that
- * spans two facing pages (§5.1). Deleted with its release.
- */
-export const pageDesign = pgTable(
-  "page_design",
-  {
-    id: id(),
-    releaseId: uuid("release_id")
-      .notNull()
-      .references(() => editionRelease.id, { onDelete: "cascade" }),
-    spread: boolean("spread").notNull().default(false),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index("page_design_release_idx").on(t.releaseId, t.createdAt)],
-);
-
-/**
- * A version of a page design: its content (packages/book `PageDesign`: the designer's layers, or
- * a single document as 1.7 designed pages) and the page width, in mm, its text sizes are for. The
- * design's latest version is the one changed last. A version no page places is deleted unless
- * it's the latest. Deleted with its design.
- */
-export const pageDesignVersion = pgTable(
-  "page_design_version",
-  {
-    id: id(),
-    designId: uuid("design_id")
-      .notNull()
-      .references(() => pageDesign.id, { onDelete: "cascade" }),
-    content: jsonb("content").notNull(),
-    width: real("width").notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index("page_design_version_design_idx").on(t.designId, t.updatedAt)],
 );

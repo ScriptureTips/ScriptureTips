@@ -2,7 +2,9 @@
  * The test data seeder (testing.md §2): an account for each address given, as one of the
  * scenario's personas (scenario.ts), with its handle, canon and profile set and its compilations,
  * collections, annotations and links made through the API's own services, so every reference,
- * rule and license is checked as it is for a person. Nothing is published, and no edition is made.
+ * rule and license is checked as it is for a person. Each also gets an edition of its first
+ * compilation, printing a few short books on A5 with picture leaves already designed (`printing`),
+ * its full build asked for. Nothing is published.
  * Each account is recorded in `seeded_account`, which the teardown (teardown.ts) requires.
  *
  * The accounts sign in as everyone does, with a code emailed to the address: no session is made
@@ -11,6 +13,14 @@
 
 import { randomBytes } from "node:crypto";
 import {
+  type Arrangement,
+  DEFAULT_LAYOUT,
+  type LeafInsert,
+  layoutSettings,
+  type PageDesign,
+} from "@scripturetips/book";
+import { PAGE_LIMITS, PAGE_TEMPLATES } from "@scripturetips/book/page";
+import {
   and,
   annotation,
   annotationCollection,
@@ -18,17 +28,22 @@ import {
   asc,
   compilation,
   type Database,
+  document,
+  editionRelease,
   eq,
   gte,
   inArray,
+  isNull,
   lte,
   scriptureLink,
   seededAccount,
   sql,
+  storedFile,
   translation,
   user,
   verseText,
 } from "@scripturetips/db";
+import { checkDesign, type Design } from "@scripturetips/designer";
 import { parseOsisPassage } from "@scripturetips/passage";
 import { formatPassage } from "@scripturetips/reference";
 import type { AnnotationsService } from "../annotations/annotations.service.ts";
@@ -39,6 +54,8 @@ import type { CompilationsService } from "../compilations/compilations.service.t
 import { editableText, type Inline, plainText } from "../compilations/wording.ts";
 import type { LinksService } from "../links/links.service.ts";
 import type { Anchor } from "../links/words.ts";
+import type { ReleaseBuildService } from "../pdf-builds/release-build.service.ts";
+import type { ReleasesService } from "../pdf-builds/releases.service.ts";
 import {
   PERSONAS,
   type Persona,
@@ -64,6 +81,8 @@ export interface SeedServices {
   readonly annotations: AnnotationsService;
   readonly links: LinksService;
   readonly collections: CollectionsService;
+  readonly releases: ReleasesService;
+  readonly builds: ReleaseBuildService;
 }
 
 export interface SeededAccount {
@@ -235,6 +254,7 @@ export async function seed(
     log(`${email}: @${handle} (${persona.id})`);
     await fill(s, owner, persona, log);
     await studyYear(s, owner, persona, log);
+    await printing(s, { ...owner, handle }, persona, log);
     made.push({ email, handle, persona: persona.id });
   }
   return made;
@@ -450,5 +470,144 @@ async function studyYear(
   }
   log(
     `  a year of study: ${annotations} annotations, ${links} links, ${collections.size} more collections`,
+  );
+}
+
+/** The books a seeded edition prints, where its compilation has them: short ones, quick to build. */
+export const SEED_BOOKS = ["Ruth", "Jonah", "Phlm"] as const;
+
+/** The paper a seeded edition is printed on: A5. */
+const A5 = { width: 148, height: 210 } as const;
+
+/** Where its picture leaves go: after this many text leaves (each follows its verse once built). */
+const LEAF_PLACES = [1, 3, 5, 7] as const;
+
+/** A picture the library holds (domain-model §8.1): a document with no owner, ready to print. */
+interface LibraryPicture {
+  readonly id: string;
+  readonly title: string | null;
+  readonly caption: string | null;
+}
+
+/** Up to `n` of the library's pictures, by title; none where `./dev library` hasn't loaded it. */
+async function libraryPictures(db: Database, n: number): Promise<LibraryPicture[]> {
+  return db
+    .select({ id: document.id, title: document.title, caption: document.caption })
+    .from(document)
+    .innerJoin(storedFile, eq(storedFile.id, document.fileId))
+    .where(
+      and(
+        isNull(document.ownerId),
+        eq(storedFile.status, "ready"),
+        inArray(storedFile.type, ["png", "jpeg"]),
+      ),
+    )
+    .orderBy(asc(document.title), asc(document.id))
+    .limit(n);
+}
+
+/** A base template's design (packages/book `PAGE_TEMPLATES`), its layers changed by `fill`. */
+function fromTemplate(
+  id: string,
+  fill: (layer: Design["layers"][number]) => Design["layers"][number],
+): PageDesign {
+  const template = PAGE_TEMPLATES.find((t) => t.id === id);
+  if (!template) throw new Error(`No page template ${id}`);
+  const design = checkDesign(
+    { ...template.design, layers: template.design.layers.map(fill) },
+    PAGE_LIMITS,
+  );
+  if (!design) throw new Error(`The seeded design from ${id} isn't valid`);
+  return design;
+}
+
+/**
+ * The designs of a seeded edition's picture pages: a library picture with its title as the
+ * heading and its caption, a page each; or, with no library, a heading and a line of text.
+ */
+export function seedDesigns(
+  pictures: readonly LibraryPicture[],
+  count: number,
+  books: readonly string[],
+): PageDesign[] {
+  return Array.from({ length: count }, (_, i) => {
+    const picture = pictures[i];
+    if (picture)
+      return fromTemplate("picture-caption", (l) =>
+        l.type === "image"
+          ? { ...l, asset: picture.id }
+          : l.type === "text" && l.id === "heading"
+            ? { ...l, text: picture.title ?? "A picture" }
+            : l.type === "text"
+              ? { ...l, text: (picture.caption ?? "").slice(0, 200) }
+              : l,
+      );
+    const book = books[i % Math.max(books.length, 1)] ?? "";
+    return fromTemplate("title", (l) =>
+      l.type === "text" && l.id === "heading"
+        ? { ...l, text: book ? `The book of ${book}` : "Pictures" }
+        : l.type === "text"
+          ? { ...l, text: `Picture page ${i + 1}` }
+          : l,
+    );
+  });
+}
+
+/**
+ * An edition of the persona's first compilation (book-designer.md §8), printing only a few short
+ * books (the Content tool's choices) on A5, with picture leaves designed and placed through it
+ * (anchored to their verses once it's built), and its full build asked for.
+ */
+async function printing(
+  s: SeedServices,
+  owner: User,
+  persona: Persona,
+  log: (line: string) => void,
+): Promise<void> {
+  const first = persona.compilations[0];
+  if (!first) return;
+  const [c] = await s.db
+    .select({ slug: compilation.slug })
+    .from(compilation)
+    .where(and(eq(compilation.ownerId, owner.id), eq(compilation.title, first.title)));
+  if (!c) return;
+  const { release } = await s.releases.createEdition(owner, {
+    compilation: c.slug,
+    title: `${first.title}: pictures`,
+    page: A5,
+  });
+  const held = release.books.map((b) => b.osis);
+  const wanted = SEED_BOOKS.filter((b) => held.includes(b));
+  const books = wanted.length > 0 ? wanted : held.slice(0, 1);
+  const settings = layoutSettings({
+    ...DEFAULT_LAYOUT,
+    format: { ...DEFAULT_LAYOUT.format, ...A5 },
+    content: { books: held.filter((b) => !books.includes(b)) },
+  });
+  const pictures = await libraryPictures(s.db, LEAF_PLACES.length);
+  const designs = seedDesigns(pictures, LEAF_PLACES.length, books);
+  const inserts: LeafInsert[] = LEAF_PLACES.map((at, i) => ({
+    id: `seed-${i + 1}`,
+    at,
+    leaves: 1,
+    paper: { kind: "silk", gsm: 150 },
+    // Its verse is the one ending the page before it, once the text is set (`reanchor`).
+    anchor: null,
+    designs: { "0": designs[i] as PageDesign },
+  }));
+  const arrangement: Arrangement = { fixed: {}, inserts };
+  await s.db
+    .update(editionRelease)
+    .set({
+      settings,
+      arrangement,
+      designWidth: A5.width,
+      // Made with it once it's built.
+      arrangementRevision: 1,
+    })
+    .where(eq(editionRelease.id, release.id));
+  await s.builds.build(owner, release.id);
+  log(
+    `  edition: ${books.join(", ")} on A5, ${inserts.length} picture leaves${pictures.length ? " with library pictures" : ""}, build asked for`,
   );
 }

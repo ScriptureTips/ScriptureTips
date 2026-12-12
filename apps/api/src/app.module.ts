@@ -22,14 +22,13 @@ import {
 } from "./documents/settings.ts";
 import { LinksController } from "./links/links.controller.ts";
 import { LinksService } from "./links/links.service.ts";
-import { CheckpointsService } from "./pdf-builds/checkpoints.service.ts";
 import { CompilationSizesService } from "./pdf-builds/compilation-sizes.service.ts";
 import { EditionContentService } from "./pdf-builds/edition-content.service.ts";
 import { EditionTranslatorNotesService } from "./pdf-builds/edition-translator-notes.service.ts";
 import { EditionsController } from "./pdf-builds/editions.controller.ts";
 import { EditionsService } from "./pdf-builds/editions.service.ts";
 import { LayoutOptionsController } from "./pdf-builds/layout-options.controller.ts";
-import { PageDesignsController } from "./pdf-builds/page-designs.controller.ts";
+import { ReleaseBuildService } from "./pdf-builds/release-build.service.ts";
 import { ReleaseContentService } from "./pdf-builds/release-content.service.ts";
 import { ReleasesController } from "./pdf-builds/releases.controller.ts";
 import { ReleasesService } from "./pdf-builds/releases.service.ts";
@@ -57,7 +56,6 @@ import { WorkerController } from "./workers/worker.controller.ts";
     CompilationsController,
     PublicationsController,
     EditionsController,
-    PageDesignsController,
     LayoutOptionsController,
     ReleasesController,
     StudyController,
@@ -77,7 +75,7 @@ import { WorkerController } from "./workers/worker.controller.ts";
     PublicationsService,
     EditionsService,
     CompilationSizesService,
-    CheckpointsService,
+    ReleaseBuildService,
     EditionTranslatorNotesService,
     EditionContentService,
     ReleasesService,

@@ -5,14 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import {
-  checkLayout,
-  DEFAULT_LAYOUT,
-  type LayoutSettings,
-  layoutSettings,
-  type PrintSettings,
-  withPrint,
-} from "@scripturetips/book";
+import { checkLayout, DEFAULT_LAYOUT, type LayoutSettings, withPrint } from "@scripturetips/book";
 import {
   and,
   asc,
@@ -22,7 +15,6 @@ import {
   editionRelease,
   editionReleaseChapter,
   eq,
-  releaseCheckpoint,
   sql,
 } from "@scripturetips/db";
 import type { User } from "../auth/session.ts";
@@ -41,8 +33,8 @@ import {
   type EditionView,
   mayPrint,
 } from "./editions.service.ts";
-import { copyDesigns } from "./page-designs.ts";
 import type { ReleaseNoteSource } from "./release-content.ts";
+import { printOfRow, settingsOf } from "./release-settings.ts";
 
 /** What a release keeps beside its chapters' text. */
 export type ReleaseContent = Omit<EditionContent, "books"> & {
@@ -52,6 +44,10 @@ export type ReleaseContent = Omit<EditionContent, "books"> & {
   readonly contents: readonly { readonly osis: string; readonly chapters: number }[];
   /** The translations whose notes it has, by book, once worked out (`noteSources`). */
   readonly notes?: readonly ReleaseNoteSource[];
+  /** Its books' and its notes' words, once counted (`contentWords`). */
+  readonly words?: Readonly<Record<string, number>>;
+  readonly wordRule?: number;
+  readonly noteWords?: Readonly<Record<string, Readonly<Record<string, number>>>>;
 };
 
 /** A paper size, in mm. */
@@ -78,7 +74,7 @@ function checkPage(page: PageSize): void {
   if (problem) throw new BadRequestException({ code: problem });
 }
 
-/** What a release's card shows of the settings it was last previewed, or published, with. */
+/** What a release's card shows of its settings, as it's printed. */
 export interface ReleaseCard {
   readonly width: number;
   readonly height: number;
@@ -112,8 +108,8 @@ export type ReleaseRow = typeof editionRelease.$inferSelect;
 
 /**
  * The releases of the user's editions (book-designer.md §8). Making one keeps a copy of the
- * edition's content as it is then, which nothing changes; its checkpoints hold how it's printed
- * (`CheckpointsService`), and publishing it locks it.
+ * edition's content as it is then, which nothing changes; its settings and build are how it's
+ * printed (`ReleaseBuildService`), and publishing it locks it.
  */
 @Injectable()
 export class ReleasesService {
@@ -170,10 +166,10 @@ export class ReleasesService {
 
   /**
    * A copy of a release, published or not (book-designer.md §8, *Make a copy*): a new draft in
-   * the same edition, named, with its content and every checkpoint's settings and print settings,
-   * and its page designs, each as its latest version, placed nowhere (docs/designer.md §9). Not
-   * its PDFs, previews or arrangements: the copy is built again. Refused when the edition has a
-   * release of that name.
+   * the same edition, named, with its content, settings, print settings and arrangement, its
+   * picture pages' designs in it. Not its build, files or previews: the copy is built again, and
+   * the arrangement carried over to its text then. Refused when the edition has a release of that
+   * name.
    */
   async copy(owner: User, releaseId: string, name: string): Promise<ReleaseView> {
     const { release, edition: e } = await this.own(owner, releaseId);
@@ -181,18 +177,28 @@ export class ReleasesService {
     const write = this.db.transaction(async (tx) => {
       const [made] = await tx
         .insert(editionRelease)
-        .values({ editionId: e.id, content: release.content, label: name, page: release.page })
+        .values({
+          editionId: e.id,
+          content: release.content,
+          label: name,
+          page: release.page,
+          settings: release.settings,
+          print: release.print,
+          ...(release.arrangement
+            ? {
+                arrangement: release.arrangement,
+                designWidth: release.designWidth,
+                // Made with it once it's built.
+                arrangementRevision: 1,
+              }
+            : {}),
+        })
         .returning();
       if (!made) throw new Error("no release");
       await tx.execute(sql`
         insert into ${editionReleaseChapter} (release_id, position, book, chapter, verses)
           select ${made.id}, position, book, chapter, verses from ${editionReleaseChapter}
             where release_id = ${release.id}`);
-      await tx.execute(sql`
-        insert into ${releaseCheckpoint} (release_id, settings, key, print, created_at)
-          select ${made.id}, settings, key, print, created_at from ${releaseCheckpoint}
-            where release_id = ${release.id}`);
-      await copyDesigns(tx, { releaseId: release.id }, made.id);
       return made;
     });
     const row = await write.catch((error: unknown) => {
@@ -369,24 +375,8 @@ export class ReleasesService {
   }
 
   private async view(e: EditionRow, r: ReleaseRow): Promise<ReleaseView> {
-    // The card shows the settings it was published with, or a draft's latest.
-    const [shown] = await this.db
-      .select({
-        settings: releaseCheckpoint.settings,
-        print: releaseCheckpoint.print,
-        pages: releaseCheckpoint.pages,
-      })
-      .from(releaseCheckpoint)
-      .where(
-        r.checkpointId
-          ? eq(releaseCheckpoint.id, r.checkpointId)
-          : eq(releaseCheckpoint.releaseId, r.id),
-      )
-      .orderBy(desc(releaseCheckpoint.createdAt))
-      .limit(1);
-    const own = shown ? layoutSettings(shown.settings as LayoutSettings).format : null;
-    // As it's bound now: its print settings, where it has its own.
-    const format = own && shown?.print ? withPrint(own, shown.print as PrintSettings) : own;
+    // Its settings, bound as it's printed now; none until it has some.
+    const format = r.settings ? withPrint(settingsOf(r).format, printOfRow(r)) : null;
     return {
       id: r.id,
       edition: { id: e.id, title: e.title, slug: e.slug },
@@ -402,7 +392,7 @@ export class ReleasesService {
             width: format.width,
             height: format.height,
             margins: format.margins,
-            pages: shown?.pages ?? null,
+            pages: r.pages,
             binding: format.binding,
           }
         : null,

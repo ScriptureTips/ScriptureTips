@@ -1,6 +1,6 @@
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import {
-  checkpointPrefix,
+  buildPrefix,
   DEFAULT_LAYOUT,
   type LayoutSettings,
   previewJobId,
@@ -124,16 +124,16 @@ async function built(slug: string, content?: LayoutSettings["content"]): Promise
     first: "right",
   });
   expect(previewed.statusCode).toBe(201);
-  const checkpoint = previewed.json().checkpoint.id;
+  const id = (release[slug] ?? "").split("/").at(-1) ?? "";
   builds.queues.boost.finish(
-    previewJobId({ checkpointId: checkpoint, book: "Joel", boost: true, first: "right" }),
+    previewJobId({ releaseId: id, book: "Joel", boost: true, first: "right" }),
     { pages: null, images: 2 },
   );
-  const res = await call("POST", `${release[slug]}/checkpoints/${checkpoint}/build`);
+  const res = await call("POST", `${release[slug]}/build`);
   expect(res.statusCode).toBe(201);
-  await prepareBook(db, builds.store, checkpoint);
-  const file = await builds.store.get(`${checkpointPrefix(checkpoint)}book.json`);
-  builds.queues.full.finish(checkpoint, {
+  await prepareBook(db, builds.store, id);
+  const file = await builds.store.get(`${buildPrefix(id)}book.json`);
+  builds.queues.full.finish(id, {
     pages: 10,
     spine: 0,
     renderer: "typst 0.15.1",

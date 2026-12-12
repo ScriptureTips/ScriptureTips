@@ -3,8 +3,11 @@ import {
   contentChoice,
   DEFAULT_HEAD,
   DEFAULT_NUMBERS,
+  DEFAULT_PLACE,
   type LayoutSettings,
   type PaperId,
+  type PrintSettings,
+  type SheetPlace,
 } from "@scripturetips/book";
 import { z } from "zod";
 
@@ -29,6 +32,38 @@ const ContentBody = z
   })
   .strict();
 
+/** A sheet's paper, and where on it the page goes (checked by `checkLayout`). */
+const sheetPaper = {
+  paper: z.string().max(20) as z.ZodType<PaperId | "custom">,
+  width: Size,
+  height: Size,
+  at: (z.string().max(20) as z.ZodType<SheetPlace>).optional(),
+  offsetX: Size.optional(),
+  offsetY: Size.optional(),
+};
+const BookletBody = z.object({ sheets: Size, ...sheetPaper }).strict();
+const SheetBody = z.object(sheetPaper).strict();
+
+/**
+ * The place left out at the center and a compensation at 0, so the same sheet is always kept the
+ * same way.
+ */
+function placed<
+  T extends {
+    at?: SheetPlace | undefined;
+    offsetX?: number | undefined;
+    offsetY?: number | undefined;
+  },
+>(sheet: T) {
+  const { at, offsetX, offsetY, ...rest } = sheet;
+  return {
+    ...rest,
+    ...(at && at !== DEFAULT_PLACE ? { at } : {}),
+    ...(offsetX ? { offsetX } : {}),
+    ...(offsetY ? { offsetY } : {}),
+  };
+}
+
 /** An edition build's layout settings as a request sends them, whole. */
 export const LayoutBody = z
   .object({
@@ -43,15 +78,8 @@ export const LayoutBody = z
         leading: Size,
         caliper: Size,
         binding: z.enum(BINDINGS),
-        booklet: z
-          .object({
-            sheets: Size,
-            paper: z.string().max(20) as z.ZodType<PaperId | "custom">,
-            width: Size,
-            height: Size,
-          })
-          .strict()
-          .optional(),
+        booklet: BookletBody.optional(),
+        sheet: SheetBody.optional(),
         color: z.boolean(),
         // Checked by `checkLayout` (unknown-position), as the other values are.
         numbers: z.string().max(20).optional(),
@@ -62,17 +90,19 @@ export const LayoutBody = z
     content: ContentBody.optional(),
   })
   .strict()
-  // Left out rather than undefined, and for any binding but a saddle stitch (the booklet) or at
-  // their defaults (the positions), so the settings are kept as they were before these existed.
+  // Left out rather than undefined, for the bindings they aren't for (the booklet a saddle
+  // stitch's, the sheet the others') or at their defaults (the positions), so the settings are
+  // kept as they were before these existed.
   .transform(
-    ({ format: { booklet, numbers, head, ...format }, fonts, content }): LayoutSettings => {
+    ({ format: { booklet, sheet, numbers, head, ...format }, fonts, content }): LayoutSettings => {
       const n = numbers as LayoutSettings["format"]["numbers"];
       const h = head as LayoutSettings["format"]["head"];
       const chosen = contentChoice(content);
       return {
         format: {
           ...format,
-          ...(booklet && format.binding === "saddle" ? { booklet } : {}),
+          ...(booklet && format.binding === "saddle" ? { booklet: placed(booklet) } : {}),
+          ...(sheet && format.binding !== "saddle" ? { sheet: placed(sheet) } : {}),
           ...(n && n !== DEFAULT_NUMBERS ? { numbers: n } : {}),
           ...(h && h !== DEFAULT_HEAD ? { head: h } : {}),
         },
@@ -82,19 +112,19 @@ export const LayoutBody = z
     },
   );
 
-/** How a checkpoint is printed (packages/book `PrintSettings`); `checkLayout` checks the values. */
+/** How a release is printed (packages/book `PrintSettings`); `checkLayout` checks the values. */
 export const PrintBody = z
   .object({
     binding: z.enum(BINDINGS),
     caliper: Size,
-    booklet: z
-      .object({
-        sheets: Size,
-        paper: z.string().max(20) as z.ZodType<PaperId | "custom">,
-        width: Size,
-        height: Size,
-      })
-      .strict()
-      .optional(),
+    booklet: BookletBody.optional(),
+    sheet: SheetBody.optional(),
   })
-  .strict();
+  .strict()
+  .transform(
+    ({ booklet, sheet, ...print }): PrintSettings => ({
+      ...print,
+      ...(booklet ? { booklet: placed(booklet) } : {}),
+      ...(sheet && print.binding !== "saddle" ? { sheet: placed(sheet) } : {}),
+    }),
+  );

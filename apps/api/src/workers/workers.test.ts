@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import { checkpointPrefix, type FullResult } from "@scripturetips/book";
+import { buildPrefix, type FullResult } from "@scripturetips/book";
 import { bookFormat } from "@scripturetips/book/format";
 import {
   compilation,
@@ -9,7 +9,6 @@ import {
   editionRelease,
   eq,
   pdfJob,
-  releaseCheckpoint,
   sql,
   translation,
   user,
@@ -33,7 +32,7 @@ let db: Database;
 let drop: () => Promise<void>;
 let app: NestFastifyApplication;
 let builds: BuildSettings;
-let releaseId: string;
+let editionId: string;
 const BOOK = '{"book":"described"}';
 /** The upload chunk size in these tests: small, so a file of a few MB comes in several. */
 const CHUNK = 1024 * 1024;
@@ -85,9 +84,7 @@ beforeAll(async () => {
     .values({ compilationId: c.id, ownerId: u.id, title: "E" })
     .returning();
   if (!e) throw new Error("no edition");
-  const [r] = await db.insert(editionRelease).values({ editionId: e.id, content: {} }).returning();
-  if (!r) throw new Error("no release");
-  releaseId = r.id;
+  editionId = e.id;
   const accounts = testAccounts();
   app = await createApp({
     databaseUrl: url,
@@ -105,18 +102,18 @@ afterAll(async () => {
   await drop?.();
 });
 
-/** A queued full build, prepared: its checkpoint, its `book.json`, and its job, waiting. */
+/** A queued full build, prepared: its release, its `book.json`, and its job, waiting. */
 async function queued(): Promise<string> {
-  const [cp] = await db
-    .insert(releaseCheckpoint)
-    .values({ releaseId, settings: {}, key: crypto.randomUUID() })
+  const [r] = await db
+    .insert(editionRelease)
+    .values({ editionId, content: {}, builtSettings: {}, buildStatus: "queued" })
     .returning();
-  if (!cp) throw new Error("no checkpoint");
-  await store.put(`${checkpointPrefix(cp.id)}book.json`, BOOK, "application/json");
-  await builds.queues.full.add(cp.id, { checkpointId: cp.id });
+  if (!r) throw new Error("no release");
+  await store.put(`${buildPrefix(r.id)}book.json`, BOOK, "application/json");
+  await builds.queues.full.add(r.id, { releaseId: r.id });
   // As the server's api-jobs process leaves it (apps/api/src/prepare).
-  await db.update(pdfJob).set({ state: "waiting" }).where(eq(pdfJob.id, cp.id));
-  return cp.id;
+  await db.update(pdfJob).set({ state: "waiting" }).where(eq(pdfJob.id, r.id));
+  return r.id;
 }
 
 const sha = (body: string | Uint8Array) => createHash("sha256").update(body).digest("hex");
@@ -269,7 +266,7 @@ describe("the remote worker protocol (§9)", () => {
     expect(ack.statusCode).toBe(200);
     expect(ack.json()).toEqual({ ack: true });
     expect(await builds.queues.full.state(id)).toEqual({ state: "completed", result: RESULT });
-    const pdf = await store.get(`${checkpointPrefix(id)}print.pdf`);
+    const pdf = await store.get(`${buildPrefix(id)}print.pdf`);
     expect(new TextDecoder().decode(pdf?.body)).toBe(FILES["print.pdf"]);
     expect(pdf?.contentType).toBe("application/pdf");
   });
@@ -410,7 +407,7 @@ describe("the remote worker protocol (§9)", () => {
       headers: auth(token),
     });
     expect(ack.statusCode).toBe(200);
-    const pdf = await store.get(`${checkpointPrefix(id)}print.pdf`);
+    const pdf = await store.get(`${buildPrefix(id)}print.pdf`);
     expect(sha(pdf?.body ?? "")).toBe(sha(big));
     expect(await store.list(`worker-uploads/${id}/`)).toEqual([]);
   });
@@ -455,7 +452,7 @@ describe("the remote worker protocol (§9)", () => {
       headers: auth(token),
     });
     expect(ack.statusCode).toBe(200);
-    expect((await store.get(`${checkpointPrefix(id)}print.pdf`))?.size).toBe(big.byteLength);
+    expect((await store.get(`${buildPrefix(id)}print.pdf`))?.size).toBe(big.byteLength);
   });
 
   it("records a failure the worker reports", async () => {
@@ -475,9 +472,9 @@ describe("the remote worker protocol (§9)", () => {
     });
   });
 
-  it("deletes a checkpoint's job with it", async () => {
+  it("deletes a release's job with it", async () => {
     const id = await queued();
-    await db.delete(releaseCheckpoint).where(eq(releaseCheckpoint.id, id));
+    await db.delete(editionRelease).where(eq(editionRelease.id, id));
     expect(await builds.queues.full.state(id)).toBeNull();
   });
 });

@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Headers,
   HttpCode,
   Inject,
@@ -17,7 +18,6 @@ import {
   PDF_FILES,
   type PdfFile,
   type PreviewChapters,
-  type PreviewJob,
   type PrintSettings,
 } from "@scripturetips/book";
 import { z } from "zod";
@@ -26,15 +26,15 @@ import { signedInUser, type User } from "../auth/session.ts";
 import { AUTH } from "../auth/tokens.ts";
 import { DATABASE, type Database } from "../database.ts";
 import { ZodPipe } from "../zod-pipe.ts";
+import { LayoutBody, PrintBody } from "./layout-body.ts";
 import {
   type ArrangementView,
-  CheckpointsService,
-  type CheckpointView,
+  type BuildView,
   DECLARATION_VERSION,
+  type PreviewKey,
   type PreviewView,
-} from "./checkpoints.service.ts";
-import { LayoutBody, PrintBody } from "./layout-body.ts";
-import type { PageDesignView } from "./page-designs.ts";
+  ReleaseBuildService,
+} from "./release-build.service.ts";
 import {
   type ContentView,
   type ImportChoices,
@@ -61,17 +61,13 @@ const RenameBody = z.object({ title: Name.optional(), name: Name.nullable().opti
 const CollectionBody = z.object({ collection: Id }).strict();
 const InsertId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
 const InsertPage = z.coerce.number().int().min(0).max(7);
-/** A picture page's design (checked in packages/book `checkPageDesign`), or null for none. */
 /** A page made a spread, or one page again: the design converted (checked by the service). */
 const SpreadBody = z.object({ spread: z.boolean(), design: z.unknown() }).strict();
-
+/** A picture page's design (checked in packages/book `checkPageDesign`), or null for none. */
 const PageBody = z.object({ design: z.unknown() }).strict();
-const CopyDesignBody = z.object({ from: Id }).strict();
-const VersionBody = z.object({ version: Id }).strict();
 const NotesBody = z.object({ translation: z.string().min(1).max(100) }).strict();
 const PublishBody = z
   .object({
-    checkpoint: Id,
     name: z.string().trim().min(1).max(120),
     /** The declaration wording's version the user accepted. */
     declaration: z.number().int().min(1),
@@ -80,9 +76,9 @@ const PublishBody = z
   .strict();
 
 /**
- * A release of one of the user's editions (book-designer.md §8): its checkpoints and their
- * previews and full builds while it's a draft, publishing it, and its PDFs. Errors come back as
- * codes.
+ * A release of one of the user's editions (book-designer.md §8): its settings, previews and full
+ * build while it's a draft, the build's arrangement, publishing it, and its PDFs. Errors come back
+ * as codes.
  */
 @Controller("releases")
 export class ReleasesController {
@@ -90,7 +86,7 @@ export class ReleasesController {
     @Inject(AUTH) private readonly auth: Auth,
     @Inject(DATABASE) private readonly db: Database,
     @Inject(ReleasesService) private readonly releases: ReleasesService,
-    @Inject(CheckpointsService) private readonly checkpoints: CheckpointsService,
+    @Inject(ReleaseBuildService) private readonly builds: ReleaseBuildService,
     @Inject(ReleaseContentService) private readonly content: ReleaseContentService,
   ) {}
 
@@ -172,23 +168,23 @@ export class ReleasesController {
     return { release: await this.releases.copy(await this.user(headers), id, body.name) };
   }
 
-  /** The release, its checkpoints (newest first), and the declaration's current version. */
+  /** The release, its build, and the publishing declaration's current version. */
   @Get(":id")
   async get(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-  ): Promise<{ release: ReleaseView; checkpoints: CheckpointView[]; declaration: number }> {
+  ): Promise<{ release: ReleaseView; build: BuildView; declaration: number }> {
     const user = await this.user(headers);
     return {
       release: await this.releases.get(user, id),
-      checkpoints: await this.checkpoints.list(user, id),
+      build: await this.builds.view(user, id),
       declaration: DECLARATION_VERSION,
     };
   }
 
   /**
-   * Deletes the release, published or not, with its checkpoints and files; its edition goes with
-   * its last release.
+   * Deletes the release, published or not, with its build, previews and files; its edition goes
+   * with its last release.
    */
   @Delete(":id")
   @HttpCode(204)
@@ -196,150 +192,131 @@ export class ReleasesController {
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
   ): Promise<void> {
-    await this.checkpoints.removeRelease(await this.user(headers), id);
+    await this.builds.removeRelease(await this.user(headers), id);
   }
 
-  /** Previews a book with settings, saved as a checkpoint if none has them. */
+  /** Saves the settings on the release and previews a book with them. */
   @Post(":id/previews")
   async preview(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
     @Body(new ZodPipe(PreviewBody)) body: z.infer<typeof PreviewBody>,
-  ): Promise<{ checkpoint: CheckpointView; preview: PreviewView }> {
-    return this.checkpoints.preview(await this.user(headers), id, body);
+  ): Promise<{ build: BuildView; preview: PreviewView }> {
+    return this.builds.preview(await this.user(headers), id, body);
   }
 
-  @Get(":id/checkpoints/:checkpoint/previews/:book/:mode/:first")
+  @Get(":id/previews/:book/:mode/:first")
   async previewState(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
     @Param("book", new ZodPipe(Book)) book: string,
     @Param("mode", new ZodPipe(Mode)) mode: "boost" | "full",
     @Param("first", new ZodPipe(First)) first: "left" | "right",
   ): Promise<{ preview: PreviewView }> {
-    const key: PreviewJob = { checkpointId: checkpoint, book, boost: mode === "boost", first };
-    return { preview: await this.checkpoints.previewState(await this.user(headers), id, key) };
+    const key: PreviewKey = { book, boost: mode === "boost", first };
+    return { preview: await this.builds.previewState(await this.user(headers), id, key) };
   }
 
   /** The chapters on each of a preview's page images: null when it hasn't them. */
-  @Get(":id/checkpoints/:checkpoint/previews/:book/:mode/:first/chapters")
+  @Get(":id/previews/:book/:mode/:first/chapters")
   async previewChapters(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
     @Param("book", new ZodPipe(Book)) book: string,
     @Param("mode", new ZodPipe(Mode)) mode: "boost" | "full",
     @Param("first", new ZodPipe(First)) first: "left" | "right",
   ): Promise<{ chapters: PreviewChapters | null }> {
-    const key: PreviewJob = { checkpointId: checkpoint, book, boost: mode === "boost", first };
-    return {
-      chapters: await this.checkpoints.previewChapters(await this.user(headers), id, key),
-    };
+    const key: PreviewKey = { book, boost: mode === "boost", first };
+    return { chapters: await this.builds.previewChapters(await this.user(headers), id, key) };
   }
 
   /** A preview's page image, from 1. */
-  @Get(":id/checkpoints/:checkpoint/previews/:book/:mode/:first/:page")
+  @Get(":id/previews/:book/:mode/:first/:page")
+  // The same address shows other settings' pages once they change: never kept by the browser.
+  @Header("Cache-Control", "no-store")
   async previewPage(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
     @Param("book", new ZodPipe(Book)) book: string,
     @Param("mode", new ZodPipe(Mode)) mode: "boost" | "full",
     @Param("first", new ZodPipe(First)) first: "left" | "right",
     @Param("page", new ZodPipe(Page)) page: number,
   ): Promise<StreamableFile> {
-    const key: PreviewJob = { checkpointId: checkpoint, book, boost: mode === "boost", first };
-    const file = await this.checkpoints.previewPage(await this.user(headers), id, key, page);
+    const key: PreviewKey = { book, boost: mode === "boost", first };
+    const file = await this.builds.previewPage(await this.user(headers), id, key, page);
     return new StreamableFile(file.body, { type: file.contentType, length: file.size });
   }
 
-  /** Asks for a block of page images of the checkpoint's kept text; says whether it's there. */
-  @Post(":id/checkpoints/:checkpoint/flip/:block")
+  /** Asks for a block of page images of the build's kept text; says whether it's there. */
+  @Post(":id/flip/:block")
   @HttpCode(200)
   async flipBlock(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
     @Param("block", new ZodPipe(Block)) block: number,
   ): Promise<{ state: "done" | "waiting" | "failed"; error: string | null }> {
-    return this.checkpoints.flipBlock(await this.user(headers), id, checkpoint, block);
+    return this.builds.flipBlock(await this.user(headers), id, block);
   }
 
-  /** A page image of the kept text, from 1. */
-  @Get(":id/checkpoints/:checkpoint/flip/:page")
+  /** A page image of the build's kept text, from 1. */
+  @Get(":id/flip/:page")
+  // A new build replaces them at the same addresses.
+  @Header("Cache-Control", "no-store")
   async flipPage(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
     @Param("page", new ZodPipe(Page)) page: number,
   ): Promise<StreamableFile> {
-    const file = await this.checkpoints.flipPage(await this.user(headers), id, checkpoint, page);
+    const file = await this.builds.flipPage(await this.user(headers), id, page);
     return new StreamableFile(file.body, { type: file.contentType, length: file.size });
   }
 
-  /** Deletes a draft's checkpoint and its files. */
-  @Delete(":id/checkpoints/:checkpoint")
-  @HttpCode(204)
-  async removeCheckpoint(
-    @Headers() headers: Record<string, string>,
-    @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
-  ): Promise<void> {
-    await this.checkpoints.remove(await this.user(headers), id, checkpoint);
-  }
-
-  /** Queues the checkpoint's full PDF build. */
-  @Post(":id/checkpoints/:checkpoint/build")
+  /** Queues the release's full PDF build with its settings now. */
+  @Post(":id/build")
   async build(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
-  ): Promise<{ checkpoint: CheckpointView }> {
-    return { checkpoint: await this.checkpoints.build(await this.user(headers), id, checkpoint) };
+  ): Promise<{ build: BuildView }> {
+    return { build: await this.builds.build(await this.user(headers), id) };
   }
 
   /**
-   * A built checkpoint's arrangement (book-designer.md §6.6): the one saved last, its plan, and
-   * the text's page map.
+   * The build's arrangement (book-designer.md §6.6): the one saved last, its plan, and the text's
+   * page map.
    */
-  @Get(":id/checkpoints/:checkpoint/arrangement")
+  @Get(":id/arrangement")
   async arrangement(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
   ): Promise<ArrangementView> {
-    return this.checkpoints.arrangement(await this.user(headers), id, checkpoint);
-  }
-
-  /** Saves a built checkpoint's arrangement (checked in packages/book `checkArrangement`). */
-  @Put(":id/checkpoints/:checkpoint/arrangement")
-  async saveArrangement(
-    @Headers() headers: Record<string, string>,
-    @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
-    @Body() body: unknown,
-  ): Promise<ArrangementView> {
-    return this.checkpoints.saveArrangement(await this.user(headers), id, checkpoint, body);
+    return this.builds.arrangement(await this.user(headers), id);
   }
 
   /**
-   * Saves one picture page's design in a checkpoint (docs/designer.md §9): changed in place, or a
-   * new version when other pages place the one it had.
+   * Saves the build's arrangement (checked in packages/book `checkArrangement`); its pages'
+   * designs are kept by insert.
    */
-  @Put(":id/checkpoints/:checkpoint/pages/:insert/:page")
+  @Put(":id/arrangement")
+  async saveArrangement(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Body() body: unknown,
+  ): Promise<ArrangementView> {
+    return this.builds.saveArrangement(await this.user(headers), id, body);
+  }
+
+  /** Saves one picture page's design (docs/designer.md §9), or none. */
+  @Put(":id/pages/:insert/:page")
   async savePage(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
     @Param("insert", new ZodPipe(InsertId)) insert: string,
     @Param("page", new ZodPipe(InsertPage)) page: number,
     @Body(new ZodPipe(PageBody)) body: z.infer<typeof PageBody>,
   ): Promise<ArrangementView> {
-    return this.checkpoints.savePage(
+    return this.builds.savePage(
       await this.user(headers),
       id,
-      checkpoint,
       { insert, page },
       body.design ?? null,
     );
@@ -349,128 +326,63 @@ export class ReleasesController {
    * Makes a picture page a spread across it and the page after, or one page again (designer.md
    * §5.1): `{spread, design}`, the design converted for its canvas.
    */
-  @Put(":id/checkpoints/:checkpoint/pages/:insert/:page/spread")
+  @Put(":id/pages/:insert/:page/spread")
   async setSpread(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
     @Param("insert", new ZodPipe(InsertId)) insert: string,
     @Param("page", new ZodPipe(InsertPage)) page: number,
     @Body(new ZodPipe(SpreadBody)) body: z.infer<typeof SpreadBody>,
   ): Promise<ArrangementView> {
-    return this.checkpoints.setSpread(
-      await this.user(headers),
-      id,
-      checkpoint,
-      { insert, page },
-      body,
-    );
+    return this.builds.setSpread(await this.user(headers), id, { insert, page }, body);
   }
 
-  /** The release's page designs: each one's latest version and the pages placing it. */
-  @Get(":id/page-designs")
-  async pageDesigns(
-    @Headers() headers: Record<string, string>,
-    @Param("id", new ZodPipe(Id)) id: string,
-  ): Promise<PageDesignView[]> {
-    return this.checkpoints.pageDesigns(await this.user(headers), id);
-  }
-
-  /** Copies a page design of any of the user's releases into this draft. */
-  @Post(":id/page-designs")
-  async copyPageDesign(
-    @Headers() headers: Record<string, string>,
-    @Param("id", new ZodPipe(Id)) id: string,
-    @Body(new ZodPipe(CopyDesignBody)) body: z.infer<typeof CopyDesignBody>,
-  ): Promise<PageDesignView[]> {
-    return this.checkpoints.copyPageDesign(await this.user(headers), id, body.from);
-  }
-
-  /** Places one version of a page design on every page placing any of its versions. */
-  @Put(":id/page-designs/:design/placements")
-  async usePageVersion(
-    @Headers() headers: Record<string, string>,
-    @Param("id", new ZodPipe(Id)) id: string,
-    @Param("design", new ZodPipe(Id)) design: string,
-    @Body(new ZodPipe(VersionBody)) body: z.infer<typeof VersionBody>,
-  ): Promise<PageDesignView[]> {
-    return this.checkpoints.usePageVersion(await this.user(headers), id, design, body.version);
-  }
-
-  /** Deletes a page design: the pages placing it become blank. */
-  @Delete(":id/page-designs/:design")
-  async deletePageDesign(
-    @Headers() headers: Record<string, string>,
-    @Param("id", new ZodPipe(Id)) id: string,
-    @Param("design", new ZodPipe(Id)) design: string,
-  ): Promise<PageDesignView[]> {
-    return this.checkpoints.deletePageDesign(await this.user(headers), id, design);
-  }
-
-  /** Saves how a checkpoint is printed: binding, paper thickness, booklets (no new preview). */
-  @Put(":id/checkpoints/:checkpoint/print")
+  /** Saves how the release is printed: binding, paper thickness, booklets (no new preview). */
+  @Put(":id/print")
   async savePrint(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
     @Body(new ZodPipe(PrintBody)) body: PrintSettings,
-  ): Promise<{ checkpoint: CheckpointView }> {
-    return {
-      checkpoint: await this.checkpoints.savePrint(await this.user(headers), id, checkpoint, body),
-    };
+  ): Promise<{ build: BuildView }> {
+    return { build: await this.builds.savePrint(await this.user(headers), id, body) };
   }
 
-  /** Queues making the checkpoint's PDFs again with the arrangement saved last. */
-  @Post(":id/checkpoints/:checkpoint/arrange")
+  /** Queues making the build's PDFs again with the arrangement saved last. */
+  @Post(":id/arrange")
   async arrange(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
-  ): Promise<{ checkpoint: CheckpointView }> {
-    return { checkpoint: await this.checkpoints.arrange(await this.user(headers), id, checkpoint) };
+  ): Promise<{ build: BuildView }> {
+    return { build: await this.builds.arrange(await this.user(headers), id) };
   }
 
-  /** The sizes of a draft checkpoint's PDFs, in bytes. */
-  @Get(":id/checkpoints/:checkpoint/files")
-  async checkpointFiles(
+  /** The sizes of the release's PDFs, in bytes. */
+  @Get(":id/files")
+  async files(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
   ): Promise<{ files: Record<PdfFile, number | null> }> {
-    const user = await this.user(headers);
-    return { files: await this.checkpoints.fileSizes(user, id, checkpoint) };
+    return { files: await this.builds.fileSizes(await this.user(headers), id) };
   }
 
-  /** A draft checkpoint's PDF; the print or reading PDF lets the release be published. */
-  @Get(":id/checkpoints/:checkpoint/files/:file")
-  async checkpointFile(
-    @Headers() headers: Record<string, string>,
-    @Param("id", new ZodPipe(Id)) id: string,
-    @Param("checkpoint", new ZodPipe(Id)) checkpoint: string,
-    @Param("file", new ZodPipe(FileName)) name: PdfFile,
-  ): Promise<StreamableFile> {
-    const user = await this.user(headers);
-    return download(await this.checkpoints.file(user, id, checkpoint, name));
-  }
-
-  /** Publishes the draft from a checkpoint, with a name and the declaration accepted. */
-  @Post(":id/publish")
-  async publish(
-    @Headers() headers: Record<string, string>,
-    @Param("id", new ZodPipe(Id)) id: string,
-    @Body(new ZodPipe(PublishBody)) body: z.infer<typeof PublishBody>,
-  ): Promise<{ release: ReleaseView }> {
-    return { release: await this.checkpoints.publish(await this.user(headers), id, body) };
-  }
-
-  /** A published release's PDF. */
+  /** One of the release's PDFs; a draft's print or reading PDF lets it be published. */
   @Get(":id/files/:file")
   async file(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
     @Param("file", new ZodPipe(FileName)) name: PdfFile,
   ): Promise<StreamableFile> {
-    return download(await this.checkpoints.publishedFile(await this.user(headers), id, name));
+    return download(await this.builds.file(await this.user(headers), id, name));
+  }
+
+  /** Publishes the draft's build, with a name and the declaration accepted. */
+  @Post(":id/publish")
+  async publish(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Body(new ZodPipe(PublishBody)) body: z.infer<typeof PublishBody>,
+  ): Promise<{ release: ReleaseView }> {
+    return { release: await this.builds.publish(await this.user(headers), id, body) };
   }
 
   private user(headers: Record<string, string>): Promise<User> {

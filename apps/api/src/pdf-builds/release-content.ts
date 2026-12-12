@@ -1,7 +1,7 @@
 /**
  * What a release holds, for the build editor's *Content* tool (book-designer.md §8): its books,
  * the translations whose translator's notes it has (by book), and its collections; and what a
- * checkpoint's choice (`ContentChoice`, packages/book) prints of them. Previews and full builds
+ * release's choice (`ContentChoice`, packages/book) prints of them. Previews and full builds
  * print the same.
  *
  * Kept free of Nest, as `../prepare` uses it.
@@ -16,7 +16,17 @@ import {
   OWN_NOTES,
   printsBook,
 } from "@scripturetips/book";
-import { type Database, editionRelease, eq, inArray, sql, translation } from "@scripturetips/db";
+import {
+  and,
+  type Database,
+  editionRelease,
+  editionReleaseChapter,
+  eq,
+  inArray,
+  sql,
+  translation,
+} from "@scripturetips/db";
+import { countWords } from "@scripturetips/reference/light";
 import { printedItems, withItems } from "./annotation-notes.ts";
 import type { ContentCollection } from "./edition-content.service.ts";
 
@@ -46,6 +56,98 @@ export interface HeldContent {
   readonly contents: readonly { readonly osis: string; readonly chapters: number }[];
   /** Kept once it's been worked out (releases made before it have none until then). */
   readonly notes?: readonly ReleaseNoteSource[];
+  /** Each book's words (`contentWords`), kept once they've been counted: its text is fixed. */
+  readonly words?: Readonly<Record<string, number>>;
+  /** The rule they were counted with (`WORD_RULE`). */
+  readonly wordRule?: number;
+  /** Its translator's notes' words by source and book, kept until notes are imported. */
+  readonly noteWords?: Readonly<Record<string, Readonly<Record<string, number>>>>;
+}
+
+/** The words of a verse's content: its text runs, wherever they're nested. */
+export function wordsOf(content: unknown): number {
+  let text = "";
+  const walk = (node: unknown) => {
+    if (typeof node === "string") text += node;
+    else if (Array.isArray(node)) for (const n of node) walk(n);
+    else if (node && typeof node === "object" && "content" in node) walk(node.content);
+  };
+  walk(content);
+  // A reference ("John 3:16") is one word (packages/reference `countWords`).
+  return countWords(text);
+}
+
+/**
+ * The rule the kept counts were made with (`content.wordRule`): counts kept under another are
+ * made again. 2: a reference is one word (the owner's rule, 2026-12-08); 3: and whatever is shaped
+ * like one, as translator's notes cite them (the same day).
+ */
+export const WORD_RULE = 3;
+
+/** A note's reference to its verse (USFM `fr`), which the verse says already. */
+export const isRef = (n: unknown): boolean =>
+  typeof n === "object" &&
+  n !== null &&
+  (n as { type?: unknown }).type === "char" &&
+  (n as { marker?: unknown }).marker === "fr";
+
+/** The words of a release, by book, and of its translator's notes, by note source and book. */
+export interface ContentWords {
+  readonly books: Record<string, number>;
+  readonly notes: Record<string, Record<string, number>>;
+}
+
+/**
+ * The words of each of a release's books and of its translator's notes, as *Choose compilation*
+ * counts them (`wordsOf`; a note without its reference), for the *Books* and *Translator's
+ * notes* tools (the owner's request, 2026-12-08). Counted a book at a time (a whole Bible takes
+ * too much memory at once) the first time, then kept on the release, each under its own key, so a
+ * write of the content beside them can't lose them or what it was written with. Its text is
+ * fixed; its notes change on an import of another translation's, which drops `noteWords`.
+ */
+export async function contentWords(
+  db: Database,
+  release: { readonly id: string; readonly content: unknown },
+): Promise<ContentWords> {
+  const content = release.content as HeldContent;
+  if (content.words && content.noteWords && content.wordRule === WORD_RULE)
+    return { books: { ...content.words }, notes: { ...content.noteWords } };
+  const byAbbreviation = abbreviations(content);
+  const books: Record<string, number> = {};
+  const notes: Record<string, Record<string, number>> = {};
+  for (const { osis } of content.contents) {
+    const rows = await db
+      .select({ verses: editionReleaseChapter.verses })
+      .from(editionReleaseChapter)
+      .where(
+        and(eq(editionReleaseChapter.releaseId, release.id), eq(editionReleaseChapter.book, osis)),
+      );
+    let words = 0;
+    for (const v of rows.flatMap(
+      (r) => r.verses as { source?: string; content?: unknown; notes?: unknown[] }[],
+    )) {
+      words += wordsOf(v.content);
+      for (const n of v.notes ?? []) {
+        const id = noteFrom(
+          v.source !== undefined ? { source: v.source, notes: [] } : { notes: [] },
+          n,
+          byAbbreviation,
+        );
+        const body = ((n as { body?: unknown[] }).body ?? []).filter((x) => !isRef(x));
+        const of = notes[id] ?? {};
+        of[osis] = (of[osis] ?? 0) + wordsOf(body);
+        notes[id] = of;
+      }
+    }
+    books[osis] = words;
+  }
+  await db
+    .update(editionRelease)
+    .set({
+      content: sql`jsonb_set(jsonb_set(jsonb_set(${editionRelease.content}, '{words}', ${JSON.stringify(books)}::jsonb), '{noteWords}', ${JSON.stringify(notes)}::jsonb), '{wordRule}', ${String(WORD_RULE)}::jsonb)`,
+    })
+    .where(eq(editionRelease.id, release.id));
+  return { books, notes };
 }
 
 /** A collection's key in its release: its ID, or for one kept before IDs were, its place. */

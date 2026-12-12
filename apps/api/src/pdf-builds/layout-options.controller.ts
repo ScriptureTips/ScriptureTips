@@ -26,6 +26,7 @@ export interface LayoutOptions {
   /**
    * A saddle-stitched book's booklets: the papers its sheets may be (two pages must fit side by
    * side, landscape; the smallest that fits is the default), and how many sheets each may have.
+   * The same papers and sizes are a single leaf's sheet, for the other bindings.
    */
   readonly booklet: {
     readonly papers: typeof PAPER_SIZES;

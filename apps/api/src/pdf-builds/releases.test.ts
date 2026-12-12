@@ -1,8 +1,9 @@
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import {
+  type Arrangement,
   arrangeJobId,
   type Book,
-  checkpointPrefix,
+  buildPrefix,
   DEFAULT_LAYOUT,
   flipImage,
   flipJobId,
@@ -13,19 +14,16 @@ import {
   previewJobId,
   previewPrefix,
   printOf,
-  settingsKey,
 } from "@scripturetips/book";
 import {
   and,
-  checkpointPreview,
   type Database,
   document as documentTable,
   editionRelease,
   editionReleaseChapter,
   eq,
-  pageDesignVersion,
   pdfBuildRun,
-  releaseCheckpoint,
+  releasePreview,
   storedFile,
   translation,
   translationBook,
@@ -38,7 +36,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { signIn, testAccounts } from "../auth/test-support.ts";
 import { prepareBook } from "../prepare/prepare.ts";
-import { boostChapters, DECLARATION_VERSION, MAX_CHECKPOINTS } from "./checkpoints.service.ts";
+import { LayoutBody } from "./layout-body.ts";
+import { boostChapters, DECLARATION_VERSION } from "./release-build.service.ts";
 import { testBuilds } from "./test-support.ts";
 
 let db: Database;
@@ -176,6 +175,14 @@ async function finishPreview(job: PreviewJob, images = 2) {
   queue.finish(previewJobId(job), { pages: job.boost ? null : images, images });
 }
 
+/** A release's quick preview of Joel, from a right-hand page. */
+const joel = (releaseId: string): PreviewJob => ({
+  releaseId,
+  book: "Joel",
+  boost: true,
+  first: "right",
+});
+
 /** A built text's page map (`pages.json`): ten pages, Joel 1–5 two to a chapter. */
 const PAGE_MAP = Array.from({ length: 10 }, (_, i) => ({
   first: `Joel ${Math.floor(i / 2) + 1}:1`,
@@ -184,19 +191,27 @@ const PAGE_MAP = Array.from({ length: 10 }, (_, i) => ({
   books: i === 0 ? ["Joel"] : [],
 }));
 
+/** The same text set on a wider page: six pages, a chapter to a page (the last two Joel 5). */
+const WIDE_MAP = Array.from({ length: 6 }, (_, i) => ({
+  first: `Joel ${Math.min(i + 1, 5)}:1`,
+  last: `Joel ${Math.min(i + 1, 5)}:20`,
+  numbered: true,
+  books: i === 0 ? ["Joel"] : [],
+}));
+
 /**
  * Plays the worker's part for a full build: its three PDFs and the text it keeps for arranging
  * (book-designer.md §6.6), then the job done.
  */
-async function finishBuild(checkpoint: string, pages = 120) {
+async function finishBuild(release: string, pages = 120, map: readonly object[] = PAGE_MAP) {
   for (const f of ["print.pdf", "cover.pdf", "read.pdf", "text.pdf", "text-read.pdf"])
-    await builds.store.put(`${checkpointPrefix(checkpoint)}${f}`, f, "application/pdf");
+    await builds.store.put(`${buildPrefix(release)}${f}`, f, "application/pdf");
   await builds.store.put(
-    `${checkpointPrefix(checkpoint)}pages.json`,
-    JSON.stringify(PAGE_MAP),
+    `${buildPrefix(release)}pages.json`,
+    JSON.stringify(map),
     "application/json",
   );
-  builds.queues.full.finish(checkpoint, {
+  builds.queues.full.finish(release, {
     pages,
     spine: 7.2,
     renderer: "typst 0.15.1",
@@ -207,26 +222,58 @@ async function finishBuild(checkpoint: string, pages = 120) {
 const bookJson = async (key: string) =>
   JSON.parse(new TextDecoder().decode((await builds.store.get(key))?.body)) as Book;
 
-/** A previewed and fully built checkpoint of a release, with nothing left waiting. */
-async function builtCheckpoint(release: string, layout = settings()) {
+/** The release's build now (book-designer.md §8). */
+const buildOf = async (release: string) =>
+  (await call("GET", `/api/releases/${release}`)).json().build;
+
+/**
+ * A release previewed with the settings and fully built with them, with nothing left waiting
+ * but the arranging its build carried over. Its build.
+ */
+async function built(release: string, layout = settings(), map: readonly object[] = PAGE_MAP) {
   const res = await preview(release, { layout });
   expect(res.statusCode).toBe(201);
-  const { checkpoint } = res.json();
-  await finishPreview({ checkpointId: checkpoint.id, book: "Joel", boost: true, first: "right" });
-  const asked = await call("POST", `/api/releases/${release}/checkpoints/${checkpoint.id}/build`);
+  await finishPreview(joel(release));
+  const asked = await call("POST", `/api/releases/${release}/build`);
   expect(asked.statusCode).toBe(201);
-  await prepareBook(db, builds.store, checkpoint.id);
-  await finishBuild(checkpoint.id);
-  return checkpoint.id as string;
+  await prepareBook(db, builds.store, release);
+  await finishBuild(release, 120, map);
+  return buildOf(release);
 }
 
-const publish = (release: string, checkpoint: string, name = "Christmas", cookie = owner) =>
+const publish = (release: string, name = "Christmas", cookie = owner) =>
   call(
     "POST",
     `/api/releases/${release}/publish`,
-    { checkpoint, name, declaration: DECLARATION_VERSION, accepted: true },
+    { name, declaration: DECLARATION_VERSION, accepted: true },
     cookie,
   );
+
+/** A page design with one line of text. */
+const text = (words: string, size = 12) => ({
+  version: 1,
+  layers: [
+    {
+      type: "text",
+      id: "t",
+      box: { x: 0.1, y: 0.1, w: 0.8, h: 0.1 },
+      text: words,
+      size,
+      align: "center",
+      bold: false,
+      italic: false,
+      color: "#000000",
+    },
+  ],
+});
+
+/** A picture leaf after the text leaf `at`. */
+const leaf = (id: string, at: number, leaves = 1) => ({
+  id,
+  at,
+  leaves,
+  paper: { kind: "gloss", gsm: 170 },
+});
 
 describe("an edition comes with its first release (book-designer.md §8)", () => {
   const license = (catalogId: string, licenseKey: string) =>
@@ -249,7 +296,7 @@ describe("an edition comes with its first release (book-designer.md §8)", () =>
       ],
       card: null,
     });
-    expect(view.checkpoints).toEqual([]);
+    expect(view.build).toMatchObject({ status: "none", needsBuild: true });
     expect(view.declaration).toBe(DECLARATION_VERSION);
     const [row] = await db.select().from(editionRelease).where(eq(editionRelease.id, first));
     // Collections are imported into it later (the Content tool).
@@ -263,8 +310,8 @@ describe("an edition comes with its first release (book-designer.md §8)", () =>
     const frozen = await newRelease();
     await call("PUT", "/api/compilations/mine/books/Joel/source", { source: "alt" });
     await call("PATCH", "/api/compilations/mine", { title: "Renamed" });
-    const id = await builtCheckpoint(frozen);
-    const book = await bookJson(`${checkpointPrefix(id)}book.json`);
+    await built(frozen);
+    const book = await bookJson(`${buildPrefix(frozen)}book.json`);
     expect(book.title).toBe("My Bible");
     expect(JSON.stringify(book.body)).toContain("KJV Joel 1:1.");
     expect(JSON.stringify(book.body)).not.toContain("ALT");
@@ -298,8 +345,7 @@ describe("an edition comes with its first release (book-designer.md §8)", () =>
     await license("kjv", "not-recorded");
     const res = await preview(printed, { layout: settings({ width: 140 }) });
     expect(res.statusCode).toBe(201);
-    const checkpointId = res.json().checkpoint.id;
-    await finishPreview({ checkpointId, book: "Joel", boost: true, first: "right" });
+    await finishPreview(joel(printed));
     await license("kjv", "public-domain");
     await call("DELETE", `/api/releases/${printed}`);
   });
@@ -362,12 +408,15 @@ describe("an edition comes with its first release (book-designer.md §8)", () =>
     expect((await call("GET", "/api/releases", undefined, other)).json().releases).toEqual([]);
   });
 
-  it("is deleted with its checkpoints and their files; the edition with its last", async () => {
+  it("is deleted with its build, previews and files; the edition with its last", async () => {
     const doomed = await newRelease();
-    const id = await builtCheckpoint(doomed, settings({ width: 130 }));
-    expect(await builds.store.list(checkpointPrefix(id))).not.toEqual([]);
+    await built(doomed, settings({ width: 130 }));
+    expect(await builds.store.list(buildPrefix(doomed))).not.toEqual([]);
     expect((await call("DELETE", `/api/releases/${doomed}`)).statusCode).toBe(204);
-    expect(await builds.store.list(checkpointPrefix(id))).toEqual([]);
+    expect(await builds.store.list(buildPrefix(doomed))).toEqual([]);
+    expect(
+      await db.select().from(releasePreview).where(eq(releasePreview.releaseId, doomed)),
+    ).toEqual([]);
     expect((await call("GET", `/api/releases/${doomed}`)).statusCode).toBe(404);
     expect((await call("GET", `/api/editions/${edition}`)).statusCode).toBe(200);
     const alone = (await newEdition("Alone")).json();
@@ -385,20 +434,45 @@ describe("an edition comes with its first release (book-designer.md §8)", () =>
 });
 
 describe("Make a copy (book-designer.md §8)", () => {
-  it("copies the content and every checkpoint's settings, not their PDFs or previews", async () => {
+  it("copies the content, the settings and print settings, and the arrangement with its designs; not the build", async () => {
     const original = await newRelease();
-    const id = await builtCheckpoint(original, settings({ width: 133 }));
+    await built(original, settings({ width: 133 }));
+    await call("PUT", `/api/releases/${original}/print`, { binding: "case", caliper: 0.05 });
+    await call("PUT", `/api/releases/${original}/arrangement`, {
+      fixed: {},
+      inserts: [leaf("a", 2)],
+    });
+    await call("PUT", `/api/releases/${original}/pages/a/0`, { design: text("Copied") });
     const res = await call("POST", `/api/releases/${original}/copy`, { name: "Pocket" });
     expect(res.statusCode).toBe(201);
     const copy = res.json().release;
     expect(copy).toMatchObject({ version: null, label: "Pocket", edition: { id: edition } });
-    const { checkpoints } = (await call("GET", `/api/releases/${copy.id}`)).json();
-    expect(checkpoints).toHaveLength(1);
-    expect(checkpoints[0]).toMatchObject({ status: "none", ready: false });
-    expect(checkpoints[0].id).not.toBe(id);
-    expect(checkpoints[0].settings.format.width).toBe(133);
-    expect(await builds.store.list(checkpointPrefix(checkpoints[0].id))).toEqual([]);
+    const build = await buildOf(copy.id);
+    expect(build).toMatchObject({
+      status: "none",
+      builtSettings: null,
+      ready: false,
+      needsBuild: true,
+      print: { binding: "case", caliper: 0.05 },
+      arrangement: { revision: 1, made: 0 },
+    });
+    expect(build.settings.format.width).toBe(133);
+    expect(await builds.store.list(buildPrefix(copy.id))).toEqual([]);
     expect(await chapterCount(copy.id)).toBe(await chapterCount(original));
+    // Its leaves wait for its own build, which anchors them to its text.
+    const arranged = await call("GET", `/api/releases/${copy.id}/arrangement`);
+    expect([arranged.statusCode, arranged.json().code]).toEqual([409, "file-not-ready"]);
+    await built(copy.id, build.settings);
+    const after = (await call("GET", `/api/releases/${copy.id}/arrangement`)).json();
+    expect(after.arrangement.inserts).toEqual([
+      { ...leaf("a", 2), anchor: "Joel 2:20", designs: { "0": text("Copied") } },
+    ]);
+    expect(after.build.arrangement).toMatchObject({ revision: 2, status: "queued" });
+    builds.queues.arrange.finish(arrangeJobId({ releaseId: copy.id, revision: 2 }), {
+      revision: 2,
+      pages: 12,
+      spine: 0.9,
+    });
     for (const r of [copy.id, original]) await call("DELETE", `/api/releases/${r}`);
   });
 });
@@ -411,41 +485,35 @@ const chapterCount = async (release: string) =>
       .where(eq(editionReleaseChapter.releaseId, release))
   ).length;
 
-describe("previews and checkpoints (book-designer.md §8, the build editor)", () => {
+describe("previews (book-designer.md §8, the build editor)", () => {
   let release: string;
-  let checkpoint: string;
-  const job = (over: Partial<PreviewJob> = {}): PreviewJob => ({
-    checkpointId: checkpoint,
-    book: "Joel",
-    boost: true,
-    first: "right",
-    ...over,
-  });
+  const job = (over: Partial<PreviewJob> = {}): PreviewJob => ({ ...joel(release), ...over });
   const state = async (key: PreviewJob) =>
     (
       await call(
         "GET",
-        `/api/releases/${release}/checkpoints/${key.checkpointId}/previews/${key.book}/${key.boost ? "boost" : "full"}/${key.first}`,
+        `/api/releases/${release}/previews/${key.book}/${key.boost ? "boost" : "full"}/${key.first}`,
       )
     ).json().preview;
 
-  it("saves the settings as a checkpoint and queues a quick preview of the book's start", async () => {
+  it("saves the settings on the release and queues a quick preview of the book's start", async () => {
     release = await newRelease();
     const res = await preview(release);
     expect(res.statusCode).toBe(201);
-    checkpoint = res.json().checkpoint.id;
-    expect(res.json().checkpoint).toMatchObject({ status: "none", downloaded: false });
+    expect(res.json().build).toMatchObject({
+      settings: settings(),
+      status: "none",
+      downloaded: false,
+      needsBuild: true,
+    });
     expect(res.json().preview).toMatchObject({ status: "queued", images: 0, boost: true });
     expect(builds.queues.boost.added.at(-1)).toEqual({ id: previewJobId(job()), job: job() });
     const book = await bookJson(`${previewPrefix(job())}book.json`);
     // Only the book's pages, and in quick mode only its first chapters (all of this short one).
     expect(JSON.stringify(book)).not.toContain("Amos");
     expect(JSON.stringify(book)).toContain("Joel 1:1.");
-    const [row] = await db
-      .select()
-      .from(releaseCheckpoint)
-      .where(eq(releaseCheckpoint.id, checkpoint));
-    expect(row?.key).toBe(settingsKey(settings()));
+    const [row] = await db.select().from(editionRelease).where(eq(editionRelease.id, release));
+    expect(row?.settings).toEqual(settings());
   });
 
   it("allows one preview at a time per user", async () => {
@@ -453,31 +521,30 @@ describe("previews and checkpoints (book-designer.md §8, the build editor)", ()
     expect([res.statusCode, res.json().code]).toEqual([409, "preview-in-progress"]);
   });
 
+  it("keeps the settings while one of their previews is being made", async () => {
+    const res = await preview(release, { layout: settings({ width: 140 }) });
+    expect([res.statusCode, res.json().code]).toEqual([409, "preview-in-progress"]);
+    expect((await buildOf(release)).settings).toEqual(settings());
+  });
+
   it("shows the preview's pages once it's made", async () => {
     builds.queues.boost.start(previewJobId(job()));
     expect((await state(job())).status).toBe("building");
     await finishPreview(job());
     expect(await state(job())).toMatchObject({ status: "done", images: 2, pages: null });
-    const page = await call(
-      "GET",
-      `/api/releases/${release}/checkpoints/${checkpoint}/previews/Joel/boost/right/2`,
-    );
+    const page = await call("GET", `/api/releases/${release}/previews/Joel/boost/right/2`);
     expect([page.statusCode, page.headers["content-type"], page.body]).toEqual([
       200,
       "image/png",
       "png 2",
     ]);
-    const missing = await call(
-      "GET",
-      `/api/releases/${release}/checkpoints/${checkpoint}/previews/Joel/boost/right/3`,
-    );
+    const missing = await call("GET", `/api/releases/${release}/previews/Joel/boost/right/3`);
     expect(missing.statusCode).toBe(404);
   });
 
-  it("isn't made again with the same settings, and reuses their checkpoint", async () => {
+  it("isn't made again with the same settings", async () => {
     const queued = builds.queues.boost.added.length;
     const res = await preview(release);
-    expect(res.json().checkpoint.id).toBe(checkpoint);
     expect(res.json().preview.status).toBe("done");
     expect(builds.queues.boost.added).toHaveLength(queued);
   });
@@ -492,12 +559,36 @@ describe("previews and checkpoints (book-designer.md §8, the build editor)", ()
     expect(await state(key)).toMatchObject({ status: "done", pages: 4, images: 4 });
   });
 
+  it("keeps the previews when only the print settings change: they don't change the pages", async () => {
+    const res = await preview(release, { layout: settings({ binding: "case", caliper: 0.05 }) });
+    expect(res.json().preview.status).toBe("done");
+    expect(res.json().build.settings.format.binding).toBe("case");
+    expect(await state(job({ boost: false, first: "left" }))).toMatchObject({ status: "done" });
+  });
+
+  it("drops the previews of the settings before, with their files, when the settings change", async () => {
+    const res = await preview(release, { layout: settings({ width: 140 }) });
+    expect(res.statusCode).toBe(201);
+    expect(res.json().preview.status).toBe("queued");
+    const rows = await db
+      .select()
+      .from(releasePreview)
+      .where(eq(releasePreview.releaseId, release));
+    expect(rows.map((r) => [r.book, r.boost, r.first])).toEqual([["Joel", true, "right"]]);
+    const kept = await builds.store.list(`${buildPrefix(release)}previews/`);
+    expect(kept.some((k) => k.includes("page-"))).toBe(false);
+    const gone = await call("GET", `/api/releases/${release}/previews/Joel/full/left`);
+    expect([gone.statusCode, gone.json().code]).toEqual([404, "unknown-preview"]);
+    await finishPreview(job());
+  });
+
   it("reports a failed or lost preview, and makes it again when asked", async () => {
     const key = job({ book: "Amos" });
-    expect((await preview(release, { book: "Amos" })).statusCode).toBe(201);
+    const layout = settings({ width: 140 });
+    expect((await preview(release, { layout, book: "Amos" })).statusCode).toBe(201);
     builds.queues.boost.fail(previewJobId(key), "Typst said no");
     expect(await state(key)).toMatchObject({ status: "failed", error: "Typst said no" });
-    expect((await preview(release, { book: "Amos" })).json().preview.status).toBe("queued");
+    expect((await preview(release, { layout, book: "Amos" })).json().preview.status).toBe("queued");
     builds.queues.boost.lose(previewJobId(key));
     expect(await state(key)).toMatchObject({ status: "failed", error: "lost" });
   });
@@ -509,55 +600,9 @@ describe("previews and checkpoints (book-designer.md §8, the build editor)", ()
     const unknown = await preview(release, { book: "Obad" });
     expect([unknown.statusCode, unknown.json().code]).toEqual([404, "unknown-book"]);
   });
-
-  it(`keeps at most ${MAX_CHECKPOINTS}, dropping the oldest, never one being made`, async () => {
-    const own = await newRelease();
-    const first = await builtCheckpoint(own, settings({ width: 120 }));
-    // The second oldest is being built.
-    const busy = (await preview(own, { layout: settings({ width: 121 }) })).json().checkpoint.id;
-    await finishPreview({ checkpointId: busy, book: "Joel", boost: true, first: "right" });
-    expect((await call("POST", `/api/releases/${own}/checkpoints/${busy}/build`)).statusCode).toBe(
-      201,
-    );
-    const filler = Array.from({ length: MAX_CHECKPOINTS - 2 }, (_, i) => {
-      const s = settings({ width: 122 + i });
-      return { releaseId: own, settings: s, key: settingsKey(s) };
-    });
-    await db.insert(releaseCheckpoint).values(filler);
-    const third = (
-      await db
-        .select()
-        .from(releaseCheckpoint)
-        .where(eq(releaseCheckpoint.key, filler[0]?.key ?? ""))
-    ).at(0)?.id;
-    expect((await preview(own, { layout: settings({ width: 200 }) })).statusCode).toBe(201);
-    const left = (await call("GET", `/api/releases/${own}`))
-      .json()
-      .checkpoints.map((c: { id: string }) => c.id);
-    expect(left).toHaveLength(MAX_CHECKPOINTS);
-    expect(left).not.toContain(first);
-    expect(left).toContain(busy);
-    expect(left).toContain(third);
-    expect(await builds.store.list(checkpointPrefix(first))).toEqual([]);
-    await finishBuild(busy);
-    await finishPreview({ checkpointId: left[0], book: "Joel", boost: true, first: "right" });
-    await call("DELETE", `/api/releases/${own}`);
-  });
-
-  it("deletes a checkpoint with its files, but not while it's being made", async () => {
-    const own = await newRelease();
-    const res = await preview(own, { layout: settings({ width: 150 }) });
-    const id = res.json().checkpoint.id;
-    const busy = await call("DELETE", `/api/releases/${own}/checkpoints/${id}`);
-    expect([busy.statusCode, busy.json().code]).toEqual([409, "build-in-progress"]);
-    await finishPreview({ checkpointId: id, book: "Joel", boost: true, first: "right" });
-    expect((await call("DELETE", `/api/releases/${own}/checkpoints/${id}`)).statusCode).toBe(204);
-    expect(await builds.store.list(checkpointPrefix(id))).toEqual([]);
-    expect((await call("GET", `/api/releases/${own}`)).json().checkpoints).toEqual([]);
-  });
 });
 
-describe("a quick preview's chapters (book-designer.md §8, quick mode)", () => {
+describe("a quick preview's chapters (book-designer.md §8)", () => {
   // Each word printed twice: as plain text, and as a word element with a Strong's number.
   const chapter = (...words: string[]) => ({
     verses: words.map((w) => ({
@@ -584,30 +629,22 @@ describe("a quick preview's chapters (book-designer.md §8, quick mode)", () => 
 
 describe("full PDF builds (book-designer.md §8, Build PDF)", () => {
   let release: string;
-  let checkpoint: string;
-  const build = () => call("POST", `/api/releases/${release}/checkpoints/${checkpoint}/build`);
-  const file = (name: string) =>
-    call("GET", `/api/releases/${release}/checkpoints/${checkpoint}/files/${name}`);
-  const current = async () =>
-    (await call("GET", `/api/releases/${release}`))
-      .json()
-      .checkpoints.find((c: { id: string }) => c.id === checkpoint);
+  const build = () => call("POST", `/api/releases/${release}/build`);
+  const file = (name: string) => call("GET", `/api/releases/${release}/files/${name}`);
+  const current = () => buildOf(release);
 
-  it("describes the whole release in the checkpoint's settings, title and credits too", async () => {
+  it("describes the whole release in its settings, title and credits too", async () => {
     release = await newRelease();
-    const res = await preview(release, { layout: settings({ width: 127, height: 203 }) });
-    checkpoint = res.json().checkpoint.id;
-    await finishPreview({ checkpointId: checkpoint, book: "Joel", boost: true, first: "right" });
+    await preview(release, { layout: settings({ width: 127, height: 203 }) });
+    await finishPreview(joel(release));
     const asked = await build();
-    expect([asked.statusCode, asked.json().checkpoint.status]).toEqual([201, "queued"]);
-    expect(builds.queues.full.added.at(-1)).toEqual({
-      id: checkpoint,
-      job: { checkpointId: checkpoint },
-    });
+    expect([asked.statusCode, asked.json().build.status]).toEqual([201, "queued"]);
+    expect(asked.json().build.builtSettings.format).toMatchObject({ width: 127, height: 203 });
+    expect(builds.queues.full.added.at(-1)).toEqual({ id: release, job: { releaseId: release } });
     // Answered at once: the description is written apart from the request (apps/api/src/prepare).
-    expect(await builds.store.get(`${checkpointPrefix(checkpoint)}book.json`)).toBeNull();
-    await prepareBook(db, builds.store, checkpoint);
-    const book = await bookJson(`${checkpointPrefix(checkpoint)}book.json`);
+    expect(await builds.store.get(`${buildPrefix(release)}book.json`)).toBeNull();
+    await prepareBook(db, builds.store, release);
+    const book = await bookJson(`${buildPrefix(release)}book.json`);
     expect(book.format).toMatchObject({ width: 127, height: 203 });
     expect(JSON.stringify(book)).toContain("Amos");
     expect(book.body.some((e) => e.type === "credits")).toBe(true);
@@ -617,12 +654,12 @@ describe("full PDF builds (book-designer.md §8, Build PDF)", () => {
     const again = await build();
     expect([again.statusCode, again.json().code]).toEqual([409, "build-in-progress"]);
     expect((await file("print.pdf")).statusCode).toBe(404);
-    const sizes = await call("GET", `/api/releases/${release}/checkpoints/${checkpoint}/files`);
+    const sizes = await call("GET", `/api/releases/${release}/files`);
     expect([sizes.statusCode, sizes.json().code]).toEqual([404, "file-not-ready"]);
   });
 
   it("reports what it made", async () => {
-    await finishBuild(checkpoint);
+    await finishBuild(release);
     expect(await current()).toMatchObject({
       status: "done",
       pages: 120,
@@ -645,7 +682,7 @@ describe("full PDF builds (book-designer.md §8, Build PDF)", () => {
   });
 
   it("tells the sizes of its PDFs, for Export PDF", async () => {
-    const res = await call("GET", `/api/releases/${release}/checkpoints/${checkpoint}/files`);
+    const res = await call("GET", `/api/releases/${release}/files`);
     expect(res.statusCode).toBe(200);
     // The test worker stores each file's name as its content.
     expect(res.json().files).toEqual({
@@ -672,16 +709,19 @@ describe("full PDF builds (book-designer.md §8, Build PDF)", () => {
 
   it("reports a failed build, which can be asked for again", async () => {
     const own = await newRelease();
-    const id = (await preview(own, { layout: settings({ width: 133 }) })).json().checkpoint.id;
-    await finishPreview({ checkpointId: id, book: "Joel", boost: true, first: "right" });
-    await call("POST", `/api/releases/${own}/checkpoints/${id}/build`);
-    builds.queues.full.fail(id, "out of memory");
-    const failed = (await call("GET", `/api/releases/${own}`)).json().checkpoints[0];
-    expect(failed).toMatchObject({ status: "failed", error: "out of memory" });
-    const again = await call("POST", `/api/releases/${own}/checkpoints/${id}/build`);
-    expect(again.json().checkpoint).toMatchObject({ status: "queued", error: null });
-    builds.queues.full.lose(id);
-    expect((await call("GET", `/api/releases/${own}`)).json().checkpoints[0]).toMatchObject({
+    await preview(own, { layout: settings({ width: 133 }) });
+    await finishPreview(joel(own));
+    await call("POST", `/api/releases/${own}/build`);
+    builds.queues.full.fail(own, "out of memory");
+    expect(await buildOf(own)).toMatchObject({
+      status: "failed",
+      error: "out of memory",
+      needsBuild: true,
+    });
+    const again = await call("POST", `/api/releases/${own}/build`);
+    expect(again.json().build).toMatchObject({ status: "queued", error: null });
+    builds.queues.full.lose(own);
+    expect(await buildOf(own)).toMatchObject({
       status: "failed",
       error: "lost",
     });
@@ -690,13 +730,13 @@ describe("full PDF builds (book-designer.md §8, Build PDF)", () => {
 
   it(`is refused past ${DAILY} in 24 hours; previews don't count`, async () => {
     const own = await newRelease();
-    const id = (await preview(own, { layout: settings({ width: 134 }) })).json().checkpoint.id;
-    await finishPreview({ checkpointId: id, book: "Joel", boost: true, first: "right" });
+    await preview(own, { layout: settings({ width: 134 }) });
+    await finishPreview(joel(own));
     const runs = await db.select().from(pdfBuildRun).where(eq(pdfBuildRun.userId, ownerId));
     await db
       .insert(pdfBuildRun)
       .values(Array.from({ length: DAILY - runs.length }, () => ({ userId: ownerId })));
-    const res = await call("POST", `/api/releases/${own}/checkpoints/${id}/build`);
+    const res = await call("POST", `/api/releases/${own}/build`);
     expect([res.statusCode, res.json()]).toEqual([
       429,
       { code: "daily-build-limit", limit: DAILY },
@@ -708,20 +748,17 @@ describe("full PDF builds (book-designer.md §8, Build PDF)", () => {
 
 describe("publishing a release (book-designer.md §8, Publish)", () => {
   let release: string;
-  let chosen: string;
-  let dropped: string;
 
-  it("needs the checkpoint's print or reading PDF downloaded first", async () => {
+  it("needs its print or reading PDF downloaded first", async () => {
     release = await newRelease();
-    dropped = await builtCheckpoint(release, settings({ width: 140 }));
-    chosen = await builtCheckpoint(release, settings({ width: 141 }));
-    const res = await publish(release, chosen);
+    await built(release, settings({ width: 141 }));
+    const res = await publish(release);
     expect([res.statusCode, res.json().code]).toEqual([409, "not-downloaded"]);
   });
 
   it("needs the declaration accepted, in its current wording, and a name", async () => {
-    await call("GET", `/api/releases/${release}/checkpoints/${chosen}/files/print.pdf`);
-    const base = { checkpoint: chosen, name: "Christmas", declaration: DECLARATION_VERSION };
+    await call("GET", `/api/releases/${release}/files/print.pdf`);
+    const base = { name: "Christmas", declaration: DECLARATION_VERSION };
     for (const [body, status] of [
       [{ ...base, accepted: false }, 400],
       [{ ...base, name: " ", accepted: true }, 400],
@@ -733,7 +770,7 @@ describe("publishing a release (book-designer.md §8, Publish)", () => {
   });
 
   it("takes the edition's next version, and keeps the name and declaration", async () => {
-    const res = await publish(release, chosen);
+    const res = await publish(release);
     expect(res.statusCode).toBe(201);
     expect(res.json().release).toMatchObject({
       version: 1,
@@ -742,30 +779,28 @@ describe("publishing a release (book-designer.md §8, Publish)", () => {
       card: { width: 141 },
     });
     const [row] = await db.select().from(editionRelease).where(eq(editionRelease.id, release));
-    expect(row).toMatchObject({ declaration: DECLARATION_VERSION, checkpointId: chosen });
+    expect(row).toMatchObject({ declaration: DECLARATION_VERSION, buildStatus: "done" });
     expect(row?.declaredAt).toEqual(row?.publishedAt);
   });
 
-  it("keeps only its checkpoint's PDFs, every checkpoint's settings, and no previews", async () => {
-    expect(await builds.store.list(checkpointPrefix(dropped))).toEqual([]);
-    const kept = await builds.store.list(checkpointPrefix(chosen));
+  it("keeps its PDFs and settings, and no previews", async () => {
+    const kept = await builds.store.list(buildPrefix(release));
     expect(kept.some((k) => k.includes("/previews/"))).toBe(false);
     expect(kept.some((k) => k.endsWith("print.pdf"))).toBe(true);
+    expect((await buildOf(release)).settings.format.width).toBe(141);
     expect(
-      await db.select().from(releaseCheckpoint).where(eq(releaseCheckpoint.releaseId, release)),
-    ).toHaveLength(2);
-    expect(
-      await db.select().from(checkpointPreview).where(eq(checkpointPreview.checkpointId, chosen)),
+      await db.select().from(releasePreview).where(eq(releasePreview.releaseId, release)),
     ).toEqual([]);
   });
 
-  it("is locked: no previews, builds, checkpoints deleted or second publishing", async () => {
+  it("is locked: no previews, builds, print settings, arrangement or second publishing", async () => {
     for (const res of [
       await preview(release),
-      await call("POST", `/api/releases/${release}/checkpoints/${chosen}/build`),
-      await call("DELETE", `/api/releases/${release}/checkpoints/${dropped}`),
+      await call("POST", `/api/releases/${release}/build`),
+      await call("PUT", `/api/releases/${release}/print`, { binding: "case", caliper: 0.05 }),
+      await call("PUT", `/api/releases/${release}/arrangement`, { fixed: {}, inserts: [] }),
       await call("PATCH", `/api/releases/${release}`, { name: "Renamed" }),
-      await publish(release, chosen),
+      await publish(release),
     ])
       expect([res.statusCode, res.json().code]).toEqual([409, "release-published"]);
   });
@@ -790,9 +825,9 @@ describe("publishing a release (book-designer.md §8, Publish)", () => {
 
   it("numbers the edition's next one after it, and lists published ones first", async () => {
     const next = await newRelease();
-    const id = await builtCheckpoint(next, settings({ width: 142 }));
-    await call("GET", `/api/releases/${next}/checkpoints/${id}/files/read.pdf`);
-    expect((await publish(next, id, "Christmas")).json().release.version).toBe(2);
+    await built(next, settings({ width: 142 }));
+    await call("GET", `/api/releases/${next}/files/read.pdf`);
+    expect((await publish(next, "Christmas")).json().release.version).toBe(2);
     const draft = await newRelease();
     const listed = (await call("GET", `/api/editions/${edition}/releases`)).json().releases;
     expect(
@@ -805,31 +840,121 @@ describe("publishing a release (book-designer.md §8, Publish)", () => {
   });
 });
 
+describe("book-designer.md §8: one build per release, made again when the settings change it", () => {
+  it("needs a build until it has one, and again once the settings change what's set (needsBuild)", async () => {
+    const release = await newRelease();
+    expect(await buildOf(release)).toMatchObject({ status: "none", needsBuild: true });
+    const made = await built(release, settings({ width: 136 }));
+    expect(made).toMatchObject({ status: "done", needsBuild: false, ready: true });
+    const changed = await preview(release, { layout: settings({ width: 137 }) });
+    expect(changed.json().build).toMatchObject({
+      status: "done",
+      needsBuild: true,
+      ready: false,
+      builtSettings: { format: { width: 136 } },
+    });
+    // Its PDFs are of the settings before: not to be downloaded.
+    const file = await call("GET", `/api/releases/${release}/files/print.pdf`);
+    expect([file.statusCode, file.json().code]).toEqual([404, "file-not-ready"]);
+    await finishPreview(joel(release));
+    // Back to the settings it was built with: it's ready again, nothing made.
+    const back = await preview(release, { layout: settings({ width: 136 }) });
+    expect(back.json().build).toMatchObject({ needsBuild: false, ready: true });
+    await finishPreview(joel(release));
+    await call("DELETE", `/api/releases/${release}`);
+  });
+
+  it("refuses changes to its arrangement and pages while it needs a build (409 needs-build)", async () => {
+    const release = await newRelease();
+    await built(release, settings({ width: 138 }));
+    const at = `/api/releases/${release}`;
+    expect(
+      (await call("PUT", `${at}/arrangement`, { fixed: {}, inserts: [leaf("a", 2)] })).statusCode,
+    ).toBe(200);
+    await preview(release, { layout: settings({ width: 139 }) });
+    await finishPreview(joel(release));
+    for (const res of [
+      await call("PUT", `${at}/arrangement`, { fixed: {}, inserts: [] }),
+      await call("PUT", `${at}/pages/a/0`, { design: text("Late") }),
+      await call("PUT", `${at}/pages/a/0/spread`, { spread: false, design: text("Late") }),
+      await call("POST", `${at}/arrange`),
+    ])
+      expect([res.statusCode, res.json().code]).toEqual([409, "needs-build"]);
+    // Still shown as it was, read-only.
+    const shown = await call("GET", `${at}/arrangement`);
+    expect(shown.statusCode).toBe(200);
+    expect(shown.json().arrangement.inserts).toHaveLength(1);
+    expect(shown.json().build.needsBuild).toBe(true);
+    await call("DELETE", at);
+  });
+
+  it("carries the arrangement over to a build of another width: leaves follow their verses, text is resized (reanchor)", async () => {
+    const release = await newRelease();
+    await built(release, settings({ width: 120 }));
+    const at = `/api/releases/${release}`;
+    // After Joel 2:20, the fourth page.
+    await call("PUT", `${at}/arrangement`, {
+      fixed: {},
+      inserts: [{ ...leaf("a", 2), anchor: "Genesis 1:1" }, leaf("b", 5)],
+    });
+    await call("PUT", `${at}/pages/a/0`, { design: text("Wider", 20) });
+    expect((await call("POST", `${at}/arrange`)).statusCode).toBe(201);
+    builds.queues.arrange.finish(arrangeJobId({ releaseId: release, revision: 2 }), {
+      revision: 2,
+      pages: 14,
+      spine: 0.9,
+    });
+    // Set again half as wide again: Joel 2:20 now ends the second page.
+    const rebuilt = await built(release, settings({ width: 180 }), WIDE_MAP);
+    expect(rebuilt).toMatchObject({
+      status: "done",
+      needsBuild: false,
+      moved: [
+        { insert: "a", anchor: "Joel 2:20", from: 5, to: 3 },
+        { insert: "b", anchor: "Joel 5:20", from: 11, to: 7 },
+      ],
+      arrangement: { revision: 3, made: 0, status: "queued" },
+    });
+    const view = (await call("GET", `${at}/arrangement`)).json();
+    expect(view.arrangement.inserts).toEqual([
+      { ...leaf("a", 1), anchor: "Joel 2:20", designs: { "0": text("Wider", 30) } },
+      { ...leaf("b", 3), anchor: "Joel 5:20" },
+    ]);
+    const [row] = await db.select().from(editionRelease).where(eq(editionRelease.id, release));
+    expect(row?.designWidth).toBe(180);
+    expect(builds.queues.arrange.added.at(-1)?.job).toMatchObject({
+      releaseId: release,
+      revision: 3,
+      arrangement: view.arrangement,
+    });
+    builds.queues.arrange.finish(arrangeJobId({ releaseId: release, revision: 3 }), {
+      revision: 3,
+      pages: 10,
+      spine: 0.9,
+    });
+    // The leaves moved are told until the arrangement is next saved.
+    const saved = await call("PUT", `${at}/arrangement`, view.arrangement);
+    expect(saved.json().build.moved).toEqual([]);
+    expect(saved.json().arrangement.inserts[0].designs).toEqual({ "0": text("Wider", 30) });
+    await call("DELETE", at);
+  });
+});
+
 describe("arranging a built print (book-designer.md §6.6)", () => {
   let release: string;
-  let checkpoint: string;
-  const path = () => `/api/releases/${release}/checkpoints/${checkpoint}`;
-  const current = async () =>
-    (await call("GET", `/api/releases/${release}`))
-      .json()
-      .checkpoints.find((c: { id: string }) => c.id === checkpoint);
-  const leaf = (id: string, at: number) => ({
-    id,
-    at,
-    leaves: 1,
-    paper: { kind: "gloss", gsm: 170 },
-  });
+  const path = () => `/api/releases/${release}`;
+  const current = () => buildOf(release);
 
   it("starts with none: the text's own pages, and its page map", async () => {
     release = await newRelease();
-    checkpoint = await builtCheckpoint(release);
+    await built(release);
     const res = await call("GET", `${path()}/arrangement`);
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.arrangement).toEqual({ fixed: {}, inserts: [] });
     expect(body.plan.pages).toHaveLength(10);
     expect(body.map).toEqual(PAGE_MAP);
-    expect(body.checkpoint).toMatchObject({
+    expect(body.build).toMatchObject({
       arrangement: { revision: 0, made: 0, status: "none" },
       ready: true,
     });
@@ -844,14 +969,14 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
     const body = res.json();
     expect(body.arrangement.inserts[0].anchor).toBe("Joel 2:20");
     expect(body.plan.pages).toHaveLength(12);
-    expect(body.checkpoint).toMatchObject({
+    expect(body.build).toMatchObject({
       arrangement: { revision: 1, made: 0 },
       ready: false,
       downloaded: false,
     });
     const file = await call("GET", `${path()}/files/print.pdf`);
     expect([file.statusCode, file.json().code]).toEqual([404, "file-not-ready"]);
-    const published = await publish(release, checkpoint);
+    const published = await publish(release);
     expect([published.statusCode, published.json().code]).toEqual([409, "file-not-ready"]);
   });
 
@@ -866,16 +991,15 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
 
   it("makes its PDFs again from the kept text, one job per save, and none twice", async () => {
     const res = await call("POST", `${path()}/arrange`);
-    expect([res.statusCode, res.json().checkpoint.arrangement.status]).toEqual([201, "queued"]);
+    expect([res.statusCode, res.json().build.arrangement.status]).toEqual([201, "queued"]);
     const inner = DEFAULT_LAYOUT.format.margins.inner;
     expect(builds.queues.arrange.added.at(-1)).toEqual({
-      id: arrangeJobId({ checkpointId: checkpoint, revision: 1 }),
+      id: arrangeJobId({ releaseId: release, revision: 1 }),
       job: {
-        checkpointId: checkpoint,
+        releaseId: release,
         revision: 1,
         print: printOf(DEFAULT_LAYOUT.format),
         documents: {},
-        designs: {},
         arrangement: { fixed: {}, inserts: [{ ...leaf("a", 2), anchor: "Joel 2:20" }] },
         innerExtra: Math.round((19.5 - inner) / 0.5) * 0.5,
       },
@@ -885,7 +1009,9 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
     expect([save.statusCode, save.json().code]).toEqual([409, "arrange-in-progress"]);
     const removed = await call("DELETE", path());
     expect([removed.statusCode, removed.json().code]).toEqual([409, "build-in-progress"]);
-    builds.queues.arrange.finish(arrangeJobId({ checkpointId: checkpoint, revision: 1 }), {
+    const rebuild = await call("POST", `${path()}/build`);
+    expect([rebuild.statusCode, rebuild.json().code]).toEqual([409, "build-in-progress"]);
+    builds.queues.arrange.finish(arrangeJobId({ releaseId: release, revision: 1 }), {
       revision: 1,
       pages: 12,
       spine: 0.9,
@@ -904,7 +1030,7 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
   it("reports one that failed, and is made again when asked", async () => {
     await call("PUT", `${path()}/arrangement`, { fixed: {}, inserts: [] });
     await call("POST", `${path()}/arrange`);
-    builds.queues.arrange.fail(arrangeJobId({ checkpointId: checkpoint, revision: 2 }), "boom");
+    builds.queues.arrange.fail(arrangeJobId({ releaseId: release, revision: 2 }), "boom");
     expect(await current()).toMatchObject({
       arrangement: { revision: 2, made: 1, status: "failed", error: "boom" },
       ready: false,
@@ -915,7 +1041,7 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
   it("places the owner's documents on picture pages, and nobody else's (book-designer.md §6.6)", async () => {
     // Its own release: the others in this suite leave theirs mid-way.
     release = await newRelease();
-    checkpoint = await builtCheckpoint(release);
+    await built(release);
     const [file] = await db
       .insert(storedFile)
       .values({
@@ -957,8 +1083,7 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
     expect([bad.statusCode, bad.json().code]).toEqual([400, "design-invalid"]);
     const saved = await put(mine?.id ?? "");
     expect(saved.statusCode).toBe(200);
-    const placed = saved.json().arrangement.inserts[0].pages["0"];
-    expect(saved.json().versions[placed].content).toMatchObject({ caption: "A map" });
+    expect(saved.json().arrangement.inserts[0].designs["0"]).toMatchObject({ caption: "A map" });
     // Another account's document is the same as none: it isn't theirs to print.
     const [theirs] = await db.select().from(user).where(eq(user.email, "other@example.com"));
     const [stolen] = await db
@@ -981,13 +1106,18 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
         [mine?.id ?? ""]: { key: "documents/test/map", type: "png", pages: 1 },
         [shared?.id ?? ""]: { credit: "Map © someone" },
       },
-      designs: { [placed]: { document: mine?.id, caption: "A map" } },
+      arrangement: {
+        inserts: [
+          { designs: { "0": { document: mine?.id, caption: "A map" } } },
+          { designs: { "0": { document: shared?.id } } },
+        ],
+      },
     });
   });
 
   it("places the owner's documents from element designs too (book-designer.md §3.3, §6.6)", async () => {
     release = await newRelease();
-    checkpoint = await builtCheckpoint(release);
+    await built(release);
     /** A document of someone's, with its own stored file. */
     const add = async (holder: string, name: string, type: "pdf" | "png", pages: number) => {
       const [file] = await db
@@ -1040,46 +1170,39 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
     });
   });
 
-  it("keeps a built checkpoint's PDFs when the same print settings are saved again", async () => {
+  it("keeps a built release's PDFs when the same print settings are saved again", async () => {
     release = await newRelease();
-    checkpoint = await builtCheckpoint(release);
-    const saddle = {
-      binding: "saddle",
-      caliper: 0.04,
-      booklet: { sheets: 3, paper: "a3", width: 297, height: 420 },
-    };
-    const put = () => call("PUT", `${path()}/print`, saddle);
+    await built(release);
+    // Bound as it was built (a flat binding needs a new build: book-designer.md §8).
+    const hardcover = { binding: "case", caliper: 0.04 };
+    const put = () => call("PUT", `${path()}/print`, hardcover);
     const first = await put();
     expect(first.statusCode).toBe(200);
-    const revision = first.json().checkpoint.arrangement.revision;
+    const revision = first.json().build.arrangement.revision;
     // The same again, from the database's own order of keys: nothing changes.
     const again = await put();
-    expect(again.json().checkpoint.arrangement.revision).toBe(revision);
+    expect(again.json().build.arrangement.revision).toBe(revision);
   });
 
   it("makes page images of the kept text a block at a time, for the owner only (book-designer.md §6.6)", async () => {
     release = await newRelease();
-    checkpoint = await builtCheckpoint(release);
+    await built(release);
     const block = (n: number, cookie = owner) =>
       call("POST", `${path()}/flip/${n}`, undefined, cookie);
     const asked = await block(0);
     expect([asked.statusCode, asked.json().state]).toEqual([200, "waiting"]);
     expect(builds.queues.flip.added.at(-1)).toEqual({
-      id: flipJobId({ checkpointId: checkpoint, block: 0 }),
-      job: { checkpointId: checkpoint, block: 0 },
+      id: flipJobId({ releaseId: release, block: 0 }),
+      job: { releaseId: release, block: 0 },
     });
     // Asking again doesn't queue it twice, and the image isn't there yet.
     expect((await block(0)).json().state).toBe("waiting");
     expect((await call("GET", `${path()}/flip/1`)).statusCode).toBe(404);
-    await builds.store.put(
-      flipImage(checkpoint, 1),
-      new Uint8Array([137, 80, 78, 71]),
-      "image/png",
-    );
+    await builds.store.put(flipImage(release, 1), new Uint8Array([137, 80, 78, 71]), "image/png");
     expect((await block(0)).json().state).toBe("done");
     const image = await call("GET", `${path()}/flip/1`);
     expect([image.statusCode, image.headers["content-type"]]).toEqual([200, "image/png"]);
-    // Someone else's checkpoint isn't theirs to see.
+    // Someone else's release isn't theirs to see.
     expect((await block(0, other)).statusCode).toBeGreaterThanOrEqual(400);
     expect(
       (await call("GET", `${path()}/flip/1`, undefined, other)).statusCode,
@@ -1088,49 +1211,161 @@ describe("arranging a built print (book-designer.md §6.6)", () => {
 
   it("needs a new build for a print built before the text was kept, then makes the saved one", async () => {
     const r = await newRelease();
-    const id = await builtCheckpoint(r);
-    const at = `/api/releases/${r}/checkpoints/${id}`;
+    await built(r);
+    const at = `/api/releases/${r}`;
     await call("PUT", `${at}/arrangement`, { fixed: {}, inserts: [leaf("b", 1)] });
     for (const f of ["text.pdf", "text-read.pdf", "pages.json"])
-      await builds.store.removeAll(`${checkpointPrefix(id)}${f}`);
+      await builds.store.removeAll(`${buildPrefix(r)}${f}`);
     const res = await call("GET", `${at}/arrangement`);
     expect([res.statusCode, res.json().code]).toEqual([409, "text-missing"]);
     // The three PDFs are there, but without the text it may be built again.
     expect((await call("POST", `${at}/build`)).statusCode).toBe(201);
-    await finishBuild(id);
-    const listed = (await call("GET", `/api/releases/${r}`))
-      .json()
-      .checkpoints.find((c: { id: string }) => c.id === id);
-    expect(listed).toMatchObject({ arrangement: { revision: 1, made: 0, status: "queued" } });
+    await finishBuild(r);
+    // Carried over to the new text: the next revision, made at once.
+    expect(await buildOf(r)).toMatchObject({
+      arrangement: { revision: 2, made: 0, status: "queued" },
+      moved: [],
+    });
     expect(builds.queues.arrange.added.at(-1)?.id).toBe(
-      arrangeJobId({ checkpointId: id, revision: 1 }),
+      arrangeJobId({ releaseId: r, revision: 2 }),
     );
   });
 });
 
-describe("book-designer.md §6.6: print settings are saved on a built checkpoint", () => {
-  it("keeps the preview, makes the PDFs out of date, and needs a build only when the margins widen", async () => {
+describe("book-designer.md §6.6: print settings are saved on a built release", () => {
+  it("keeps the preview and makes the PDFs out of date within the binding's group", async () => {
     const release = await newRelease();
-    const id = await builtCheckpoint(release);
-    const put = (body: object) =>
-      call("PUT", `/api/releases/${release}/checkpoints/${id}/print`, body);
+    await built(release);
+    const put = (body: object) => call("PUT", `/api/releases/${release}/print`, body);
     const base = DEFAULT_LAYOUT.format;
-    // To a binding that doesn't widen the inside margin: the text was set with it widened.
-    const coil = await put({ binding: "coil", caliper: 0.05 });
-    expect(coil.statusCode).toBe(200);
-    expect(coil.json().checkpoint).toMatchObject({
-      print: { binding: "coil", caliper: 0.05 },
+    // Another bound binding: the text is set the same, only its PDFs are made again.
+    const hardcover = await put({ binding: "case", caliper: 0.05 });
+    expect(hardcover.statusCode).toBe(200);
+    expect(hardcover.json().build).toMatchObject({
+      print: { binding: "case", caliper: 0.05 },
       ready: false,
-      needsBuild: true,
+      needsBuild: false,
       downloaded: false,
+      arrangement: { revision: 1 },
     });
-    // Back to the first: only its PDFs are to be made again.
-    const back = await put({ binding: base.binding, caliper: base.caliper });
-    expect(back.json().checkpoint).toMatchObject({ ready: false, needsBuild: false });
-    // The same checkpoint: no new one was made for the print settings.
-    const state = await call("GET", `/api/releases/${release}`);
-    expect(state.json().checkpoints).toHaveLength(1);
+    expect(
+      (await put({ binding: base.binding, caliper: base.caliper })).json().build.needsBuild,
+    ).toBe(false);
     expect((await put({ binding: "nonsense", caliper: 1 })).statusCode).toBe(400);
+  });
+
+  it("needs a new build for a binding in the other group: flat or bound (needsBuild)", async () => {
+    const release = await newRelease();
+    await built(release);
+    const at = `/api/releases/${release}`;
+    await call("PUT", `${at}/arrangement`, { fixed: {}, inserts: [leaf("b", 1)] });
+    // A flat binding has no widened inside margin: the text is set again.
+    const coil = await call("PUT", `${at}/print`, { binding: "coil", caliper: 0.05 });
+    expect(coil.json().build).toMatchObject({
+      print: { binding: "coil" },
+      needsBuild: true,
+      ready: false,
+    });
+    const refused = await call("PUT", `${at}/arrangement`, { fixed: {}, inserts: [] });
+    expect([refused.statusCode, refused.json().code]).toEqual([409, "needs-build"]);
+    // Bound again: the build is good, its leaves as they were.
+    const back = await call("PUT", `${at}/print`, {
+      binding: DEFAULT_LAYOUT.format.binding,
+      caliper: 0.05,
+    });
+    expect(back.json().build.needsBuild).toBe(false);
+    const view = (await call("GET", `${at}/arrangement`)).json();
+    expect(view.arrangement.inserts).toMatchObject([leaf("b", 1)]);
+    // Built flat, it's built with the binding then.
+    await call("PUT", `${at}/print`, { binding: "coil", caliper: 0.05 });
+    expect((await call("POST", `${at}/build`)).statusCode).toBe(201);
+    await prepareBook(db, builds.store, release);
+    const book = await bookJson(`${buildPrefix(release)}book.json`);
+    expect(book.format).toMatchObject({ binding: "coil" });
+    await finishBuild(release);
+    expect(await buildOf(release)).toMatchObject({
+      needsBuild: false,
+      builtSettings: { format: { binding: "coil" } },
+    });
+  });
+});
+
+describe("book-designer.md §6.6: the sheets a book is printed on", () => {
+  it("keeps the sheet a page is printed on and its place, for a book of single leaves (§6.6)", async () => {
+    const release = await newRelease();
+    await built(release);
+    const put = (body: object) => call("PUT", `/api/releases/${release}/print`, body);
+    const base = DEFAULT_LAYOUT.format;
+    const bound = { binding: base.binding, caliper: base.caliper };
+    const a4 = { paper: "a4" as const, width: 210, height: 297 };
+
+    const topLeft = await put({ ...bound, sheet: { ...a4, at: "top-left" } });
+    expect(topLeft.statusCode).toBe(200);
+    expect(topLeft.json().build).toMatchObject({
+      print: { ...bound, sheet: { ...a4, at: "top-left" } },
+      arrangement: { revision: 1 },
+    });
+    // The center is the default, so it's left out: saved either way, nothing changes.
+    const center = await put({ ...bound, sheet: { ...a4, at: "center" } });
+    expect(center.json().build.print.sheet).toEqual(a4);
+    expect(center.json().build.arrangement.revision).toBe(2);
+    expect((await put({ ...bound, sheet: a4 })).json().build.arrangement.revision).toBe(2);
+
+    const small = await put({ ...bound, sheet: { paper: "custom", width: 100, height: 100 } });
+    expect([small.statusCode, small.json().code]).toEqual([400, "sheet-paper-too-small"]);
+    const nowhere = await put({ ...bound, sheet: { ...a4, at: "middle" } });
+    expect([nowhere.statusCode, nowhere.json().code]).toEqual([400, "unknown-sheet-place"]);
+
+    // The printer compensation is kept to a fraction, 0 left out, and kept within its limits.
+    const moved = await put({ ...bound, sheet: { ...a4, offsetX: 0.3528, offsetY: -1.25 } });
+    expect(moved.json().build.print.sheet).toEqual({ ...a4, offsetX: 0.3528, offsetY: -1.25 });
+    const still = await put({ ...bound, sheet: { ...a4, offsetX: 0, offsetY: 0 } });
+    expect(still.json().build.print.sheet).toEqual(a4);
+    const far = await put({ ...bound, sheet: { ...a4, offsetX: 51 } });
+    expect([far.statusCode, far.json().code]).toEqual([400, "sheet-offset-out-of-range"]);
+    const farBooklet = await put({
+      binding: "saddle",
+      caliper: base.caliper,
+      booklet: { sheets: 4, paper: "a3", width: 297, height: 420, offsetY: -51 },
+    });
+    expect([farBooklet.statusCode, farBooklet.json().code]).toEqual([
+      400,
+      "sheet-offset-out-of-range",
+    ]);
+
+    // A saddle stitch has booklets, placed on their sheets, and no single leaf's sheet.
+    const saddle = await put({
+      binding: "saddle",
+      caliper: base.caliper,
+      booklet: { sheets: 4, paper: "a3", width: 297, height: 420, at: "bottom-right" },
+      sheet: a4,
+    });
+    expect(saddle.statusCode).toBe(200);
+    const print = saddle.json().build.print;
+    expect(print.booklet).toEqual({
+      sheets: 4,
+      paper: "a3",
+      width: 297,
+      height: 420,
+      at: "bottom-right",
+    });
+    expect(print.sheet).toBeUndefined();
+
+    // A built saddle stitch's plan carries each booklet's sheets, which the editor's Full sheet
+    // view draws.
+    await built(release, settings({ binding: "saddle" }));
+    const arranged = (await call("GET", `/api/releases/${release}/arrangement`)).json();
+    const side = { left: expect.any(Number), right: expect.any(Number) };
+    expect(
+      arranged.plan?.booklets[0]?.sheets[0],
+      JSON.stringify(arranged).slice(0, 200),
+    ).toMatchObject({ front: side, back: side });
+
+    // Sent with a preview's settings it's kept too, for a binding it's for.
+    const sent = (binding: "coil" | "saddle") =>
+      LayoutBody.parse(settings({ binding, sheet: { ...a4, at: "center" } })).format.sheet;
+    expect(sent("coil")).toEqual(a4);
+    expect(sent("saddle")).toBeUndefined();
   });
 });
 
@@ -1142,13 +1377,11 @@ describe("book-designer.md §8: the build editor's Content tool", () => {
     const layout = content ? { ...settings(), content } : settings();
     const res = await preview(release, { layout });
     expect(res.statusCode).toBe(201);
-    const { checkpoint } = res.json();
-    const job = { checkpointId: checkpoint.id, book: "Joel", boost: true, first: "right" as const };
     const json = new TextDecoder().decode(
-      (await builds.store.get(`${previewPrefix(job)}book.json`))?.body,
+      (await builds.store.get(`${previewPrefix(joel(release))}book.json`))?.body,
     );
-    await finishPreview(job);
-    return { id: checkpoint.id as string, json };
+    await finishPreview(joel(release));
+    return { settings: res.json().build.settings as LayoutSettings, json };
   }
 
   beforeAll(async () => {
@@ -1161,28 +1394,41 @@ describe("book-designer.md §8: the build editor's Content tool", () => {
     const res = await call("GET", `/api/releases/${release}/content`);
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
+      // Each with its words (the *Books* tool's count), counted once and kept on the release.
       books: [
-        { osis: "Joel", chapters: 5 },
-        { osis: "Amos", chapters: 1 },
+        { osis: "Joel", chapters: 5, words: expect.any(Number) },
+        { osis: "Amos", chapters: 1, words: expect.any(Number) },
       ],
       notes: [
-        { id: "kjv", abbreviation: "KJV", name: "The KJV translation", books: ["Joel", "Amos"] },
+        {
+          id: "kjv",
+          abbreviation: "KJV",
+          name: "The KJV translation",
+          books: ["Joel", "Amos"],
+          // Its notes' words in each book, for *Translator's notes*' count.
+          words: expect.any(Object),
+        },
       ],
       collections: [],
     });
     expect(
       (await call("GET", `/api/releases/${release}/content`, undefined, other)).statusCode,
     ).toBe(404);
+    const books = res.json().books as { words: number }[];
+    expect(books.every((b) => b.words > 0)).toBe(true);
+    expect((await call("GET", `/api/releases/${release}/content`)).json().books).toEqual(books);
   });
 
-  it("prints only what's ticked, and keeps what's left out with the checkpoint", async () => {
+  it("prints only what's ticked, and keeps what's left out with the settings", async () => {
     const all = await previewed();
     expect(all.json).toContain("KJV note");
     const without = await previewed({ notes: { kjv: ["Joel"] } });
     expect(without.json).not.toContain("KJV note");
-    expect(without.id).not.toBe(all.id);
+    expect(without.settings.content).toEqual({ notes: { kjv: ["Joel"] } });
     // Ids the release doesn't have are dropped: these are the first settings again.
-    expect((await previewed({ books: ["Ruth"], notes: { kjv: [] } })).id).toBe(all.id);
+    expect((await previewed({ books: ["Ruth"], notes: { kjv: [] } })).settings).toEqual(
+      all.settings,
+    );
     const left = await preview(release, {
       layout: { ...settings(), content: { books: ["Joel"] } },
     });
@@ -1190,15 +1436,11 @@ describe("book-designer.md §8: the build editor's Content tool", () => {
     expect(left.json().code).toBe("book-left-out");
   });
 
-  it("imports another translation's notes, left out of the checkpoints made before", async () => {
+  it("imports another translation's notes, left out of the settings saved before", async () => {
     const choices = (await call("GET", `/api/releases/${release}/content/imports`)).json();
     expect(choices.translations).toEqual([
       { id: "alt", abbreviation: "ALT", name: "The ALT translation", allowed: true },
     ]);
-    const before = await db
-      .select()
-      .from(releaseCheckpoint)
-      .where(eq(releaseCheckpoint.releaseId, release));
     const res = await call("POST", `/api/releases/${release}/content/translator-notes`, {
       translation: "alt",
     });
@@ -1208,18 +1450,17 @@ describe("book-designer.md §8: the build editor's Content tool", () => {
       abbreviation: "ALT",
       name: "The ALT translation",
       books: ["Joel"],
+      words: expect.any(Object),
     });
-    for (const c of before) {
-      const [now] = await db.select().from(releaseCheckpoint).where(eq(releaseCheckpoint.id, c.id));
-      expect((now?.settings as LayoutSettings | undefined)?.content?.notes?.["alt"]).toEqual([
-        "Joel",
-      ]);
-      expect(now?.key).toBe(settingsKey(now?.settings as LayoutSettings));
-    }
+    // Its notes' words are counted again with them in ("ALT note": two words a note).
+    const alt = (res.json().notes as { id: string; words: Record<string, number> }[]).find(
+      (n) => n.id === "alt",
+    );
+    expect(alt?.words["Joel"]).toBeGreaterThanOrEqual(2);
+    expect((await buildOf(release)).settings.content.notes["alt"]).toEqual(["Joel"]);
     // New settings print them, credited.
     const fresh = await previewed();
     expect(fresh.json).toContain("ALT note");
-    expect(before.some((c) => c.id === fresh.id)).toBe(false);
     const again = await call("POST", `/api/releases/${release}/content/translator-notes`, {
       translation: "alt",
     });
@@ -1235,7 +1476,19 @@ describe("book-designer.md §8: the build editor's Content tool", () => {
       collections: [collection],
     });
     const choices = (await call("GET", `/api/releases/${release}/content/imports`)).json();
-    expect(choices.collections).toContainEqual({ id: collection, title: "Studies", items: 1 });
+    // Offered with its items, to tick before it's imported (the owner's design, 2026-12-08).
+    const offered = {
+      id: made.json().id,
+      kind: "annotation",
+      source: { start: "Joel.2.1", end: "Joel.2.1" },
+      target: null,
+      text: "A trumpet",
+    };
+    expect(choices.collections).toContainEqual({
+      id: collection,
+      title: "Studies",
+      items: [offered],
+    });
     const res = await call("POST", `/api/releases/${release}/content/collections`, { collection });
     expect(res.statusCode).toBe(200);
     expect(res.json().collections).toContainEqual({
@@ -1255,6 +1508,12 @@ describe("book-designer.md §8: the build editor's Content tool", () => {
       collection,
     });
     expect(again.json().code).toBe("collection-already-imported");
+    // Imported, it isn't offered again.
+    expect(
+      (await call("GET", `/api/releases/${release}/content/imports`))
+        .json()
+        .collections.map((c: { id: string }) => c.id),
+    ).not.toContain(collection);
     const theirs = await call(
       "POST",
       `/api/releases/${release}/content/collections`,
@@ -1265,11 +1524,11 @@ describe("book-designer.md §8: the build editor's Content tool", () => {
   });
 
   it("builds the whole book with only what's ticked", async () => {
-    const id = await builtCheckpoint(release, {
+    await built(release, {
       ...settings({ fontSize: 9.5 }),
       content: { books: ["Amos"], notes: { alt: ["Joel"] } },
     });
-    const book = JSON.stringify(await bookJson(`${checkpointPrefix(id)}book.json`));
+    const book = JSON.stringify(await bookJson(`${buildPrefix(release)}book.json`));
     expect(book).not.toContain("ALT note");
     expect(book).not.toContain("Amos");
     expect(book).toContain("KJV note");
@@ -1284,18 +1543,13 @@ describe("book-designer.md §8: importing the notes of a translation the text is
     const release = (await newEdition("Mixed", "mix")).json().release.id;
     const kjv = { id: "kjv", abbreviation: "KJV", name: "The KJV translation" };
     const view = (await call("GET", `/api/releases/${release}/content`)).json();
-    expect(view.notes).toContainEqual({ ...kjv, books: ["Amos"] });
-    // Two checkpoints made before, the second with the KJV's notes on Amos left out.
-    const made: string[] = [];
-    for (const content of [undefined, { notes: { kjv: ["Amos"] } }]) {
-      const res = await preview(release, {
-        layout: content ? { ...settings(), content } : settings(),
-      });
-      expect(res.statusCode).toBe(201);
-      const id = res.json().checkpoint.id as string;
-      made.push(id);
-      await finishPreview({ checkpointId: id, book: "Joel", boost: true, first: "right" });
-    }
+    expect(view.notes).toContainEqual({ ...kjv, books: ["Amos"], words: expect.any(Object) });
+    // Settings saved before, with the KJV's notes on Amos left out.
+    const res0 = await preview(release, {
+      layout: { ...settings(), content: { notes: { kjv: ["Amos"] } } },
+    });
+    expect(res0.statusCode).toBe(201);
+    await finishPreview(joel(release));
     const imports = `/api/releases/${release}/content/imports`;
     expect((await call("GET", imports)).json().translations).toContainEqual({
       ...kjv,
@@ -1305,24 +1559,23 @@ describe("book-designer.md §8: importing the notes of a translation the text is
       translation: "kjv",
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json().notes).toContainEqual({ ...kjv, books: ["Joel", "Amos"] });
+    expect(res.json().notes).toContainEqual({
+      ...kjv,
+      books: ["Joel", "Amos"],
+      words: expect.any(Object),
+    });
     // On the ALT's verses of Joel, after the ALT's own.
-    const joel = await db
+    const joelChapters = await db
       .select()
       .from(editionReleaseChapter)
       .where(
         and(eq(editionReleaseChapter.releaseId, release), eq(editionReleaseChapter.book, "Joel")),
       );
-    const text = JSON.stringify(joel.map((c) => c.verses));
+    const text = JSON.stringify(joelChapters.map((c) => c.verses));
     expect(text).toContain("ALT note");
     expect(text).toContain("KJV note");
-    // Each checkpoint leaves Joel's new notes out, and keeps what it left out before.
-    const left = [];
-    for (const id of made) {
-      const [c] = await db.select().from(releaseCheckpoint).where(eq(releaseCheckpoint.id, id));
-      left.push((c?.settings as LayoutSettings | undefined)?.content?.notes?.["kjv"]);
-    }
-    expect(left).toEqual([["Joel"], ["Amos", "Joel"]]);
+    // The settings leave Joel's new notes out, and keep what they left out before.
+    expect((await buildOf(release)).settings.content.notes["kjv"]).toEqual(["Amos", "Joel"]);
     // It isn't offered, or taken, again.
     expect(
       (await call("GET", imports)).json().translations.map((t: { id: string }) => t.id),
@@ -1353,10 +1606,9 @@ describe("book-designer.md §8: importing the notes of a translation the text is
 
   it("gives a preview's chapters on each page, once the worker has kept them", async () => {
     const release = (await newEdition("Chaptered", "mix")).json().release.id;
-    const res = await preview(release);
-    const id = res.json().checkpoint.id as string;
-    const job = { checkpointId: id, book: "Joel", boost: true, first: "right" as const };
-    const url = `/api/releases/${release}/checkpoints/${id}/previews/Joel/boost/right/chapters`;
+    await preview(release);
+    const job = joel(release);
+    const url = `/api/releases/${release}/previews/Joel/boost/right/chapters`;
     await finishPreview(job);
     expect((await call("GET", url)).json()).toEqual({ chapters: null });
     await builds.store.put(
@@ -1373,276 +1625,105 @@ describe("book-designer.md §8: importing the notes of a translation the text is
   });
 });
 
-describe("designer.md §9: page designs belong to the release, placed by version", () => {
-  const otherCookie = () => other;
-  const text = (words: string, size = 12) => ({
-    version: 1,
-    layers: [
-      {
-        type: "text",
-        id: "t",
-        box: { x: 0.1, y: 0.1, w: 0.8, h: 0.1 },
-        text: words,
-        size,
-        align: "center",
-        bold: false,
-        italic: false,
-        color: "#000000",
-      },
-    ],
-  });
-  const leaf = { id: "p", at: 1, leaves: 1, paper: { kind: "gloss", gsm: 170 } };
+describe("designer.md §9: a picture page's design is kept in the arrangement", () => {
   let release: string;
-  let a: string;
-  let b: string;
-  const at = (checkpoint: string) => `/api/releases/${release}/checkpoints/${checkpoint}`;
-  const place = (checkpoint: string, version?: string) =>
-    call("PUT", `${at(checkpoint)}/arrangement`, {
-      fixed: {},
-      inserts: [{ ...leaf, ...(version ? { pages: { "0": version } } : {}) }],
-    });
-  const save = (checkpoint: string, design: object | null) =>
-    call("PUT", `${at(checkpoint)}/pages/p/0`, { design });
-  const placed = async (checkpoint: string) => {
-    const view = (await call("GET", `${at(checkpoint)}/arrangement`)).json();
-    const version = view.arrangement.inserts[0]?.pages?.["0"] as string | undefined;
-    return { version, content: version ? view.versions[version]?.content : undefined, view };
-  };
-  const designs = async (of = release) =>
-    (await call("GET", `/api/releases/${of}/page-designs`)).json();
+  const at = () => `/api/releases/${release}`;
+  const save = (page: number, design: object | null) =>
+    call("PUT", `${at()}/pages/p/${page}`, { design });
 
-  it("copies a version on write: an edit in one checkpoint never changes another, so Restore gives it back as left", async () => {
+  it("keeps a page's design with its leaf, whatever the arrangement saved says", async () => {
     release = await newRelease();
-    a = await builtCheckpoint(release, settings({ width: 140 }));
-    b = await builtCheckpoint(release, settings({ width: 141 }));
-    await place(a);
-    const first = await save(a, text("One"));
-    expect(first.statusCode).toBe(200);
-    const v1 = (await placed(a)).version ?? "";
-    expect((await place(b, v1)).statusCode).toBe(200);
-    // Placed on both: changing it on b makes b a version of its own.
-    await save(b, text("Two"));
-    const v2 = (await placed(b)).version ?? "";
-    expect(v2).not.toBe(v1);
-    expect((await placed(a)).content.layers[0].text).toBe("One");
-    // b's version is its alone now: changed in place.
-    await save(b, text("Three"));
-    expect((await placed(b)).version).toBe(v2);
-    const [design] = await designs();
-    expect(design.latest).toMatchObject({ id: v2, content: { layers: [{ text: "Three" }] } });
-    expect(design.placements).toHaveLength(2);
-    expect((await placed(a)).view.versions[v1].latest).toBe(false);
-  });
-
-  it("puts one version on every page of its design, and drops the version left unplaced", async () => {
-    const [design] = await designs();
-    const res = await call("PUT", `/api/releases/${release}/page-designs/${design.id}/placements`, {
-      version: design.latest.id,
-    });
-    expect(res.statusCode).toBe(200);
-    expect((await placed(a)).version).toBe(design.latest.id);
-    expect((await placed(a)).content.layers[0].text).toBe("Three");
-    expect(
-      await db.select().from(pageDesignVersion).where(eq(pageDesignVersion.designId, design.id)),
-    ).toHaveLength(1);
-  });
-
-  it("sizes a version's text for the page it's placed on", async () => {
-    await save(a, text("Sized", 100));
-    const [design] = await designs();
-    await call("PUT", `/api/releases/${release}/page-designs/${design.id}/placements`, {
-      version: design.latest.id,
-    });
-    // Made 140 mm wide, shown and printed 141 mm wide.
-    expect((await placed(b)).content.layers[0].size).toBe(100.5);
-  });
-
-  it("places only the release's own designs", async () => {
-    const other = await newRelease();
-    const c = await builtCheckpoint(other);
-    await call("PUT", `/api/releases/${other}/checkpoints/${c}/arrangement`, {
+    await built(release, settings({ width: 141 }));
+    await call("PUT", `${at()}/arrangement`, { fixed: {}, inserts: [leaf("p", 1)] });
+    const saved = await save(0, text("Kept"));
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json().arrangement.inserts[0].designs).toEqual({ "0": text("Kept") });
+    // Moved, and sent with other designs: the leaf keeps its own.
+    const moved = await call("PUT", `${at()}/arrangement`, {
       fixed: {},
-      inserts: [leaf],
+      inserts: [{ ...leaf("p", 2), designs: { "0": text("Sent") } }],
     });
-    await call("PUT", `/api/releases/${other}/checkpoints/${c}/pages/p/0`, { design: text("x") });
-    const theirs = (await designs(other))[0].latest.id;
-    const res = await place(a, theirs);
-    expect([res.statusCode, res.json().code]).toEqual([400, "design-invalid"]);
-  });
-
-  it("keeps a design no page places, and deleting one leaves its pages blank", async () => {
-    await save(b, null);
-    await save(a, null);
-    const [kept] = await designs();
-    expect(kept.placements).toEqual([]);
-    await place(a, kept.latest.id);
-    const gone = await call("DELETE", `/api/releases/${release}/page-designs/${kept.id}`);
-    expect([gone.statusCode, gone.json()]).toEqual([200, []]);
-    expect((await placed(a)).version).toBeUndefined();
-  });
-
-  it("copies a design in from another release, and Make a copy takes them all, unplaced", async () => {
-    await save(a, text("Here"));
-    const [mine] = await designs();
-    const other = await newRelease();
-    const copied = await call("POST", `/api/releases/${other}/page-designs`, { from: mine.id });
-    expect(copied.statusCode).toBe(201);
-    expect(copied.json()).toMatchObject([{ latest: { content: { layers: [{ text: "Here" }] } } }]);
-    expect(copied.json()[0].id).not.toBe(mine.id);
-    const copy = await call("POST", `/api/releases/${release}/copy`, { name: crypto.randomUUID() });
-    const listed = await designs(copy.json().release.id);
-    expect(listed).toMatchObject([
-      { placements: [], latest: { content: { layers: [{ text: "Here" }] } } },
-    ]);
-    const all = (await call("GET", "/api/page-designs")).json();
-    expect(all.releases.map((r: { release: { id: string } }) => r.release.id)).toContain(release);
-  });
-
-  it("empties a copied frame whose document is gone, and keeps others' designs from them", async () => {
-    const gone = "22222222-2222-4222-8222-222222222222";
-    const [d] = await designs();
-    await db
-      .update(pageDesignVersion)
-      .set({
-        content: {
-          version: 1,
-          layers: [
-            {
-              type: "image",
-              id: "i",
-              box: { x: 0, y: 0, w: 1, h: 1 },
-              asset: gone,
-              assetPage: 1,
-              fit: "fill",
-              zoom: 1,
-              focus: { x: 0.5, y: 0.5 },
-            },
-          ],
-        },
-      })
-      .where(eq(pageDesignVersion.id, d.latest.id));
-    const other = await newRelease();
-    const copied = await call("POST", `/api/releases/${other}/page-designs`, { from: d.id });
-    expect(copied.json()[0].latest.content.layers[0].asset).toBeNull();
-    // Someone else can neither copy into the release nor list its designs.
-    const theirs = await call(
-      "POST",
-      `/api/releases/${other}/page-designs`,
-      { from: d.id },
-      otherCookie(),
-    );
-    expect(theirs.statusCode).toBeGreaterThanOrEqual(403);
-    const listed = await call(
-      "GET",
-      `/api/releases/${release}/page-designs`,
-      undefined,
-      otherCookie(),
-    );
-    expect(listed.statusCode).toBeGreaterThanOrEqual(403);
-    const unknown = await call("POST", `/api/releases/${other}/page-designs`, {
-      from: "33333333-3333-4333-8333-333333333333",
+    expect(moved.json().arrangement.inserts[0]).toMatchObject({
+      at: 2,
+      designs: { "0": text("Kept") },
     });
-    expect([unknown.statusCode, unknown.json().code]).toEqual([404, "unknown-page-design"]);
+    // A page the leaf no longer has loses its design.
+    await call("PUT", `${at()}/arrangement`, { fixed: {}, inserts: [leaf("p", 2, 2)] });
+    await save(3, text("Back"));
+    const shorter = await call("PUT", `${at()}/arrangement`, {
+      fixed: {},
+      inserts: [leaf("p", 2)],
+    });
+    expect(shorter.json().arrangement.inserts[0].designs).toEqual({ "0": text("Kept") });
+    const none = await call("PUT", `${at()}/arrangement`, { fixed: {}, inserts: [] });
+    expect(none.json().arrangement.inserts).toEqual([]);
   });
 
-  it("checks the page is one of the insert's", async () => {
-    const res = await call("PUT", `${at(a)}/pages/p/5`, { design: text("x") });
+  it("leaves a page blank when its design is emptied", async () => {
+    await call("PUT", `${at()}/arrangement`, { fixed: {}, inserts: [leaf("p", 1)] });
+    await save(0, text("Here"));
+    const emptied = await save(0, null);
+    expect(emptied.json().arrangement.inserts[0].designs).toBeUndefined();
+    const blank = await save(0, { version: 1, layers: [] });
+    expect(blank.json().arrangement.inserts[0].designs).toBeUndefined();
+  });
+
+  it("checks the page is one of the insert's, and the insert is the arrangement's", async () => {
+    const res = await save(5, text("x"));
     expect([res.statusCode, res.json().code]).toEqual([404, "unknown-page"]);
-  });
-
-  it("drops the versions a deleted checkpoint alone placed, keeping each design's latest", async () => {
-    release = await newRelease();
-    a = await builtCheckpoint(release, settings({ width: 142 }));
-    b = await builtCheckpoint(release, settings({ width: 143 }));
-    await place(a);
-    await save(a, text("Old"));
-    const old = (await placed(a)).version ?? "";
-    await place(b, old);
-    await save(b, text("New"));
-    const [design] = await designs();
-    expect(
-      await db.select().from(pageDesignVersion).where(eq(pageDesignVersion.designId, design.id)),
-    ).toHaveLength(2);
-    expect((await call("DELETE", at(a))).statusCode).toBe(204);
-    const left = await db
-      .select()
-      .from(pageDesignVersion)
-      .where(eq(pageDesignVersion.designId, design.id));
-    expect(left.map((v) => v.id)).toEqual([design.latest.id]);
+    const unknown = await call("PUT", `${at()}/pages/q/0`, { design: text("x") });
+    expect([unknown.statusCode, unknown.json().code]).toEqual([404, "unknown-insert"]);
   });
 
   it("changes nothing in a published release", async () => {
-    // A checkpoint with its PDFs made as it is: b's arrangement changed since.
-    const c = await builtCheckpoint(release, settings({ width: 144 }));
-    await call("GET", `${at(c)}/files/print.pdf`);
-    const published = await publish(release, c, "Locked");
-    expect([published.statusCode, published.json().code]).toEqual([201, undefined]);
-    const [design] = await designs();
+    await save(0, text("Locked"));
+    await call("POST", `${at()}/arrange`);
+    const revision = (await buildOf(release)).arrangement.revision;
+    builds.queues.arrange.finish(arrangeJobId({ releaseId: release, revision }), {
+      revision,
+      pages: 12,
+      spine: 0.9,
+    });
+    await call("GET", `${at()}/files/print.pdf`);
+    const published = await publish(release, "Locked");
+    expect(published.statusCode).toBe(201);
     const tries = [
-      await save(b, text("Changed")),
-      await call("DELETE", `/api/releases/${release}/page-designs/${design.id}`),
-      await call("PUT", `/api/releases/${release}/page-designs/${design.id}/placements`, {
-        version: design.latest.id,
-      }),
-      await call("POST", `/api/releases/${release}/page-designs`, { from: design.id }),
+      await save(0, text("Changed")),
+      await call("PUT", `${at()}/pages/p/0/spread`, { spread: false, design: text("x") }),
+      await call("PUT", `${at()}/arrangement`, { fixed: {}, inserts: [] }),
     ];
     for (const res of tries)
       expect([res.statusCode, res.json().code]).toEqual([409, "release-published"]);
-    // Its designs stay, to copy from.
-    expect(await designs()).toHaveLength(1);
+    const [row] = await db.select().from(editionRelease).where(eq(editionRelease.id, release));
+    expect((row?.arrangement as Arrangement | undefined)?.inserts[0]?.designs).toEqual({
+      "0": text("Locked"),
+    });
   });
 });
 
 describe("designer.md §5.1: spreads across two facing pages", () => {
-  const text = (words: string) => ({
-    version: 1,
-    layers: [
-      {
-        type: "text",
-        id: "t",
-        box: { x: 0.1, y: 0.1, w: 0.8, h: 0.1 },
-        text: words,
-        size: 12,
-        align: "center",
-        bold: false,
-        italic: false,
-        color: "#000000",
-      },
-    ],
-  });
   // Two leaves after the first text leaf: the insert's pages 1 and 2 face (book pages 4 and 5).
-  const leaf = { id: "p", at: 1, leaves: 2, paper: { kind: "gloss", gsm: 170 } };
+  const pictures = leaf("p", 1, 2);
   let release: string;
-  let c: string;
-  const at = () => `/api/releases/${release}/checkpoints/${c}`;
-  const view = async () => (await call("GET", `${at()}/arrangement`)).json();
+  const at = () => `/api/releases/${release}`;
   const save = (page: number, design: object | null) =>
     call("PUT", `${at()}/pages/p/${page}`, { design });
   const spread = (page: number, on: boolean, design: object) =>
     call("PUT", `${at()}/pages/p/${page}/spread`, { spread: on, design });
-  const designs = async () => (await call("GET", `/api/releases/${release}/page-designs`)).json();
 
-  it("makes a page a spread with the next: the next page's own design is taken off it, the page's old one deleted", async () => {
+  it("makes a page a spread with the next: the next page's own design is taken off it", async () => {
     release = await newRelease();
-    c = await builtCheckpoint(release, settings({}));
-    await call("PUT", `${at()}/arrangement`, { fixed: {}, inserts: [leaf] });
+    await built(release, settings({}));
+    await call("PUT", `${at()}/arrangement`, { fixed: {}, inserts: [pictures] });
     await save(1, text("Left page"));
     await save(2, text("Right page"));
-    expect(await designs()).toHaveLength(2);
     const res = await spread(1, true, text("Across"));
     expect(res.statusCode).toBe(200);
-    const pages = res.json().arrangement.inserts[0].pages;
-    expect(Object.keys(pages)).toEqual(["1"]);
-    expect(res.json().versions[pages["1"]]).toMatchObject({
-      spread: true,
-      content: { layers: [{ text: "Across" }] },
+    expect(res.json().arrangement.inserts[0]).toMatchObject({
+      designs: { "1": text("Across") },
+      spreads: [1],
     });
-    // Page 2's design is kept, unplaced; page 1's, placed nowhere else, is gone.
-    const list = await designs();
-    expect(list.map((d: { spread: boolean }) => d.spread).sort()).toEqual([false, true]);
-    expect(list.find((d: { spread: boolean }) => !d.spread).latest.content.layers[0].text).toBe(
-      "Right page",
-    );
+    expect(Object.keys(res.json().arrangement.inserts[0].designs)).toEqual(["1"]);
   });
 
   it("keeps the page after for the spread, and a spread emptied stays one", async () => {
@@ -1650,49 +1731,46 @@ describe("designer.md §5.1: spreads across two facing pages", () => {
     expect([taken.statusCode, taken.json().code]).toEqual([409, "page-taken"]);
     const emptied = await save(1, null);
     expect(emptied.statusCode).toBe(200);
-    const v = emptied.json().arrangement.inserts[0].pages["1"];
-    expect(emptied.json().versions[v]).toMatchObject({ spread: true, content: { layers: [] } });
+    expect(emptied.json().arrangement.inserts[0]).toMatchObject({
+      designs: { "1": { layers: [] } },
+      spreads: [1],
+    });
   });
 
   it("refuses a spread on pages that don't face, and a design on a page a spread takes", async () => {
     const notFacing = await spread(0, true, text("Wrong way"));
     expect([notFacing.statusCode, notFacing.json().code]).toEqual([409, "spread-not-facing"]);
-    const { arrangement } = await view();
-    const v = arrangement.inserts[0].pages["1"];
-    const other = (await designs()).find((d: { spread: boolean }) => !d.spread).latest.id;
-    const clash = await call("PUT", `${at()}/arrangement`, {
+    // The spread's design and pages are kept whatever the arrangement saved says.
+    const sent = await call("PUT", `${at()}/arrangement`, {
       fixed: {},
-      inserts: [{ ...leaf, pages: { "1": v, "2": other } }],
+      inserts: [{ ...pictures, designs: { "2": text("Mine") }, spreads: [2] }],
     });
-    expect([clash.statusCode, clash.json().code]).toEqual([400, "design-invalid"]);
-    // Moved onto a right-hand page by hand: refused, as it would print split.
-    const moved = await call("PUT", `${at()}/arrangement`, {
-      fixed: {},
-      inserts: [{ ...leaf, pages: { "2": v } }],
-    });
-    expect([moved.statusCode, moved.json().code]).toEqual([409, "spread-not-facing"]);
+    expect(sent.json().arrangement.inserts[0]).toMatchObject({ spreads: [1] });
+    expect(Object.keys(sent.json().arrangement.inserts[0].designs)).toEqual(["1"]);
   });
 
-  it("tells the worker which versions are spreads", async () => {
+  it("tells the worker which pages are spreads", async () => {
     await save(1, text("Across again"));
-    const { arrangement } = await view();
     const arranged = await call("POST", `${at()}/arrange`);
     expect(arranged.statusCode).toBe(201);
     const job = builds.queues.arrange.added.at(-1)?.job;
-    expect(job).toMatchObject({ spreads: [arrangement.inserts[0].pages["1"]] });
+    expect(job?.arrangement.inserts[0]).toMatchObject({
+      spreads: [1],
+      designs: { "1": text("Across again") },
+    });
     const revision = (job as { revision: number }).revision;
-    builds.queues.arrange.finish(arrangeJobId({ checkpointId: c, revision }), {
+    builds.queues.arrange.finish(arrangeJobId({ releaseId: release, revision }), {
       revision,
       pages: 12,
       spine: 0.9,
     });
   });
 
-  it("makes a spread one page again, deleting the spread design it was alone on", async () => {
+  it("makes a spread one page again, and the page after free", async () => {
     const res = await spread(1, false, text("One page"));
     expect(res.statusCode).toBe(200);
-    const v = res.json().arrangement.inserts[0].pages["1"];
-    expect(res.json().versions[v]).toMatchObject({ spread: false });
-    expect((await designs()).map((d: { spread: boolean }) => d.spread)).toEqual([false, false]);
+    expect(res.json().arrangement.inserts[0].spreads).toBeUndefined();
+    expect(res.json().arrangement.inserts[0].designs).toEqual({ "1": text("One page") });
+    expect((await save(2, text("Free"))).statusCode).toBe(200);
   });
 });

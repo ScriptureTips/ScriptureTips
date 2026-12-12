@@ -151,6 +151,20 @@ export class EditionContentService {
     return (await this.copies(found))[0] ?? null;
   }
 
+  /** Copies of all the user's collections, by title, their items as they read now. */
+  async ownCollections(owner: User): Promise<ContentCollection[]> {
+    const found = await this.db
+      .select({
+        id: annotationCollection.id,
+        title: annotationCollection.title,
+        description: annotationCollection.description,
+      })
+      .from(annotationCollection)
+      .where(eq(annotationCollection.ownerId, owner.id))
+      .orderBy(asc(annotationCollection.title), asc(annotationCollection.id));
+    return this.copies(found);
+  }
+
   /** Copies of collections, their items as they read now, in the order given. */
   private async copies(
     chosen: readonly { id: string; title: string; description: string | null }[],

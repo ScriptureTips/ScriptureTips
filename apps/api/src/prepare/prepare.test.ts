@@ -1,5 +1,5 @@
 import {
-  checkpointPrefix,
+  buildPrefix,
   describeCompilation,
   layoutSettings,
   type SourceVerse,
@@ -12,7 +12,6 @@ import {
   editionReleaseChapter,
   eq,
   pdfJob,
-  releaseCheckpoint,
   sql,
   translation,
   user,
@@ -27,7 +26,7 @@ import { PREPARE_LEASE_SECONDS, prepareNext } from "./prepare.ts";
 
 let db: Database;
 let drop: () => Promise<void>;
-let releaseId: string;
+let editionId: string;
 const store = memoryStore();
 const quiet = () => {};
 
@@ -83,10 +82,15 @@ beforeAll(async () => {
     .values({ compilationId: c.id, ownerId: u.id, title: "E" })
     .returning();
   if (!e) throw new Error("no edition");
+  editionId = e.id;
+});
+
+/** A release of the edition, its full build asked for with these settings, as the API queues it. */
+async function asked(settings: object = { width: 140 }): Promise<string> {
   const [r] = await db
     .insert(editionRelease)
     .values({
-      editionId: e.id,
+      editionId,
       content: {
         title: "My Bible",
         abbreviation: "MB",
@@ -98,14 +102,17 @@ beforeAll(async () => {
           { osis: "Jonah", chapters: 1 },
         ],
       },
+      builtSettings: settings,
+      buildStatus: "queued",
     })
     .returning();
   if (!r) throw new Error("no release");
-  releaseId = r.id;
   await db
     .insert(editionReleaseChapter)
-    .values(CHAPTERS.map((ch, position) => ({ releaseId, position, ...ch })));
-});
+    .values(CHAPTERS.map((ch, position) => ({ releaseId: r.id, position, ...ch })));
+  await pgJobQueue(db).add(r.id, { releaseId: r.id });
+  return r.id;
+}
 
 afterAll(async () => {
   await drop?.();
@@ -115,17 +122,6 @@ beforeEach(async () => {
   await db.delete(pdfJob);
 });
 
-/** A checkpoint with a full build asked for, as the API queues it. */
-async function asked(width = 140): Promise<string> {
-  const [cp] = await db
-    .insert(releaseCheckpoint)
-    .values({ releaseId, settings: { width }, key: crypto.randomUUID() })
-    .returning();
-  if (!cp) throw new Error("no checkpoint");
-  await pgJobQueue(db).add(cp.id, { checkpointId: cp.id });
-  return cp.id;
-}
-
 const stateOf = async (id: string) =>
   (await db.select({ state: pdfJob.state }).from(pdfJob).where(eq(pdfJob.id, id)))[0]?.state;
 
@@ -134,11 +130,11 @@ describe("preparing a full build (book-designer.md §9)", () => {
     const id = await asked();
     expect(await stateOf(id)).toBe("preparing");
     expect(await pgJobQueue(db).state(id)).toEqual({ state: "waiting" });
-    expect(await store.get(`${checkpointPrefix(id)}book.json`)).toBeNull();
+    expect(await store.get(`${buildPrefix(id)}book.json`)).toBeNull();
 
     expect(await prepareNext(db, store, quiet)).toBe("prepared");
     expect(await stateOf(id)).toBe("waiting");
-    const file = await store.get(`${checkpointPrefix(id)}book.json`);
+    const file = await store.get(`${buildPrefix(id)}book.json`);
     const whole = describeCompilation({
       ...layoutSettings({ width: 140 } as never),
       parts: "whole",
@@ -160,46 +156,24 @@ describe("preparing a full build (book-designer.md §9)", () => {
     expect(await prepareNext(db, store, quiet)).toBe("idle");
   });
 
-  it("describes only the books the checkpoint prints (book-designer.md §8, Content)", async () => {
-    const [cp] = await db
-      .insert(releaseCheckpoint)
-      .values({
-        releaseId,
-        settings: { width: 144, content: { books: ["Jonah"] } },
-        key: crypto.randomUUID(),
-      })
-      .returning();
-    if (!cp) throw new Error("no checkpoint");
-    await pgJobQueue(db).add(cp.id, { checkpointId: cp.id });
+  it("describes only the books the build prints (book-designer.md §8, Content)", async () => {
+    const id = await asked({ width: 144, content: { books: ["Jonah"] } });
     expect(await prepareNext(db, store, quiet)).toBe("prepared");
-    const text = new TextDecoder().decode(
-      (await store.get(`${checkpointPrefix(cp.id)}book.json`))?.body,
-    );
+    const text = new TextDecoder().decode((await store.get(`${buildPrefix(id)}book.json`))?.body);
     expect(text).toContain("In the days");
     expect(text).not.toContain("Now the word");
   });
 
-  it("describes the books in the order the checkpoint sorts them (book-designer.md §8, Content)", async () => {
-    const [cp] = await db
-      .insert(releaseCheckpoint)
-      .values({
-        releaseId,
-        settings: { width: 146, content: { order: ["Jonah", "Ruth"] } },
-        key: crypto.randomUUID(),
-      })
-      .returning();
-    if (!cp) throw new Error("no checkpoint");
-    await pgJobQueue(db).add(cp.id, { checkpointId: cp.id });
+  it("describes the books in the order the build sorts them (book-designer.md §8, Content)", async () => {
+    const id = await asked({ width: 146, content: { order: ["Jonah", "Ruth"] } });
     expect(await prepareNext(db, store, quiet)).toBe("prepared");
-    const text = new TextDecoder().decode(
-      (await store.get(`${checkpointPrefix(cp.id)}book.json`))?.body,
-    );
+    const text = new TextDecoder().decode((await store.get(`${buildPrefix(id)}book.json`))?.body);
     expect(text.indexOf("Now the word")).toBeGreaterThan(-1);
     expect(text.indexOf("Now the word")).toBeLessThan(text.indexOf("In the days"));
   });
 
   it("fails a job it can't prepare, with the reason, and doesn't try it again", async () => {
-    const id = await asked(141);
+    const id = await asked({ width: 141 });
     const failing: FileStore = {
       ...store,
       putStream: async () => {
@@ -214,21 +188,21 @@ describe("preparing a full build (book-designer.md §9)", () => {
     expect(await prepareNext(db, store, quiet)).toBe("idle");
   });
 
-  it("drops what it wrote when the checkpoint is deleted while it's prepared", async () => {
-    const id = await asked(142);
+  it("drops what it wrote when the release is deleted while it's prepared", async () => {
+    const id = await asked({ width: 142 });
     const deleting: FileStore = {
       ...store,
       putStream: async (key, body, size, type) => {
-        await db.delete(releaseCheckpoint).where(eq(releaseCheckpoint.id, id));
+        await db.delete(editionRelease).where(eq(editionRelease.id, id));
         await store.putStream(key, body, size, type);
       },
     };
     expect(await prepareNext(db, deleting, quiet)).toBe("gone");
-    expect(await store.list(checkpointPrefix(id))).toEqual([]);
+    expect(await store.list(buildPrefix(id))).toEqual([]);
   });
 
   it("fails a job whose preparation went quiet", async () => {
-    const id = await asked(143);
+    const id = await asked({ width: 143 });
     await db.execute(sql`
       UPDATE pdf_job SET claimed_at = now(),
         heartbeat_at = now() - make_interval(secs => ${PREPARE_LEASE_SECONDS + 1})`);

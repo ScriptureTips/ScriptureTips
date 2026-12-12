@@ -72,7 +72,6 @@ const ACCOUNT_ROUTES = [
   ["GET", "/api/document-collections"],
   ["GET", "/api/documents"],
   ["POST", "/api/documents"],
-  ["GET", "/api/page-designs"],
 ] as const;
 
 describe("vision §7.2: the data server", () => {

@@ -4,6 +4,7 @@ import { asc, compilation, eq, translation, verseText } from "@scripturetips/db"
 import type { User } from "../auth/session.ts";
 import { DATABASE, type Database } from "../database.ts";
 import { mayPrint } from "./editions.service.ts";
+import { wordsOf } from "./release-content.ts";
 
 /** A section of a compilation as the *Choose compilation* page counts it. */
 export interface SectionSize {
@@ -26,17 +27,8 @@ interface BookSize {
   readonly words: number;
 }
 
-/** The words of a verse's content: its text runs, wherever they're nested. */
-export function wordsOf(content: unknown): number {
-  let text = "";
-  const walk = (node: unknown) => {
-    if (typeof node === "string") text += node;
-    else if (Array.isArray(node)) for (const n of node) walk(n);
-    else if (node && typeof node === "object" && "content" in node) walk(node.content);
-  };
-  walk(content);
-  return text.split(/\s+/).filter((w) => /\p{L}|\p{N}/u.test(w)).length;
-}
+// Counted as a release's books are (`release-content.ts`, which `../prepare` uses, free of Nest).
+export { wordsOf } from "./release-content.ts";
 
 /**
  * The sizes of the user's compilations by section (book-designer.md §8, *Choose compilation*),

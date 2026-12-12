@@ -17,7 +17,7 @@
  *
  * Every call names the attempt it's for, and one that isn't the job's latest (a machine that slept
  * through losing its job) is refused, so a stale worker can't overwrite a newer build's files.
- * The queue side (`pgJobQueue`) is the `JobQueue` the checkpoints service already uses.
+ * The queue side (`pgJobQueue`) is the `JobQueue` the release build service uses.
  */
 
 import { createHash } from "node:crypto";
@@ -25,7 +25,7 @@ import { Readable, Transform } from "node:stream";
 import {
   BUILD_FILES,
   type BuildFile,
-  checkpointPrefix,
+  buildPrefix,
   type FullJob,
   type FullResult,
   REQUIRED_PDF_FILES,
@@ -113,7 +113,7 @@ async function reap(db: Database): Promise<void> {
 }
 
 /**
- * The full-build queue in PostgreSQL, as the checkpoints service uses it: a job is added to be
+ * The full-build queue in PostgreSQL, as the release build service uses it: a job is added to be
  * prepared, and is waiting (queued) until a worker has it.
  */
 export function pgJobQueue(db: Database): JobQueue<FullJob, FullResult> {
@@ -124,7 +124,7 @@ export function pgJobQueue(db: Database): JobQueue<FullJob, FullResult> {
         .values({
           id,
           kind: "full",
-          checkpointId: job.checkpointId,
+          releaseId: job.releaseId,
           payload: job,
           state: "preparing",
         })
@@ -191,7 +191,7 @@ export class RemoteJobs {
 
   /** The job's assets, with their sizes and hashes: what a worker downloads to build it. */
   async assets(row: JobRow): Promise<DeclaredFile[]> {
-    const file = await this.store.getStream(`${checkpointPrefix(row.checkpointId)}book.json`);
+    const file = await this.store.getStream(`${buildPrefix(row.releaseId)}book.json`);
     if (!file) throw new JobRefused(409, "assets-missing");
     const hash = createHash("sha256");
     for await (const chunk of file.body) hash.update(chunk as Uint8Array);
@@ -202,7 +202,7 @@ export class RemoteJobs {
   async asset(worker: WorkerRow, id: string, attempt: number, name: string) {
     const row = await this.mine(worker, id, attempt);
     if (name !== "book.json") throw new JobRefused(404, "unknown-asset");
-    const file = await this.store.getStream(`${checkpointPrefix(row.checkpointId)}${name}`);
+    const file = await this.store.getStream(`${buildPrefix(row.releaseId)}${name}`);
     if (!file) throw new JobRefused(409, "assets-missing");
     await this.beat(row);
     return file;
@@ -335,12 +335,7 @@ export class RemoteJobs {
     source.on("error", (e) => hashing.destroy(e));
     source.pipe(hashing);
     const type = BUILD_FILES[file.name as BuildFile] ?? "application/octet-stream";
-    await store.putStream(
-      `${checkpointPrefix(row.checkpointId)}${file.name}`,
-      hashing,
-      file.size,
-      type,
-    );
+    await store.putStream(`${buildPrefix(row.releaseId)}${file.name}`, hashing, file.size, type);
     return hash.digest("hex");
   }
 

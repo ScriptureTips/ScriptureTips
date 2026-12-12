@@ -1,5 +1,8 @@
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
 import {
+  type Arrangement,
+  buildPrefix,
+  checkPageDesign,
   DEFAULT_LAYOUT,
   type PreviewJob,
   previewImage,
@@ -9,6 +12,7 @@ import {
 import {
   annotation,
   type Database,
+  editionRelease,
   eq,
   seededAccount,
   sql,
@@ -26,9 +30,11 @@ import { createAbuseGuard } from "../auth/abuse.ts";
 import { signIn, testAccounts } from "../auth/test-support.ts";
 import { CompilationsService } from "../compilations/compilations.service.ts";
 import { LinksService } from "../links/links.service.ts";
+import { ReleaseBuildService } from "../pdf-builds/release-build.service.ts";
+import { ReleasesService } from "../pdf-builds/releases.service.ts";
 import { testBuilds } from "../pdf-builds/test-support.ts";
 import { PERSONAS, SCENARIO_TRANSLATIONS } from "./scenario.ts";
-import { type SeedServices, seed } from "./seed.ts";
+import { type SeedServices, seed, seedDesigns } from "./seed.ts";
 import { applyTeardown, planTeardown, type TeardownSettings } from "./teardown.ts";
 
 let db: Database;
@@ -126,7 +132,7 @@ async function snapshot() {
     );
   // The log of code requests is kept on purpose: sign-ins add to it.
   delete rows["code_request"];
-  const { full, preview, boost, document } = builds.queues;
+  const { full, preview, boost, document, arrange } = builds.queues;
   return {
     rows,
     files: await builds.store.list(""),
@@ -135,6 +141,7 @@ async function snapshot() {
       ...preview.jobs.keys(),
       ...boost.jobs.keys(),
       ...document.jobs.keys(),
+      ...arrange.jobs.keys(),
     ].sort(),
   };
 }
@@ -158,6 +165,8 @@ beforeAll(async () => {
     annotations: app.get(AnnotationsService),
     links: app.get(LinksService),
     collections: app.get(CollectionsService),
+    releases: app.get(ReleasesService),
+    builds: app.get(ReleaseBuildService),
   };
   teardown = {
     db,
@@ -238,6 +247,84 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
     expect(JSON.stringify(notes)).toContain('"offset":14');
   });
 
+  it("gives each an edition printing a few books, its picture leaves designed and its build asked for (testing.md §2)", async () => {
+    const ruth = await signIn(app, accounts.sent, "tester+ruth@example.com");
+    const { releases } = (await call(ruth, "GET", "/api/releases")).json();
+    expect(releases).toHaveLength(1);
+    const { build, release } = (await call(ruth, "GET", `/api/releases/${releases[0].id}`)).json();
+    expect(release.page).toEqual({ width: 148, height: 210 });
+    // The scenario's translations hold none of the short books: the release's first is printed.
+    const held = release.books.map((b: { osis: string }) => b.osis);
+    expect([...build.settings.content.books].sort()).toEqual(held.slice(1).sort());
+    expect(build.status).toBe("queued");
+    expect(builds.queues.full.jobs.has(releases[0].id)).toBe(true);
+    const [row] = await db
+      .select({
+        arrangement: editionRelease.arrangement,
+        revision: editionRelease.arrangementRevision,
+      })
+      .from(editionRelease)
+      .where(eq(editionRelease.id, releases[0].id));
+    const inserts = (row?.arrangement as Arrangement | undefined)?.inserts ?? [];
+    expect(inserts).toHaveLength(4);
+    // No library here: each page has a heading and a line of text.
+    for (const i of inserts)
+      expect(i.designs?.["0"]).toMatchObject({ layers: [{ type: "text" }, { type: "text" }] });
+    expect(row?.revision).toBe(1);
+    // Built, its leaves are anchored to the verses they follow, and its PDFs made with them.
+    const map = Array.from({ length: 14 }, (_, i) => ({
+      first: `Ruth 1:${i + 1}`,
+      last: `Ruth 1:${i + 1}`,
+      numbered: true,
+      books: [],
+    }));
+    await builds.store.put(
+      `${buildPrefix(releases[0].id)}pages.json`,
+      JSON.stringify(map),
+      "application/json",
+    );
+    builds.queues.full.finish(releases[0].id, {
+      pages: 14,
+      spine: 1,
+      renderer: "typst",
+      innerMargin: 15,
+    });
+    const arranged = (
+      await call(ruth, "GET", `/api/releases/${releases[0].id}/arrangement`)
+    ).json();
+    expect(arranged.arrangement.inserts.map((i: { anchor: string }) => i.anchor)).toEqual([
+      "Ruth 1:2",
+      "Ruth 1:6",
+      "Ruth 1:10",
+      "Ruth 1:14",
+    ]);
+    expect(arranged.build.arrangement).toMatchObject({ revision: 2, status: "queued" });
+    expect(builds.queues.arrange.jobs.has(`${releases[0].id}.2`)).toBe(true);
+  });
+
+  it("designs the pictures from the library, where it's loaded (testing.md §2)", () => {
+    const pictures = [
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        title: "Ruth gleaning",
+        caption: "In the field of Boaz",
+      },
+    ];
+    const [picture, plain] = seedDesigns(pictures, 2, ["Ruth"]);
+    // Both as a page design must be.
+    for (const d of [picture, plain]) expect(checkPageDesign(d)).toEqual(d);
+    expect(picture).toMatchObject({
+      layers: [
+        { type: "text", text: "Ruth gleaning" },
+        { type: "image", asset: pictures[0]?.id },
+        { type: "text", text: "In the field of Boaz" },
+      ],
+    });
+    expect(plain).toMatchObject({
+      layers: [{ type: "text", text: "The book of Ruth" }, { type: "text" }],
+    });
+  });
+
   it("tears down nothing on a dry run, and leaves a real account at an address given alone", async () => {
     const after = await snapshot();
     const plan = await planTeardown(db, [
@@ -269,7 +356,7 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
     });
     expect(asked.statusCode).toBe(201);
     const job: PreviewJob = {
-      checkpointId: asked.json().checkpoint.id,
+      releaseId: release,
       book: "Gen",
       boost: true,
       first: "right",
@@ -294,13 +381,14 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
     const plan = await planTeardown(db, seeded);
     expect(plan.accounts[0]?.counts).toMatchObject({
       compilations: 2,
-      editions: 1,
-      checkpoints: 1,
+      // The seeder's edition, and this one.
+      editions: 2,
+      releases: 2,
       previews: 1,
       publications: 1,
       documents: 1,
       "document collections": 1,
-      sessions: 2,
+      sessions: 3,
     });
     await applyTeardown(teardown, plan);
 
@@ -317,15 +405,13 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
     const release = (
       await call(busy, "POST", "/api/editions", { compilation: "rsb", title: "Busy", page: PAGE })
     ).json().release.id;
-    const checkpoint = (
-      await call(busy, "POST", `/api/releases/${release}/previews`, {
-        settings: DEFAULT_LAYOUT,
-        book: "Gen",
-        boost: true,
-        first: "right",
-      })
-    ).json().checkpoint.id;
-    const id = previewJobId({ checkpointId: checkpoint, book: "Gen", boost: true, first: "right" });
+    await call(busy, "POST", `/api/releases/${release}/previews`, {
+      settings: DEFAULT_LAYOUT,
+      book: "Gen",
+      boost: true,
+      first: "right",
+    });
+    const id = previewJobId({ releaseId: release, book: "Gen", boost: true, first: "right" });
     builds.queues.boost.start(id);
     const plan = await planTeardown(db, ["busy@example.com"]);
     await expect(applyTeardown(teardown, plan)).rejects.toThrow(/running 1 of their jobs/);

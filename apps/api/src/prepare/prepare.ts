@@ -1,7 +1,7 @@
 /**
  * Preparing full builds on the server (book-designer.md §9): a full build is queued as
  * `preparing` when the user asks for it, and answered at once; this, in its own process
- * (`main.ts`, the `api-jobs` service), writes the checkpoint's book description (`book.json`) and
+ * (`main.ts`, the `api-jobs` service), writes the release's book description (`book.json`) and
  * hands the job on as `waiting`, for a remote worker to build (apps/api/src/workers).
  *
  * The description is made one Bible book at a time, read from the database a book at a time, so
@@ -16,15 +16,13 @@ import { Readable } from "node:stream";
 import {
   BUILD_FILES,
   bookOrder,
-  checkpointPrefix,
+  buildPrefix,
   describeCompilationJson,
   type LayoutSettings,
   layoutSettings,
-  type PrintSettings,
   printsBook,
   type SourceBook,
   type SourceVerse,
-  withPrint,
 } from "@scripturetips/book";
 import {
   and,
@@ -33,7 +31,6 @@ import {
   editionRelease,
   editionReleaseChapter,
   eq,
-  releaseCheckpoint,
   sql,
 } from "@scripturetips/db";
 import type { FileStore } from "@scripturetips/storage";
@@ -44,32 +41,22 @@ import type { ReleaseContent } from "../pdf-builds/releases.service.ts";
 export const PREPARE_LEASE_SECONDS = 300;
 
 /**
- * Writes the checkpoint's `book.json`: its release's content, whole, in its settings. `beat` is
- * called after each Bible book.
+ * Writes the release's `book.json`: its content, whole, in the settings its build was asked for
+ * with (`built_settings`, its print settings in them). `beat` is called after each Bible book.
  */
 export async function prepareBook(
   db: Database,
   store: FileStore,
-  checkpointId: string,
+  releaseId: string,
   beat: () => Promise<void> = async () => {},
 ): Promise<void> {
-  const [found] = await db
-    .select({
-      settings: releaseCheckpoint.settings,
-      print: releaseCheckpoint.print,
-      release: editionRelease,
-    })
-    .from(releaseCheckpoint)
-    .innerJoin(editionRelease, eq(editionRelease.id, releaseCheckpoint.releaseId))
-    .where(eq(releaseCheckpoint.id, checkpointId));
-  if (!found) throw new Error("unknown-checkpoint");
-  const content = found.release.content as ReleaseContent;
-  const releaseId = found.release.id;
-  // Its print settings, where it has its own, over the settings' (they're changed on the checkpoint).
-  const layout = layoutSettings(found.settings as LayoutSettings);
+  const [release] = await db.select().from(editionRelease).where(eq(editionRelease.id, releaseId));
+  if (!release?.builtSettings) throw new Error("unknown-release");
+  const content = release.content as ReleaseContent;
+  const layout = layoutSettings(release.builtSettings as LayoutSettings);
   // What it prints of the release (book-designer.md §8, the Content tool): as its previews do,
   // in the order chosen.
-  const notes = await noteSources(db, found.release);
+  const notes = await noteSources(db, release);
   async function* books(): AsyncGenerator<SourceBook> {
     for (const osis of bookOrder(
       layout.content,
@@ -104,7 +91,6 @@ export async function prepareBook(
   const pieceOf = describeCompilationJson(
     {
       ...layout,
-      format: found.print ? withPrint(layout.format, found.print as PrintSettings) : layout.format,
       parts: "whole",
       title: content.title,
       subtitle: content.abbreviation,
@@ -118,7 +104,7 @@ export async function prepareBook(
     size += bytes.byteLength;
   }
   await store.putStream(
-    `${checkpointPrefix(checkpointId)}book.json`,
+    `${buildPrefix(releaseId)}book.json`,
     Readable.from(pieces),
     size,
     BUILD_FILES["book.json"],
@@ -135,12 +121,12 @@ export async function prepareNext(
   store: FileStore,
   log: (line: string) => void = console.log,
 ): Promise<"idle" | "prepared" | "failed" | "gone"> {
-  const rows = await db.execute<{ id: string; checkpoint_id: string }>(sql`
+  const rows = await db.execute<{ id: string; release_id: string }>(sql`
     UPDATE pdf_job SET claimed_at = now(), heartbeat_at = now()
     WHERE id = (
       SELECT id FROM pdf_job WHERE state = 'preparing' AND claimed_at IS NULL
       ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
-    RETURNING id, checkpoint_id`);
+    RETURNING id, release_id`);
   const job = rows[0];
   if (!job) return "idle";
   const started = performance.now();
@@ -149,7 +135,7 @@ export async function prepareNext(
       UPDATE pdf_job SET heartbeat_at = now() WHERE id = ${job.id} AND state = 'preparing'`);
   };
   try {
-    await prepareBook(db, store, job.checkpoint_id, beat);
+    await prepareBook(db, store, job.release_id, beat);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     await db.execute(sql`
@@ -164,8 +150,8 @@ export async function prepareNext(
     WHERE id = ${job.id} AND state = 'preparing'
     RETURNING id`);
   if (handed.length === 0) {
-    // Deleted with its checkpoint, or failed for going quiet, while it was prepared.
-    await store.removeAll(`${checkpointPrefix(job.checkpoint_id)}book.json`);
+    // Deleted with its release, or failed for going quiet, while it was prepared.
+    await store.removeAll(`${buildPrefix(job.release_id)}book.json`);
     log(`prepare ${job.id}: gone before it was ready: dropped`);
     return "gone";
   }

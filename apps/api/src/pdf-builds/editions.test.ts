@@ -120,6 +120,24 @@ describe("wordsOf: a verse's words, wherever its text is nested", () => {
     expect(wordsOf([{ type: "block", marker: "q1" }, "Hear  this", { type: "note" }])).toBe(2);
     expect(wordsOf([])).toBe(0);
   });
+
+  it("counts a reference as one word, across the runs it's split into", () => {
+    expect(wordsOf(["See ", { type: "char", content: ["John"] }, " 3:16 again."])).toBe(3);
+    // As a translator's note cites one: marked, and outside the canon or in Roman numerals.
+    expect(
+      wordsOf([
+        {
+          type: "char",
+          marker: "ft",
+          content: [
+            "Quoted in ",
+            { type: "char", marker: "ref", content: ["1 Enoch 1:9"] },
+            "; compare Ezra iv. 7.",
+          ],
+        },
+      ]),
+    ).toBe(5);
+  });
 });
 
 describe("Bible printing needs a handle (book-designer.md §8)", () => {
@@ -242,19 +260,12 @@ describe("an edition's releases are deleted one by one (book-designer.md §8)", 
       first: "right",
     });
     expect(previewed.statusCode).toBe(201);
-    const { checkpoint, preview } = previewed.json();
-    const job = `${checkpoint.id}.Joel.boost.right`;
-    builds.queues.boost.finish(job, { pages: null, images: 2 });
-    await call(
-      "GET",
-      `/api/releases/${release}/checkpoints/${checkpoint.id}/previews/Joel/boost/right`,
-    );
+    const { preview } = previewed.json();
+    builds.queues.boost.finish(`${release}.Joel.boost.right`, { pages: null, images: 2 });
+    await call("GET", `/api/releases/${release}/previews/Joel/boost/right`);
     expect(preview.status).toBe("queued");
-    expect(
-      (await call("POST", `/api/releases/${release}/checkpoints/${checkpoint.id}/build`))
-        .statusCode,
-    ).toBe(201);
-    builds.queues.full.finish(checkpoint.id, {
+    expect((await call("POST", `/api/releases/${release}/build`)).statusCode).toBe(201);
+    builds.queues.full.finish(release, {
       pages: 10,
       spine: 2,
       renderer: "typst",
@@ -267,28 +278,28 @@ describe("an edition's releases are deleted one by one (book-designer.md §8)", 
   it("wait while one of their builds is being made", async () => {
     const made = (await create("mine", "Busy")).json();
     const release = made.release.id;
-    const { checkpoint } = (
-      await call("POST", `/api/releases/${release}/previews`, {
-        settings: DEFAULT_LAYOUT,
-        book: "Joel",
-        boost: false,
-        first: "right",
-      })
-    ).json();
+    await call("POST", `/api/releases/${release}/previews`, {
+      settings: DEFAULT_LAYOUT,
+      book: "Joel",
+      boost: false,
+      first: "right",
+    });
     const res = await call("DELETE", `/api/releases/${release}`);
     expect([res.statusCode, res.json().code]).toEqual([409, "build-in-progress"]);
-    builds.queues.preview.fail(`${checkpoint.id}.Joel.full.right`, "stopped");
+    builds.queues.preview.fail(`${release}.Joel.full.right`, "stopped");
     expect((await call("DELETE", `/api/releases/${release}`)).statusCode).toBe(204);
     expect((await call("GET", `/api/editions/${made.edition.id}`)).statusCode).toBe(404);
   });
 
   it("with their files; the edition goes with its last", async () => {
+    // Other tests' files, which stay.
+    const others = await builds.store.list("pdf-builds/");
     const { edition: e, release } = await built("mine", "Doomed");
     const copy = (await call("POST", `/api/releases/${release}/copy`, { name: "Smaller" })).json()
       .release.id;
-    expect(await builds.store.list("pdf-builds/")).not.toEqual([]);
+    expect(await builds.store.list("pdf-builds/")).not.toEqual(others);
     expect((await call("DELETE", `/api/releases/${release}`)).statusCode).toBe(204);
-    expect(await builds.store.list("pdf-builds/")).toEqual([]);
+    expect(await builds.store.list("pdf-builds/")).toEqual(others);
     expect((await call("GET", `/api/editions/${e}`)).json().edition.releases).toBe(1);
     expect((await call("DELETE", `/api/releases/${copy}`)).statusCode).toBe(204);
     expect((await call("GET", `/api/editions/${e}`)).statusCode).toBe(404);

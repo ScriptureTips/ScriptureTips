@@ -26,7 +26,13 @@ import { AuthorshipService } from "../compilations/authorship.service.ts";
 import { CompilationsService } from "../compilations/compilations.service.ts";
 import { DATABASE, type Database, DatabaseModule } from "../database.ts";
 import { LinksService } from "../links/links.service.ts";
-import { buildSettingsFromEnv } from "../pdf-builds/settings.ts";
+import { EditionContentService } from "../pdf-builds/edition-content.service.ts";
+import { EditionTranslatorNotesService } from "../pdf-builds/edition-translator-notes.service.ts";
+import { EditionsService } from "../pdf-builds/editions.service.ts";
+import { ReleaseBuildService } from "../pdf-builds/release-build.service.ts";
+import { ReleasesService } from "../pdf-builds/releases.service.ts";
+import { type BuildSettings, buildSettingsFromEnv } from "../pdf-builds/settings.ts";
+import { BUILD_SETTINGS } from "../pdf-builds/tokens.ts";
 import { TranslationsService } from "../translations/translations.service.ts";
 import { pgJobQueue } from "../workers/jobs.ts";
 import { seed } from "./seed.ts";
@@ -51,15 +57,32 @@ const seedAccounts: AccountSettings = {
   codeLogRetentionDays: 1,
 };
 
-/** The services the seeder makes data with, on the database. */
+/** Closes the PDF queues' connections. */
+const closeQueues = (builds: BuildSettings) =>
+  Promise.all(Object.values(builds.queues).map((q) => q.close()));
+
+/**
+ * The services the seeder makes data with, on the database; the PDF builds' (`builds`), where
+ * it asks for them, with the file store and queues.
+ */
 @Module({})
 class SeedModule {
-  static forUrl(url: string) {
+  static forUrl(url: string, builds?: (db: Database) => BuildSettings) {
     return {
       module: SeedModule,
       imports: [DatabaseModule.forUrl(url)],
       providers: [
         { provide: SETTINGS, useValue: seedAccounts },
+        ...(builds
+          ? [
+              { provide: BUILD_SETTINGS, useFactory: builds, inject: [DATABASE] },
+              EditionsService,
+              EditionTranslatorNotesService,
+              EditionContentService,
+              ReleasesService,
+              ReleaseBuildService,
+            ]
+          : []),
         TranslationsService,
         AuthorshipService,
         CompilationsService,
@@ -81,9 +104,10 @@ async function main(): Promise<void> {
   const [command, ...emails] = positionals;
   if (command === "seed") {
     if (values.confirm) throw new Error(USAGE);
-    const app = await NestFactory.createApplicationContext(SeedModule.forUrl(databaseUrl()), {
-      logger: ["error", "warn"],
-    });
+    const app = await NestFactory.createApplicationContext(
+      SeedModule.forUrl(databaseUrl(), (db) => buildSettingsFromEnv(pgJobQueue(db))),
+      { logger: ["error", "warn"] },
+    );
     try {
       const made = await seed(
         {
@@ -92,12 +116,15 @@ async function main(): Promise<void> {
           annotations: app.get(AnnotationsService),
           links: app.get(LinksService),
           collections: app.get(CollectionsService),
+          releases: app.get(ReleasesService),
+          builds: app.get(ReleaseBuildService),
         },
         emails,
         console.log,
       );
       console.log(`Seeded: ${made.length}. Each account signs in with a code emailed to it.`);
     } finally {
+      await closeQueues(app.get<BuildSettings>(BUILD_SETTINGS));
       await app.close();
     }
     return;
@@ -125,8 +152,7 @@ async function main(): Promise<void> {
             plan,
           );
         } finally {
-          const { full, preview, boost, document } = builds.queues;
-          await Promise.all([full.close(), preview.close(), boost.close(), document.close()]);
+          await closeQueues(builds);
         }
       }
       console.log(describePlan(plan, values.confirm));
