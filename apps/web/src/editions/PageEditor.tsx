@@ -10,7 +10,15 @@ import {
 } from "@scripturetips/designer";
 import { confirmDialog } from "@scripturetips/dialogs";
 import { useTranslations } from "next-intl";
-import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import type { Doc } from "../documents/documents.ts";
 import { useMediaQuery } from "../useMediaQuery.ts";
@@ -20,6 +28,7 @@ import { DesignView } from "./DesignView.tsx";
 import { DocumentPicker } from "./DocumentPicker.tsx";
 import { bibleHost, canvasWidth, chosen } from "./designerHost.ts";
 import { useDesignerStrings } from "./designerStrings.ts";
+import { useFlipBlock } from "./FlipView.tsx";
 import type { MeasureUnit } from "./measure.tsx";
 import { setOpenDesigner } from "./openDesigner.ts";
 import { PageTemplates } from "./PageTemplates.tsx";
@@ -30,6 +39,28 @@ import { Sheet, type SheetDrawn, sheetStyle } from "./SheetDrawing.tsx";
 const NAME = "bible-page";
 /** The page view chosen (`PageView`), remembered on this device. */
 const VIEW_KEY = "st-page-view";
+
+/** The page facing the one being designed: a picture page (choosing it designs it), text or blank. */
+export type Facing = { readonly number: number } & (
+  | {
+      readonly kind: "picture";
+      readonly design: Design;
+      readonly half?: "left" | "right" | undefined;
+      readonly onOpen: () => void;
+    }
+  /** A text page, as flipping through shows it: `at` the release's API, `text` the page's own. */
+  | { readonly kind: "text"; readonly at: string; readonly text: number }
+  | { readonly kind: "blank" }
+);
+
+function FacingText({ at, text, number }: { at: string; text: number; number: number }) {
+  const t = useTranslations("printing");
+  const state = useFlipBlock(at, text);
+  if (state === "failed") return <span role="alert">{t("flipFailed")}</span>;
+  if (state !== "done") return <span role="status">{t("flipLoading")}</span>;
+  // biome-ignore lint/performance/noImgElement: a private, per-user image the API serves.
+  return <img src={`${at}/flip/${text}`} alt={t("flipTextPage", { number })} />;
+}
 
 /**
  * The design of one picture page (book-designer.md §3.2, §3.3, §6.6, docs/designer.md §6): the
@@ -42,10 +73,9 @@ const VIEW_KEY = "st-page-view";
  * something changes. With `readOnly` (a build pending: book-designer.md §8), it's shown faded and
  * can't be changed.
  *
- * The header's arrows (ArrangeView) turn to the picture pages before and after it in the book, and the picture
- * page facing it in the open book is drawn beside it, read-only, at the same scale and as far from
- * it as printed (both inner bleeds, as across a spread's fold, §5.1), to line the two pages'
- * designs up; choosing it designs it instead (the owner's design, 2026-12-10).
+ * The page facing it in the open book, text, blank or picture, is drawn beside it, read-only, at the
+ * same scale and as far from it as printed (both inner bleeds, as across a spread's fold, §5.1);
+ * choosing a picture page there designs it instead (the owner's design, 2026-12-10 and 12-11).
  */
 export function PageEditor({
   design,
@@ -95,14 +125,8 @@ export function PageEditor({
    * paper chosen.
    */
   sheets: SheetDrawn[];
-  /** The picture page facing this one in the open book, drawn beside it; null where none is. */
-  facing: {
-    design: Design;
-    half?: "left" | "right" | undefined;
-    number: number;
-    onOpen: () => void;
-  } | null;
-  /** The picture pages before and after this one in the book; null at either end. */
+  /** The page facing this one in the open book, drawn beside it; null where none does. */
+  facing: Facing | null;
 }) {
   const t = useTranslations("printing.pageEditor");
   const tp = useTranslations("printing");
@@ -147,7 +171,7 @@ export function PageEditor({
   // own, drawn under its canvas.
   const onSheet = view === "sheet" && !spread.on ? sheets[0] : undefined;
   const placed = onSheet?.pages.find((p) => p.current);
-  const besideOn = !!facing && !phone && !spread.on && !onSheet;
+  const besideOn = !phone && !spread.on && !onSheet;
   // A spread's canvas keeps the bleed at its fold, so its pages are shown touching under it.
   const boundOn = touching && spread.on;
   const measured = besideOn || boundOn;
@@ -334,16 +358,13 @@ export function PageEditor({
           }
           style={onSheet ? sheetStyle(onSheet) : undefined}
         >
-          {besideOn && facing ? (
+          {besideOn ? (
             <div className="page-facing">
-              {drawn ? (
-                <button
-                  type="button"
-                  className="page-facing-page"
-                  aria-label={t("facingOpen", { number: facing.number })}
-                  title={t("facingOpen", { number: facing.number })}
+              {drawn && facing ? (
+                <FacingFrame
+                  facing={facing}
+                  label={t("facingOpen", { number: facing.number })}
                   disabled={switching}
-                  onClick={facing.onOpen}
                   style={{
                     width: drawn.width,
                     height: drawn.height,
@@ -354,11 +375,17 @@ export function PageEditor({
                   }}
                 >
                   <span className="compare-page">
-                    <DesignView design={facing.design} format={format} half={facing.half} />
+                    {facing.kind === "picture" ? (
+                      <DesignView design={facing.design} format={format} half={facing.half} />
+                    ) : facing.kind === "text" ? (
+                      <FacingText at={facing.at} text={facing.text} number={facing.number} />
+                    ) : (
+                      tp("flipBlank")
+                    )}
                   </span>
-                </button>
+                </FacingFrame>
               ) : null}
-              <small>{tp("designPage", { number: facing.number })}</small>
+              {facing ? <small>{tp("designPage", { number: facing.number })}</small> : null}
             </div>
           ) : onSheet ? (
             <Sheet sheet={onSheet} format={format} live={live} editing />
@@ -440,6 +467,39 @@ export function PageEditor({
           }}
         />
       ) : null}
+    </div>
+  );
+}
+
+/** The facing page's frame: a button where choosing it designs it. */
+function FacingFrame({
+  facing,
+  label,
+  disabled,
+  style,
+  children,
+}: {
+  facing: Facing;
+  label: string;
+  disabled: boolean;
+  style: CSSProperties;
+  children: ReactNode;
+}) {
+  return facing.kind === "picture" ? (
+    <button
+      type="button"
+      className="page-facing-page"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={facing.onOpen}
+      style={style}
+    >
+      {children}
+    </button>
+  ) : (
+    <div className="page-facing-page still" style={style}>
+      {children}
     </div>
   );
 }

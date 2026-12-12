@@ -641,9 +641,17 @@ async function designPicturePage(page: Page): Promise<void> {
   // A perfect-bound book has no booklets, but is flipped through whole, with a + on its pages to
   // insert leaves there, as a booklet's are (book-designer.md §6.6).
   await page.getByRole("button", { name: "Flip through" }).click();
-  await expect(page.getByText("Your book", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Insert leaves here" }).first()).toBeAttached();
-  await page.getByRole("button", { name: "Back to the arrangement" }).click();
+  // The header's arrows turn the pages; *Arrange pages* again goes back (the owner, 2026-12-11).
+  await expect(page.getByRole("button", { name: "Previous page" })).toBeDisabled();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByRole("button", { name: "Previous page" })).toBeEnabled();
+  // *Flip through* is a tool while flipping, listing the books to jump to.
+  const jumps = page.getByRole("list", { name: "Books" });
+  await jumps.getByRole("button").last().click();
+  await expect(jumps.getByRole("button").last()).toHaveAttribute("aria-current", "true");
+  await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  await expect(jumps).toBeHidden();
   await page.getByRole("button", { name: "Add pictures" }).click();
   const adding = page.getByRole("dialog", { name: "Add pictures" });
   // Two leaves: their second and third pages face, for a spread.

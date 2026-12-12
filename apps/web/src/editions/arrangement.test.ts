@@ -4,13 +4,18 @@ import {
   type ArrangementState,
   bookletPages,
   bookletVerses,
+  bookStarts,
   boundaryAfter,
   boundaryAfterBookPage,
   insertPageNumbers,
   isDesigned,
+  leafHolding,
   newInsertId,
+  oppositeIndex,
   type PageDesign,
+  type Plan,
   pageBefore,
+  pictureOnLeaf,
   pictureStops,
   shownOn,
   spreadOn,
@@ -193,54 +198,63 @@ describe("designer.md §9: the page editor's Previous and Next", () => {
         inserts: Object.entries(spreads).map(([id, s]) => ({ id, spreads: s })),
       },
     }) as unknown as ArrangementState;
-  const turns = (state: ArrangementState) =>
-    pictureStops(state).map((s) => [s.at, s.facing?.at ?? null]);
 
-  it("turns a leaf's front, then its back, with no picture page opposite either", () => {
-    // Text page 1, the leaf's front (2, a left-hand page) and back (3).
-    expect(turns(stateOf([text, pic("p1", 0), pic("p1", 1), text]))).toEqual([
-      [2, 3],
-      [3, 2],
-    ]);
-    // After two text pages, the front is a right-hand page.
-    expect(turns(stateOf([text, text, pic("p1", 0), pic("p1", 1), text]))).toEqual([
-      [3, null],
-      [4, null],
-    ]);
-  });
-
-  it("shows one leaf's back beside the next leaf's front, also from another insert", () => {
+  it("turns the picture pages in the book's order", () => {
     const state = stateOf([text, text, pic("p1", 0), pic("p1", 1), pic("p2", 0), pic("p2", 1)]);
-    expect(turns(state)).toEqual([
-      [3, null],
-      [4, 5],
-      [5, 4],
-      [6, null],
-    ]);
-    expect(pictureStops(state)[1]?.facing).toEqual({ insert: "p2", page: 0, at: 5 });
+    expect(pictureStops(state).map((s) => s.at)).toEqual([3, 4, 5, 6]);
   });
 
-  it("stops once at a spread, with nothing beside it", () => {
+  it("stops once at a spread", () => {
     const state = stateOf([text, text, pic("p1", 0), pic("p1", 1), pic("p1", 2), pic("p1", 3)], {
       p1: [1],
     });
-    expect(turns(state)).toEqual([
-      [3, null],
-      [4, null],
-      [6, null],
-    ]);
+    expect(pictureStops(state).map((s) => s.at)).toEqual([3, 4, 6]);
+  });
+});
+
+describe("a page being designed beside the one facing it (the owner, 2026-12-11)", () => {
+  const text = { kind: "text", text: 1, number: 1 } as const;
+  const pic = (page: number) => ({ kind: "picture", insert: "a", page }) as const;
+  const plan = { pages: [text, text, pic(0), pic(1), text], booklets: [] };
+
+  it("faces any page, left with right, the book's first page alone", () => {
+    expect([0, 1, 2, 3, 4].map((i) => oppositeIndex(plan, i))).toEqual([null, 2, 1, 4, 3]);
+    // A saddle stitch's booklets don't face each other.
+    const booklets = [
+      { number: 1, start: 0, length: 4 },
+      { number: 2, start: 4, length: 1 },
+    ] as unknown as Plan["booklets"];
+    expect(oppositeIndex({ ...plan, booklets }, 3)).toBeNull();
+    expect(oppositeIndex({ ...plan, booklets }, 4)).toBeNull();
   });
 
-  it("draws the half of a spread split from its other page", () => {
-    const state = stateOf([text, text, pic("p1", 0), pic("p1", 1), pic("p1", 2), pic("p1", 3)], {
-      p1: [0],
-    });
-    expect(pictureStops(state).map((s) => [s.at, s.facing])).toEqual([
-      [3, null],
-      // Page 4 is the spread's right half, split from page 3; it's page 3's stop.
-      [5, { insert: "p1", page: 1, at: 4, half: "right" }],
-      // Page 6 is a left-hand page: page 7 faces it, a text page.
-      [6, null],
+  it("designs the picture page of a pair turned to, the same side first, or none", () => {
+    const whole = { start: 0, length: 5 };
+    expect(pictureOnLeaf(plan, whole, 1, true)).toEqual({ insert: "a", page: 0 });
+    expect(pictureOnLeaf(plan, whole, 2, false)).toEqual({ insert: "a", page: 1 });
+    expect(pictureOnLeaf(plan, whole, 0, true)).toBeNull();
+  });
+});
+
+describe("flipping through: jumping to a book (the owner, 2026-12-11)", () => {
+  it("finds where each book opens, past the picture pages, and the pair of pages holding it", () => {
+    const state = {
+      plan: {
+        pages: [
+          { kind: "text", text: 1 },
+          { kind: "picture", insert: "a", page: 0 },
+          { kind: "text", text: 2 },
+        ],
+      },
+      map: [
+        { first: null, last: null },
+        { first: null, last: null, books: ["Ruth", "Jonah"] },
+      ],
+    } as unknown as Pick<ArrangementState, "plan" | "map">;
+    expect(bookStarts(state)).toEqual([
+      { name: "Ruth", index: 2 },
+      { name: "Jonah", index: 2 },
     ]);
+    expect([0, 1, 2, 3].map(leafHolding)).toEqual([0, 1, 1, 2]);
   });
 });

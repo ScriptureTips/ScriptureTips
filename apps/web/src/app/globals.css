@@ -7578,17 +7578,6 @@ button.edition-card:disabled {
   gap: 1rem;
 }
 
-.flip-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.flip-bar strong {
-  margin-right: auto;
-}
-
 .flip-spread {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -8097,4 +8086,54 @@ button.sheet-page:focus-visible .compare-page {
 .spread-sheets figure {
   flex: 1 1 16rem;
   margin: 0;
+}
+
+/* The *Flip through* tool: the books or booklets to jump to. */
+.flip-jumps {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flip-jumps button {
+  display: grid;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--deep);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.flip-jumps button:hover {
+  background: #eef1f4;
+}
+
+.flip-jumps button[aria-current] {
+  border-color: var(--rule);
+  background: #eef1f4;
+  font-weight: 600;
+}
+
+.flip-jumps small {
+  color: var(--muted);
+  font-weight: normal;
+}
+
+/* A facing text or blank page: shown, not chosen. */
+.page-facing-page.still:hover .compare-page {
+  outline: 0;
+  opacity: 0.85;
+}
+
+.page-facing-page.still img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }

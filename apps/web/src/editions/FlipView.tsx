@@ -27,7 +27,7 @@ const FLIP_BLOCK = 8;
  * Whether the page images of the block holding text page `text` are ready: asked for (the PDF
  * worker makes them from the kept text) and asked about every 1.5 seconds until they are there.
  */
-function useFlipBlock(at: string, text: number | null): "waiting" | "done" | "failed" {
+export function useFlipBlock(at: string, text: number | null): "waiting" | "done" | "failed" {
   const [state, setState] = useState<"waiting" | "done" | "failed">("waiting");
   const block = text === null ? null : Math.floor((text - 1) / FLIP_BLOCK);
   useEffect(() => {
@@ -139,6 +139,12 @@ function FlipPage({
 }
 
 /**
+ * The pairs of facing pages in a run of `length`: the first page is a right-hand one, and a booklet
+ * starts on a leaf, so the first pair has a right page alone, then (left, right).
+ */
+export const flipSpreads = (length: number): number => Math.floor(length / 2) + 1;
+
+/**
  * Flipping through one booklet, or a book of another binding whole (book-designer.md §6.6): its pages two at a time as they face each
  * other in the printed book, the text pages as unnumbered images of the kept text (the exact
  * pages are in the PDFs), picture and blank pages marked. Hovering a text page offers a
@@ -150,16 +156,12 @@ export function FlipView({
   booklet,
   selected,
   onSelect,
-  onBack,
   onInsert,
   format,
-  title,
-  back,
+  spread,
 }: {
-  /** What's flipped through: a booklet's name, or the whole book's for the other bindings. */
-  title: string;
-  /** The way back's words. */
-  back: string;
+  /** The pair of facing pages shown, from 0 (`flipSpreads`): the header's arrows turn it. */
+  spread: number;
   /** The release's page, for its shape and the picture pages' elements. */
   format: PageFormat;
   selected: PictureSelection | null;
@@ -169,16 +171,11 @@ export function FlipView({
   state: ArrangementState;
   /** The pages flipped through: a booklet's, or (any other binding) the whole book's. */
   booklet: Pick<PlannedBooklet, "start" | "length">;
-  onBack: () => void;
   /** Insert leaves after this page of the arranged book (0 is the front). */
   onInsert: (afterPage: number) => void;
 }) {
   const t = useTranslations("printing");
   const pages = state.plan.pages.slice(booklet.start, booklet.start + booklet.length);
-  // The book's first page is a right-hand one, and a booklet starts on a leaf: so its first
-  // spread has a right page alone, then pairs (left, right).
-  const spreads = Math.floor(pages.length / 2) + 1;
-  const [spread, setSpread] = useState(0);
   const left = spread === 0 ? null : (pages[2 * spread - 1] ?? null);
   const right = pages[2 * spread] ?? null;
   const leftNumber = booklet.start + 2 * spread;
@@ -186,12 +183,6 @@ export function FlipView({
   const label = (p: PlannedPage | null) => (p?.kind === "text" ? String(p.number) : p ? "—" : "");
   return (
     <div className="flip">
-      <div className="flip-bar">
-        <button type="button" className="action-button secondary" onClick={onBack}>
-          {back}
-        </button>
-        <strong>{title}</strong>
-      </div>
       <div
         className="flip-spread"
         style={{ "--page-shape": `${format.width} / ${format.height}` } as CSSProperties}
@@ -221,24 +212,37 @@ export function FlipView({
         <span>{label(left)}</span>
         <span>{label(right)}</span>
       </div>
-      <div className="actions">
-        <button
-          type="button"
-          className="action-button secondary"
-          disabled={spread === 0}
-          onClick={() => setSpread((s) => Math.max(0, s - 1))}
-        >
-          {t("flipPrevious")}
-        </button>
-        <button
-          type="button"
-          className="action-button secondary"
-          disabled={spread >= spreads - 1}
-          onClick={() => setSpread((s) => Math.min(spreads - 1, s + 1))}
-        >
-          {t("flipNext")}
-        </button>
-      </div>
     </div>
+  );
+}
+
+/**
+ * The *Flip through* tool's list: the places to jump to, a book's or a saddle stitch's booklet's,
+ * the one being read marked (the owner's design, 2026-12-11).
+ */
+export function FlipJumps({
+  label,
+  places,
+}: {
+  label: string;
+  places: readonly {
+    key: string;
+    name: string;
+    detail?: string;
+    current: boolean;
+    jump: () => void;
+  }[];
+}) {
+  return (
+    <ul className="flip-jumps" aria-label={label}>
+      {places.map((p) => (
+        <li key={p.key}>
+          <button type="button" aria-current={p.current ? "true" : undefined} onClick={p.jump}>
+            <span>{p.name}</span>
+            {p.detail ? <small>{p.detail}</small> : null}
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -85,8 +85,8 @@ export interface ArrangementState {
   build: Build;
   arrangement: Arrangement;
   plan: Plan;
-  /** The text's pages: the first and last verse on each, null where none. */
-  map: { first: string | null; last: string | null }[];
+  /** The text's pages: the first and last verse on each, null where none, and the books it opens. */
+  map: { first: string | null; last: string | null; books?: readonly string[] }[];
 }
 
 /** A picture page's own design, if it has one. */
@@ -232,24 +232,12 @@ export function bookletVerses(
   return first && last ? { first, last } : null;
 }
 
-/** A picture page facing another in the open book: drawn beside it while that one is designed. */
-export interface FacingPage {
-  insert: string;
-  page: number;
-  /** Its place in the book, from 1. */
-  at: number;
-  /** The half it shows, where it's part of a spread split from its other page. */
-  half?: "left" | "right";
-}
-
 /** A picture page the page editor turns to: a page, or a spread by its first page. */
 export interface PictureStop {
   insert: string;
   page: number;
   /** Its place in the book, from 1: odd ones are right-hand. */
   at: number;
-  /** The picture page facing it, if the page opposite is one (none for a spread). */
-  facing: FacingPage | null;
 }
 
 /**
@@ -260,30 +248,62 @@ export interface PictureStop {
  * stitch's partner leaves fall elsewhere). A spread is one stop, at its first page.
  */
 export function pictureStops(state: ArrangementState): PictureStop[] {
-  const pages = state.plan.pages;
-  const stops: PictureStop[] = [];
-  pages.forEach((p, k) => {
-    if (p.kind !== "picture") return;
+  return state.plan.pages.flatMap((p, k) => {
+    if (p.kind !== "picture") return [];
     const part = spreadOn(state, p.insert, p.page);
-    if (part && part.first !== p.page) return;
-    const at = k + 1;
-    const opposite = part ? undefined : pages[at % 2 === 1 ? k - 1 : k + 1];
-    const half =
-      opposite?.kind === "picture" ? spreadOn(state, opposite.insert, opposite.page)?.half : null;
-    stops.push({
-      insert: p.insert,
-      page: p.page,
-      at,
-      facing:
-        opposite?.kind === "picture"
-          ? {
-              insert: opposite.insert,
-              page: opposite.page,
-              at: at % 2 === 1 ? at - 1 : at + 1,
-              ...(half ? { half } : {}),
-            }
-          : null,
-    });
+    if (part && part.first !== p.page) return [];
+    return [{ insert: p.insert, page: p.page, at: k + 1 }];
   });
-  return stops;
 }
+
+/** Where flipping through is: a booklet (0 is a whole book) and the pair of pages shown. */
+export interface Flipping {
+  readonly booklet: number;
+  readonly leaf: number;
+  /** A page opened from flipping through is being designed: the arrows still turn the pairs. */
+  readonly editing?: boolean;
+}
+
+/**
+ * The page facing the one at `index` (from 0) in the open book, or null where none does: the first
+ * page is a right-hand one, and a saddle stitch's booklets don't face each other.
+ */
+export function oppositeIndex(
+  plan: Pick<Plan, "pages" | "booklets">,
+  index: number,
+): number | null {
+  const booklet = plan.booklets.find((b) => index >= b.start && index < b.start + b.length);
+  const start = booklet?.start ?? 0;
+  const end = booklet ? booklet.start + booklet.length : plan.pages.length;
+  const opposite = index % 2 === 0 ? index - 1 : index + 1;
+  return opposite >= start && opposite < end ? opposite : null;
+}
+
+/**
+ * The picture page to design on a pair of pages turned to while designing: the one on the side
+ * being worked on, else the other; null where the pair holds none.
+ */
+export function pictureOnLeaf(
+  plan: Pick<Plan, "pages">,
+  booklet: { readonly start: number; readonly length: number },
+  leaf: number,
+  right: boolean,
+): { insert: string; page: number } | null {
+  const sides = right ? [2 * leaf, 2 * leaf - 1] : [2 * leaf - 1, 2 * leaf];
+  for (const i of sides) {
+    const page = i >= 0 && i < booklet.length ? plan.pages[booklet.start + i] : undefined;
+    if (page?.kind === "picture") return { insert: page.insert, page: page.page };
+  }
+  return null;
+}
+
+/** The pair of facing pages holding the page at `index` (from 0): the first is alone, at the right. */
+export const leafHolding = (index: number): number => Math.floor((index + 1) / 2);
+
+/** Where each book opens in the arranged book, by its page's index, for jumping to it. */
+export const bookStarts = (
+  state: Pick<ArrangementState, "plan" | "map">,
+): { name: string; index: number }[] =>
+  state.plan.pages.flatMap((p, index) =>
+    p.kind === "text" ? (state.map[p.text - 1]?.books ?? []).map((name) => ({ name, index })) : [],
+  );

@@ -25,6 +25,7 @@ import type {
   ReleaseContentView,
   ReleaseState,
 } from "./api.ts";
+import type { Flipping } from "./arrangement.ts";
 import type { BookChoice } from "./buildEditor.ts";
 import {
   boostKey,
@@ -101,7 +102,15 @@ type Tool = "content" | "design" | "images" | "downloads";
 const TOOLS: readonly Tool[] = ["design", "content", "images", "downloads"];
 /** How long quick mode waits after a change before previewing it (ms): typing a number. */
 const QUICK_DELAY_MS = 300;
-type SubTool = ContentPanel | "margins" | "font" | "pictures" | "image" | "arrange" | "download";
+type SubTool =
+  | ContentPanel
+  | "margins"
+  | "font"
+  | "pictures"
+  | "image"
+  | "arrange"
+  | "flip"
+  | "download";
 /**
  * What a tool's panel shows: one of *Content*'s tools (*Books*, *Annotations*, *Translator's
  * notes*), one of *Design*'s (*Page*, with the page numbers, and *Font*), one of *Images*'
@@ -172,12 +181,30 @@ export function BuildEditor({
     images: "pictures",
     downloads: "arrange",
   });
+  // Flipping through, and where: its own tool of *Export PDF*, there only while it is (the owner's
+  // design, 2026-12-11), listing the books or booklets to jump to.
+  const [flipping, setFlipping] = useState<Flipping | null>(null);
+  const [flipSlot, setFlipSlot] = useState<HTMLElement | null>(null);
+  const subTools = (k: Tool): readonly SubTool[] =>
+    k === "downloads" && flipping ? ["arrange", "flip", "download"] : SUB_TOOLS[k];
+  // *Arrange pages* chosen: back to the arrangement, from a page or from flipping through.
+  const toArrangement = () => {
+    setPicture(null);
+    setFlipping(null);
+  };
   // The picture page being worked on, chosen in *Images*' list (or the arranging view); choosing
   // one opens *Image*, which loads its design.
   const [picture, setPicture] = useState<PictureSelection | null>(null);
   const choosePicture = (page: PictureSelection | null) => {
     setPicture(page);
-    if (!page) return;
+    if (!page) {
+      // Turned from a page being designed to a pair with no picture: back to flipping through.
+      if (flipping?.editing) {
+        setTool("downloads");
+        setSubTool((s) => ({ ...s, downloads: "arrange" }));
+      }
+      return;
+    }
     setTool("images");
     setSubTool((s) => ({ ...s, images: "image" }));
   };
@@ -282,7 +309,9 @@ export function BuildEditor({
       ? "arrange"
       : tool === "images" && subTool.images === "image" && imageOff
         ? "pictures"
-        : subTool[tool];
+        : tool === "downloads" && subTool.downloads === "arrange" && flipping
+          ? "flip"
+          : subTool[tool];
   // The settings section woken from its summary (`RestingSection`), one at a time: all rest again
   // when another tool is chosen.
   const [awake, setAwake] = useState<string | null>(null);
@@ -290,7 +319,8 @@ export function BuildEditor({
   useEffect(() => setAwake(null), [panel, toolModal]);
   // The arrangement fills the main column once pages are generated; so does *Picture pages*' list
   // of it, and *Image* works on a page of it. While a build is pending they're read-only.
-  const showArrange = (panel === "arrange" || panel === "pictures" || panel === "image") && built;
+  const showArrange =
+    (panel === "arrange" || panel === "flip" || panel === "pictures" || panel === "image") && built;
 
   const reload = useCallback(async () => {
     const res = await fetch(api).catch(() => null);
@@ -1221,6 +1251,7 @@ export function BuildEditor({
           )}
         </>
       ) : null}
+      {p === "flip" ? <div ref={setFlipSlot} /> : null}
       {p === "arrange" ? (
         <>
           {/* A saddle-stitched book's booklets with its binding (the owner's place, 2026-12-08). */}
@@ -1501,7 +1532,7 @@ export function BuildEditor({
                 <ToolIcon tool={k} />
                 {t(`tool.${k}`)}
               </legend>
-              {SUB_TOOLS[k].map((sk) => (
+              {subTools(k).map((sk) => (
                 <button
                   key={sk}
                   type="button"
@@ -1514,10 +1545,15 @@ export function BuildEditor({
                     // behind their modal.
                     if (sk === "arrange" || sk === "pictures" || sk === "image") {
                       // *Arrange pages* closes the page open in the page editor.
-                      if (sk === "arrange") setPicture(null);
+                      if (sk === "arrange") toArrangement();
                       setTool(k);
                       setSubTool((s) => ({ ...s, [k]: sk }));
                     }
+                    if (sk === "flip") {
+                      setTool(k);
+                      setSubTool((s) => ({ ...s, downloads: "arrange" }));
+                    }
+                    if (sk === "download") setFlipping(null);
                     setToolModal(sk);
                   }}
                 >
@@ -1568,7 +1604,7 @@ export function BuildEditor({
           <div className="toolbox-tabs">
             {
               <div role="toolbar" aria-label={t(`subTools.${tool}`)} className="design-tools">
-                {SUB_TOOLS[tool].map((k) => (
+                {subTools(tool).map((k) => (
                   <button
                     key={k}
                     type="button"
@@ -1590,8 +1626,10 @@ export function BuildEditor({
                     }
                     onClick={() => {
                       // *Arrange pages* closes the page open in the page editor.
-                      if (k === "arrange") setPicture(null);
-                      setSubTool((s) => ({ ...s, [tool]: k }));
+                      if (k === "arrange") toArrangement();
+                      if (k === "download") setFlipping(null);
+                      // *Flip through* is the arrangement's, shown while it is.
+                      if (k !== "flip") setSubTool((s) => ({ ...s, [tool]: k }));
                     }}
                   >
                     <ToolIcon tool={k} />
@@ -1662,6 +1700,13 @@ export function BuildEditor({
           </section>
         ) : showArrange ? (
           <ArrangeView
+            flipping={flipping}
+            onFlipping={(to) => {
+              setFlipping(to);
+              // A place chosen in the tool's modal (under 72rem) is shown behind it.
+              setToolModal(null);
+            }}
+            flipSlot={flipSlot}
             tools={
               <>
                 {toolsMenuEl}
@@ -2145,6 +2190,13 @@ function ToolIcon({ tool }: { tool: Tool | SubTool }) {
       stroke="currentColor"
       strokeWidth="2"
     >
+      {tool === "flip" ? (
+        <>
+          <path d="M3 5h8v14H3z" />
+          <path d="M13 5h8v14h-8z" />
+          <path d="M6 12h3M15 12h3" />
+        </>
+      ) : null}
       {tool === "content" ? (
         <>
           <path d="M5 4h11l3 3v13H5z" />
