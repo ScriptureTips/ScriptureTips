@@ -51,6 +51,7 @@ beforeAll(async () => {
       arrange: memoryQueue(),
       flip: memoryQueue(),
       documentPage: memoryQueue(),
+      thumbnail: memoryQueue(),
     },
     dailyLimit: 10,
   };

@@ -344,6 +344,58 @@ export function stampPages(
   });
 }
 
+/** A thumbnail's width in pixels: three to each of a card's. */
+const THUMBNAIL_WIDTH = 240;
+
+/** One picture or `back` page's design as a small PNG, trimmed (no bleed). */
+export async function renderThumbnail(
+  bookJson: string,
+  settings: RenderSettings,
+  options: {
+    readonly arrangement: Arrangement;
+    readonly insert: string;
+    readonly page: number | "back";
+    readonly print: PrintSettings;
+    readonly documents: Readonly<Record<string, ArrangedDocument>>;
+  },
+): Promise<Uint8Array> {
+  const described = JSON.parse(bookJson) as Book;
+  const book: Book = { ...described, format: withPrint(described.format, options.print) };
+  const { width, height, bleed } = book.format;
+  return inDirectory(JSON.stringify(book), settings, async (dir, typst) => {
+    for (const [id, doc] of Object.entries(options.documents))
+      await writeFile(join(dir, documentFile(id, doc.type)), doc.bytes);
+    const target =
+      options.page === "back"
+        ? ({ kind: "back", insert: options.insert } as const)
+        : ({ kind: "picture", insert: options.insert, page: options.page } as const);
+    const pages = stampPages(
+      { pages: [target] } as unknown as Plan,
+      [],
+      options.arrangement,
+      options.documents,
+      bleed,
+      book.format,
+    );
+    const ppi = Math.ceil(THUMBNAIL_WIDTH / (width / 25.4));
+    const cropped = await cropPictures(pages, dir, { width, height, bleed: 0 }, ppi, cropCache());
+    await writeFile(join(dir, "stamp.json"), JSON.stringify({ pages: cropped }));
+    await typst([
+      "--input",
+      "source=unused.pdf",
+      "--input",
+      "reading=true",
+      "--format",
+      "png",
+      "--ppi",
+      String(ppi),
+      "stamp.typ",
+      "thumbnail.png",
+    ]);
+    return readFile(join(dir, "thumbnail.png"));
+  });
+}
+
 /**
  * A full build: the text set once to print and once to read, without page numbers (book.typ,
  * `stamp=true`), then arranged (book-designer.md §6.6: with the default arrangement, no picture

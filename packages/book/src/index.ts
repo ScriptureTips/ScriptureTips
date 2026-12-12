@@ -108,6 +108,10 @@ export {
   previewJobId,
   previewPrefix,
   REQUIRED_PDF_FILES,
+  type ThumbnailJob,
+  type ThumbnailResult,
+  thumbnailImage,
+  thumbnailJobId,
 } from "./build.ts";
 export {
   bookOrder,

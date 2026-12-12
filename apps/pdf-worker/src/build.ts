@@ -27,7 +27,10 @@ import {
   type PreviewResult,
   previewImage,
   previewPrefix,
+  type ThumbnailJob,
+  type ThumbnailResult,
   templatePath,
+  thumbnailImage,
 } from "@scripturetips/book";
 import type { FileStore } from "@scripturetips/storage";
 import {
@@ -37,6 +40,7 @@ import {
   renderFull,
   renderMirror,
   renderPreview,
+  renderThumbnail,
 } from "./render.ts";
 
 const run = promisify(execFile);
@@ -161,6 +165,32 @@ export async function buildArranged(
     await store.put(`${prefix}booklets.pdf`, out.booklets, BUILD_FILES["booklets.pdf"]);
   else await store.removeAll(`${prefix}booklets.pdf`);
   return { revision: job.revision, pages: out.pages, spine: out.spine };
+}
+
+/** A picture page's thumbnail, for the workspace's cards. */
+export async function buildThumbnail(
+  job: ThumbnailJob,
+  store: FileStore,
+  settings: RenderSettings,
+): Promise<ThumbnailResult> {
+  const documents: Record<string, ArrangedDocument> = {};
+  for (const [id, doc] of Object.entries(job.documents)) {
+    const file = await store.get(doc.key);
+    if (file)
+      documents[id] = {
+        bytes: file.body,
+        type: doc.type,
+        pages: doc.pages,
+        ...(doc.credit ? { credit: doc.credit } : {}),
+      };
+  }
+  const image = await renderThumbnail(
+    await description(store, buildPrefix(job.releaseId), job.releaseId),
+    settings,
+    { ...job, documents },
+  );
+  await store.put(thumbnailImage(job.releaseId, job.hash), image, "image/png");
+  return { hash: job.hash };
 }
 
 /** A preview of one book: its page images, replacing any made before. */

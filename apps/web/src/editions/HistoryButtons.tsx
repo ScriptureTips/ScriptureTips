@@ -20,7 +20,10 @@ export function HistoryButtons({
   disabled,
   undoTitle,
   redoTitle,
+  empty,
 }: {
+  /** Nothing to undo or redo: no buttons (their keys still listen). */
+  empty?: boolean;
   /** What Undo and Redo would change, for their tooltips ("Undo: top margin 15 mm"). */
   undoTitle?: string | null;
   redoTitle?: string | null;
@@ -45,6 +48,7 @@ export function HistoryButtons({
     return () => document.removeEventListener("keydown", onKey);
   }, [disabled, onUndo, onRedo]);
 
+  if (empty) return null;
   return (
     <div className="build-history">
       <button

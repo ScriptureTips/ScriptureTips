@@ -1,5 +1,6 @@
 import {
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -12,6 +13,7 @@ import {
   Post,
   Put,
   Query,
+  Res,
   StreamableFile,
 } from "@nestjs/common";
 import {
@@ -61,6 +63,7 @@ const RenameBody = z.object({ title: Name.optional(), name: Name.nullable().opti
 const CollectionBody = z.object({ collection: Id }).strict();
 const InsertId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
 const InsertPage = z.coerce.number().int().min(0).max(7);
+const ThumbnailPage = z.union([z.literal("back"), InsertPage]);
 /** A page made a spread, or one page again: the design converted (checked by the service). */
 const SpreadBody = z.object({ spread: z.boolean(), design: z.unknown() }).strict();
 /** A picture page's design (checked in packages/book `checkPageDesign`), or null for none. */
@@ -260,6 +263,34 @@ export class ReleasesController {
     @Query("mirrored") mirrored?: string,
   ): Promise<{ state: "done" | "waiting" | "failed"; error: string | null }> {
     return this.builds.flipBlock(await this.user(headers), id, block, mirrored === "1");
+  }
+
+  /**
+   * A picture page's thumbnail (`back`: the empty page's): the image, or 204 while the worker
+   * makes it. Asked for by its fingerprint (`?v=`, from the arrangement), the image may be kept
+   * for good, since another design has another address; nothing else is cached.
+   */
+  @Get(":id/thumbnails/:insert/:page")
+  async thumbnail(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("insert", new ZodPipe(InsertId)) insert: string,
+    @Param("page", new ZodPipe(ThumbnailPage)) page: number | "back",
+    @Query("v") version: string | undefined,
+    @Res({ passthrough: true })
+    reply: { status(code: number): unknown; header(name: string, value: string): unknown },
+  ): Promise<StreamableFile | undefined> {
+    reply.header("Cache-Control", "no-store");
+    const made = await this.builds.thumbnail(await this.user(headers), id, insert, page);
+    if (made.state === "failed") throw new ConflictException({ code: "thumbnail-failed" });
+    if (made.state === "waiting") {
+      reply.status(204);
+      return undefined;
+    }
+    if (version === made.hash)
+      reply.header("Cache-Control", "private, max-age=31536000, immutable");
+    const { body, contentType, size } = made.file;
+    return new StreamableFile(body, { type: contentType, length: size });
   }
 
   /** A page image of the build's kept text, from 1 (`?mirrored=1`: of its mirrored one). */

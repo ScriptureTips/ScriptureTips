@@ -1534,6 +1534,7 @@ export function BuildEditor({
     <HistoryButtons
       undoTitle={named(history.nextUndo, "undo")}
       redoTitle={named(history.nextRedo, "redo")}
+      empty={!history.nextUndo && !history.nextRedo}
       canUndo={history.canUndo(pending)}
       canRedo={history.canRedo(pending)}
       onUndo={() => void history.undo(pending)}
@@ -1749,12 +1750,18 @@ export function BuildEditor({
               setToolModal(null);
             }}
             flipSlot={flipSlot}
-            tools={
-              <>
-                {toolsMenuEl}
-                {historyButtons}
-              </>
-            }
+            menu={toolsMenuEl}
+            onBack={() => {
+              if (flipping?.editing) {
+                setFlipping({ ...flipping, editing: false });
+                choosePicture(null);
+              } else {
+                toArrangement();
+                setTool("downloads");
+                setSubTool((s) => ({ ...s, downloads: "arrange" }));
+              }
+            }}
+            tools={historyButtons}
             api={api}
             build={build}
             readOnly={pending}

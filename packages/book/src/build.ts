@@ -26,6 +26,8 @@ export const PDF_QUEUES = {
   flip: "pdf-flip",
   /** One page of a PDF document as an image, for a picture page's preview (§6.6). */
   documentPage: "pdf-document-page",
+  /** One picture page's design as a small image, for the workspace's cards (§8). */
+  thumbnail: "pdf-thumbnail",
 } as const;
 
 /** A full build of a release: its files are under `buildPrefix(releaseId)`. */
@@ -72,6 +74,33 @@ export interface ArrangeJob {
   /** The documents its picture pages place, by ID: where each is kept, for the worker to read. */
   readonly documents: Readonly<Record<string, ArrangeDocument>>;
 }
+
+/**
+ * A small image of one picture page of a built release's arrangement, or of the empty page before
+ * an insert's pictures, for the workspace's cards. `hash` is of all that the image shows, so a
+ * changed design has an image of its own.
+ */
+export interface ThumbnailJob {
+  readonly releaseId: string;
+  readonly hash: string;
+  /** The arrangement, holding the one insert drawn. */
+  readonly arrangement: Arrangement;
+  readonly insert: string;
+  /** The insert's picture page from 0, or `back`. */
+  readonly page: number | "back";
+  readonly print: PrintSettings;
+  readonly documents: Readonly<Record<string, ArrangeDocument>>;
+}
+
+export interface ThumbnailResult {
+  readonly hash: string;
+}
+
+export const thumbnailJobId = (job: Pick<ThumbnailJob, "releaseId" | "hash">) =>
+  `${job.releaseId}.thumb.${job.hash}`;
+/** Where a thumbnail is kept, under the release's build prefix. */
+export const thumbnailImage = (releaseId: string, hash: string) =>
+  `${buildPrefix(releaseId)}thumbs/${hash}.png`;
 
 /** A document a picture page places: its stored file (the file store's key) and what it is. */
 export interface ArrangeDocument {

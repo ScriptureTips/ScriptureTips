@@ -16,11 +16,13 @@ import {
   PDF_QUEUES,
   type PreviewJob,
   type PreviewResult,
+  type ThumbnailJob,
+  type ThumbnailResult,
 } from "@scripturetips/book";
 import { s3Store, settingsFromEnv } from "@scripturetips/storage";
 import { Worker } from "bullmq";
 import { Redis } from "ioredis";
-import { buildArranged, buildFlip, buildPreview } from "./build.ts";
+import { buildArranged, buildFlip, buildPreview, buildThumbnail } from "./build.ts";
 import { buildDocumentPage, readDocument } from "./document.ts";
 import type { RenderSettings } from "./render.ts";
 import { HEARTBEAT_EVERY } from "./settings.ts";
@@ -103,11 +105,22 @@ export async function runQueues(settings: RenderSettings, touch: () => Promise<v
     },
     { connection: connection(), concurrency: 1, lockDuration: 60_000 },
   );
-  const all = [...workers, documents, arrange, flip, documentPages];
+  // Picture pages' thumbnails, for the workspace's cards.
+  const thumbnails = new Worker<ThumbnailJob, ThumbnailResult>(
+    PDF_QUEUES.thumbnail,
+    async (job) => {
+      const started = performance.now();
+      const result = await buildThumbnail(job.data, store, settings);
+      console.log(`thumbnail ${job.id}: in ${seconds(started)} s`);
+      return result;
+    },
+    { connection: connection(), concurrency: 1, lockDuration: 60_000 },
+  );
+  const all = [...workers, documents, arrange, flip, documentPages, thumbnails];
   for (const worker of all)
     worker.on("failed", (job, error) => console.error(`job ${job?.id} failed:`, error));
   console.log(
-    `pdf-worker: waiting for jobs on ${[...kinds.map((k) => PDF_QUEUES[k]), PDF_QUEUES.document, PDF_QUEUES.arrange, PDF_QUEUES.flip, PDF_QUEUES.documentPage].join(", ")}`,
+    `pdf-worker: waiting for jobs on ${[...kinds.map((k) => PDF_QUEUES[k]), PDF_QUEUES.document, PDF_QUEUES.arrange, PDF_QUEUES.flip, PDF_QUEUES.documentPage, PDF_QUEUES.thumbnail].join(", ")}`,
   );
 
   for (const signal of ["SIGINT", "SIGTERM"] as const)

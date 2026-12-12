@@ -405,7 +405,6 @@ export function PageEditor({
                   </span>
                 </FacingFrame>
               ) : null}
-              {facing ? <small>{tp("designPage", { number: facing.number })}</small> : null}
             </div>
           ) : onSheet ? (
             <Sheet sheet={onSheet} format={format} live={live} editing />
@@ -429,6 +428,28 @@ export function PageEditor({
         </div>
       ) : null}
       {onSheet ? <p className="sheet-caption">{onSheet.caption}</p> : null}
+      {/* Each page's number under it (the owner, 2026-12-11): the sheet's caption has them. */}
+      {engine && !onSheet ? (
+        <p className={`page-numbers${besideOn || spread.on ? " pair" : ""}`}>
+          {(spread.on
+            ? [number, spread.next]
+            : !besideOn
+              ? [number]
+              : right
+                ? [facing?.number ?? null, number]
+                : [number, facing?.number ?? null]
+          ).map((n, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: left and right, always in this order.
+            <span key={i}>
+              <span
+                style={drawn ? { width: spread.on ? drawn.width / 2 : drawn.width } : undefined}
+              >
+                {n === null ? "" : tp("designPage", { number: n })}
+              </span>
+            </span>
+          ))}
+        </p>
+      ) : null}
       {engine ? (
         <DesignerFoot instance={NAME} views={{ view, choose, sheet: sheets.length > 0 }} />
       ) : null}

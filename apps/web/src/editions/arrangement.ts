@@ -97,6 +97,8 @@ export interface ArrangementState {
   plan: Plan;
   /** The text's pages: the first and last verse on each, null where none, and the books it opens. */
   map: { first: string | null; last: string | null; books?: readonly string[] }[];
+  /** Each designed picture page's thumbnail fingerprint, by `{insert}/{page}` (or `/back`). */
+  thumbnails?: Readonly<Record<string, string>>;
 }
 
 /** A picture page's own design, if it has one. */
@@ -185,11 +187,27 @@ export function withBookletSize(
   return { ...a, fixed };
 }
 
-/** The arrangement with an insert added, changed (`change`) or removed (`null`). */
-export function withInsert(a: Arrangement, id: string, change: LeafInsert | null): Arrangement {
-  const rest = a.inserts.filter((i) => i.id !== id);
-  const inserts = change ? [...rest, change] : rest;
-  return { ...a, inserts: inserts.sort((x, y) => x.after - y.after || x.id.localeCompare(y.id)) };
+/**
+ * The arrangement with an insert added, changed or (`null`) removed, in book order. Inserts at
+ * one place keep their order: a new one goes after those there, or before `ahead`.
+ */
+export function withInsert(
+  a: Arrangement,
+  id: string,
+  change: LeafInsert | null,
+  ahead?: string,
+): Arrangement {
+  const inserts = [...a.inserts];
+  const was = inserts.findIndex((i) => i.id === id);
+  if (!change) {
+    if (was >= 0) inserts.splice(was, 1);
+  } else if (was >= 0) inserts[was] = change;
+  else {
+    const before = inserts.findIndex((i) => i.id === ahead);
+    inserts.splice(before < 0 ? inserts.length : before, 0, change);
+  }
+  // A stable sort: the order at one place is kept.
+  return { ...a, inserts: inserts.sort((x, y) => x.after - y.after) };
 }
 
 /** The arrangement with one picture page's design set, or (`null`) left blank. */
@@ -341,28 +359,67 @@ export type ShelfItem =
       first: string | null;
       last: string | null;
     }
+  /** A page before the first book: the title page (the text's first), or the credits. */
+  | { kind: "front"; page: "title" | "credits"; index: number }
   /** A run of picture leaves added at one place. */
   | { kind: "leaves"; insert: string }
-  /** A place for picture leaves between books: the pages of text before it. */
-  | { kind: "gap"; after: number; before: string | null };
+  /** The empty page before the pictures at one place, designed as `insert`'s `back`. */
+  | { kind: "back"; insert: string }
+  /**
+   * A place for picture leaves, before each of the others and at the end: the pages of text before
+   * it; the book, part or front page it's before, or the leaves (`ahead`, at the page `page` of the arranged
+   * book) the new ones go ahead of.
+   */
+  | {
+      kind: "gap";
+      after: number;
+      before: ShelfBook | ShelfFront | null;
+      ahead?: string | undefined;
+      page?: number;
+    };
+
+type ShelfBook = Extract<ShelfItem, { kind: "book" }>;
+type ShelfFront = Extract<ShelfItem, { kind: "front" }>;
+
+const firstPicture = (pages: Plan["pages"], from: number): string | undefined => {
+  const found = pages.slice(from).find((p) => p.kind === "picture");
+  return found?.kind === "picture" ? found.insert : undefined;
+};
 
 /**
- * A bound book's workspace (the owner's design, 2026-12-11): its books, with a place for picture
- * leaves between them (and before the first and after the last), the leaves where they are, and a
- * book split by them as parts. Where two books share a sheet, the leaves put between them come
- * after an empty page, which is the leaves' own (`LeafInsert.back`).
+ * A bound book's workspace (the owner's design, 2026-12-11): its title and credits pages, its
+ * books and the picture leaves where they are, a book split by them as parts, with a place for more leaves before each and at
+ * the end. Where two books share a sheet, the leaves put between them come after an empty page,
+ * which one of them holds (`LeafInsert.back`).
  */
 export function shelfOf(state: Pick<ArrangementState, "plan" | "map">): ShelfItem[] {
   const items: ShelfItem[] = [];
   let current: string | null = null;
   // The book or part the pages are being added to; none after leaves.
-  let open: Extract<ShelfItem, { kind: "book" }> | null = null;
+  let open: ShelfBook | null = null;
+  // The text pages so far: where a place for leaves is.
+  let texts = 0;
+  const book = (name: string, index: number): ShelfBook => {
+    const made: ShelfBook = { kind: "book", name, index, part: false, first: null, last: null };
+    items.push({ kind: "gap", after: texts, before: made }, made);
+    return made;
+  };
   state.plan.pages.forEach((p, index) => {
-    if (p.kind === "picture" || p.kind === "back") {
-      const last = items.at(-1);
-      if (last?.kind !== "leaves" || last.insert !== p.insert)
-        items.push({ kind: "leaves", insert: p.insert });
+    if (p.kind === "back" || p.kind === "picture") {
       open = null;
+      const last = items.at(-1);
+      if (last?.kind === "leaves" && last.insert === p.insert) return;
+      // No place between an empty page and the pictures it's before.
+      if (last?.kind !== "back")
+        items.push({
+          kind: "gap",
+          after: texts,
+          before: null,
+          // Before an empty page, ahead of the pictures that follow it.
+          ahead: p.kind === "back" ? firstPicture(state.plan.pages, index) : p.insert,
+          page: index + 1,
+        });
+      items.push({ kind: p.kind === "back" ? "back" : "leaves", insert: p.insert });
       return;
     }
     if (p.kind !== "text") return;
@@ -370,13 +427,17 @@ export function shelfOf(state: Pick<ArrangementState, "plan" | "map">): ShelfIte
     const opens = page?.books?.length ? page.books.join(", ") : null;
     if (opens) {
       current = opens;
-      items.push({ kind: "gap", after: p.text - 1, before: opens });
-      open = { kind: "book", name: opens, index, part: false, first: null, last: null };
-      items.push(open);
-    } else if (current && !open) {
-      open = { kind: "book", name: current, index, part: true, first: null, last: null };
-      items.push(open);
+      open = book(opens, index);
+    } else if (current && !open) open = book(current, index);
+    else if (!current) {
+      const front: ShelfFront = {
+        kind: "front",
+        page: p.text === 1 ? "title" : "credits",
+        index,
+      };
+      items.push({ kind: "gap", after: texts, before: front }, front);
     }
+    texts = p.text;
     if (open) {
       open.first ??= page?.first ?? null;
       open.last = page?.last ?? open.last;
@@ -384,7 +445,7 @@ export function shelfOf(state: Pick<ArrangementState, "plan" | "map">): ShelfIte
   });
   if (current) items.push({ kind: "gap", after: state.map.length, before: null });
   const books = items.flatMap((i) => (i.kind === "book" ? [i] : []));
-  for (const book of books) book.part = books.filter((b) => b.name === book.name).length > 1;
+  for (const b of books) b.part = books.filter((x) => x.name === b.name).length > 1;
   return items;
 }
 

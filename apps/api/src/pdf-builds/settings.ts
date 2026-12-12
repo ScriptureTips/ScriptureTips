@@ -14,6 +14,8 @@ import {
   PDF_QUEUES,
   type PreviewJob,
   type PreviewResult,
+  type ThumbnailJob,
+  type ThumbnailResult,
 } from "@scripturetips/book";
 import { type FileStore, s3Store, settingsFromEnv } from "@scripturetips/storage";
 import { Queue } from "bullmq";
@@ -49,6 +51,7 @@ export interface PdfQueues {
   readonly arrange: JobQueue<ArrangeJob, ArrangeResult>;
   readonly flip: JobQueue<FlipJob, FlipResult>;
   readonly documentPage: JobQueue<DocumentPageJob, DocumentPageResult>;
+  readonly thumbnail: JobQueue<ThumbnailJob, ThumbnailResult>;
 }
 
 /** What PDF builds need besides the database. Tests pass their own (memory store and queues). */
@@ -146,6 +149,7 @@ export function memoryQueues() {
     arrange: memoryQueue<ArrangeJob, ArrangeResult>(),
     flip: memoryQueue<FlipJob, FlipResult>(),
     documentPage: memoryQueue<DocumentPageJob, DocumentPageResult>(),
+    thumbnail: memoryQueue<ThumbnailJob, ThumbnailResult>(),
   };
 }
 
@@ -171,6 +175,7 @@ export function buildSettingsFromEnv(
       arrange: bullmqQueue(PDF_QUEUES.arrange, url),
       flip: bullmqQueue(PDF_QUEUES.flip, url),
       documentPage: bullmqQueue(PDF_QUEUES.documentPage, url),
+      thumbnail: bullmqQueue(PDF_QUEUES.thumbnail, url),
     },
     dailyLimit: Number(process.env["PDF_DAILY_BUILDS"] ?? 10),
   };

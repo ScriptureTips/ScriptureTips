@@ -52,6 +52,16 @@ describe("book-designer §6.6: the arrange modal's rules", () => {
     expect(withInsert(a, "a", null).inserts.map((i) => i.id)).toEqual(["b"]);
   });
 
+  it("keeps the order of leaves at one place, a new one going ahead of one chosen", () => {
+    const a = withInsert(withInsert(empty, "p1", insert("p1", 0)), "p2", insert("p2", 0), "p1");
+    expect(a.inserts.map((i) => i.id)).toEqual(["p2", "p1"]);
+    expect(withInsert(a, "p3", insert("p3", 0)).inserts.map((i) => i.id)).toEqual([
+      "p2",
+      "p1",
+      "p3",
+    ]);
+  });
+
   it("names a new insert after the ones there are", () => {
     expect(newInsertId([])).toBe("p1");
     expect(newInsertId([insert("p1", 0), insert("p3", 0)])).toBe("p2");
@@ -285,12 +295,18 @@ describe("the workspace of a bound book (the owner's design, 2026-12-11)", () =>
       i.kind === "book"
         ? [i.name, i.part ? partVerses(i.first, i.last) : "whole", i.index]
         : i.kind === "gap"
-          ? ["+", i.after]
-          : ["leaves", i.insert],
+          ? ["+", i.after, ...(i.ahead ? [i.ahead] : [])]
+          : i.kind === "front"
+            ? [i.page, i.index]
+            : [i.kind, i.insert],
     );
 
   it("lists the books with a place for leaves between every two", () => {
     expect(shelf([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(at))).toEqual([
+      ["+", 0],
+      ["title", 0],
+      ["+", 1],
+      ["credits", 1],
       ["+", 2],
       ["Ruth", "whole", 2],
       ["+", 6],
@@ -302,15 +318,39 @@ describe("the workspace of a bound book (the owner's design, 2026-12-11)", () =>
     ]);
   });
 
+  it("has a place before each group of leaves, even the first thing in the book", () => {
+    const pages = [pic("p1", 0), pic("p1", 1), pic("p2", 0), pic("p2", 1), at(1), at(2), at(3)];
+    expect(shelf(pages).slice(0, 10)).toEqual([
+      ["+", 0, "p1"],
+      ["leaves", "p1"],
+      ["+", 0, "p2"],
+      ["leaves", "p2"],
+      ["+", 0],
+      ["title", 4],
+      ["+", 1],
+      ["credits", 5],
+      ["+", 2],
+      ["Ruth", "whole", 6],
+    ]);
+  });
+
   it("splits a book at its picture leaves, each part named by its verses", () => {
     const pages = [at(1), at(2), at(3), at(4), pic("p1", 0), pic("p1", 1), at(5), at(6)];
     expect(shelf([...pages, at(7), at(8), at(9), back("p2"), pic("p2", 0), at(10)])).toEqual([
+      ["+", 0],
+      ["title", 0],
+      ["+", 1],
+      ["credits", 1],
       ["+", 2],
       ["Ruth", "Ruth 1:1 – 2:3", 2],
+      ["+", 4, "p1"],
       ["leaves", "p1"],
+      ["+", 4],
       ["Ruth", "Ruth 4:22 – 4:22", 6],
       ["+", 6],
       ["Jonah", "whole", 8],
+      ["+", 9, "p2"],
+      ["back", "p2"],
       ["leaves", "p2"],
       ["+", 9],
       ["Obadiah", "whole", 13],

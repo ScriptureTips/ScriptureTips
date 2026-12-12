@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   BadRequestException,
   ConflictException,
@@ -31,6 +32,7 @@ import {
   INNER_STEP,
   keepDesigns,
   type LayoutSettings,
+  type LeafInsert,
   layoutSettings,
   MAX_INSERT_PAGES,
   MIRROR_FILES,
@@ -56,6 +58,8 @@ import {
   type SourceVerse,
   scaleText,
   settingsKey,
+  thumbnailImage,
+  thumbnailJobId,
   withinRelease,
   withPrint,
 } from "@scripturetips/book";
@@ -181,6 +185,8 @@ export interface ArrangementView {
   readonly arrangement: Arrangement;
   readonly plan: Plan;
   readonly map: readonly PageVerses[];
+  /** Each designed picture page's thumbnail fingerprint, by `{insert}/{page}` (or `/back`). */
+  readonly thumbnails: Readonly<Record<string, string>>;
 }
 
 export interface PreviewView {
@@ -290,6 +296,59 @@ function bindingKept(row: ReleaseRow, binding: Format["binding"]): void {
 }
 
 /** The mm the inner margin was widened by when the text was set, in steps of `INNER_STEP`. */
+/**
+ * Raised when a change to how a picture page is drawn (stamp.typ, the worker) would make a
+ * different thumbnail.
+ */
+const THUMBNAIL_VERSION = 1;
+
+/** The design a picture page shows (the page after a spread, the spread's), or the `back` page's. */
+function shownDesign(insert: LeafInsert, page: number | "back") {
+  if (page === "back") return insert.back;
+  const first = insert.spreads?.includes(page - 1) ? page - 1 : page;
+  return insert.designs?.[String(first)];
+}
+
+/**
+ * All a thumbnail shows, as one fingerprint: its file's name, and in its address, so it can be
+ * cached for good. A document's file never changes, so its ID in the design stands for it.
+ */
+function thumbnailHash(row: ReleaseRow, insert: LeafInsert, page: number | "back") {
+  const half =
+    page === "back"
+      ? null
+      : insert.spreads?.includes(page)
+        ? "left"
+        : insert.spreads?.includes(page - 1)
+          ? "right"
+          : null;
+  return createHash("sha256")
+    .update(
+      JSON.stringify([
+        THUMBNAIL_VERSION,
+        shownDesign(insert, page),
+        half,
+        printOfRow(row),
+        row.settings,
+      ]),
+    )
+    .digest("hex")
+    .slice(0, 32);
+}
+
+/** Each designed page's thumbnail fingerprint, by `{insert}/{page}`. */
+function thumbnailsOf(row: ReleaseRow, arrangement: Arrangement): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const insert of arrangement.inserts) {
+    const pages: (number | "back")[] = Object.keys(insert.designs ?? {}).map(Number);
+    for (const spread of insert.spreads ?? []) pages.push(spread + 1);
+    if (insert.back) pages.push("back");
+    for (const page of pages)
+      if (shownDesign(insert, page)) out[`${insert.id}/${page}`] = thumbnailHash(row, insert, page);
+  }
+  return out;
+}
+
 function innerExtraOf(row: ReleaseRow): number {
   const format = (builtOf(row) ?? settingsOf(row)).format;
   const widened = (row.innerMargin ?? format.margins.inner) - format.margins.inner;
@@ -502,6 +561,46 @@ export class ReleaseBuildService {
     return { state: "waiting", error: null };
   }
 
+  /**
+   * A picture page's thumbnail (or the `back` page's), for the workspace's cards: the image where
+   * it's made, else queued for the PDF worker and `waiting`.
+   */
+  async thumbnail(owner: User, releaseId: string, insertId: string, page: number | "back") {
+    const { release } = await this.draft(owner, releaseId);
+    const insert = (release.arrangement as Arrangement | null)?.inserts.find(
+      (i) => i.id === insertId,
+    );
+    const design = insert && shownDesign(insert, page);
+    if (!insert || !design) throw new NotFoundException({ code: "unknown-page" });
+    const hash = thumbnailHash(release, insert, page);
+    // The image's name has all it shows: one made is the one asked for.
+    const file = await this.settings.store.get(thumbnailImage(release.id, hash));
+    if (file) return { state: "done" as const, hash, file };
+    const found = await this.documentsOf(owner.id, [design]);
+    if ("problem" in found) throw new NotFoundException({ code: found.problem });
+    const print = printOfRow(release);
+    const queue = this.settings.queues.thumbnail;
+    const job = {
+      releaseId: release.id,
+      hash,
+      arrangement: { fixed: {}, inserts: [insert] },
+      insert: insert.id,
+      page,
+      print,
+      documents: found.documents,
+    };
+    const state = await queue.state(thumbnailJobId(job));
+    if (state?.state === "failed") {
+      // Said once: the next time it's asked for (the page reloaded), it's tried again.
+      await queue.remove(thumbnailJobId(job));
+      return { state: "failed" as const };
+    }
+    // Finished, but its image gone (a rebuild cleared it): made again.
+    if (state?.state === "completed") await queue.remove(thumbnailJobId(job));
+    await queue.add(thumbnailJobId(job), job);
+    return { state: "waiting" as const };
+  }
+
   /** A page image of the build's kept text (page from 1), or of its mirrored one. */
   async flipPage(owner: User, releaseId: string, page: number, mirrored = false) {
     const { release } = await this.draft(owner, releaseId);
@@ -620,7 +719,13 @@ export class ReleaseBuildService {
 
   private arrangementView(row: ReleaseRow, map: readonly PageVerses[]): ArrangementView {
     const arrangement = (row.arrangement as Arrangement | null) ?? EMPTY;
-    return { build: buildView(row), arrangement, plan: this.plan(row, map, arrangement), map };
+    return {
+      build: buildView(row),
+      arrangement,
+      plan: this.plan(row, map, arrangement),
+      map,
+      thumbnails: thumbnailsOf(row, arrangement),
+    };
   }
 
   /**

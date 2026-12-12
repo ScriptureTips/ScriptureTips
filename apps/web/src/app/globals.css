@@ -7340,8 +7340,28 @@ button.edition-card:disabled {
   outline: 2px solid var(--deep);
 }
 
-.page-facing small {
+/* Each page's number, centered under it: a pair's pages meet in the middle. */
+.page-numbers {
+  display: flex;
+  justify-content: center;
+  margin: 0.35rem 0 0.75rem;
   color: var(--muted, #5c6670);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.page-numbers > span {
+  display: flex;
+  justify-content: center;
+}
+
+.page-numbers.pair > span {
+  flex: 1 1 0;
+  justify-content: flex-end;
+}
+
+.page-numbers.pair > span + span {
+  justify-content: flex-start;
 }
 
 /*
@@ -7664,12 +7684,16 @@ button.edition-card:disabled {
   justify-content: center;
   width: min(9rem, 50%);
   aspect-ratio: 1;
-  border: 1px solid var(--deep);
+  border: 1px solid var(--rule);
   border-radius: 8px;
   background: #fff;
-  color: var(--deep);
-  font-size: 3rem;
-  line-height: 1;
+  /* Halfway between the header's grey and the muted text's (the owner, 2026-12-11). */
+  color: color-mix(in srgb, var(--muted), #eef1f4);
+}
+
+.flip-insert-plus svg {
+  width: 65%;
+  height: 65%;
 }
 
 /* A picture page is one button over its picture: choosing it opens the image tool. */
@@ -8140,47 +8164,124 @@ button.sheet-page:focus-visible .compare-page {
 
 /* The workspace of a bound book: its books in order, a + between them, the picture leaves there. */
 .shelf {
-  display: grid;
-  gap: 0.35rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.shelf-book {
-  width: 100%;
-  padding: 0.75rem 1rem;
+/* Every book, part and picture page: one size. */
+.shelf-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 5rem;
+  height: 6.25rem;
+  padding: 0.25rem;
+  overflow: hidden;
   border: 1px solid var(--rule);
-  border-radius: 8px;
+  border-radius: 6px;
   background: #fff;
   color: var(--deep);
   font: inherit;
-  font-weight: 600;
-  text-align: left;
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
   cursor: pointer;
 }
 
-.shelf-book:hover,
+.shelf-card {
+  position: relative;
+}
+
+.shelf-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* The book's name in white on its cover, clear of the spine and the page edges. */
+.shelf-book {
+  border-color: transparent;
+  background: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+
+.shelf-book > span {
+  position: relative;
+  margin: 0 0.25rem 0.75rem 0.75rem;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 50%);
+}
+
+/* The title and credits pages: plain pages of the book. */
+.shelf-front {
+  font-weight: 600;
+}
+
+.shelf-page {
+  padding: 0;
+  background: #fff;
+}
+
+.shelf-page[aria-pressed="true"] {
+  border: 2px solid var(--deep);
+}
+
+.shelf-art[data-waiting="true"] {
+  animation: shelf-waiting 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes shelf-waiting {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shelf-art[data-waiting="true"] {
+    animation: none;
+  }
+}
+
 .booklet-open:hover {
   background: #eef1f4;
 }
 
+.shelf-card:hover {
+  filter: brightness(1.08);
+}
+
+/* One insert's pages, with its × over their corner. */
 .shelf-leaves {
-  margin-inline: 2rem;
-}
-
-/* A + between two books: a small button on a rule. */
-.shelf-gap {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  flex-wrap: wrap;
+  gap: 0.25rem;
 }
 
-.shelf-gap::before,
-.shelf-gap::after {
-  content: "";
-  flex: 1;
-  border-top: 1px solid var(--rule);
+.shelf-remove {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.5rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--deep);
+  line-height: 1;
+  cursor: pointer;
 }
 
 .shelf-add {
@@ -8221,4 +8322,61 @@ button.sheet-page:focus-visible .compare-page {
   gap: 0.35rem;
   padding-top: 0.5rem;
   border-top: 1px solid var(--rule);
+}
+
+/* The flip-through's header: back at the left, the tools menu at the right, on one row. */
+.arrange-bar-flip .preview-title {
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.arrange-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--deep);
+  cursor: pointer;
+}
+
+.arrange-bar-end {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  justify-self: end;
+}
+
+.arrange-bar-end .tools-menu-panel {
+  right: 0;
+  left: auto;
+}
+
+@media (max-width: 40rem) {
+  .arrange-bar-flip {
+    grid-template-columns: auto 1fr auto;
+    column-gap: 0.25rem;
+  }
+
+  .arrange-bar-flip .preview-title {
+    grid-area: 1 / 1;
+    gap: 0.25rem;
+  }
+
+  .arrange-bar-flip .preview-turn {
+    justify-self: center;
+  }
+
+  .arrange-bar-flip .arrange-bar-end {
+    grid-area: 1 / 3;
+  }
+
+  .preview-bar .arrange-bar-end .tools-menu {
+    grid-area: auto;
+    justify-self: end;
+  }
 }
