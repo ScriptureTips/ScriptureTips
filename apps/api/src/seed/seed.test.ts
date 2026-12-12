@@ -350,6 +350,7 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
     ).json().release.id;
     const asked = await call(ruth, "POST", `/api/releases/${release}/previews`, {
       settings: DEFAULT_LAYOUT,
+      base: DEFAULT_LAYOUT,
       book: "Gen",
       boost: true,
       first: "right",
@@ -407,6 +408,7 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
     ).json().release.id;
     await call(busy, "POST", `/api/releases/${release}/previews`, {
       settings: DEFAULT_LAYOUT,
+      base: DEFAULT_LAYOUT,
       book: "Gen",
       boost: true,
       first: "right",

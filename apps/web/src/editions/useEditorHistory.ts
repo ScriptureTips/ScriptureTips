@@ -106,6 +106,8 @@ export function useEditorHistory<F extends object>(
     nextRedo: history.future.at(-1),
     record,
     rebase: rebaseAll,
+    /** Every step gone: after another device's change, an undo mustn't bring back what was. */
+    clear: useCallback(() => update(EMPTY_HISTORY), [update]),
     undo: useCallback((pending: boolean) => go(true, pending), [go]),
     redo: useCallback((pending: boolean) => go(false, pending), [go]),
   };

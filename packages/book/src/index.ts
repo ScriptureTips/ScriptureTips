@@ -167,6 +167,7 @@ export {
   settingsKey,
   withPrint,
 } from "./layout.ts";
+export { type Merged, merge3, same } from "./merge.ts";
 export {
   PAGE_LIMITS,
   PAGE_TEMPLATES,

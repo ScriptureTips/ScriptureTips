@@ -60,9 +60,11 @@ describe("book-designer §6.6: the arrange modal's rules", () => {
     ]);
   });
 
-  it("names a new insert after the ones there are", () => {
-    expect(newInsertId([])).toBe("p1");
-    expect(newInsertId([insert("p1", 0), insert("p3", 0)])).toBe("p2");
+  it("names a new insert unlike any other, on this device or another", () => {
+    const first = newInsertId([]);
+    expect(first).toMatch(/^p[a-z0-9]{2,20}$/);
+    expect(newInsertId([insert(first, 0)])).not.toBe(first);
+    expect(newInsertId([])).not.toBe(newInsertId([]));
   });
 
   it("describes a booklet by its numbered pages and the verses on them", () => {

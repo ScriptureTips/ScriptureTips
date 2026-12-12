@@ -136,13 +136,53 @@ afterAll(async () => {
   await drop();
 });
 
-const call = (
+/**
+ * A save as the editor sends it, from what's on the server now, so the tests below can say only
+ * what they change. The tests of two devices (the end of this file) say their own base.
+ */
+async function based(url: string, payload: object, cookie: string): Promise<object> {
+  const at =
+    /^(\/api\/releases\/[^/]+)\/(arrangement|print|previews|pages\/([^/]+)\/([^/]+)(\/spread)?)$/.exec(
+      url,
+    );
+  if (!at) return payload;
+  const [, release, what, insert, page] = at;
+  const get = async (path: string) =>
+    (await app.inject({ method: "GET", url: path, headers: { cookie } })).json();
+  if (what === "previews") {
+    const build = (await get(`${release}`)).build;
+    return { ...payload, base: build?.settings ?? (payload as { settings: object }).settings };
+  }
+  if (what === "print") {
+    const build = (await get(`${release}`)).build;
+    return { print: payload, base: build?.print ?? payload };
+  }
+  const view = await get(`${release}/arrangement`);
+  const there = view.arrangement ?? { fixed: {}, inserts: [] };
+  if (what === "arrangement")
+    return { arrangement: payload, base: { arrangement: there, built: view.built ?? null } };
+  const found = there.inserts.find((i: { id: string }) => i.id === insert);
+  const design = page === "back" ? found?.back : found?.designs?.[String(page)];
+  return { ...payload, base: design ?? null };
+}
+
+const call = async (
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
   url: string,
   payload?: object,
   cookie = owner,
 ) =>
-  app.inject({ method, url, headers: cookie ? { cookie } : {}, ...(payload ? { payload } : {}) });
+  app.inject({
+    method,
+    url,
+    headers: cookie ? { cookie } : {},
+    ...(payload
+      ? {
+          payload:
+            method === "PUT" || method === "POST" ? await based(url, payload, cookie) : payload,
+        }
+      : {}),
+  });
 
 const settings = (format: Partial<LayoutSettings["format"]> = {}): LayoutSettings => ({
   ...DEFAULT_LAYOUT,
@@ -1970,5 +2010,130 @@ describe("book-designer §6.6: leaves between the pages of a sheet, and the mirr
       caliper: 0.05,
     });
     expect([bound.statusCode, bound.json().code]).toEqual([409, "binding-fixed"]);
+  });
+});
+
+describe("two devices (book-designer.md §8)", () => {
+  /** A request exactly as sent, its base and all. */
+  const send = (method: "GET" | "PUT" | "POST", url: string, payload?: object) =>
+    app.inject({ method, url, headers: { cookie: owner }, ...(payload ? { payload } : {}) });
+
+  it("keeps settings changed on both, and refuses one setting changed on both", async () => {
+    const release = await newRelease();
+    const was = settings();
+    await preview(release, { layout: was });
+    const at = `/api/releases/${release}/previews`;
+    const put = (layout: LayoutSettings, base = was) =>
+      send("POST", at, { settings: layout, base, book: "Joel", boost: true, first: "right" });
+    await finishPreview({ releaseId: release, book: "Joel", boost: true, first: "right" });
+    expect((await put(settings({ width: 150 }))).statusCode).toBe(201);
+    await finishPreview({ releaseId: release, book: "Joel", boost: true, first: "right" });
+    const stale = await put(settings({ width: 160 }));
+    expect(stale.json()).toMatchObject({ code: "changed-elsewhere" });
+    const get = (await send("GET", `/api/releases/${release}`)).json();
+    expect(get.build.settings.format.width).toBe(150);
+  });
+
+  it("changes its mark when the release changes, and says nothing when it hasn't", async () => {
+    const release = await newRelease();
+    const at = `/api/releases/${release}/stamp`;
+    const first = await send("GET", at);
+    expect(first.headers["cache-control"]).toBe("private, no-cache");
+    const again = await app.inject({
+      method: "GET",
+      url: at,
+      headers: { cookie: owner, "if-none-match": String(first.headers.etag) },
+    });
+    expect(again.statusCode).toBe(304);
+    await preview(release);
+    await finishPreview({ releaseId: release, book: "Joel", boost: true, first: "right" });
+    expect((await send("GET", at)).json().stamp).not.toBe(first.json().stamp);
+  });
+
+  it("refuses a save that doesn't say what it was made from", async () => {
+    const release = `/api/releases/${await newRelease()}`;
+    const saves: [string, object][] = [
+      ["print", { binding: "case", caliper: 0.05 }],
+      ["arrangement", { arrangement: { fixed: {}, inserts: [] } }],
+      ["pages/a/0", { design: text("x") }],
+      ["pages/a/back", { design: text("x") }],
+      ["pages/a/0/spread", { spread: false, design: text("x") }],
+    ];
+    for (const [path, body] of saves)
+      expect((await send("PUT", `${release}/${path}`, body)).statusCode, path).toBe(400);
+    const preview = { settings: settings(), book: "Joel", boost: true, first: "right" };
+    expect((await send("POST", `${release}/previews`, preview)).statusCode).toBe(400);
+  });
+
+  it("keeps runs and pages saved on both, and refuses what both changed", async () => {
+    const release = await newRelease();
+    await built(release);
+    const at = `/api/releases/${release}`;
+    const empty = (await send("GET", `${at}/arrangement`)).json();
+    const base = { arrangement: empty.arrangement, built: empty.built };
+    const add = (...inserts: object[]) =>
+      send("PUT", `${at}/arrangement`, { arrangement: { fixed: {}, inserts }, base });
+    expect((await add(leaf("a", 2))).statusCode).toBe(200);
+    // A second device, which hasn't seen the first's.
+    const both = (await add(leaf("b", 4))).json();
+    expect(both.arrangement.inserts.map((i: { id: string }) => i.id).sort()).toEqual(["a", "b"]);
+
+    const put = (design: object, base: object | null, page = 0) =>
+      send("PUT", `${at}/pages/a/${page}`, { design, base });
+    expect((await put(text("one"), null)).statusCode).toBe(200);
+    expect((await put(text("two"), null)).json()).toMatchObject({ code: "changed-elsewhere" });
+    expect((await put(text("two"), text("one"))).statusCode).toBe(200);
+
+    // Taking the run out as it was before its page was designed loses nothing.
+    const out = await send("PUT", `${at}/arrangement`, {
+      arrangement: { fixed: {}, inserts: [] },
+      base: { arrangement: { fixed: {}, inserts: [leaf("a", 2)] }, built: both.built },
+    });
+    expect(out.json()).toMatchObject({ code: "changed-elsewhere" });
+    const aimed = await send("PUT", `${at}/arrangement`, {
+      arrangement: { fixed: {}, inserts: [] },
+      base: { arrangement: both.arrangement, built: "2000-01-01T00:00:00.000Z" },
+    });
+    expect(aimed.json()).toMatchObject({ code: "changed-elsewhere" });
+  });
+
+  it("saves a design on a long run's later pages", async () => {
+    const release = await newRelease();
+    await built(release);
+    const at = `/api/releases/${release}`;
+    await call("PUT", `${at}/arrangement`, { fixed: {}, inserts: [leaf("a", 2, 8)] });
+    expect((await call("PUT", `${at}/pages/a/12`, { design: text("late") })).statusCode).toBe(200);
+  });
+
+  it("refuses print settings changed on both", async () => {
+    const release = await newRelease();
+    const at = `/api/releases/${release}/print`;
+    const was = (await send("GET", `/api/releases/${release}`)).json().build.print;
+    expect(
+      (await send("PUT", at, { print: { ...was, caliper: 0.05 }, base: was })).statusCode,
+    ).toBe(200);
+    const stale = await send("PUT", at, { print: { ...was, caliper: 0.07 }, base: was });
+    expect(stale.json()).toMatchObject({ code: "changed-elsewhere" });
+  });
+
+  it("previews a release printed otherwise than its settings say", async () => {
+    const release = await newRelease();
+    const at = `/api/releases/${release}`;
+    await call("PUT", `${at}/print`, { binding: "case", caliper: 0.05 });
+    const shown = (await send("GET", at)).json().build;
+    const sent = {
+      ...shown.settings,
+      format: { ...shown.settings.format, ...shown.print },
+    };
+    const res = await send("POST", `${at}/previews`, {
+      settings: sent,
+      base: sent,
+      book: "Joel",
+      boost: true,
+      first: "right",
+    });
+    expect(res.json()).not.toHaveProperty("code");
+    expect(res.statusCode).toBe(201);
+    await finishPreview({ releaseId: release, book: "Joel", boost: true, first: "right" });
   });
 });

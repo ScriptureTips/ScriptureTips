@@ -92,6 +92,8 @@ export interface Plan {
 }
 
 export interface ArrangementState {
+  /** The build its page numbers are of, sent with a save. */
+  built: string | null;
   build: Build;
   arrangement: Arrangement;
   plan: Plan;
@@ -169,10 +171,16 @@ export function boundaryAfterBookPage(
   return plan.pages.slice(0, end).filter((x) => x.kind === "text").length;
 }
 
-/** A new insert's ID: unique among the arrangement's. */
+/**
+ * A new insert's ID: unique among the arrangement's, and by chance, so two devices adding a run
+ * at once don't name theirs alike (`getRandomValues` works over plain HTTP too).
+ */
 export function newInsertId(inserts: readonly LeafInsert[]): string {
   const taken = new Set(inserts.map((i) => i.id));
-  for (let n = 1; ; n++) if (!taken.has(`p${n}`)) return `p${n}`;
+  for (;;) {
+    const id = `p${[...crypto.getRandomValues(new Uint32Array(2))].map((n) => n.toString(36)).join("")}`;
+    if (!taken.has(id)) return id;
+  }
 }
 
 /** The arrangement with a booklet's size fixed, or (`sheets` null) left to the automatic split. */

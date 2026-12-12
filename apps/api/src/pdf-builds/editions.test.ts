@@ -255,6 +255,7 @@ describe("an edition's releases are deleted one by one (book-designer.md §8)", 
     const release = made.release.id;
     const previewed = await call("POST", `/api/releases/${release}/previews`, {
       settings: DEFAULT_LAYOUT,
+      base: (await call("GET", `/api/releases/${release}`)).json().build.settings,
       book: "Joel",
       boost: true,
       first: "right",
@@ -280,6 +281,7 @@ describe("an edition's releases are deleted one by one (book-designer.md §8)", 
     const release = made.release.id;
     await call("POST", `/api/releases/${release}/previews`, {
       settings: DEFAULT_LAYOUT,
+      base: (await call("GET", `/api/releases/${release}`)).json().build.settings,
       book: "Joel",
       boost: false,
       first: "right",

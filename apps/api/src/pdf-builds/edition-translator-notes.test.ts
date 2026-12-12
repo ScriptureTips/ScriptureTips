@@ -119,6 +119,7 @@ async function built(slug: string, content?: LayoutSettings["content"]): Promise
   const settings = content ? { ...DEFAULT_LAYOUT, content } : DEFAULT_LAYOUT;
   const previewed = await call("POST", `${release[slug]}/previews`, {
     settings,
+    base: (await call("GET", release[slug] as string)).json().build.settings,
     book: "Joel",
     boost: true,
     first: "right",

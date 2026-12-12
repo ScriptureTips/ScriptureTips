@@ -17,6 +17,7 @@ import {
   StreamableFile,
 } from "@nestjs/common";
 import {
+  MAX_INSERT_PAGES,
   PDF_FILES,
   type PdfFile,
   type PreviewChapters,
@@ -30,6 +31,7 @@ import { DATABASE, type Database } from "../database.ts";
 import { ZodPipe } from "../zod-pipe.ts";
 import { LayoutBody, PrintBody } from "./layout-body.ts";
 import {
+  type ArrangementBase,
   type ArrangementView,
   type BuildView,
   DECLARATION_VERSION,
@@ -54,7 +56,31 @@ const Block = z.coerce.number().int().min(0).max(1000);
 const Chapter = z.coerce.number().int().min(0).max(200);
 const FileName = z.enum(PDF_FILES);
 const PreviewBody = z
-  .object({ settings: LayoutBody, book: Book, boost: z.boolean(), first: First })
+  .object({
+    settings: LayoutBody,
+    /** The settings this tab changed them from. */
+    base: LayoutBody,
+    book: Book,
+    boost: z.boolean(),
+    first: First,
+  })
+  .strict();
+/** What the stamp's route says of its answer, of Fastify's reply. */
+interface Reply {
+  header(name: string, value: string): Reply;
+  status(code: number): Reply;
+}
+const SavePrintBody = z.object({ print: PrintBody, base: PrintBody }).strict();
+const ArrangementBody = z
+  .object({
+    arrangement: z.unknown(),
+    base: z
+      .object({
+        arrangement: z.object({ inserts: z.array(z.unknown()) }).passthrough(),
+        built: z.string().nullable(),
+      })
+      .strict(),
+  })
   .strict();
 const Name = z.string().trim().min(1).max(80);
 const CopyBody = z.object({ name: Name }).strict();
@@ -62,12 +88,24 @@ const CopyBody = z.object({ name: Name }).strict();
 const RenameBody = z.object({ title: Name.optional(), name: Name.nullable().optional() }).strict();
 const CollectionBody = z.object({ collection: Id }).strict();
 const InsertId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
-const InsertPage = z.coerce.number().int().min(0).max(7);
+const InsertPage = z.coerce
+  .number()
+  .int()
+  .min(0)
+  .max(MAX_INSERT_PAGES - 1);
 const ThumbnailPage = z.union([z.literal("back"), InsertPage]);
 /** A page made a spread, or one page again: the design converted (checked by the service). */
-const SpreadBody = z.object({ spread: z.boolean(), design: z.unknown() }).strict();
+const SpreadBody = z
+  .object({
+    spread: z.boolean(),
+    base: z.unknown().refine((v) => v !== undefined),
+    design: z.unknown(),
+  })
+  .strict();
 /** A picture page's design (checked in packages/book `checkPageDesign`), or null for none. */
-const PageBody = z.object({ design: z.unknown() }).strict();
+const PageBody = z
+  .object({ base: z.unknown().refine((v) => v !== undefined), design: z.unknown() })
+  .strict();
 const NotesBody = z.object({ translation: z.string().min(1).max(100) }).strict();
 const PublishBody = z
   .object({
@@ -169,6 +207,24 @@ export class ReleasesController {
     @Body(new ZodPipe(CopyBody)) body: z.infer<typeof CopyBody>,
   ): Promise<{ release: ReleaseView }> {
     return { release: await this.releases.copy(await this.user(headers), id, body.name) };
+  }
+
+  /**
+   * The release's mark, asked for every few seconds by an open editor: unchanged, a 304 with
+   * nothing in it. Private to its user and always checked again.
+   */
+  @Get(":id/stamp")
+  async stamp(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Res({ passthrough: true }) reply: Reply,
+  ): Promise<{ stamp: string } | undefined> {
+    const stamp = await this.builds.stamp(await this.user(headers), id);
+    const etag = `"${stamp}"`;
+    reply.header("etag", etag).header("cache-control", "private, no-cache");
+    if (headers["if-none-match"] !== etag) return { stamp };
+    reply.status(304);
+    return undefined;
   }
 
   /** The release, its build, and the publishing declaration's current version. */
@@ -336,9 +392,14 @@ export class ReleasesController {
   async saveArrangement(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Body() body: unknown,
+    @Body(new ZodPipe(ArrangementBody)) body: z.infer<typeof ArrangementBody>,
   ): Promise<ArrangementView> {
-    return this.builds.saveArrangement(await this.user(headers), id, body);
+    return this.builds.saveArrangement(
+      await this.user(headers),
+      id,
+      body.arrangement,
+      body.base as unknown as ArrangementBase,
+    );
   }
 
   /** Saves the design of the empty page before an insert's pictures, or none. */
@@ -349,7 +410,13 @@ export class ReleasesController {
     @Param("insert", new ZodPipe(InsertId)) insert: string,
     @Body(new ZodPipe(PageBody)) body: z.infer<typeof PageBody>,
   ): Promise<ArrangementView> {
-    return this.builds.saveBack(await this.user(headers), id, insert, body.design ?? null);
+    return this.builds.saveBack(
+      await this.user(headers),
+      id,
+      insert,
+      body.design ?? null,
+      body.base,
+    );
   }
 
   /** Saves one picture page's design (docs/designer.md §9), or none. */
@@ -366,6 +433,7 @@ export class ReleasesController {
       id,
       { insert, page },
       body.design ?? null,
+      body.base,
     );
   }
 
@@ -389,9 +457,10 @@ export class ReleasesController {
   async savePrint(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
-    @Body(new ZodPipe(PrintBody)) body: PrintSettings,
+    @Body(new ZodPipe(SavePrintBody)) body: z.infer<typeof SavePrintBody>,
   ): Promise<{ build: BuildView }> {
-    return { build: await this.builds.savePrint(await this.user(headers), id, body) };
+    const user = await this.user(headers);
+    return { build: await this.builds.savePrint(user, id, body.print, body.base) };
   }
 
   /** Queues making the build's PDFs again with the arrangement saved last. */

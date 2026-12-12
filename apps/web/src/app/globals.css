@@ -6966,6 +6966,14 @@ button.edition-card:disabled {
   margin: 1rem 0;
 }
 
+/* On a phone the card follows the menu button: no tall empty area round it. */
+@media (max-width: 48rem) {
+  .build-start {
+    min-height: 0;
+    margin-top: 0.5rem;
+  }
+}
+
 .build-start-card {
   width: min(100%, var(--card-width));
   display: flex;
@@ -9054,4 +9062,92 @@ section:has(> .shelf) {
 
 .document-zoom button {
   min-width: 2.5rem;
+}
+
+/* "Updated from another device": over the editor for a few seconds, taking no room in it. */
+.sync-note {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 40;
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  color: #fff;
+  background: var(--deep);
+  border-radius: 0.4rem;
+  box-shadow: 0 2px 8px rgb(0 30 60 / 0.25);
+}
+
+/* Both devices changed the same thing: two cards side by side, each with what it has in its
+   body and its button in the footer (sync, the owner, 2026-12-12). */
+.keep-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, var(--card-width)));
+  justify-content: center;
+  gap: 1rem;
+}
+
+@media (max-width: 48rem) {
+  .keep-compare {
+    grid-template-columns: minmax(0, var(--card-width));
+  }
+}
+
+.keep-side {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.keep-head {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  font-size: 1.2rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.keep-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+.keep-body ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  align-self: stretch;
+}
+
+.keep-foot {
+  display: flex;
+  justify-content: center;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--rule);
+}
+
+.keep-page {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 14rem);
+  background: #fff;
+  border: 1px solid #c8d0dc;
+}
+
+.keep-page .design-view {
+  position: absolute;
+  inset: 0;
+}
+
+.keep-blank {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #6b7686;
+  font-size: 0.85rem;
 }

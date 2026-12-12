@@ -375,6 +375,15 @@ What this makes of the editor:
 
 **Not built:** a PDF of the picture pages apart from the text's, which the owner notes is convenient for printing them. A build makes `print.pdf`, `cover.pdf`, `read.pdf` and a saddle stitch's `booklets.pdf`, with picture and text pages together (§6.6 plans one for each picture paper).
 
+### Two devices (the owner, 2026-12-12)
+
+A release open in several tabs or on several devices stays in step, and one never silently saves over another.
+
+- **A save says what it was made from.** The server merges it with the release as it is then (`merge3`, packages/book): changes to different settings, picture-leaf runs or picture pages all stand. A save without it is refused (a tab left open across a deployment).
+- **The same item changed on both** is refused (`changed-elsewhere`), and the editor asks: *Keep mine* or *Use the newer one*. A picture page is one item: its layers aren't merged. An arrangement aimed at an earlier build's pages isn't offered back. The question shows what each side has (the owner, 2026-12-12): a picture page drawn small beside the other's, settings in the words the undo buttons use ("top margin 15 mm"), and an arrangement's picture runs, leaves and designed pages counted.
+- **Open editors ask** `GET /api/releases/{id}/stamp` every 5 seconds while visible, and on focus or reconnecting: an empty 304 while nothing changed. A change is read in, noted (*Updated from another device*), and the settings' undo history is cleared. Published elsewhere, the page reloads; deleted, it returns to *Bible printing*.
+- Polling, not a WebSocket: one person switching devices is the case it's for. A one-editor lock was set aside.
+
 ## 9. Rendering engine: Typst (decided)
 
 The prototype used LaTeX (as did `tex-bible`). Typst is the strongest alternative. **This is the most important technical decision for the designer**, and should be settled with a short trial before any designer UI is built.

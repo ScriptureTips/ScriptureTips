@@ -1,5 +1,6 @@
 "use client";
 
+import { same } from "@scripturetips/book";
 import { spreadFaces } from "@scripturetips/book/page";
 import type { Design } from "@scripturetips/designer";
 import { confirmDialog } from "@scripturetips/dialogs";
@@ -31,6 +32,7 @@ import {
   newInsertId,
   oppositeIndex,
   PAPER_GSM,
+  type PageDesign,
   PICTURE_PAPERS,
   type PlannedBooklet,
   partVerses,
@@ -41,9 +43,11 @@ import {
   withDesign,
   withInsert,
 } from "./arrangement.ts";
+import { type Comparison, useKeepMine } from "./askKeepMine.tsx";
 import { usePageView } from "./DesignerFoot.tsx";
 import { FlipJumps, flipQuery, type PictureSelection } from "./FlipView.tsx";
 import type { GridView } from "./grid.ts";
+import { arrangementLines } from "./keepCompare.ts";
 import type { MeasureUnit } from "./measure.tsx";
 import { type Facing, FacingText, PageEditor } from "./PageEditor.tsx";
 import { PageViewer } from "./PageViewer.tsx";
@@ -83,6 +87,8 @@ export function ArrangeView({
   designSlot,
   selected,
   onSelect,
+  sync,
+  onElsewhere,
   designing,
   unit,
 }: {
@@ -118,8 +124,13 @@ export function ArrangeView({
   selected: PictureSelection | null;
   /** A picture page was chosen (opening the image tool), or none is any more. */
   onSelect: (page: PictureSelection | null) => void;
+  /** Counts the changes made to the release elsewhere: the arrangement is read again. */
+  sync: number;
+  /** Says what's shown has been updated from another device. */
+  onElsewhere: () => void;
 }) {
   const t = useTranslations("printing");
+  const keepMine = useKeepMine((k) => t(k));
   const text = useErrorText();
   const at = api;
   // The page editor's toolbox is a bar of its own, with undo and redo in it.
@@ -148,13 +159,23 @@ export function ArrangeView({
   const changes = useRef<((a: Arrangement) => Arrangement)[]>([]);
   const waiting = useRef(0);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  // The build `latest` is of, and how many saves have gone: a load overtaken by one is dropped.
+  const latestBuilt = useRef<string | null>(null);
+  const saves = useRef(0);
+  const shown = useRef<ArrangementState | null>(null);
+  shown.current = state;
 
+  const elsewhere = useRef(onElsewhere);
+  elsewhere.current = onElsewhere;
   const load = useCallback(async () => {
+    const before = saves.current;
     const res = await fetch(`${at}/arrangement`).catch(() => null);
     if (!res?.ok) return setError(text(res ? await errorCode(res) : "unavailable"));
     const next = (await res.json()) as ArrangementState;
-    if (waiting.current > 0) return;
+    if (waiting.current > 0 || saves.current !== before) return;
+    if (latest.current && !same(latest.current, next.arrangement)) elsewhere.current();
     latest.current = next.arrangement;
+    latestBuilt.current = next.built;
     setState(next);
   }, [at, text]);
   // The plan depends on the binding and booklets: asked for again when they change.
@@ -163,7 +184,7 @@ export function ArrangeView({
   // biome-ignore lint/correctness/useExhaustiveDependencies: printKey is the trigger.
   useEffect(() => {
     void load();
-  }, [load, printKey]);
+  }, [load, printKey, sync]);
 
   /**
    * Runs a change in its turn: the arrangement it leaves, an error code, or nothing to do. The
@@ -173,6 +194,7 @@ export function ArrangeView({
     task: () => Promise<ArrangementState | { error: string } | "skip">,
   ): Promise<void> => {
     waiting.current++;
+    saves.current++;
     setError(null);
     queue.current = queue.current.then(async () => {
       const out = await task().catch(() => ({ error: "unavailable" }));
@@ -183,6 +205,7 @@ export function ArrangeView({
         await load();
       } else {
         latest.current = out.arrangement;
+        latestBuilt.current = out.built;
         if (waiting.current === 0) setState(out);
         onChanged();
       }
@@ -204,15 +227,57 @@ export function ArrangeView({
     if (!res.ok) return { error: await errorCode(res) };
     return (await res.json()) as ArrangementState;
   };
+  /**
+   * Sends a save made from the build `from`. Refused because another device changed the same
+   * thing, asks which to keep: `mine` sends it again over theirs.
+   */
+  const keeping = async (
+    from: string | null,
+    first: () => Promise<ArrangementState | { error: string }>,
+    mine: (there: ArrangementState) => Promise<ArrangementState | { error: string }>,
+    /** What each side has, for the owner to choose by. */
+    compare: (there: ArrangementState) => Comparison,
+  ): Promise<ArrangementState | { error: string }> => {
+    let out = await first();
+    while ("error" in out && out.error === "changed-elsewhere") {
+      const there = await request(`${at}/arrangement`, "GET");
+      if ("error" in there) return there;
+      // The pages were generated again: what was aimed at the old ones isn't guessed at.
+      if (there.built !== from || !(await keepMine.ask(compare(there)))) {
+        onElsewhere();
+        return there;
+      }
+      out = await mine(there);
+    }
+    return out;
+  };
   const send = (change: (a: Arrangement) => Arrangement): Promise<void> => {
     if (!latest.current) return Promise.resolve();
     changes.current.push(change);
     return enqueue(async () => {
       // An earlier turn sent it with its own.
       if (changes.current.length === 0 || !latest.current) return "skip";
-      const body = changes.current.reduce((a, c) => c(a), latest.current);
+      const batch = changes.current;
       changes.current = [];
-      return request(`${at}/arrangement`, "PUT", body);
+      const put = (arrangement: Arrangement, built: string | null) =>
+        request(`${at}/arrangement`, "PUT", {
+          arrangement: batch.reduce((a, c) => c(a), arrangement),
+          base: { arrangement, built },
+        });
+      const from = latestBuilt.current;
+      const was = latest.current;
+      return keeping(
+        from,
+        () => put(was, from),
+        (there) => put(there.arrangement, there.built),
+        (there) => ({
+          mine: arrangementLines(
+            batch.reduce((a, c) => c(a), was),
+            (k, v) => t(k as never, v as never),
+          ),
+          theirs: arrangementLines(there.arrangement, (k, v) => t(k as never, v as never)),
+        }),
+      );
     });
   };
   /** A change to the booklets or leaves: their controls wait for the new plan. */
@@ -221,27 +286,42 @@ export function ArrangeView({
     await send(change);
     setBusy(false);
   };
-  /** A picture page's design: shown at once, saved behind. */
-  const saveDesign = (insert: string, page: number, design: Design | null) => {
-    setState((s) =>
-      s ? { ...s, arrangement: withDesign(s.arrangement, insert, page, design) } : s,
-    );
-    void enqueue(() =>
-      request(
-        `${at}/pages/${encodeURIComponent(insert)}/${page === BACK_PAGE ? "back" : page}`,
-        "PUT",
-        { design },
+  /** Saves one page's design over what this editor had, or asks which to keep. */
+  const savePage = (insert: string, page: number, path: string, body: object) => {
+    const had = (view: ArrangementState | null) =>
+      view ? (designOn(view, insert, page) ?? null) : null;
+    // As the editor had it now, before the change shows.
+    const base = had(shown.current);
+    const put = (over: unknown) =>
+      request(`${at}/pages/${encodeURIComponent(insert)}/${path}`, "PUT", { ...body, base: over });
+    return enqueue(() =>
+      keeping(
+        latestBuilt.current,
+        () => put(base),
+        (there) => put(had(there)),
+        (there) => ({
+          page: {
+            format: build.builtSettings?.format ?? build.settings.format,
+            mine: ("design" in body ? (body.design as PageDesign | null) : null) ?? null,
+            theirs: had(there),
+          },
+        }),
       ),
     );
   };
+  /** A picture page's design: shown at once, saved behind. */
+  const saveDesign = (insert: string, page: number, design: Design | null) => {
+    void savePage(insert, page, page === BACK_PAGE ? "back" : String(page), { design });
+    const next = shown.current && {
+      ...shown.current,
+      arrangement: withDesign(shown.current.arrangement, insert, page, design),
+    };
+    shown.current = next;
+    setState(next);
+  };
   /** Makes a page a spread with the page after, or one page again, with its design converted. */
   const setSpread = (insert: string, page: number, spread: boolean, design: Design) =>
-    enqueue(() =>
-      request(`${at}/pages/${encodeURIComponent(insert)}/${page}/spread`, "PUT", {
-        spread,
-        design,
-      }),
-    );
+    savePage(insert, page, `${page}/spread`, { spread, design });
   // The release's own binding decides, not a plan loaded before it changed.
   const saddle = build.print.binding === "saddle";
   const textPages = state?.map.length ?? 0;
@@ -636,6 +716,7 @@ export function ArrangeView({
 
   return (
     <section className="arrange account-form" aria-label={heading}>
+      {keepMine.node}
       {/* While a page is open, the toolbox's *Arrange pages* goes back to the arrangement. */}
       {/* The header, as the preview's: undo and redo before the title, the page turns centered. */}
       <div className={`preview-bar arrange-bar${turns ? " arrange-bar-flip" : ""}`}>

@@ -38,6 +38,7 @@ import {
   MIRROR_FILES,
   type Moved,
   marginsWiden,
+  merge3,
   mirrorJobId,
   type PageDesign,
   type PageVerses,
@@ -56,6 +57,7 @@ import {
   printsBook,
   reanchor,
   type SourceVerse,
+  same,
   scaleText,
   settingsKey,
   thumbnailImage,
@@ -72,6 +74,7 @@ import {
   eq,
   gt,
   inArray,
+  isNull,
   lt,
   pdfBuildRun,
   releasePreview,
@@ -181,6 +184,8 @@ export interface BuildView {
 
 /** A built release's arrangement, the plan it makes, and the text's page map. */
 export interface ArrangementView {
+  /** When the text its page numbers are of was built: a save says which it was aimed at. */
+  readonly built: string | null;
   readonly build: BuildView;
   readonly arrangement: Arrangement;
   readonly plan: Plan;
@@ -202,6 +207,8 @@ export interface PreviewView {
 }
 
 export interface PreviewRequest {
+  /** The settings these were changed from, when a tab sends them. */
+  readonly base?: LayoutSettings;
   readonly settings: LayoutSettings;
   readonly book: string;
   readonly boost: boolean;
@@ -290,6 +297,43 @@ const jobOf = (r: Pick<PreviewRow, "releaseId" | "book" | "boost" | "first">): P
 });
 
 /** Refuses a change to or from saddle stitch: its picture leaves have places of their own. */
+/** Another device changed the same thing since this save was started (book-designer.md §8). */
+const changedElsewhere = () => new ConflictException({ code: "changed-elsewhere" });
+
+/** The merge of a save with what's there now, or the conflict. */
+function merged<T>(base: T, mine: T, theirs: T): T {
+  const out = merge3(
+    base,
+    mine,
+    theirs,
+    (path) => path.includes("designs") || path.includes("back"),
+  );
+  if (!out.ok) throw changedElsewhere();
+  return out.value;
+}
+
+/** A page's design as compared: nothing on it is no design. */
+function designText(design: unknown): unknown {
+  const content = design == null ? null : checkPageDesign(design);
+  return content && !(isDesign(content) && content.layers.length === 0) ? content : null;
+}
+
+/**
+ * A page is saved over only as the editor had it (`base`), or when it's already what's being
+ * saved. Without a base (the server's own callers) it isn't checked.
+ */
+function unchanged(there: unknown, base: unknown, next: unknown): void {
+  if (base === undefined) return;
+  const now = designText(there);
+  if (!same(now, designText(base)) && !same(now, designText(next))) throw changedElsewhere();
+}
+
+/** What a saved arrangement was worked out from: it, and the build its pages are of. */
+export interface ArrangementBase {
+  readonly arrangement: Arrangement;
+  readonly built: string | null;
+}
+
 function bindingKept(row: ReleaseRow, binding: Format["binding"]): void {
   if ((printOfRow(row).binding === "saddle") !== (binding === "saddle"))
     throw new ConflictException({ code: "binding-fixed" });
@@ -410,17 +454,27 @@ export class ReleaseBuildService {
     const held = release.content as HeldContent;
     const notes = await noteSources(this.db, release);
     // Kept to what the release holds.
-    const settings = layoutSettings({
-      ...input.settings,
-      content: withinRelease(input.settings.content, contentIndex(held, notes)),
-    });
+    const index = contentIndex(held, notes);
+    const within = (s: LayoutSettings) =>
+      layoutSettings({ ...s, content: withinRelease(s.content, index) });
+    const mine = within(input.settings);
+    // The release's settings with its print settings, which are saved apart from them.
+    const asPrinted = (r: ReleaseRow): LayoutSettings => {
+      const layout = settingsOf(r);
+      return { ...layout, format: withPrint(layout.format, printOfRow(r)) };
+    };
+    // Only what this tab changed is put over the release's settings, as they are now.
+    const over = (there: ReleaseRow) =>
+      input.base ? within(merged(within(input.base), mine, within(asPrinted(there)))) : mine;
+    let settings = over(release);
     const problem = checkLayout(settings);
     if (problem) throw new BadRequestException({ code: problem });
     if (!held.contents.some((b) => b.osis === input.book))
       throw new NotFoundException({ code: "unknown-book" });
     if (!printsBook(settings.content, input.book))
       throw new BadRequestException({ code: "book-left-out" });
-    const saved = await this.saveSettings(release, settings);
+    const saved = await this.saveSettings(release, over);
+    settings = settingsOf(saved);
     const key = { releaseId: release.id, book: input.book, boost: input.boost, first: input.first };
     const [found] = await this.db.select().from(releasePreview).where(this.previewWhere(key));
     const [current] = found ? await this.refreshPreviews([found]) : [];
@@ -481,25 +535,44 @@ export class ReleaseBuildService {
    * Saves the release's settings. Where they change what's previewed, the previews of the ones
    * before go, with their files: a 409 while one of them is being made.
    */
-  private async saveSettings(release: ReleaseRow, settings: LayoutSettings): Promise<ReleaseRow> {
+  private async saveSettings(
+    release: ReleaseRow,
+    over: (there: ReleaseRow) => LayoutSettings,
+  ): Promise<ReleaseRow> {
+    const settings = over(release);
     bindingKept(release, settings.format.binding);
     const was = settingsOf(release);
     if (release.settings && canonical(was) === canonical(settings)) return release;
-    if (!release.settings || settingsKey(was) !== settingsKey(settings)) {
+    const rekeyed = !release.settings || settingsKey(was) !== settingsKey(settings);
+    if (rekeyed) {
       const previews = await this.refreshPreviews(
         await this.db.select().from(releasePreview).where(eq(releasePreview.releaseId, release.id)),
       );
       if (previews.some((p) => pending(p.status)))
         throw new ConflictException({ code: "preview-in-progress" });
+    }
+    const saved = await this.db.transaction(async (tx: Tx) => {
+      const [current] = await tx
+        .select()
+        .from(editionRelease)
+        .where(eq(editionRelease.id, release.id))
+        .for("update");
+      if (!current) throw new NotFoundException({ code: "unknown-release" });
+      // Merged again with the row as it is, so nothing saved meanwhile is lost.
+      const next = over(current);
+      bindingKept(current, next.format.binding);
+      const [updated] = await tx
+        .update(editionRelease)
+        .set({ settings: next, updatedAt: new Date() })
+        .where(eq(editionRelease.id, release.id))
+        .returning();
+      return updated ?? current;
+    });
+    if (rekeyed) {
       await this.db.delete(releasePreview).where(eq(releasePreview.releaseId, release.id));
       await this.settings.store.removeAll(`${buildPrefix(release.id)}previews/`);
     }
-    const [saved] = await this.db
-      .update(editionRelease)
-      .set({ settings, updatedAt: new Date() })
-      .where(eq(editionRelease.id, release.id))
-      .returning();
-    return saved ?? release;
+    return saved;
   }
 
   /** A preview of the release's settings now, brought up to date with its queue. */
@@ -678,11 +751,17 @@ export class ReleaseBuildService {
    * are out of date until they're made again (a binding into or out of the bindings that widen
    * the inside margin needs a new build: `needsBuild`). Not while it's being built or arranged.
    */
-  async savePrint(owner: User, releaseId: string, print: PrintSettings): Promise<BuildView> {
+  async savePrint(
+    owner: User,
+    releaseId: string,
+    mine: PrintSettings,
+    base?: PrintSettings,
+  ): Promise<BuildView> {
     const { release } = await this.draft(owner, releaseId);
     const row = await this.refresh(release);
     if (pending(row.buildStatus)) throw new ConflictException({ code: "build-in-progress" });
     if (pending(row.arrangeStatus)) throw new ConflictException({ code: "arrange-in-progress" });
+    const print = base ? merged(base, mine, printOfRow(row)) : mine;
     bindingKept(row, print.binding);
     const layout = settingsOf(row);
     const problem = checkLayout({ ...layout, format: withPrint(layout.format, print) });
@@ -701,9 +780,17 @@ export class ReleaseBuildService {
             }
           : {}),
       })
-      .where(eq(editionRelease.id, row.id))
+      // Only over the print settings it was merged with.
+      .where(
+        and(
+          eq(editionRelease.id, row.id),
+          row.print
+            ? sql`${editionRelease.print} = ${JSON.stringify(row.print)}::jsonb`
+            : isNull(editionRelease.print),
+        ),
+      )
       .returning();
-    if (!saved) throw new NotFoundException({ code: "unknown-release" });
+    if (!saved) throw changedElsewhere();
     return buildView(saved);
   }
 
@@ -711,6 +798,35 @@ export class ReleaseBuildService {
    * The build's arrangement (book-designer.md §6.6): the one saved last (none at first), the plan
    * it makes of the text, and the text's page map.
    */
+  /**
+   * A short mark of the release as saved, different after any change to it: what an open editor
+   * asks for to learn that another device changed it. One read, nothing brought up to date.
+   */
+  async stamp(owner: User, releaseId: string): Promise<string> {
+    const { release, edition } = await this.releases.own(owner, releaseId);
+    return createHash("sha256")
+      .update(
+        canonical([
+          edition.title,
+          release.label,
+          release.name,
+          release.publishedAt,
+          release.settings,
+          release.print,
+          release.arrangement,
+          release.content,
+          release.arrangementRevision,
+          release.arrangedRevision,
+          release.arrangeStatus,
+          release.buildStatus,
+          release.builtAt,
+          release.mirrorStatus,
+        ]),
+      )
+      .digest("base64url")
+      .slice(0, 22);
+  }
+
   async arrangement(owner: User, releaseId: string): Promise<ArrangementView> {
     const { release } = await this.draft(owner, releaseId);
     const row = await this.refresh(release);
@@ -720,6 +836,7 @@ export class ReleaseBuildService {
   private arrangementView(row: ReleaseRow, map: readonly PageVerses[]): ArrangementView {
     const arrangement = (row.arrangement as Arrangement | null) ?? EMPTY;
     return {
+      built: row.builtAt?.toISOString() ?? null,
       build: buildView(row),
       arrangement,
       plan: this.plan(row, map, arrangement),
@@ -734,24 +851,37 @@ export class ReleaseBuildService {
    * Its PDFs are then out of date until they're made again (`arrange`), and must be downloaded
    * again before it's published. Not while they're being made, nor while it needs a new build.
    */
-  async saveArrangement(owner: User, releaseId: string, body: unknown): Promise<ArrangementView> {
+  async saveArrangement(
+    owner: User,
+    releaseId: string,
+    body: unknown,
+    base?: ArrangementBase,
+  ): Promise<ArrangementView> {
     const { row, map } = await this.arrangeable(owner, releaseId);
     const format = formatOfRow(row);
-    const checked = checkArrangement(body, {
+    const rules = {
       binding: format.binding,
       textPages: map.length,
       sheets: format.binding === "saddle" ? (bookletOf(format)?.sheets ?? 0) : 0,
       map,
-    });
+    };
+    const checked = checkArrangement(body, rules);
     if ("problem" in checked) throw new BadRequestException({ code: checked.problem });
-    const saved = await this.changeArrangement(row.id, (current) => {
-      const plan = this.plan(current, map, checked.arrangement);
+    const saved = await this.changeArrangement(row.id, (current, arrangement) => {
+      let next = checked.arrangement;
+      if (base) {
+        // Its page numbers are another build's: nothing is guessed at.
+        if (base.built !== (current.builtAt?.toISOString() ?? null)) throw changedElsewhere();
+        const both = checkArrangement(
+          merged(base.arrangement, body as Arrangement, arrangement),
+          rules,
+        );
+        if ("problem" in both) throw changedElsewhere();
+        next = both.arrangement;
+      }
+      const plan = this.plan(current, map, next);
       return {
-        arrangement: keepDesigns(
-          checked.arrangement,
-          current.arrangement as Arrangement | null,
-          plan.insertPages,
-        ),
+        arrangement: keepDesigns(next, current.arrangement as Arrangement | null, plan.insertPages),
         // The leaves the last build moved have been seen.
         moved: null,
       };
@@ -770,6 +900,7 @@ export class ReleaseBuildService {
     releaseId: string,
     target: { readonly insert: string; readonly page: number },
     body: unknown,
+    base?: unknown,
   ): Promise<ArrangementView> {
     if (target.page >= MAX_INSERT_PAGES) throw new NotFoundException({ code: "unknown-page" });
     const content = body === null ? null : checkPageDesign(body);
@@ -785,6 +916,7 @@ export class ReleaseBuildService {
       if (takenPages([insert]).get(insert.id)?.has(target.page))
         throw new ConflictException({ code: "page-taken" });
       const key = String(target.page);
+      unchanged(insert.designs?.[key], base, given);
       const spread = (insert.spreads ?? []).includes(target.page);
       const design = given === null && spread ? EMPTY_DESIGN : given;
       const designs: Record<string, PageDesign> = { ...insert.designs };
@@ -810,6 +942,7 @@ export class ReleaseBuildService {
     releaseId: string,
     insertId: string,
     body: unknown,
+    base?: unknown,
   ): Promise<ArrangementView> {
     const content = body === null ? null : checkPageDesign(body);
     if (body !== null && !content) throw new BadRequestException({ code: "design-invalid" });
@@ -825,6 +958,7 @@ export class ReleaseBuildService {
       const { pages } = this.plan(current, map, arrangement);
       if (!pages.some((p) => p.kind === "back" && p.insert === insertId))
         throw new ConflictException({ code: "no-back-page" });
+      unchanged(insert.back, base, given);
       const { back: _, ...rest } = insert;
       return {
         arrangement: withInsert(arrangement, { ...rest, ...(given ? { back: given } : {}) }),
@@ -846,7 +980,7 @@ export class ReleaseBuildService {
     body: unknown,
   ): Promise<ArrangementView> {
     if (target.page >= MAX_INSERT_PAGES) throw new NotFoundException({ code: "unknown-page" });
-    const x = body as { spread?: unknown; design?: unknown } | null;
+    const x = body as { spread?: unknown; design?: unknown; base?: unknown } | null;
     const design = checkDesign(x?.design, PAGE_LIMITS);
     if (typeof x?.spread !== "boolean" || !design)
       throw new BadRequestException({ code: "design-invalid" });
@@ -861,6 +995,7 @@ export class ReleaseBuildService {
       const plan = this.plan(current, map, arrangement);
       if (spread && !spreadFaces(plan.pages, insert.id, target.page))
         throw new ConflictException({ code: "spread-not-facing" });
+      unchanged(insert.designs?.[String(target.page)], x.base, design);
       const designs: Record<string, PageDesign> = {
         ...insert.designs,
         [String(target.page)]: design,

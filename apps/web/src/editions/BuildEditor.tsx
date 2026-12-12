@@ -1,5 +1,6 @@
 "use client";
 
+import { same } from "@scripturetips/book";
 import { useTranslations } from "next-intl";
 import {
   type CSSProperties,
@@ -28,6 +29,7 @@ import type {
   ReleaseState,
 } from "./api.ts";
 import { type ArrangementState, type Flipping, hasMirrored } from "./arrangement.ts";
+import { useKeepMine } from "./askKeepMine.tsx";
 import type { BookChoice } from "./buildEditor.ts";
 import {
   annotationWords,
@@ -79,8 +81,10 @@ import { PDF_FILES, type PdfName, pdfFilesFor } from "./DownloadButton.tsx";
 import type { Snapshot } from "./editorHistory.ts";
 import type { PictureSelection } from "./FlipView.tsx";
 import { HistoryButtons } from "./HistoryButtons.tsx";
+import { settingsLines } from "./keepCompare.ts";
 import { MarginsBook } from "./MarginsBook.tsx";
 import { Compensation, MeasureInput, usePresetLabel } from "./measure.tsx";
+import { openDesigner } from "./openDesigner.ts";
 import { PreviewStatus } from "./PreviewStatus.tsx";
 import {
   HEAD_POSITIONS,
@@ -91,6 +95,7 @@ import {
   type SheetPlace,
 } from "./positions.ts";
 import { stepLabel } from "./stepLabel.ts";
+import { rebaseForm, useReleaseStamp } from "./sync.ts";
 import { useTabTitle } from "./tabTitle.ts";
 import { UnitToggle } from "./UnitToggle.tsx";
 import { useEditorHistory } from "./useEditorHistory.ts";
@@ -178,6 +183,8 @@ export function BuildEditor({
 }) {
   const paperNames = useTranslations("documents");
   const t = useTranslations("printing");
+  const keepMine = useKeepMine((k) => t(k));
+  const tr = (k: string, v?: Record<string, string | number>) => t(k as never, v as never);
   const text = useErrorText();
   const hydrated = useHydrated();
   const release = state.release.id;
@@ -185,6 +192,19 @@ export function BuildEditor({
   const books = useMemo(() => sections.flatMap((s) => s.books), [sections]);
   const [build, setBuild] = useState<Build>(state.build);
   const [form, setForm] = useState<SettingsForm>(() => formOf(state.build.settings));
+  // The form as the server last had it: a save sends it, so only what was changed here is saved.
+  const synced = useRef<SettingsForm>({
+    ...formOf(state.build.settings),
+    ...printFormOf(state.build.print),
+  });
+  // Counts the changes made elsewhere, and says so for a few seconds.
+  const [sync, setSync] = useState(0);
+  const [elsewhere, setElsewhere] = useState(false);
+  useEffect(() => {
+    if (!elsewhere) return;
+    const timer = setTimeout(() => setElsewhere(false), 6000);
+    return () => clearTimeout(timer);
+  }, [elsewhere]);
   // A release opens on its workspace, *Arrange pages* (the owner's design, 2026-12-11).
   const [tool, setTool] = useState<Tool>("layout");
   // Each group's chosen tool, kept while another tool is open.
@@ -268,6 +288,7 @@ export function BuildEditor({
   const [error, setError] = useState<string | null>(null);
   // What the release holds, for *Content* (book-designer.md §8).
   const [held, setHeld] = useState<ReleaseContentView | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again after a change elsewhere.
   useEffect(() => {
     let gone = false;
     fetch(`${api}/content`)
@@ -279,7 +300,7 @@ export function BuildEditor({
     return () => {
       gone = true;
     };
-  }, [api]);
+  }, [api, sync]);
 
   // The release's pages, generated once at least: the last build's, kept while another is pending.
   const built = build.builtSettings !== null;
@@ -369,6 +390,11 @@ export function BuildEditor({
     if (res?.ok) setBuild(((await res.json()) as ReleaseState).build);
   }, [api]);
 
+  // The form as it is now, for a change made after an await.
+  const formNow = useRef(form);
+  formNow.current = form;
+  const settle = useRef(async () => {});
+
   /** Previews a book with settings, saving them on the release. */
   const run = useCallback(
     async (
@@ -417,14 +443,24 @@ export function BuildEditor({
       const res = await fetch(`${api}/previews`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(next),
+        body: JSON.stringify({ ...next, base: settingsOf(synced.current) ?? settings }),
       }).catch(() => null);
       if (!res?.ok) {
-        setFailed(res ? await errorCode(res) : "unavailable");
+        const code = res ? await errorCode(res) : "unavailable";
+        if (code === "changed-elsewhere") return void settle.current();
+        setFailed(code);
         return;
       }
       const made = (await res.json()) as { build: Build; preview: Preview };
       setBuild(made.build);
+      // Merged with another device's changes: they're taken into the form.
+      const sent = { ...formNow.current, ...formOf(settings) };
+      const theirs = { ...formOf(made.build.settings), ...printFormOf(made.build.print) };
+      synced.current = theirs;
+      if (!same(settingsOf(theirs), settingsOf(sent))) {
+        setForm((f) => rebaseForm(f, sent, theirs).form);
+        setElsewhere(true);
+      }
       setPreview(made.preview);
       setGeneration((g) => g + 1);
     },
@@ -541,20 +577,75 @@ export function BuildEditor({
     const what = stepLabel(step, (k, v) => t(k as never, v as never), unit);
     return what ? t(`history.${which}`, { what }) : null;
   };
-  // The form as it is now, for a change made after an await (an import ticked in).
-  const formNow = useRef(form);
-  formNow.current = form;
   /** The user changes the settings (and *Custom* in Page size): a step to undo. */
   const setField = (change: Partial<SettingsForm>, custom = customSize) => {
     history.record({ form, customSize }, { form: { ...form, ...change }, customSize: custom });
     setForm((f) => ({ ...f, ...change }));
     if (custom !== customSize) setCustomSize(custom);
   };
+  /** Takes in what another tab or device saved. */
+  const takeIn = async () => {
+    const res = await fetch(api).catch(() => null);
+    if (!res?.ok) return;
+    const next = (await res.json()) as ReleaseState;
+    // Published elsewhere, it's locked: the page is read again.
+    if (next.release.publishedAt !== state.release.publishedAt) return window.location.reload();
+    setBuild(next.build);
+    const theirs = { ...formOf(next.build.settings), ...printFormOf(next.build.print) };
+    if (!same(settingsOf(theirs), settingsOf(synced.current))) {
+      const was = formNow.current;
+      const taken = rebaseForm(was, synced.current, theirs);
+      synced.current = taken.base;
+      // A save of this tab's own still on its way changes nothing here: only another's does.
+      if (taken.form !== was) {
+        setForm(taken.form);
+        history.clear();
+        setElsewhere(true);
+        // The preview shown follows, if it showed the form as it was.
+        const now = settingsOf(taken.form);
+        if (!taken.clashed && shown && now && same(shown.settings, settingsOf(was))) void run(now);
+      }
+    }
+    // What's still being changed in the designer is saved before its page is read again.
+    openDesigner()?.flush();
+    setSync((n) => n + 1);
+  };
+  useReleaseStamp(
+    api,
+    () => void takeIn(),
+    () => window.location.assign("/bible-printing"),
+  );
+  // A preview's save refused: the same setting was changed on both.
+  settle.current = async () => {
+    const res = await fetch(api).catch(() => null);
+    if (!res?.ok) return;
+    const next = (await res.json()) as ReleaseState;
+    const theirs = { ...formOf(next.build.settings), ...printFormOf(next.build.print) };
+    const mine = formNow.current;
+    const taken = rebaseForm(mine, synced.current, theirs);
+    // What's still different, whichever side: told in words.
+    const clashing = (Object.keys(theirs) as (keyof SettingsForm)[]).filter(
+      (k) => !same(taken.form[k], theirs[k]),
+    );
+    const keep = await keepMine.ask(settingsLines(taken.form, theirs, clashing, tr, unit));
+    synced.current = theirs;
+    setBuild(next.build);
+    history.clear();
+    // What was changed on both stays as it is here (still in `taken.base` as it was), or is theirs.
+    const form = { ...taken.form };
+    if (!keep)
+      for (const key of Object.keys(theirs) as (keyof SettingsForm)[])
+        if (!same(taken.base[key], theirs[key])) Object.assign(form, { [key]: theirs[key] });
+    setForm(form);
+    const settings = settingsOf(form);
+    if (settings) await run(settings);
+  };
   // The form's print fields are the release's own: kept in step with them.
   const printKey = JSON.stringify(build.print);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when its print settings change.
   useEffect(() => {
     setForm((f) => ({ ...f, ...printFormOf(build.print) }));
+    synced.current = { ...synced.current, ...printFormOf(build.print) };
   }, [printKey]);
   // Binding, paper thickness and booklets are saved on the release at once, with no new preview.
   // A built book's arrangement or print settings changed: its PDFs are made again from the kept
@@ -595,23 +686,43 @@ export function BuildEditor({
     else setForm((f) => ({ ...f, ...change }));
     const s = settingsOf(next);
     if (!s) return true;
-    const { binding, caliper, booklet, sheet: leaf } = s.format;
-    const res = await fetch(`${api}/print`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
+    const printIn = (f: SettingsForm) => {
+      const format = settingsOf(f)?.format;
+      if (!format) return null;
+      const { binding, caliper, booklet, sheet: leaf } = format;
+      return {
         binding,
         caliper,
         ...(booklet ? { booklet } : {}),
         ...(leaf ? { sheet: leaf } : {}),
-      }),
-    }).catch(() => null);
-    if (!res?.ok) {
-      setError(res ? await errorCode(res) : "unavailable");
-      await reload();
-      return true;
+      };
+    };
+    let print = printIn(next);
+    let from = build.print;
+    for (;;) {
+      const res = await fetch(`${api}/print`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        // The base in the form's own terms, so only what was changed differs from it.
+        body: JSON.stringify({ print, base: printIn({ ...next, ...printFormOf(from) }) ?? from }),
+      }).catch(() => null);
+      if (res?.ok) {
+        setError(null);
+        break;
+      }
+      const code = res ? await errorCode(res) : "unavailable";
+      if (code !== "changed-elsewhere") {
+        setError(code);
+        break;
+      }
+      const there = await fetch(api).catch(() => null);
+      if (!there?.ok) break;
+      const theirsPrint = ((await there.json()) as ReleaseState).build.print;
+      const theirForm = { ...next, ...printFormOf(theirsPrint) };
+      if (!(await keepMine.ask(settingsLines(next, theirForm, PRINT_FIELDS, tr, unit)))) break;
+      from = theirsPrint;
+      print = printIn({ ...next, ...printFormOf(from), ...change });
     }
-    setError(null);
     await reload();
     return true;
   };
@@ -989,6 +1100,11 @@ export function BuildEditor({
               content: contentLeftOut(formNow.current.content, added),
             };
             history.rebase((f) => ({ ...f, content: contentLeftOut(f.content, added) }));
+            // The server's settings leave it out too: not a change from another device.
+            synced.current = {
+              ...synced.current,
+              content: contentLeftOut(synced.current.content, added),
+            };
             setForm(base);
             if (ticked) {
               const next = { ...base, content: contentPutBack(base.content, ticked) };
@@ -1842,6 +1958,12 @@ export function BuildEditor({
             ))}
           </div>
         </div>
+        {keepMine.node}
+        {elsewhere ? (
+          <p role="status" className="sync-note">
+            {t("syncUpdated")}
+          </p>
+        ) : null}
         {error ? (
           <p role="alert" className="error">
             {text(error)}
@@ -1900,6 +2022,8 @@ export function BuildEditor({
             designSlot={designSlot}
             selected={picture}
             onSelect={choosePicture}
+            sync={sync}
+            onElsewhere={() => setElsewhere(true)}
             designing={panel === "image"}
             unit={unit}
           />
