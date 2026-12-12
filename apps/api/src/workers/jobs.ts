@@ -1,7 +1,10 @@
 /**
- * The queue of full PDF builds (`pdf_job`), and the work as a remote worker does it over HTTPS
- * (worker.controller.ts, book-designer.md §9). A job is queued `preparing`: the server's
- * `api-jobs` process writes its `book.json` (../prepare/prepare.ts) and makes it `waiting`. Then:
+ * The queue of the remote workers' jobs (`pdf_job`), and the work as one does it over HTTPS
+ * (worker.controller.ts, book-designer.md §9): full builds, and, behind a finished one, its text
+ * set mirrored (packages/book `MirrorJob`). A full build is queued `preparing`: the server's
+ * `api-jobs` process writes its `book.json` (../prepare/prepare.ts) and makes it `waiting`. A
+ * mirrored text uses the build's, so it's queued `waiting`, and taken only when no full build is.
+ * Then:
  *
  * 1. `claim`: the next waiting job is locked to the worker, as a new attempt.
  * 2. It downloads the job's assets (`book.json`), says it has `started`, and sends a heartbeat
@@ -28,6 +31,9 @@ import {
   buildPrefix,
   type FullJob,
   type FullResult,
+  MIRROR_FILES,
+  type MirrorJob,
+  type MirrorResult,
   REQUIRED_PDF_FILES,
 } from "@scripturetips/book";
 import { and, type Database, eq, pdfJob, pdfWorker, sql } from "@scripturetips/db";
@@ -57,8 +63,14 @@ export const UPLOADS = [
 ] as const;
 /** The files only some builds make: a saddle-stitched book's sheets. */
 export const OPTIONAL_UPLOADS = ["booklets.pdf"] as const;
-/** Every file a full build may upload. */
-export const ALL_UPLOADS = [...UPLOADS, ...OPTIONAL_UPLOADS] as const;
+/** Every file a job may upload. */
+export const ALL_UPLOADS = [...UPLOADS, ...OPTIONAL_UPLOADS, ...MIRROR_FILES] as const;
+
+/** Each kind's files: what it reads, what it must upload, and what it may. */
+const KINDS = {
+  full: { assets: ["book.json"], required: UPLOADS, optional: OPTIONAL_UPLOADS },
+  mirror: { assets: ["book.json", "pages.json"], required: MIRROR_FILES, optional: [] },
+} as const;
 
 type JobRow = typeof pdfJob.$inferSelect;
 
@@ -113,32 +125,35 @@ async function reap(db: Database): Promise<void> {
 }
 
 /**
- * The full-build queue in PostgreSQL, as the release build service uses it: a job is added to be
- * prepared, and is waiting (queued) until a worker has it.
+ * A remote workers' queue in PostgreSQL, as the release build service uses it: a full build is
+ * added to be prepared, a mirrored text to be taken; both are waiting (queued) until a worker has
+ * them.
  */
-export function pgJobQueue(db: Database): JobQueue<FullJob, FullResult> {
+function pgQueue<J extends { readonly releaseId: string }, R>(
+  db: Database,
+  kind: "full" | "mirror",
+): JobQueue<J, R> {
   return {
     async add(id, job) {
       await db
         .insert(pdfJob)
         .values({
           id,
-          kind: "full",
+          kind,
           releaseId: job.releaseId,
           payload: job,
-          state: "preparing",
+          state: kind === "full" ? "preparing" : "waiting",
         })
         .onConflictDoNothing();
     },
     async remove(id) {
       await db.delete(pdfJob).where(eq(pdfJob.id, id));
     },
-    async state(id): Promise<JobState<FullResult> | null> {
+    async state(id): Promise<JobState<R> | null> {
       await reap(db);
       const [row] = await db.select().from(pdfJob).where(eq(pdfJob.id, id));
       if (!row) return null;
-      if (row.state === "completed")
-        return { state: "completed", result: row.result as FullResult };
+      if (row.state === "completed") return { state: "completed", result: row.result as R };
       if (row.state === "failed") return { state: "failed", error: row.error ?? "failed" };
       if (row.state === "preparing") return { state: "waiting" };
       return { state: row.state as "waiting" | "active" };
@@ -146,6 +161,10 @@ export function pgJobQueue(db: Database): JobQueue<FullJob, FullResult> {
     async close() {},
   };
 }
+
+export const pgJobQueue = (db: Database): JobQueue<FullJob, FullResult> => pgQueue(db, "full");
+export const pgMirrorQueue = (db: Database): JobQueue<MirrorJob, MirrorResult> =>
+  pgQueue(db, "mirror");
 
 const sha256 = /^[0-9a-f]{64}$/;
 
@@ -171,15 +190,18 @@ export class RemoteJobs {
       .update(pdfWorker)
       .set({ lastSeenAt: new Date(), format: request.format, version: request.version })
       .where(eq(pdfWorker.id, worker.id));
-    if (request.format !== this.format || !request.kinds.includes("full")) return null;
+    const full = request.kinds.includes("full");
+    const mirror = request.kinds.includes("mirror");
+    if (request.format !== this.format || !(full || mirror)) return null;
     await reap(this.db);
     const rows = await this.db.execute<{ id: string }>(sql`
       UPDATE pdf_job SET
         state = 'active', worker_id = ${worker.id}, attempt = attempt + 1, claimed_at = now(),
         heartbeat_at = now(), started_at = NULL, files = NULL, uploaded = NULL, error = NULL
       WHERE id = (
-        SELECT id FROM pdf_job WHERE state = 'waiting' AND kind = 'full'
-        ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1)
+        SELECT id FROM pdf_job
+        WHERE state = 'waiting' AND ((kind = 'full' AND ${full}) OR (kind = 'mirror' AND ${mirror}))
+        ORDER BY (kind <> 'full'), created_at FOR UPDATE SKIP LOCKED LIMIT 1)
       RETURNING id`);
     const id = rows[0]?.id;
     if (!id) return null;
@@ -191,17 +213,22 @@ export class RemoteJobs {
 
   /** The job's assets, with their sizes and hashes: what a worker downloads to build it. */
   async assets(row: JobRow): Promise<DeclaredFile[]> {
-    const file = await this.store.getStream(`${buildPrefix(row.releaseId)}book.json`);
-    if (!file) throw new JobRefused(409, "assets-missing");
-    const hash = createHash("sha256");
-    for await (const chunk of file.body) hash.update(chunk as Uint8Array);
-    return [{ name: "book.json", size: file.size, sha256: hash.digest("hex") }];
+    const assets: DeclaredFile[] = [];
+    for (const name of KINDS[row.kind].assets) {
+      const file = await this.store.getStream(`${buildPrefix(row.releaseId)}${name}`);
+      if (!file) throw new JobRefused(409, "assets-missing");
+      const hash = createHash("sha256");
+      for await (const chunk of file.body) hash.update(chunk as Uint8Array);
+      assets.push({ name, size: file.size, sha256: hash.digest("hex") });
+    }
+    return assets;
   }
 
   /** One of the job's assets, to stream to the worker. */
   async asset(worker: WorkerRow, id: string, attempt: number, name: string) {
     const row = await this.mine(worker, id, attempt);
-    if (name !== "book.json") throw new JobRefused(404, "unknown-asset");
+    if (!(KINDS[row.kind].assets as readonly string[]).includes(name))
+      throw new JobRefused(404, "unknown-asset");
     const file = await this.store.getStream(`${buildPrefix(row.releaseId)}${name}`);
     if (!file) throw new JobRefused(409, "assets-missing");
     await this.beat(row);
@@ -230,34 +257,37 @@ export class RemoteJobs {
   }
 
   /**
-   * The result and the files to come: each of `UPLOADS`, once, and any of `OPTIONAL_UPLOADS`,
-   * within the size limit. Answers
-   * with the chunk size they're to be uploaded in.
+   * The result and the files to come: each of its kind's required files, once, and any of its
+   * optional ones (a full build's `UPLOADS` and `OPTIONAL_UPLOADS`), within the size limit.
+   * Answers with the chunk size they're to be uploaded in.
    */
   async complete(
     worker: WorkerRow,
     id: string,
     attempt: number,
-    result: FullResult,
+    result: FullResult | MirrorResult,
     files: readonly DeclaredFile[],
   ): Promise<number> {
     const row = await this.mine(worker, id, attempt);
+    const kind = KINDS[row.kind];
+    const expected: readonly string[] = kind.required;
+    const allowed: readonly string[] = [...kind.required, ...kind.optional];
     const names = files.map((f) => f.name).sort();
     const bad = files.filter(
       (f) =>
-        !(ALL_UPLOADS as readonly string[]).includes(f.name) ||
+        !allowed.includes(f.name) ||
         !Number.isInteger(f.size) ||
         f.size < 1 ||
         f.size > MAX_FILE_BYTES ||
         !sha256.test(f.sha256),
     );
-    const required = names.filter((n) => (UPLOADS as readonly string[]).includes(n));
+    const required = names.filter((n) => expected.includes(n));
     if (
       bad.length > 0 ||
       new Set(names).size !== names.length ||
-      required.join() !== [...UPLOADS].sort().join()
+      required.join() !== [...expected].sort().join()
     )
-      throw new JobRefused(422, "bad-files", { expected: UPLOADS });
+      throw new JobRefused(422, "bad-files", { expected });
     const chunkBytes = this.chunkBytes;
     const stored: StoredFile[] = files.map((f) => ({ ...f, chunkBytes }));
     await this.db
@@ -363,7 +393,8 @@ export class RemoteJobs {
     };
     const missing = files.filter((f) => !done(f)).map((f) => f.name);
     if (missing.length > 0) throw new JobRefused(422, "files-missing", { files: missing });
-    if (!REQUIRED_PDF_FILES.every((f) => files.some((d) => d.name === f && done(d))))
+    const needed: readonly string[] = row.kind === "full" ? REQUIRED_PDF_FILES : MIRROR_FILES;
+    if (!needed.every((f) => files.some((d) => d.name === f && done(d))))
       throw new JobRefused(422, "files-missing");
     await this.db
       .update(pdfJob)

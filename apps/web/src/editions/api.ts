@@ -232,6 +232,11 @@ export interface Build {
     sheet?: NonNullable<LayoutSettings["format"]["sheet"]>;
   };
   status: BuildStatus;
+  /**
+   * The text set again with its sides swapped, for the pages after leaves between two books that
+   * share a sheet: made in the background after a build.
+   */
+  mirror: "none" | "queued" | "building" | "done" | "failed";
   /** The settings the pages were generated with; null before the first build. */
   builtSettings: LayoutSettings | null;
   pages: number | null;

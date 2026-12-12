@@ -1,4 +1,5 @@
 import { Body, Controller, Get, Headers, Inject, Param, Post } from "@nestjs/common";
+import { BINDINGS } from "@scripturetips/book";
 import { z } from "zod";
 import type { Auth } from "../auth/auth.ts";
 import { signedInUser, type User } from "../auth/session.ts";
@@ -13,7 +14,10 @@ const Id = z.uuid();
 const Slug = z.string().regex(/^[a-z0-9]{2,12}$/i);
 const Title = z.string().trim().min(1).max(80);
 const Page = z.object({ width: z.number(), height: z.number() }).strict();
-const NewEdition = z.object({ compilation: Slug, title: Title, page: Page }).strict();
+/** The binding is chosen when the release is made (book-designer.md §8): perfect unless said. */
+const NewEdition = z
+  .object({ compilation: Slug, title: Title, page: Page, binding: z.enum(BINDINGS).optional() })
+  .strict();
 
 /**
  * The signed-in user's editions (book-designer.md §8): making one from a compilation, which makes

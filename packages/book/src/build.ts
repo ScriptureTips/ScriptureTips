@@ -34,6 +34,28 @@ export interface FullJob {
 }
 
 /**
+ * A bound book's text set again with every page on the other side (book.typ `first=left`: a
+ * blank page first, so the text's page `n` is the mirrored PDF's page `n + 1`), for the pages
+ * picture leaves move across (book-designer.md §6.6): `text-mirror.pdf` and
+ * `text-read-mirror.pdf`, made behind a finished full build by the same workers.
+ */
+export interface MirrorJob {
+  readonly releaseId: string;
+  /** The mm the inner margin was widened by when the text was set (`innerExtra`). */
+  readonly innerExtra: number;
+}
+
+export interface MirrorResult {
+  /** The text's pages (not counting the blank one first). */
+  readonly pages: number;
+}
+
+export const mirrorJobId = (job: Pick<MirrorJob, "releaseId">) => `${job.releaseId}.mirror`;
+
+/** What a worker uploads for a mirrored text. */
+export const MIRROR_FILES = ["text-mirror.pdf", "text-read-mirror.pdf"] as const;
+
+/**
  * A built release's print arranged again with the user's arrangement (book-designer.md §6.6),
  * its picture pages' designs in it: from its unnumbered text (`text.pdf`, `text-read.pdf`,
  * `pages.json`), the interior, reading PDF, sheets and cover made again, numbered. `revision` is
@@ -73,6 +95,8 @@ export interface FlipJob {
   readonly releaseId: string;
   /** From 0. */
   readonly block: number;
+  /** The mirrored text's pages (`text-mirror.pdf`), by the same page numbers. */
+  readonly mirrored?: boolean;
 }
 
 export interface FlipResult {
@@ -80,10 +104,11 @@ export interface FlipResult {
   readonly images: number;
 }
 
-export const flipJobId = (job: FlipJob) => `${job.releaseId}.flip.${job.block}`;
+export const flipJobId = (job: FlipJob) =>
+  `${job.releaseId}.flip.${job.mirrored ? "mirrored." : ""}${job.block}`;
 /** Where a text page's image is kept (page from 1), under the release's build prefix. */
-export const flipImage = (releaseId: string, page: number) =>
-  `${buildPrefix(releaseId)}flip/${page}.png`;
+export const flipImage = (releaseId: string, page: number, mirrored = false) =>
+  `${buildPrefix(releaseId)}flip/${mirrored ? "mirrored/" : ""}${page}.png`;
 export const flipPrefix = (releaseId: string) => `${buildPrefix(releaseId)}flip/`;
 
 /** One page (from 1) of a PDF document made into an image at `imageKey`. */
@@ -156,6 +181,9 @@ export const BUILD_FILES = {
   /** The text as set, without page numbers, to print and to read, for arranging (§6.6). */
   "text.pdf": "application/pdf",
   "text-read.pdf": "application/pdf",
+  /** The same with every page on the other side (`MirrorJob`). */
+  "text-mirror.pdf": "application/pdf",
+  "text-read-mirror.pdf": "application/pdf",
   /** The text's page map (`PageVerses`, arrangement.ts). */
   "pages.json": "application/json",
   "book.json": "application/json",

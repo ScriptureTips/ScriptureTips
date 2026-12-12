@@ -166,7 +166,7 @@ export const spreadWidth = (width: number, bleed: number) => 2 * width + 2 * ble
 /** The pages of the book a spread's planning needs: picture pages by insert and page. */
 type PlanPage =
   | { readonly kind: "picture"; readonly insert: string; readonly page: number }
-  | { readonly kind: "text" | "blank" };
+  | { readonly kind: "text" | "blank" | "back" };
 
 /** Where an insert's page falls in the book: its index in the plan's pages (from 0), or -1. */
 export function pageIndex(pages: readonly PlanPage[], insert: string, page: number): number {

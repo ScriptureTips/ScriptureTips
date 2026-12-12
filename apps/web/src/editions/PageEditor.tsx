@@ -49,17 +49,27 @@ export type Facing = { readonly number: number } & (
       readonly onOpen: () => void;
     }
   /** A text page, as flipping through shows it: `at` the release's API, `text` the page's own. */
-  | { readonly kind: "text"; readonly at: string; readonly text: number }
+  | { readonly kind: "text"; readonly at: string; readonly text: number; readonly query: string }
   | { readonly kind: "blank" }
 );
 
-function FacingText({ at, text, number }: { at: string; text: number; number: number }) {
+function FacingText({
+  at,
+  text,
+  query,
+  number,
+}: {
+  at: string;
+  text: number;
+  query: string;
+  number: number;
+}) {
   const t = useTranslations("printing");
-  const state = useFlipBlock(at, text);
+  const state = useFlipBlock(at, text, query);
   if (state === "failed") return <span role="alert">{t("flipFailed")}</span>;
   if (state !== "done") return <span role="status">{t("flipLoading")}</span>;
   // biome-ignore lint/performance/noImgElement: a private, per-user image the API serves.
-  return <img src={`${at}/flip/${text}`} alt={t("flipTextPage", { number })} />;
+  return <img src={`${at}/flip/${text}${query}`} alt={t("flipTextPage", { number })} />;
 }
 
 /**
@@ -91,7 +101,10 @@ export function PageEditor({
   onMakeSpread,
   facing,
   sheets,
+  onTextPaper,
 }: {
+  /** The empty page before an insert's pictures: it prints on the text's paper. */
+  onTextPaper?: boolean;
   /** As stored; undefined for a page with none. */
   design: PageDesign | undefined;
   format: PageFormat;
@@ -347,6 +360,8 @@ export function PageEditor({
 
   return (
     <div className="page-editor" data-pending={readOnly ? "" : undefined} inert={readOnly}>
+      {/* Said beside the page, not asked each time (the owner, 2026-12-11): their choice. */}
+      {onTextPaper ? <p className="warning">{t("backWarning")}</p> : null}
       {engine ? (
         <div
           className={
@@ -378,7 +393,12 @@ export function PageEditor({
                     {facing.kind === "picture" ? (
                       <DesignView design={facing.design} format={format} half={facing.half} />
                     ) : facing.kind === "text" ? (
-                      <FacingText at={facing.at} text={facing.text} number={facing.number} />
+                      <FacingText
+                        at={facing.at}
+                        text={facing.text}
+                        query={facing.query}
+                        number={facing.number}
+                      />
                     ) : (
                       tp("flipBlank")
                     )}

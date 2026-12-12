@@ -11,7 +11,7 @@ const RESULT: FullResult = { pages: 4, spine: 1, renderer: "typst 0.15.1", inner
 const JOB = "job-1";
 const base = `/api/worker/v1/jobs/${JOB}/attempts/1`;
 const CLAIMED: Claimed = {
-  job: { id: JOB, kind: "full", attempt: 1 },
+  job: { id: JOB, kind: "full", attempt: 1, releaseId: JOB },
   heartbeatSeconds: 0.05,
   assets: [
     { name: "book.json", url: `${base}/assets/book.json`, size: BOOK.length, sha256: sha(BOOK) },
@@ -54,7 +54,10 @@ const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { "content-type": "application/json" } });
 
 function deps(fetch: typeof globalThis.fetch, build: RemoteDeps["build"]): RemoteDeps {
-  return { fetch, build, log: () => {}, alive: () => {} };
+  const mirror = async () => {
+    throw new Error("no mirrored text asked for");
+  };
+  return { fetch, build, mirror, log: () => {}, alive: () => {} };
 }
 
 const writes =
@@ -98,7 +101,7 @@ describe("remote worker (§9)", () => {
     expect(JSON.parse(String(app.calls[0]?.body))).toEqual({
       format: "f",
       version: "v",
-      kinds: ["full"],
+      kinds: ["full", "mirror"],
     });
   });
 
@@ -295,5 +298,48 @@ describe("remote settings", () => {
     expect(await brief(new Response('{"code":"job-not-yours"}', { status: 409 }))).toBe(
       '{"code":"job-not-yours"}',
     );
+  });
+});
+
+describe("remote worker: a mirrored text (§6.6)", () => {
+  it("sets the text it's given mirrored, for its release, and uploads the two PDFs", async () => {
+    const claimed: Claimed = {
+      ...CLAIMED,
+      job: { id: `${JOB}.mirror`, kind: "mirror", attempt: 1, releaseId: JOB, innerExtra: 2 },
+    };
+    let declared: string[] = [];
+    const app = fakeApp({
+      "POST /api/worker/v1/jobs/claim": () => json(claimed),
+      [`GET ${base}/assets/book.json`]: () => new Response(BOOK),
+      [`POST ${base}/started`]: () => new Response(null, { status: 204 }),
+      [`POST ${base}/heartbeat`]: () => new Response(null, { status: 204 }),
+      [`POST ${base}/complete`]: (init) => {
+        const body = JSON.parse(String(init.body)) as { files: { name: string }[] };
+        declared = body.files.map((f) => f.name);
+        return json({
+          chunkBytes: 1024,
+          uploads: declared.map((name) => ({ name, url: `${base}/files/${name}` })),
+        });
+      },
+      "PUT *": () => json({ done: true }),
+      [`POST ${base}/uploaded`]: () => json({ ack: true }),
+    });
+    const asked: unknown[] = [];
+    const worker = new RemoteWorker(
+      SETTINGS,
+      { fontPath: "/f" },
+      {
+        ...deps(app.fetch, writes(OUTPUT)),
+        mirror: async (job, store) => {
+          asked.push(job);
+          for (const name of ["text-mirror.pdf", "text-read-mirror.pdf"])
+            await store.put(`${buildPrefix(job.releaseId)}${name}`, name, "application/pdf");
+          return { pages: 4 };
+        },
+      },
+    );
+    expect(await worker.once()).toBe("built");
+    expect(asked).toEqual([{ releaseId: JOB, innerExtra: 2 }]);
+    expect(declared).toEqual(["text-mirror.pdf", "text-read-mirror.pdf"]);
   });
 });

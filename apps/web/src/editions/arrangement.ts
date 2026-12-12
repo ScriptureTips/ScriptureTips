@@ -35,8 +35,8 @@ export const isDesigned = (d: PageDesign | undefined): boolean =>
 
 export interface LeafInsert {
   id: string;
-  /** The boundary: after this many text leaves. */
-  at: number;
+  /** The pages of text before it (a saddle stitch's: an even number). */
+  after: number;
   leaves: 1 | 2;
   paper: { kind: PicturePaperKind; gsm: number };
   anchor: string | null;
@@ -44,6 +44,11 @@ export interface LeafInsert {
   designs?: Record<string, PageDesign>;
   /** The pages that open a spread across them and the next (designer.md §5.1). */
   spreads?: number[];
+  /**
+   * The design of the empty page before its pictures, where it goes between two books that share
+   * a sheet: the back of the first book's last leaf, printed with the text.
+   */
+  back?: PageDesign;
 }
 
 export interface Arrangement {
@@ -53,8 +58,11 @@ export interface Arrangement {
 }
 
 export type PlannedPage =
-  | { kind: "text"; text: number; number: number }
+  /** `mirrored`: its sides are swapped by leaves between two books, and it's set again for that. */
+  | { kind: "text"; text: number; number: number; mirrored?: boolean }
   | { kind: "blank" }
+  /** The empty page before an insert's pictures (`LeafInsert.back`). */
+  | { kind: "back"; insert: string }
   | { kind: "picture"; insert: string; page: number };
 
 export interface PlannedBooklet {
@@ -65,6 +73,8 @@ export interface PlannedBooklet {
   start: number;
   length: number;
   textLeaves: number;
+  /** The text leaves before it, in the booklets before. */
+  firstLeaf: number;
   /** Its sheets, outside in: the pages (indexes into the plan's) on each side's halves. */
   sheets: {
     front: { left: number; right: number };
@@ -94,8 +104,13 @@ export const designOn = (
   state: Pick<ArrangementState, "arrangement">,
   insert: string,
   page: number,
-): PageDesign | undefined =>
-  state.arrangement.inserts.find((i) => i.id === insert)?.designs?.[String(page)];
+): PageDesign | undefined => {
+  const found = state.arrangement.inserts.find((i) => i.id === insert);
+  return page === BACK_PAGE ? found?.back : found?.designs?.[String(page)];
+};
+
+/** The page number, in an insert, of the empty page before its pictures. */
+export const BACK_PAGE = -1;
 
 /**
  * The spread a picture page shows part of (designer.md §5.1): opened on the insert's page
@@ -130,14 +145,11 @@ export const shownOn = (
   return part ? part.design : designOn(state, insert, page);
 };
 
-/** The boundary after the leaf holding text page `page`; page 0 is the front of the book. */
-export const boundaryAfter = (page: number): number => Math.ceil(page / 2);
-
 /**
- * The boundary a new insert goes at when the user says "after page `page`" of the arranged book
- * (the pages as numbered there, picture leaves already added counted): after the leaf of a text
- * page, or at the place of the insert a picture page belongs to. Null where the page isn't one a
- * leaf can follow (past the end, or a blank page).
+ * Where a new insert goes when the user says "after page `page`" of the arranged book (the pages
+ * as numbered there, picture leaves already added counted), as the text pages before it: always
+ * at the end of the page's sheet, or the place of the insert a picture page belongs to. Null
+ * where the page isn't one a leaf can follow (past the end, or a blank page).
  */
 export function boundaryAfterBookPage(
   plan: Plan,
@@ -146,14 +158,14 @@ export function boundaryAfterBookPage(
 ): number | null {
   if (page === 0) return 0;
   const p = plan.pages[page - 1];
-  if (!p) return null;
-  if (p.kind === "text") return boundaryAfter(p.text);
-  if (p.kind === "picture") return inserts.find((i) => i.id === p.insert)?.at ?? null;
-  return null;
+  if (!p || p.kind === "blank") return null;
+  if (p.kind !== "text") return inserts.find((i) => i.id === p.insert)?.after ?? null;
+  // A saddle stitch's text keeps its leaves in pairs of pages.
+  if (plan.binding === "saddle") return 2 * Math.ceil(p.text / 2);
+  // The leaf's end in the arranged book, whose sides leaves before it may have swapped.
+  const end = page + (page % 2);
+  return plan.pages.slice(0, end).filter((x) => x.kind === "text").length;
 }
-
-/** The text page a boundary comes after: the last page of its leaf (0 at the front). */
-export const pageBefore = (at: number): number => 2 * at;
 
 /** A new insert's ID: unique among the arrangement's. */
 export function newInsertId(inserts: readonly LeafInsert[]): string {
@@ -177,7 +189,7 @@ export function withBookletSize(
 export function withInsert(a: Arrangement, id: string, change: LeafInsert | null): Arrangement {
   const rest = a.inserts.filter((i) => i.id !== id);
   const inserts = change ? [...rest, change] : rest;
-  return { ...a, inserts: inserts.sort((x, y) => x.at - y.at || x.id.localeCompare(y.id)) };
+  return { ...a, inserts: inserts.sort((x, y) => x.after - y.after || x.id.localeCompare(y.id)) };
 }
 
 /** The arrangement with one picture page's design set, or (`null`) left blank. */
@@ -189,6 +201,10 @@ export function withDesign(
 ): Arrangement {
   const found = a.inserts.find((i) => i.id === insert);
   if (!found) return a;
+  if (page === BACK_PAGE) {
+    const { back: _old, ...rest } = found;
+    return withInsert(a, insert, design ? { ...rest, back: design } : rest);
+  }
   const designs = { ...found.designs };
   if (design) designs[String(page)] = design;
   else delete designs[String(page)];
@@ -199,7 +215,11 @@ export function withDesign(
 /** An insert's pages as the book counts them: each with its place in the book (from 1). */
 export function insertPageNumbers(plan: Plan, insert: string): { page: number; at: number }[] {
   return plan.pages.flatMap((p, i) =>
-    p.kind === "picture" && p.insert === insert ? [{ page: p.page, at: i + 1 }] : [],
+    p.kind === "picture" && p.insert === insert
+      ? [{ page: p.page, at: i + 1 }]
+      : p.kind === "back" && p.insert === insert
+        ? [{ page: BACK_PAGE, at: i + 1 }]
+        : [],
   );
 }
 
@@ -249,6 +269,7 @@ export interface PictureStop {
  */
 export function pictureStops(state: ArrangementState): PictureStop[] {
   return state.plan.pages.flatMap((p, k) => {
+    if (p.kind === "back") return [{ insert: p.insert, page: BACK_PAGE, at: k + 1 }];
     if (p.kind !== "picture") return [];
     const part = spreadOn(state, p.insert, p.page);
     if (part && part.first !== p.page) return [];
@@ -307,3 +328,86 @@ export const bookStarts = (
   state.plan.pages.flatMap((p, index) =>
     p.kind === "text" ? (state.map[p.text - 1]?.books ?? []).map((name) => ({ name, index })) : [],
   );
+
+/** A line of the workspace of a bound book (not saddle stitched), in the arranged book's order. */
+export type ShelfItem =
+  /** A book, or (`part`) one of the parts its picture leaves split it into. */
+  | {
+      kind: "book";
+      name: string;
+      /** Its first page in the arranged book (an index), to flip through from. */
+      index: number;
+      part: boolean;
+      first: string | null;
+      last: string | null;
+    }
+  /** A run of picture leaves added at one place. */
+  | { kind: "leaves"; insert: string }
+  /** A place for picture leaves between books: the pages of text before it. */
+  | { kind: "gap"; after: number; before: string | null };
+
+/**
+ * A bound book's workspace (the owner's design, 2026-12-11): its books, with a place for picture
+ * leaves between them (and before the first and after the last), the leaves where they are, and a
+ * book split by them as parts. Where two books share a sheet, the leaves put between them come
+ * after an empty page, which is the leaves' own (`LeafInsert.back`).
+ */
+export function shelfOf(state: Pick<ArrangementState, "plan" | "map">): ShelfItem[] {
+  const items: ShelfItem[] = [];
+  let current: string | null = null;
+  // The book or part the pages are being added to; none after leaves.
+  let open: Extract<ShelfItem, { kind: "book" }> | null = null;
+  state.plan.pages.forEach((p, index) => {
+    if (p.kind === "picture" || p.kind === "back") {
+      const last = items.at(-1);
+      if (last?.kind !== "leaves" || last.insert !== p.insert)
+        items.push({ kind: "leaves", insert: p.insert });
+      open = null;
+      return;
+    }
+    if (p.kind !== "text") return;
+    const page = state.map[p.text - 1];
+    const opens = page?.books?.length ? page.books.join(", ") : null;
+    if (opens) {
+      current = opens;
+      items.push({ kind: "gap", after: p.text - 1, before: opens });
+      open = { kind: "book", name: opens, index, part: false, first: null, last: null };
+      items.push(open);
+    } else if (current && !open) {
+      open = { kind: "book", name: current, index, part: true, first: null, last: null };
+      items.push(open);
+    }
+    if (open) {
+      open.first ??= page?.first ?? null;
+      open.last = page?.last ?? open.last;
+    }
+  });
+  if (current) items.push({ kind: "gap", after: state.map.length, before: null });
+  const books = items.flatMap((i) => (i.kind === "book" ? [i] : []));
+  for (const book of books) book.part = books.filter((b) => b.name === book.name).length > 1;
+  return items;
+}
+
+/** A part's verses: "Genesis 1:1 – 11:32". */
+export const partVerses = (first: string | null, last: string | null): string | null =>
+  first && last ? `${first} – ${last.split(" ").at(-1)}` : null;
+
+/**
+ * Whether a saddle stitch's booklet takes leaves put after `after` pages of text, as the plan
+ * places them (packages/book `planBook`): a place between two booklets belongs to the one before
+ * it, except the book's front.
+ */
+export const inBooklet = (
+  b: Pick<PlannedBooklet, "number" | "firstLeaf" | "textLeaves">,
+  after: number,
+): boolean =>
+  (b.number === 1 ? after >= 2 * b.firstLeaf : after > 2 * b.firstLeaf) &&
+  after <= 2 * (b.firstLeaf + b.textLeaves);
+
+/** The pages as packages/book's spread rules read them: an empty page is a blank one to them. */
+export const forSpreads = (pages: readonly PlannedPage[]) =>
+  pages.map((p) => (p.kind === "back" ? { kind: "blank" as const } : p));
+
+/** Whether any text page falls on its other side, so the PDFs take it from the mirrored text. */
+export const hasMirrored = (plan: Pick<Plan, "pages">): boolean =>
+  plan.pages.some((p) => p.kind === "text" && !!p.mirrored);

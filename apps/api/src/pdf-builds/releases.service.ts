@@ -5,7 +5,13 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { checkLayout, DEFAULT_LAYOUT, type LayoutSettings, withPrint } from "@scripturetips/book";
+import {
+  checkLayout,
+  DEFAULT_LAYOUT,
+  type Format,
+  type LayoutSettings,
+  withPrint,
+} from "@scripturetips/book";
 import {
   and,
   asc,
@@ -68,10 +74,15 @@ interface ChapterRow {
 
 type Tx = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
-/** A 400 when the paper size can't hold a book. */
-function checkPage(page: PageSize): void {
-  const problem = checkLayout({ ...DEFAULT_LAYOUT, format: { ...DEFAULT_LAYOUT.format, ...page } });
+/**
+ * A 400 when the paper size, or the binding on it, can't hold a book. The settings to keep:
+ * null for the default binding, whose settings are the defaults on that size.
+ */
+function checkPage(page: PageSize, binding = DEFAULT_LAYOUT.format.binding): LayoutSettings | null {
+  const settings = { ...DEFAULT_LAYOUT, format: { ...DEFAULT_LAYOUT.format, ...page, binding } };
+  const problem = checkLayout(settings);
   if (problem) throw new BadRequestException({ code: problem });
+  return binding === DEFAULT_LAYOUT.format.binding ? null : settings;
 }
 
 /** What a release's card shows of its settings, as it's printed. */
@@ -136,11 +147,22 @@ export class ReleasesService {
    * it's from where their licenses let them in, on the paper size chosen. Neither is made if the
    * release is refused: the size can't hold a book, a license doesn't let the text be used or
    * changed at all, or there's no text. Collections and other translations' notes are imported
-   * into it later (the *Content* tool).
+   * into it later (the *Content* tool). Its binding is chosen now, perfect unless said; only the
+   * bindings other than saddle stitch can be changed between later.
    */
   async createEdition(
     owner: User,
-    { compilation: slug, title, page }: { compilation: string; title: string; page: PageSize },
+    {
+      compilation: slug,
+      title,
+      page,
+      binding,
+    }: {
+      compilation: string;
+      title: string;
+      page: PageSize;
+      binding?: Format["binding"] | undefined;
+    },
   ): Promise<{ edition: EditionView; release: ReleaseView }> {
     mayPrint(owner);
     const [c] = await this.db
@@ -148,7 +170,7 @@ export class ReleasesService {
       .from(compilation)
       .where(and(eq(compilation.ownerId, owner.id), eq(compilation.slug, slug.toLowerCase())));
     if (!c) throw new NotFoundException({ code: "unknown-compilation" });
-    checkPage(page);
+    const settings = checkPage(page, binding);
     const taken = await this.snapshot(owner, { compilationId: c.id, slug: c.slug });
     const made = await this.db.transaction(async (tx) => {
       const [e] = await tx
@@ -156,7 +178,7 @@ export class ReleasesService {
         .values({ compilationId: c.id, ownerId: owner.id, title })
         .returning();
       if (!e) throw new Error("no edition");
-      return this.write(tx, e.id, taken, { label: null, page });
+      return this.write(tx, e.id, taken, { label: null, page, settings });
     });
     return {
       edition: await this.editions.get(owner, made.editionId),
@@ -312,11 +334,15 @@ export class ReleasesService {
     tx: Tx,
     editionId: string,
     { content, chapters }: { content: ReleaseContent; chapters: ChapterRow[] },
-    { label, page }: { label: string | null; page: PageSize },
+    {
+      label,
+      page,
+      settings,
+    }: { label: string | null; page: PageSize; settings: LayoutSettings | null },
   ): Promise<ReleaseRow> {
     const [made] = await tx
       .insert(editionRelease)
-      .values({ editionId, content, label, page })
+      .values({ editionId, content, label, page, settings })
       .returning();
     if (!made) throw new Error("no release");
     for (let i = 0; i < chapters.length; i += CHAPTERS_AT_ONCE)

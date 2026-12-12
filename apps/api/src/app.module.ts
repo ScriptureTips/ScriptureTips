@@ -44,7 +44,7 @@ import { TranslationsController } from "./translations/translations.controller.t
 import { TranslationsService } from "./translations/translations.service.ts";
 import { WidgetController } from "./widget/widget.controller.ts";
 import { WidgetService } from "./widget/widget.service.ts";
-import { pgJobQueue, RemoteJobs } from "./workers/jobs.ts";
+import { pgJobQueue, pgMirrorQueue, RemoteJobs } from "./workers/jobs.ts";
 import type { TokenSettings } from "./workers/registry.ts";
 import { uploadChunkBytesFromEnv } from "./workers/settings.ts";
 import { REMOTE_JOBS, WORKER_TOKENS } from "./workers/tokens-di.ts";
@@ -115,7 +115,7 @@ export class AppModule implements OnApplicationShutdown {
           ? { provide: BUILD_SETTINGS, useValue: builds }
           : {
               provide: BUILD_SETTINGS,
-              useFactory: (db: Database) => buildSettingsFromEnv(pgJobQueue(db)),
+              useFactory: (db: Database) => buildSettingsFromEnv(pgJobQueue(db), pgMirrorQueue(db)),
               inject: [DATABASE],
             },
         { provide: WORKER_TOKENS, useValue: workers },

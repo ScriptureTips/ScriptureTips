@@ -25,7 +25,7 @@ import type {
   ReleaseContentView,
   ReleaseState,
 } from "./api.ts";
-import type { Flipping } from "./arrangement.ts";
+import { type ArrangementState, type Flipping, hasMirrored } from "./arrangement.ts";
 import type { BookChoice } from "./buildEditor.ts";
 import {
   boostKey,
@@ -173,7 +173,8 @@ export function BuildEditor({
   const books = useMemo(() => sections.flatMap((s) => s.books), [sections]);
   const [build, setBuild] = useState<Build>(state.build);
   const [form, setForm] = useState<SettingsForm>(() => formOf(state.build.settings));
-  const [tool, setTool] = useState<Tool>("design");
+  // A release opens on its workspace, *Arrange pages* (the owner's design, 2026-12-11).
+  const [tool, setTool] = useState<Tool>("downloads");
   // Each group's chosen tool, kept while another tool is open.
   const [subTool, setSubTool] = useState<Record<Tool, SubTool>>({
     content: "books",
@@ -280,12 +281,38 @@ export function BuildEditor({
   // covered, as for a build.
   const remaking = build.arrangement.status === "queued" || build.arrangement.status === "building";
   const building = waiting(build.status) || remaking;
+  // The text set again with its sides swapped (for leaves between books that share a sheet), made
+  // behind: nothing waits for it but the PDFs, and the pages shown that need it.
+  const mirroring = build.status === "done" && waiting(build.mirror);
+  // Only an arrangement with pages on their other side waits for it: any other is made now.
+  const [needsMirror, setNeedsMirror] = useState(false);
+  const unmade = mirroring && !build.ready;
+  const arrangedAs = build.arrangement.revision;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked again as the arrangement changes.
+  useEffect(() => {
+    if (!unmade) return setNeedsMirror(false);
+    let live = true;
+    void fetch(`${api}/arrangement`)
+      .then(async (res) => (res.ok ? ((await res.json()) as ArrangementState) : null))
+      .catch(() => null)
+      .then((state) => {
+        if (live && state) setNeedsMirror(hasMirrored(state.plan));
+      });
+    return () => {
+      live = false;
+    };
+  }, [api, unmade, arrangedAs]);
+  const finishing = unmade && needsMirror;
   // The tab says so, for a tab left behind (the owner's request, 2026-12-10).
-  useTabTitle(building, build.status === "failed" || build.arrangement.status === "failed", {
-    generating: t("tabGenerating"),
-    ready: t("tabReady"),
-    failed: t("tabFailed"),
-  });
+  useTabTitle(
+    building || finishing,
+    build.status === "failed" || build.arrangement.status === "failed",
+    {
+      generating: t("tabGenerating"),
+      ready: t("tabReady"),
+      failed: t("tabFailed"),
+    },
+  );
   const previewWait =
     failed !== null
       ? "failed"
@@ -300,7 +327,8 @@ export function BuildEditor({
   const images = preview?.status === "done" ? preview.images : 0;
   const controls = controlsOf({ phase, build, boost, spread, first, images });
   // *Download* waits for the first build; while another is pending it's shown, read-only.
-  const downloadOff = !controls.hasPdf;
+  // Open while the PDFs are being finished too, to say so.
+  const downloadOff = !controls.hasPdf && !finishing;
   // *Image* works on the picture page chosen in *Picture pages* (or the arranging view): off
   // until one is.
   const imageOff = !picture || !built;
@@ -464,6 +492,12 @@ export function BuildEditor({
     return () => clearInterval(timer);
   }, [remaking, reload]);
 
+  useEffect(() => {
+    if (!mirroring) return;
+    const timer = setInterval(reload, 3000);
+    return () => clearInterval(timer);
+  }, [mirroring, reload]);
+
   // The sizes of the PDFs, once they're built: read again for each made.
   const madeKey = controls.hasPdf ? `${build.pages} ${build.arrangement.made}` : null;
   useEffect(() => {
@@ -511,13 +545,16 @@ export function BuildEditor({
   // Binding, paper thickness and booklets are saved on the release at once, with no new preview.
   // A built book's arrangement or print settings changed: its PDFs are made again from the kept
   // text. A binding that sets the text differently needs a whole build instead.
-  const needsMaking = build.status === "done" && !pending && !build.ready && !remaking;
-  // *Arrange pages* or *Images* with no pages generated yet: a card to generate them in the
-  // preview's place, once the preview is up to date (until then the preview shows, saying so).
+  const needsMaking =
+    build.status === "done" && !pending && !build.ready && !remaking && !finishing;
+  // The workspace, or *Images*, with no pages generated yet: a card to generate them. Nothing is
+  // generated until it's chosen (the owner, 2026-12-11); the button waits for the preview of the
+  // settings as they are, and a change not previewed yet shows the preview, which says so.
   const startCard =
     (panel === "arrange" || panel === "pictures" || panel === "image") &&
     !built &&
-    phase === "current";
+    !building &&
+    (shown === null || phase === "current" || phase === "generating");
   const makeFiles = async () => {
     setError(null);
     const res = await fetch(`${api}/arrange`, { method: "POST" }).catch(() => null);
@@ -1276,7 +1313,7 @@ export function BuildEditor({
                 <span>{t("binding")}</span>
                 <select
                   value={form.binding}
-                  disabled={controls.settingsLocked}
+                  disabled={controls.settingsLocked || form.binding === "saddle"}
                   onChange={(e) => {
                     const binding = e.currentTarget.value as SettingsForm["binding"];
                     // A booklet's sheet holds two pages, another binding's one: the position
@@ -1285,12 +1322,15 @@ export function BuildEditor({
                     setSheet({ binding, ...(other ? { place: "center" as const } : {}) }, true);
                   }}
                 >
-                  {options.bindings.map((b) => (
-                    <option key={b} value={b}>
-                      {t(`bindings.${b}`)}
-                    </option>
-                  ))}
+                  {options.bindings
+                    .filter((b) => (b === "saddle") === (form.binding === "saddle"))
+                    .map((b) => (
+                      <option key={b} value={b}>
+                        {t(`bindings.${b}`)}
+                      </option>
+                    ))}
                 </select>
+                {form.binding === "saddle" ? <small>{t("bindingSaddleFixed")}</small> : null}
               </label>
               {form.binding === "saddle" ? (
                 <>
@@ -1385,7 +1425,9 @@ export function BuildEditor({
       ) : null}
       {p === "download" ? (
         <div className="build-actions" data-pending={pending ? "" : undefined} inert={pending}>
-          {build.status === "done" && !build.ready ? (
+          {finishing ? (
+            <p role="status">{t("downloadFinishing")}</p>
+          ) : build.status === "done" && !build.ready ? (
             <>
               {remaking ? (
                 <p role="status">{t("arrangeMaking")}</p>
@@ -1541,9 +1583,9 @@ export function BuildEditor({
                   disabled={(sk === "download" && downloadOff) || (sk === "image" && imageOff)}
                   onClick={() => {
                     setToolsOpen(false);
-                    // *Arrange pages*, *Picture pages* and *Image* also fill the main column,
-                    // behind their modal.
-                    if (sk === "arrange" || sk === "pictures" || sk === "image") {
+                    // A tool also fills the main column behind its modal (the preview, or the
+                    // workspace): the editor opens on the workspace. *Download* leaves it as is.
+                    if (sk !== "flip" && sk !== "download") {
                       // *Arrange pages* closes the page open in the page editor.
                       if (sk === "arrange") toArrangement();
                       setTool(k);

@@ -62,6 +62,7 @@ const build = (over: Partial<Build> = {}): Build => ({
   settings: SETTINGS,
   builtSettings: null,
   status: "none",
+  mirror: "none",
   pages: null,
   spine: null,
   renderer: null,

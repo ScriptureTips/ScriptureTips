@@ -51,6 +51,7 @@ export function NewEditionForm({
           body: JSON.stringify({
             compilation,
             title: String(form.get("title") ?? "").trim(),
+            binding: String(form.get("binding") ?? ""),
             page: pageOf(size),
           }),
         })
@@ -63,6 +64,17 @@ export function NewEditionForm({
         window.location.assign(releaseHref(edition.id, release.id));
       }}
     >
+      {/* The binding first (the owner's design, 2026-12-11): it decides how the book is worked on. */}
+      <fieldset className="choices">
+        <legend>{t("binding")}</legend>
+        {options.bindings.map((b) => (
+          <label key={b} className="choice">
+            <input type="radio" name="binding" value={b} required />
+            <span>{t(`bindings.${b}`)}</span>
+          </label>
+        ))}
+        <small>{t("bindingFixedHelp")}</small>
+      </fieldset>
       <label>
         <span>{t("editionName")}</span>
         <input name="title" required maxLength={80} />

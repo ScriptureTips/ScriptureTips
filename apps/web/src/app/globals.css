@@ -8137,3 +8137,88 @@ button.sheet-page:focus-visible .compare-page {
   height: 100%;
   object-fit: cover;
 }
+
+/* The workspace of a bound book: its books in order, a + between them, the picture leaves there. */
+.shelf {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shelf-book {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--deep);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shelf-book:hover,
+.booklet-open:hover {
+  background: #eef1f4;
+}
+
+.shelf-leaves {
+  margin-inline: 2rem;
+}
+
+/* A + between two books: a small button on a rule. */
+.shelf-gap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.shelf-gap::before,
+.shelf-gap::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--rule);
+}
+
+.shelf-add {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--deep);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.arrange-booklet > .shelf-add {
+  align-self: center;
+}
+
+/* A booklet's name and verses open it: a button over them. */
+.booklet-open {
+  position: relative;
+  border-radius: 6px;
+}
+
+.booklet-open > button {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.booklet-leaves {
+  display: grid;
+  gap: 0.35rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--rule);
+}

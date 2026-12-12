@@ -16,6 +16,7 @@ const booklet: Pick<Plan, "booklets"> = {
       start: 0,
       length: 8,
       textLeaves: 4,
+      firstLeaf: 0,
       sheets: [
         { front: { left: 7, right: 0 }, back: { left: 1, right: 6 } },
         { front: { left: 5, right: 2 }, back: { left: 3, right: 4 } },

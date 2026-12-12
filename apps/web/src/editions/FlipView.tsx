@@ -6,6 +6,7 @@ import { type CSSProperties, useEffect, useState } from "react";
 import { DocumentPageImage } from "../documents/PageImage.tsx";
 import {
   type ArrangementState,
+  BACK_PAGE,
   type PlannedBooklet,
   type PlannedPage,
   shownOn,
@@ -27,7 +28,15 @@ const FLIP_BLOCK = 8;
  * Whether the page images of the block holding text page `text` are ready: asked for (the PDF
  * worker makes them from the kept text) and asked about every 1.5 seconds until they are there.
  */
-export function useFlipBlock(at: string, text: number | null): "waiting" | "done" | "failed" {
+/** `query` is `?mirrored=1` for a page set with its sides swapped, once that's made. */
+export const flipQuery = (mirrored: boolean | undefined, made: boolean): string =>
+  mirrored && made ? "?mirrored=1" : "";
+
+export function useFlipBlock(
+  at: string,
+  text: number | null,
+  query = "",
+): "waiting" | "done" | "failed" {
   const [state, setState] = useState<"waiting" | "done" | "failed">("waiting");
   const block = text === null ? null : Math.floor((text - 1) / FLIP_BLOCK);
   useEffect(() => {
@@ -36,7 +45,7 @@ export function useFlipBlock(at: string, text: number | null): "waiting" | "done
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = async () => {
-      const res = await fetch(`${at}/flip/${block}`, { method: "POST" }).catch(() => null);
+      const res = await fetch(`${at}/flip/${block}${query}`, { method: "POST" }).catch(() => null);
       if (!live) return;
       const now = res?.ok ? ((await res.json()) as { state: typeof state }).state : "failed";
       if (!live) return;
@@ -48,7 +57,7 @@ export function useFlipBlock(at: string, text: number | null): "waiting" | "done
       live = false;
       clearTimeout(timer);
     };
-  }, [at, block]);
+  }, [at, block, query]);
   return state;
 }
 
@@ -62,8 +71,11 @@ function FlipPage({
   selected,
   onSelect,
   format,
+  mirrorMade,
 }: {
   format: PageFormat;
+  /** The pages with their sides swapped are made: shown for those that are. */
+  mirrorMade: boolean;
   selected: PictureSelection | null;
   onSelect: (page: PictureSelection) => void;
   at: string;
@@ -75,8 +87,30 @@ function FlipPage({
 }) {
   const t = useTranslations("printing");
   const text = page?.kind === "text" ? page.text : null;
-  const images = useFlipBlock(at, text);
+  const query = flipQuery(page?.kind === "text" && page.mirrored, mirrorMade);
+  const images = useFlipBlock(at, text, query);
   if (!page) return <div className="flip-page flip-page-none" aria-hidden="true" />;
+  if (page.kind === "back") {
+    // The empty page before an insert's pictures: chosen as a picture page is, to design it.
+    const design = shownOn(state, page.insert, BACK_PAGE);
+    const chosen = selected?.insert === page.insert && selected.page === BACK_PAGE;
+    return (
+      <div className="flip-page flip-page-picture" data-selected={chosen ? "" : undefined}>
+        <button
+          type="button"
+          className="flip-pick"
+          aria-label={t("flipPickBack", { number })}
+          aria-pressed={chosen}
+          onClick={() => onSelect({ insert: page.insert, page: BACK_PAGE })}
+        />
+        {design && isDesign(design) && design.layers.length > 0 ? (
+          <DesignView design={design} format={format} />
+        ) : (
+          t("backPage")
+        )}
+      </div>
+    );
+  }
   if (page.kind === "picture") {
     // Its layers, or the single document chosen for it, fitted as it is printed.
     // A spread's page shows its half (designer.md §5.1).
@@ -128,7 +162,10 @@ function FlipPage({
       </button>
       {images === "done" ? (
         // biome-ignore lint/performance/noImgElement: a private, per-user image the API serves.
-        <img src={`${at}/flip/${page.text}`} alt={t("flipTextPage", { number: page.number })} />
+        <img
+          src={`${at}/flip/${page.text}${query}`}
+          alt={t("flipTextPage", { number: page.number })}
+        />
       ) : images === "failed" ? (
         <span role="alert">{t("flipFailed")}</span>
       ) : (
@@ -159,7 +196,9 @@ export function FlipView({
   onInsert,
   format,
   spread,
+  mirrorMade,
 }: {
+  mirrorMade: boolean;
   /** The pair of facing pages shown, from 0 (`flipSpreads`): the header's arrows turn it. */
   spread: number;
   /** The release's page, for its shape and the picture pages' elements. */
@@ -196,6 +235,7 @@ export function FlipView({
           selected={selected}
           onSelect={onSelect}
           format={format}
+          mirrorMade={mirrorMade}
         />
         <FlipPage
           at={at}
@@ -206,6 +246,7 @@ export function FlipView({
           selected={selected}
           onSelect={onSelect}
           format={format}
+          mirrorMade={mirrorMade}
         />
       </div>
       <div className="flip-numbers">

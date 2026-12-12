@@ -20,7 +20,7 @@ import {
 } from "@scripturetips/book";
 import { memoryStore } from "@scripturetips/storage";
 import { describe, expect, it, vi } from "vitest";
-import { buildArranged, buildFlip, buildFull, buildPreview } from "./build.ts";
+import { buildArranged, buildFlip, buildFull, buildMirror, buildPreview } from "./build.ts";
 import { buildDocumentPage } from "./document.ts";
 
 const formatOf = (changes: Partial<Format>): Format => ({ ...DEFAULT_FORMAT, ...changes });
@@ -203,7 +203,8 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     // Every file but a saddle-stitched book's sheets.
     expect((await store.list(prefix)).map((k) => k.slice(prefix.length))).toEqual(
       Object.keys(BUILD_FILES)
-        .filter((n) => n !== "booklets.pdf")
+        // The mirrored texts are made behind the build (`buildMirror`).
+        .filter((n) => n !== "booklets.pdf" && !n.endsWith("-mirror.pdf"))
         .sort(),
     );
     for (const name of ["print.pdf", "cover.pdf", "read.pdf"]) {
@@ -449,7 +450,9 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
         documents: {},
         arrangement: {
           fixed: {},
-          inserts: [{ id: "p", at: 1, leaves: 2, paper: { kind: "silk", gsm: 150 }, anchor: null }],
+          inserts: [
+            { id: "p", after: 2, leaves: 2, paper: { kind: "silk", gsm: 150 }, anchor: null },
+          ],
         },
       },
       store,
@@ -494,7 +497,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
           inserts: [
             {
               id: "p",
-              at: 1,
+              after: 2,
               leaves: 1,
               paper: { kind: "silk", gsm: 150 },
               anchor: null,
@@ -569,7 +572,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
           inserts: [
             {
               id: "p",
-              at: 1,
+              after: 2,
               leaves: 1,
               paper: { kind: "silk", gsm: 150 },
               anchor: null,
@@ -638,7 +641,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
           inserts: [
             {
               id: "p",
-              at: 1,
+              after: 2,
               leaves: 1,
               paper: { kind: "silk", gsm: 150 },
               anchor: null,
@@ -708,7 +711,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
           inserts: [
             {
               id: "p",
-              at: 1,
+              after: 2,
               leaves: 2,
               paper: { kind: "silk", gsm: 150 },
               anchor: null,
@@ -747,7 +750,18 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
   it("makes page images of the kept text a block at a time, none past its end (book-designer.md §6.6)", async () => {
     const { store, result } = await made("flipped", ruth);
     const first = await buildFlip({ releaseId: "flipped", block: 0 }, store);
-    expect(first.images).toBe(Math.min(FLIP_BLOCK, result.pages));
+    // The text's own pages: an odd one's print has a blank page more.
+    const map = JSON.parse(
+      new TextDecoder().decode((await store.get(`${buildPrefix("flipped")}pages.json`))?.body),
+    ) as unknown[];
+    expect(first.images).toBe(Math.min(FLIP_BLOCK, map.length));
+    expect(result.pages).toBe(map.length + (map.length % 2));
+    // The mirrored text's, by the same page numbers, kept apart.
+    await buildMirror({ releaseId: "flipped", innerExtra: 0 }, store, { fontPath });
+    await buildFlip({ releaseId: "flipped", block: 0, mirrored: true }, store);
+    for (const page of [1, map.length])
+      expect(await store.get(flipImage("flipped", page, true))).toBeTruthy();
+    expect(await store.get(flipImage("flipped", map.length + 1, true))).toBeFalsy();
     const image = await store.get(flipImage("flipped", 1));
     expect(
       Buffer.from(image?.body ?? [])
@@ -1188,4 +1202,121 @@ describe("a preview of one book (book-designer.md §8)", () => {
     const pages = (await store.list(prefix)).filter((k) => k.endsWith(".png"));
     expect(pages).toHaveLength(again.images);
   }, 60_000);
+});
+
+describe("book-designer §6.6: the text mirrored, for pages that leaves move to the other side", () => {
+  // Several books with notes on a small page: last pages balanced, notes in both columns.
+  const books = ["Ruth", "Jonah", "Obad", "Nah"].map((osis, n) => ({
+    osis,
+    chapters: [1, 2].map((chapter) => ({
+      chapter,
+      verses: Array.from({ length: 11 + n * 4 }, (_, i) => ({
+        chapter,
+        verse: i + 1,
+        to: null,
+        published: null,
+        headings: [],
+        content: ["In the days when the judges ruled there was a famine in the land, and a man. "],
+        notes: i % 3 === 0 ? [{ position: 0, body: ["Or “lived as a foreigner” there"] }] : [],
+        source: "leb",
+      })),
+    })),
+  }));
+  const format = formatOf({
+    width: 105,
+    height: 148,
+    margins: { top: 12, bottom: 12, inner: 18, outer: 8 },
+  });
+
+  it.each(["foot", "center"] as const)(
+    "sets the same words on every page, notes at the %s, on the other side; and arranges with them",
+    async (notes) => {
+      const described = describeCompilation({ ...ruthInput, books, format });
+      const book = {
+        ...described,
+        body: described.body.map((el) => (el.type === "scripture" ? { ...el, notes } : el)),
+      };
+      const id = `mirror-${notes}`;
+      const { store } = await made(id, book);
+      const prefix = buildPrefix(id);
+      const file = async (name: string) =>
+        (await store.get(`${prefix}${name}`))?.body ?? new Uint8Array();
+      const map = JSON.parse(new TextDecoder().decode(await file("pages.json"))) as {
+        numbered: boolean;
+      }[];
+      // It throws where a page differs from the build's.
+      expect(await buildMirror({ releaseId: id, innerExtra: 0 }, store, { fontPath })).toEqual({
+        pages: map.length,
+      });
+      const text = await file("text.pdf");
+      const mirror = await file("text-mirror.pdf");
+      const words = async (pdf: Uint8Array, page: number) =>
+        (await wordBoxes(pdf, page)).map((w) => w.text).sort();
+      for (let page = 1; page <= map.length; page++)
+        expect(await words(mirror, page + 1), `page ${page}`).toEqual(await words(text, page));
+      // A scripture page: its margins swapped.
+      const at = map.findIndex((p) => p.numbered) + 2;
+      const left = async (pdf: Uint8Array, page: number) =>
+        Math.min(...(await wordBoxes(pdf, page)).map((w) => w.left));
+      const swap = (at % 2 === 1 ? 1 : -1) * (format.margins.inner - format.margins.outer);
+      expect((await left(text, at)) - (await left(mirror, at + 1))).toBeCloseTo(swap, 0);
+
+      // Leaves after an odd page: an empty page with the user's words, then the pictures, and
+      // the text after them from the mirrored file.
+      const back = {
+        version: 1,
+        layers: [
+          {
+            type: "text",
+            id: "t",
+            box: { x: 0.1, y: 0.4, w: 0.8, h: 0.1 },
+            text: "Overleaf",
+            size: 14,
+            align: "center",
+            bold: false,
+            italic: false,
+            color: "#000000",
+          },
+        ],
+      } as const;
+      const job = {
+        releaseId: id,
+        revision: 1,
+        print: printOf(book.format),
+        innerExtra: 0,
+        documents: {},
+        arrangement: {
+          fixed: {},
+          inserts: [
+            {
+              id: "p",
+              after: at,
+              leaves: 1,
+              paper: { kind: "silk", gsm: 150 },
+              anchor: null,
+              back,
+            },
+          ],
+        },
+      } as const;
+      // `at` is odd or even: after an odd page there's an empty page to design.
+      const after = at % 2 === 1 ? at : at + 1;
+      const inserts = [{ ...job.arrangement.inserts[0], after }];
+      const result = await buildArranged({ ...job, arrangement: { fixed: {}, inserts } }, store, {
+        fontPath,
+      });
+      expect(result.pages % 2).toBe(0);
+      const print = await file("print.pdf");
+      expect((await pageText(print, after + 1)).trim()).toBe("Overleaf");
+      // The text page after them: three pages further on, on the other side, as mirrored.
+      const moved = after + 1;
+      expect(await left(print, moved + 3)).toBeCloseTo(await left(mirror, moved + 1), 0);
+      // Without the mirrored text it isn't made.
+      await store.removeAll(`${prefix}text-mirror.pdf`);
+      await expect(
+        buildArranged({ ...job, arrangement: { fixed: {}, inserts } }, store, { fontPath }),
+      ).rejects.toThrow("mirror-missing");
+    },
+    120_000,
+  );
 });

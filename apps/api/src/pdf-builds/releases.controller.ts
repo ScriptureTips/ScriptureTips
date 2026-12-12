@@ -247,18 +247,22 @@ export class ReleasesController {
     return new StreamableFile(file.body, { type: file.contentType, length: file.size });
   }
 
-  /** Asks for a block of page images of the build's kept text; says whether it's there. */
+  /**
+   * Asks for a block of page images of the build's kept text (`?mirrored=1`: of its mirrored
+   * one); says whether it's there.
+   */
   @Post(":id/flip/:block")
   @HttpCode(200)
   async flipBlock(
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
     @Param("block", new ZodPipe(Block)) block: number,
+    @Query("mirrored") mirrored?: string,
   ): Promise<{ state: "done" | "waiting" | "failed"; error: string | null }> {
-    return this.builds.flipBlock(await this.user(headers), id, block);
+    return this.builds.flipBlock(await this.user(headers), id, block, mirrored === "1");
   }
 
-  /** A page image of the build's kept text, from 1. */
+  /** A page image of the build's kept text, from 1 (`?mirrored=1`: of its mirrored one). */
   @Get(":id/flip/:page")
   // A new build replaces them at the same addresses.
   @Header("Cache-Control", "no-store")
@@ -266,8 +270,9 @@ export class ReleasesController {
     @Headers() headers: Record<string, string>,
     @Param("id", new ZodPipe(Id)) id: string,
     @Param("page", new ZodPipe(Page)) page: number,
+    @Query("mirrored") mirrored?: string,
   ): Promise<StreamableFile> {
-    const file = await this.builds.flipPage(await this.user(headers), id, page);
+    const file = await this.builds.flipPage(await this.user(headers), id, page, mirrored === "1");
     return new StreamableFile(file.body, { type: file.contentType, length: file.size });
   }
 
@@ -303,6 +308,17 @@ export class ReleasesController {
     @Body() body: unknown,
   ): Promise<ArrangementView> {
     return this.builds.saveArrangement(await this.user(headers), id, body);
+  }
+
+  /** Saves the design of the empty page before an insert's pictures, or none. */
+  @Put(":id/pages/:insert/back")
+  async saveBack(
+    @Headers() headers: Record<string, string>,
+    @Param("id", new ZodPipe(Id)) id: string,
+    @Param("insert", new ZodPipe(InsertId)) insert: string,
+    @Body(new ZodPipe(PageBody)) body: z.infer<typeof PageBody>,
+  ): Promise<ArrangementView> {
+    return this.builds.saveBack(await this.user(headers), id, insert, body.design ?? null);
   }
 
   /** Saves one picture page's design (docs/designer.md §9), or none. */

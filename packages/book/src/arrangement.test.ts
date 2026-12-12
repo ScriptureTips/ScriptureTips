@@ -3,7 +3,6 @@ import {
   type Arrangement,
   anchorAt,
   bookletSizes,
-  boundaryAt,
   checkArrangement,
   checkPageDesign,
   EMPTY_ARRANGEMENT,
@@ -18,9 +17,10 @@ import {
 import { sheetSides } from "./booklet.ts";
 
 const silk = { kind: "silk", gsm: 150 } as const;
-const insert = (id: string, at: number, leaves: 1 | 2 = 1): LeafInsert => ({
+/** An insert after `before` leaves of text; `after` puts it after pages. */
+const insert = (id: string, before: number, leaves: 1 | 2 = 1): LeafInsert => ({
   id,
-  at,
+  after: 2 * before,
   leaves,
   paper: silk,
   anchor: null,
@@ -30,10 +30,25 @@ const arranged = (inserts: LeafInsert[], fixed: Arrangement["fixed"] = {}): Arra
   inserts,
 });
 
-/** The pages in reading order, short: text page numbers, "-" blank, "x0" picture x's page 0. */
+const after = (id: string, pages: number, more: Partial<LeafInsert> = {}): LeafInsert => ({
+  ...insert(id, 0),
+  after: pages,
+  ...more,
+});
+
+/**
+ * The pages in reading order, short: text page numbers ("m" after a mirrored one), "-" blank,
+ * "[x]" the empty page before x's pictures, "x0" picture x's page 0.
+ */
 const read = (plan: Plan) =>
   plan.pages.map((p) =>
-    p.kind === "text" ? String(p.text) : p.kind === "blank" ? "-" : `${p.insert}${p.page}`,
+    p.kind === "text"
+      ? `${p.text}${p.mirrored ? "m" : ""}`
+      : p.kind === "blank"
+        ? "-"
+        : p.kind === "back"
+          ? `[${p.insert}]`
+          : `${p.insert}${p.page}`,
   );
 
 describe("book-designer §6.6: booklet sizes", () => {
@@ -216,7 +231,7 @@ describe("book-designer §6.6: a saddle-stitched book's plan", () => {
 });
 
 describe("book-designer §6.6: a loose-leaf book's plan (coil, perfect, case)", () => {
-  it("inserts leaves anywhere, with no partner and no padding", () => {
+  it("inserts leaves anywhere, with no partner, an odd book's last back blank", () => {
     const plan = planBook({
       binding: "perfect",
       textPages: 7,
@@ -237,6 +252,7 @@ describe("book-designer §6.6: a loose-leaf book's plan (coil, perfect, case)", 
       "5",
       "6",
       "7",
+      "-",
     ]);
     expect(plan.booklets).toEqual([]);
     expect(plan.leaves.map((l) => l.kind)).toEqual([
@@ -249,6 +265,46 @@ describe("book-designer §6.6: a loose-leaf book's plan (coil, perfect, case)", 
       "text",
     ]);
     expect(textNumbers(plan)).toEqual([3, 4, 5, 6, 11, 12, 13]);
+  });
+
+  const bound = (textPages: number, inserts: LeafInsert[]) =>
+    planBook({ binding: "case", textPages, sheets: 8, arrangement: arranged(inserts) });
+
+  it("leaves a sheet's back empty before leaves that go between its pages, the text after them on the right and the pages that change sides mirrored", () => {
+    const plan = bound(6, [after("a", 3)]);
+    expect(read(plan)).toEqual(["1", "2", "3", "[a]", "a0", "a1", "4m", "5m", "6m", "-"]);
+    expect(plan.insertPages).toEqual({ a: 2 });
+    expect(plan.leaves.map((l) => l.kind)).toEqual(["text", "text", "picture", "text", "text"]);
+    // The empty page counts, unnumbered.
+    expect(textNumbers(plan)).toEqual([1, 2, 3, 7, 8, 9]);
+  });
+
+  it("turns the pages back with a second place between a sheet's pages", () => {
+    expect(read(bound(6, [after("a", 1), after("b", 4)]))).toEqual([
+      "1",
+      "[a]",
+      "a0",
+      "a1",
+      "2m",
+      "3m",
+      "4m",
+      "[b]",
+      "b0",
+      "b1",
+      "5",
+      "6",
+    ]);
+  });
+
+  it("shares one empty page between leaves at the same place: the one with a design has it", () => {
+    const design = { version: 1, layers: [] } as const;
+    expect(read(bound(2, [after("a", 1), after("b", 1)]))).toContain("[a]");
+    const plan = bound(2, [after("a", 1), after("b", 1, { back: design })]);
+    expect(read(plan)).toEqual(["1", "[b]", "a0", "a1", "b0", "b1", "2m", "-"]);
+  });
+
+  it("puts the empty page after an odd text's last page too", () => {
+    expect(read(bound(3, [after("a", 3)]))).toEqual(["1", "2", "3", "[a]", "a0", "a1"]);
   });
 });
 
@@ -263,16 +319,10 @@ describe("book-designer §6.6: anchored to the text, not the page", () => {
     { first: "Exodus 4:10", last: "Exodus 4:20" },
   ];
 
-  it("takes the boundary after or before a page's leaf", () => {
-    expect([boundaryAt(1, "before"), boundaryAt(1, "after"), boundaryAt(4, "after")]).toEqual([
-      0, 1, 2,
-    ]);
-  });
-
-  it("anchors to the last verse before the boundary", () => {
-    expect(anchorAt(1, map)).toBe("Exodus 2:3");
+  it("anchors to the last verse before its place", () => {
+    expect(anchorAt(2, map)).toBe("Exodus 2:3");
     // Page 4 has no verse: page 3's last.
-    expect(anchorAt(2, map)).toBe("Exodus 3:1");
+    expect(anchorAt(4, map)).toBe("Exodus 3:1");
     expect(anchorAt(0, map)).toBeNull();
   });
 
@@ -281,15 +331,27 @@ describe("book-designer §6.6: anchored to the text, not the page", () => {
       fixed: { "1": 2 },
       inserts: [{ ...insert("x", 1), anchor: "Exodus 2:3" }],
     };
-    const { arrangement, moved } = reanchor(before, map, 3);
-    expect(arrangement.inserts[0]?.at).toBe(1);
+    const { arrangement, moved } = reanchor(before, map, "perfect");
+    expect(arrangement.inserts[0]?.after).toBe(2);
     expect(moved).toEqual([]);
-    // A page more before it: Exodus 2:3 now ends page 3, a right-hand page, so the leaf goes
-    // after its leaf (pages 3–4).
-    const later = reanchor(before, [{ first: "Exodus 1:1", last: "Exodus 1:5" }, ...map], 4);
-    expect(later.arrangement.inserts[0]?.at).toBe(2);
-    expect(later.moved).toEqual([{ insert: "x", anchor: "Exodus 2:3", from: 3, to: 5 }]);
+    // A page more before it: Exodus 2:3 now ends page 3, and the leaf follows it.
+    const longer = [{ first: "Exodus 1:1", last: "Exodus 1:5" }, ...map];
+    const later = reanchor(before, longer, "perfect");
+    expect(later.arrangement.inserts[0]?.after).toBe(3);
+    expect(later.moved).toEqual([{ insert: "x", anchor: "Exodus 2:3", from: 3, to: 4 }]);
     expect(later.arrangement.fixed).toEqual({ "1": 2 });
+    // A saddle stitch's goes between leaves: after the leaf holding that page.
+    expect(reanchor(before, longer, "saddle").arrangement.inserts[0]?.after).toBe(4);
+  });
+
+  it("follows a verse split over two pages to the page it ends on", () => {
+    const split = [
+      { first: "Ruth 1:1", last: "Ruth 1:22" },
+      { first: "Ruth 1:22", last: "Ruth 1:22" },
+      { first: "Jonah 1:1", last: "Jonah 1:9" },
+    ];
+    const before = arranged([after("x", 1, { anchor: "Ruth 1:22" })]);
+    expect(reanchor(before, split, "case").arrangement.inserts[0]?.after).toBe(2);
   });
 });
 
@@ -333,10 +395,10 @@ describe("book-designer §6.6: an arrangement sent to the API", () => {
     { first: "Ruth 1:10", last: "Ruth 1:20" },
     { first: "Ruth 1:21", last: "Ruth 2:4" },
   ];
-  const book = { textLeaves: 2, sheets: 8, map };
+  const book = { binding: "perfect", textPages: 3, sheets: 8, map } as const;
   const sent = (inserts: unknown[], fixed: unknown = {}) =>
     checkArrangement({ fixed, inserts }, book);
-  const leaf = { id: "a", at: 1, leaves: 1, paper: { kind: "gloss", gsm: 170 } };
+  const leaf = { id: "a", after: 2, leaves: 1, paper: { kind: "gloss", gsm: 170 } };
 
   it("takes a sound one, its anchors the server's own", () => {
     expect(sent([{ ...leaf, anchor: "Genesis 1:1" }], { "1": 2 })).toEqual({
@@ -350,7 +412,13 @@ describe("book-designer §6.6: an arrangement sent to the API", () => {
   it("refuses what isn't one, with the reason", () => {
     expect(checkArrangement(null, book)).toEqual({ problem: "arrangement-invalid" });
     expect(sent([leaf, leaf])).toEqual({ problem: "insert-duplicate" });
-    expect(sent([{ ...leaf, at: 3 }])).toEqual({ problem: "insert-out-of-range" });
+    expect(sent([{ ...leaf, after: 4 }])).toEqual({ problem: "insert-out-of-range" });
+    // A saddle stitch's leaves go between leaves of the text, up to its blank pages.
+    const stitched = { ...book, binding: "saddle" } as const;
+    const put = (n: number) =>
+      checkArrangement({ fixed: {}, inserts: [{ ...leaf, after: n }] }, stitched);
+    expect(put(1)).toEqual({ problem: "insert-out-of-range" });
+    expect(put(4)).toHaveProperty("arrangement");
     expect(sent([{ ...leaf, leaves: 3 }])).toEqual({ problem: "insert-out-of-range" });
     expect(sent([{ ...leaf, paper: { kind: "foil", gsm: 170 } }])).toEqual({
       problem: "paper-invalid",
@@ -374,16 +442,22 @@ describe("book-designer §6.6: an arrangement sent to the API", () => {
 describe("designer.md §9: page designs kept by insert", () => {
   const paper = { kind: "silk", gsm: 150 } as const;
   const d = { version: 1, layers: [] } as const;
-  const insert = { id: "a", at: 1, leaves: 1, paper, anchor: null } as const;
+  const insert = { id: "a", after: 2, leaves: 1, paper, anchor: null } as const;
 
   it("keeps each insert's designs and spreads from the saved arrangement, on the pages it still has", () => {
     const saved = {
       fixed: {},
       inserts: [{ ...insert, leaves: 2, designs: { "0": d, "1": d, "3": d }, spreads: [1, 3] }],
     } as const;
-    const kept = keepDesigns({ fixed: {}, inserts: [{ ...insert, at: 2 }] }, saved, { a: 2 });
+    const kept = keepDesigns({ fixed: {}, inserts: [{ ...insert, after: 4 }] }, saved, { a: 2 });
     // Page 3 is gone with the second leaf, and page 1's spread lost its second page.
-    expect(kept.inserts[0]).toEqual({ ...insert, at: 2, designs: { "0": d, "1": d } });
+    expect(kept.inserts[0]).toEqual({ ...insert, after: 4, designs: { "0": d, "1": d } });
+  });
+
+  it("keeps an insert's empty page's design, whether or not it has that page now", () => {
+    const saved = { fixed: {}, inserts: [{ ...insert, back: d }] };
+    const kept = keepDesigns({ fixed: {}, inserts: [insert] }, saved, { a: 2 });
+    expect(kept.inserts[0]).toEqual({ ...insert, back: d });
   });
 
   it("gives a new insert none", () => {

@@ -3,9 +3,9 @@
 import { useTranslations } from "next-intl";
 import {
   type ArrangementState,
+  BACK_PAGE,
   insertPageNumbers,
   isDesigned,
-  pageBefore,
   shownOn,
   spreadOn,
 } from "./arrangement.ts";
@@ -41,6 +41,8 @@ export function PictureList({
   const shown = state.arrangement.inserts.flatMap((insert) => {
     const leaves = new Map<number, { page: number; at: number }[]>();
     for (const pg of insertPageNumbers(state.plan, insert.id)) {
+      // The empty page before the pictures is text paper: not a picture page's card.
+      if (pg.page === BACK_PAGE) continue;
       const leaf = Math.floor(pg.page / 2);
       leaves.set(leaf, [...(leaves.get(leaf) ?? []), pg]);
     }
@@ -50,7 +52,7 @@ export function PictureList({
       caption:
         state.plan.binding === "saddle" && 2 * leaf >= (state.plan.insertPages[insert.id] ?? 0) / 2
           ? t("pictureHalf")
-          : t("pictureAfter", { page: pageBefore(insert.at) }),
+          : t("pictureAfter", { page: insert.after }),
       sides: pages.map((pg) => {
         const part = spreadOn(state, insert.id, pg.page);
         const design = shownOn(state, insert.id, pg.page);

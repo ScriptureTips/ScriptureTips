@@ -11,7 +11,7 @@ import {
 arriveFromOwnAddress();
 
 /** A compilation and an edition of it, made through the API; its first release's editor. */
-async function firstRelease(page: Page): Promise<string> {
+async function firstRelease(page: Page, binding = "perfect"): Promise<string> {
   await page.goto("/compilations");
   await openNewCompilation(page);
   await page.getByRole("textbox", { name: "Title" }).fill("Printed Words");
@@ -20,11 +20,21 @@ async function firstRelease(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Create" }).click();
   await expect(page).toHaveURL(/\/compilations\/print$/, { timeout: 15_000 });
   const added = await page.request.post("/api/editions", {
-    data: { compilation: "print", title: "Family Bible", page: { width: 152, height: 229 } },
+    data: {
+      compilation: "print",
+      title: "Family Bible",
+      binding,
+      page: { width: 152, height: 229 },
+    },
   });
   expect(added.ok()).toBe(true);
   const { edition, release } = await added.json();
   return `/bible-printing/${edition.id}/releases/${release.id}`;
+}
+
+/** The preview in the main column: the editor opens on the workspace (*Arrange pages*). */
+async function showPreview(page: Page): Promise<void> {
+  await closeTool(await openTool(page, "Design", "Page"));
 }
 
 /** The preview's "Making the preview" states, while one is being made. */
@@ -55,6 +65,7 @@ test("book-designer.md §8: an account in inches sees the page's margins in inch
   ]);
   expect((await saved).ok()).toBe(true);
   await page.goto(await firstRelease(page));
+  await showPreview(page);
   const area = await openTool(page, "Design", "Page");
   await wake(area, "Margins");
   // The margins and the space between columns in inches, as the page's size is: a margin of
@@ -79,6 +90,7 @@ test("book-designer.md §8: the editor's changes are undone and redone, a new pr
   test.setTimeout(120_000);
   await signUp(page);
   await page.goto(await firstRelease(page));
+  await showPreview(page);
   const history = page.locator(".build-history");
   const undo = history.getByRole("button", { name: "Undo", exact: true });
   const redo = history.getByRole("button", { name: "Redo", exact: true });
@@ -137,8 +149,11 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await signUp(page);
   const editor = await firstRelease(page);
 
-  // A new edition's first release, in its build editor.
+  // A new edition's first release, in its build editor: on its workspace, with nothing generated
+  // until asked (the owner's design, 2026-12-11).
   await page.goto(editor);
+  await expect(page.getByText("It may take a few minutes.")).toBeVisible({ timeout: 60_000 });
+  await showPreview(page);
   const trail = page.getByRole("navigation", { name: "Breadcrumbs" }).getByRole("listitem");
   await expect(trail).toHaveText(["Home", "Bible printing", "Family Bible"]);
   await expectEditionLayout(page);
@@ -527,7 +542,9 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
   await expect(regenerate).toBeHidden();
   await expect(pageImage(page, 1)).toBeVisible({ timeout: 60_000 });
   // Made, with *Arrange pages* still open: no pages to arrange yet, so it offers to generate them.
-  await expect(page.getByRole("button", { name: "Generate now" })).toBeVisible();
+  await expect(
+    page.locator(".build-start").getByRole("button", { name: "Generate pages" }),
+  ).toBeVisible();
 
   // The button to generate them shows on every tool while they're pending (the owner, 2026-12-10).
   area = await openTool(page, "Design", "Page");
@@ -638,9 +655,15 @@ test("book-designer.md §8: a release is previewed, built, downloaded and publis
  */
 async function designPicturePage(page: Page): Promise<void> {
   await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
-  // A perfect-bound book has no booklets, but is flipped through whole, with a + on its pages to
-  // insert leaves there, as a booklet's are (book-designer.md §6.6).
-  await page.getByRole("button", { name: "Flip through" }).click();
+  // A perfect-bound book's workspace lists its books with a + between them; choosing one flips
+  // through it, with a + on its pages to insert leaves there (the owner's design, 2026-12-11).
+  const books = page.getByRole("region", { name: "Books" });
+  await expect(books.getByRole("button", { name: /^Add pictures/ }).first()).toBeVisible();
+  await page.screenshot(shot("workspace-books"));
+  await books
+    .getByRole("button", { name: /^Flip through/ })
+    .first()
+    .click();
   await expect(page.getByRole("button", { name: "Insert leaves here" }).first()).toBeAttached();
   // The header's arrows turn the pages; *Arrange pages* again goes back (the owner, 2026-12-11).
   await expect(page.getByRole("button", { name: "Previous page" })).toBeDisabled();
@@ -652,7 +675,11 @@ async function designPicturePage(page: Page): Promise<void> {
   await expect(jumps.getByRole("button").last()).toHaveAttribute("aria-current", "true");
   await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
   await expect(jumps).toBeHidden();
-  await page.getByRole("button", { name: "Add pictures" }).click();
+  // The + before the first book.
+  await books
+    .getByRole("button", { name: /^Add pictures before/ })
+    .first()
+    .click();
   const adding = page.getByRole("dialog", { name: "Add pictures" });
   // Two leaves: their second and third pages face, for a spread.
   await adding.getByRole("combobox", { name: /^Leaves/ }).selectOption("2");
@@ -921,7 +948,7 @@ async function designPicturePage(page: Page): Promise<void> {
   // moves the pages after it). The leaves are at the front, so their second page is the book's 2nd.
   const insertPages = page.getByRole("group", { name: "Pages" }).getByRole("button");
   await expect(insertPages.first()).toHaveAttribute("data-designed", "");
-  await insertPages.getByText("Page 2", { exact: true }).click();
+  await insertPages.nth(1).click();
   // The page chosen (its button, hidden now under the page editor).
   await expect(page.locator(".arrange-page").nth(1)).toHaveAttribute("aria-pressed", "true");
   // The page itself, inside the canvas element (which fills the column either way).
@@ -1105,6 +1132,7 @@ test("book-designer.md §8: the user's collections are listed with the release's
   });
   expect(note.ok()).toBe(true);
   await page.goto(editor);
+  await showPreview(page);
   const area = await openTool(page, "Content", "Annotations");
   await expect(area.getByRole("heading", { name: "Your annotations" })).toBeVisible();
   await expect(area.locator(".content-size")).toHaveText("0 words");
@@ -1129,19 +1157,18 @@ test("book-designer.md §8: the user's collections are listed with the release's
 test("book-designer.md §8: the binding, booklets and paper rest as summaries, the sheet paper under the page size", async ({
   page,
 }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   await signUp(page);
-  await page.goto(await firstRelease(page));
+  // A saddle stitch is chosen when the release is made, and stays.
+  await page.goto(await firstRelease(page, "saddle"));
   let area = await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
   const binding = area.getByRole("button", { name: "Binding", exact: true });
-  await expect(binding).toHaveAccessibleDescription(/bound|Hardcover/);
   await expect(
     area.getByRole("button", { name: "Paper thickness", exact: true }),
   ).toHaveAccessibleDescription(/mm a page/);
-  // Booklets only for a saddle-stitched book, with its binding.
-  await expect(binding).not.toHaveAccessibleDescription(/sheet/);
+  // Its booklets are with its binding.
   await wake(area, "Binding");
-  await area.getByRole("combobox", { name: "Binding" }).selectOption("saddle");
+  await expect(area.getByRole("combobox", { name: "Binding" })).toBeDisabled();
   await expect(area.getByRole("spinbutton", { name: "Sheets per booklet" })).toBeVisible();
   await binding.click();
   await expect(binding).toHaveAccessibleDescription(
@@ -1161,8 +1188,22 @@ test("book-designer.md §8: the binding, booklets and paper rest as summaries, t
   await expect(area.getByText(/back is mirrored.+on the short edge/)).toBeVisible();
   await closeTool(area);
   // A coil book's pages are their own size until a sheet paper is chosen.
+  const added = await page.request.post("/api/editions", {
+    data: {
+      compilation: "print",
+      title: "Coil Bible",
+      binding: "perfect",
+      page: { width: 152, height: 229 },
+    },
+  });
+  const made = await added.json();
+  await page.goto(`/bible-printing/${made.edition.id}/releases/${made.release.id}`);
   area = await openTool(page, "Export PDF", "Arrange pages", "Arrange pages", "Export tools");
+  await expect(binding).toHaveAccessibleDescription(/bound/);
+  // Booklets only for a saddle-stitched book.
+  await expect(binding).not.toHaveAccessibleDescription(/sheet/);
   await wake(area, "Binding");
+  await expect(area.getByRole("option", { name: "Saddle-stitched" })).toHaveCount(0);
   await area.getByRole("combobox", { name: "Binding" }).selectOption("coil");
   await closeTool(area);
   area = await openTool(page, "Design", "Page");

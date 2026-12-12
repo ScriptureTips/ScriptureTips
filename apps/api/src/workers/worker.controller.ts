@@ -14,6 +14,7 @@ import {
   Res,
   StreamableFile,
 } from "@nestjs/common";
+import type { MirrorJob } from "@scripturetips/book";
 import { z } from "zod";
 import { DATABASE, type Database } from "../database.ts";
 import { ZodPipe } from "../zod-pipe.ts";
@@ -40,7 +41,10 @@ interface StatusReply {
 /** Where the worker routes are, under the API's `/api` prefix. */
 export const WORKER_BASE = "/api/worker/v1";
 
-const Id = z.uuid();
+/** A job's ID: its release's, `.mirror` after it for its mirrored text's. */
+const Id = z
+  .string()
+  .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.mirror)?$/);
 const Attempt = z.coerce.number().int().min(1).max(1000);
 const ClaimBody = z
   .object({
@@ -52,14 +56,18 @@ const ClaimBody = z
 const FailedBody = z.object({ error: z.string().max(2000) }).strict();
 const CompleteBody = z
   .object({
-    result: z
-      .object({
-        pages: z.number().int().min(1),
-        spine: z.number().min(0),
-        renderer: z.string().max(100),
-        innerMargin: z.number().min(0),
-      })
-      .strict(),
+    // A full build's, or a mirrored text's.
+    result: z.union([
+      z
+        .object({
+          pages: z.number().int().min(1),
+          spine: z.number().min(0),
+          renderer: z.string().max(100),
+          innerMargin: z.number().min(0),
+        })
+        .strict(),
+      z.object({ pages: z.number().int().min(1) }).strict(),
+    ]),
     files: z
       .array(
         z
@@ -110,7 +118,13 @@ export class WorkerController {
     const job = `${WORKER_BASE}/jobs/${row.id}/attempts/${row.attempt}`;
     const assets = await refusals(() => this.jobs.assets(row));
     return {
-      job: { id: row.id, kind: row.kind, attempt: row.attempt },
+      job: {
+        id: row.id,
+        kind: row.kind,
+        attempt: row.attempt,
+        releaseId: row.releaseId,
+        ...(row.kind === "mirror" ? { innerExtra: (row.payload as MirrorJob).innerExtra } : {}),
+      },
       heartbeatSeconds: HEARTBEAT_SECONDS,
       assets: assets.map((a) => ({ ...a, url: `${job}/assets/${a.name}` })),
       urls: {

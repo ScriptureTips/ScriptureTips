@@ -270,24 +270,14 @@ function creditsOf(design: PageDesign, documents: Readonly<Record<string, Arrang
   return [...new Set(ids.flatMap((id) => (id ? (documents[id]?.credit ?? []) : [])))];
 }
 
-/**
- * A picture page's design for stamp.typ (data in stamp.json, never Typst source): its layers,
- * or for a design of one document the file to place, how it fits, where, and its caption. Null
- * where there's no design; a document that's gone is not drawn.
- */
-function designOf(
-  arrangement: Arrangement,
+/** A design of one page for stamp.typ, `half` of a spread's canvas or the whole of its own. */
+function drawn(
+  design: PageDesign,
+  half: "left" | "right" | null,
   documents: Readonly<Record<string, ArrangedDocument>>,
-  page: { readonly insert: string; readonly page: number },
   bleed: number,
   trim: { readonly width: number; readonly height: number },
 ) {
-  const insert = arrangement.inserts.find((i) => i.id === page.insert);
-  const spreads = new Set(insert?.spreads ?? []);
-  // The page after a spread shows its right half (designer.md §5.1), wherever it now falls.
-  const half = spreads.has(page.page) ? "left" : spreads.has(page.page - 1) ? "right" : null;
-  const design = insert?.designs?.[String(half === "right" ? page.page - 1 : page.page)];
-  if (!design) return null;
   // A spread's credit is printed once, on its right-hand page.
   const credits = half === "left" ? [] : creditsOf(design, documents);
   const printed = credits.length > 0 ? { credits } : {};
@@ -309,6 +299,26 @@ function designOf(
 }
 
 /**
+ * A picture page's design for stamp.typ (data in stamp.json, never Typst source): its layers,
+ * or for a design of one document the file to place, how it fits, where, and its caption. Null
+ * where there's no design; a document that's gone is not drawn.
+ */
+function designOf(
+  arrangement: Arrangement,
+  documents: Readonly<Record<string, ArrangedDocument>>,
+  page: { readonly insert: string; readonly page: number },
+  bleed: number,
+  trim: { readonly width: number; readonly height: number },
+) {
+  const insert = arrangement.inserts.find((i) => i.id === page.insert);
+  const spreads = new Set(insert?.spreads ?? []);
+  // The page after a spread shows its right half (designer.md §5.1), wherever it now falls.
+  const half = spreads.has(page.page) ? "left" : spreads.has(page.page - 1) ? "right" : null;
+  const design = insert?.designs?.[String(half === "right" ? page.page - 1 : page.page)];
+  return design ? drawn(design, half, documents, bleed, trim) : null;
+}
+
+/**
  * The arranged print's pages for stamp.typ: the plan's, each text page numbered only where the
  * text has a running head (not the title or credits), with the books it opens.
  */
@@ -324,6 +334,10 @@ export function stampPages(
   return plan.pages.map((p) => {
     if (p.kind === "picture")
       return { ...p, design: designOf(arrangement, documents, p, bleed, trim) };
+    if (p.kind === "back") {
+      const design = arrangement.inserts.find((i) => i.id === p.insert)?.back;
+      return { ...p, design: design ? drawn(design, null, documents, bleed, trim) : null };
+    }
     if (p.kind !== "text") return p;
     const page = map[p.text - 1];
     return { ...p, number: page?.numbered ? p.number : null, books: page?.books ?? [] };
@@ -450,6 +464,8 @@ async function arrangeIn(
     readonly map: readonly PageVerses[];
     readonly arrangement: Arrangement;
     readonly documents: Readonly<Record<string, ArrangedDocument>>;
+    /** The mirrored texts are in `dir` (`text-mirror.pdf`, `text-read-mirror.pdf`). */
+    readonly mirrored?: boolean;
   },
 ): Promise<Arranged> {
   const saddle = book.format.binding === "saddle";
@@ -461,6 +477,9 @@ async function arrangeIn(
     sheets: booklet?.sheets ?? 1,
     arrangement: text.arrangement,
   });
+  const mirrors = plan.pages.some((p) => p.kind === "text" && p.mirrored);
+  if (mirrors && !text.mirrored) throw new Error("mirror-missing");
+  const mirror = (file: string) => (mirrors ? ["--input", `mirror=${file}`] : []);
   for (const [id, doc] of Object.entries(text.documents))
     await writeFile(join(dir, documentFile(id, doc.type)), doc.bytes);
   const pages = stampPages(
@@ -485,12 +504,20 @@ async function arrangeIn(
   // With a sheet chosen for a book of single leaves, the interior is its pages laid on the sheets.
   const leaf = saddle ? undefined : book.format.sheet;
   const stamped = leaf ? "leaves.pdf" : "print.pdf";
-  await typst([...margin, "--input", "source=text.pdf", "stamp.typ", stamped]);
+  await typst([
+    ...margin,
+    "--input",
+    "source=text.pdf",
+    ...mirror("text-mirror.pdf"),
+    "stamp.typ",
+    stamped,
+  ]);
   await stamp({ width, height, bleed: 0 }, READ_PPI);
   await typst([
     ...margin,
     "--input",
     "source=text-read.pdf",
+    ...mirror("text-read-mirror.pdf"),
     "--input",
     "reading=true",
     "stamp.typ",
@@ -547,7 +574,13 @@ async function arrangeIn(
  */
 export async function renderArranged(
   bookJson: string,
-  text: { readonly text: Uint8Array; readonly textRead: Uint8Array; readonly pageMap: string },
+  text: {
+    readonly text: Uint8Array;
+    readonly textRead: Uint8Array;
+    readonly pageMap: string;
+    /** The mirrored texts (`renderMirror`), for an arrangement that moves pages across. */
+    readonly mirrored?: Mirrored | null;
+  },
   settings: RenderSettings,
   arrangement: Arrangement,
   extra: number,
@@ -562,6 +595,10 @@ export async function renderArranged(
   return inDirectory(bookJson, settings, async (dir, typst) => {
     await writeFile(join(dir, "text.pdf"), text.text);
     await writeFile(join(dir, "text-read.pdf"), text.textRead);
+    if (text.mirrored) {
+      await writeFile(join(dir, "text-mirror.pdf"), text.mirrored.text);
+      await writeFile(join(dir, "text-read-mirror.pdf"), text.mirrored.textRead);
+    }
     const map = JSON.parse(text.pageMap) as PageVerses[];
     const textPages = await pageCount(dir, "text.pdf");
     if (textPages !== map.length)
@@ -572,7 +609,56 @@ export async function renderArranged(
       map,
       arrangement,
       documents,
+      mirrored: !!text.mirrored,
     });
+  });
+}
+
+/** The text set with every page on the other side, each PDF with a blank page first. */
+export interface Mirrored {
+  readonly text: Uint8Array;
+  readonly textRead: Uint8Array;
+}
+
+/**
+ * Sets a built text again with every page on the other side (book-designer.md §6.6): book.typ's
+ * `first=left` puts a blank page first, so each page falls on the opposite side, its margins,
+ * running head and notes with it. It must break into the very pages the build's did (`pageMap`):
+ * otherwise an error, never a text that would drop or repeat words where pages are taken from it.
+ */
+export async function renderMirror(
+  bookJson: string,
+  pageMapJson: string,
+  settings: RenderSettings,
+  extra: number,
+): Promise<Mirrored> {
+  const built = JSON.parse(pageMapJson) as PageVerses[];
+  return inDirectory(bookJson, settings, async (dir, typst) => {
+    const set = async (file: string, ...inputs: string[]) => {
+      await typst([
+        "--input",
+        `inner-extra=${extra}`,
+        "--input",
+        "stamp=true",
+        "--input",
+        "first=left",
+        ...inputs,
+        "book.typ",
+        file,
+      ]);
+      const pages = (await pageCount(dir, file)) - 1;
+      if (pages !== built.length)
+        throw new Error(`mirror-differs: ${file} has ${pages} pages, the build ${built.length}`);
+    };
+    await set("text-mirror.pdf");
+    const map = (await pageMap(dir, "text-mirror.pdf")).slice(1);
+    const differs = map.findIndex((p, i) => JSON.stringify(p) !== JSON.stringify(built[i]));
+    if (differs >= 0) throw new Error(`mirror-differs: page ${differs + 1}`);
+    await set("text-read-mirror.pdf", "--input", "reading=true");
+    return {
+      text: await readFile(join(dir, "text-mirror.pdf")),
+      textRead: await readFile(join(dir, "text-read-mirror.pdf")),
+    };
   });
 }
 

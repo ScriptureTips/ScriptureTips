@@ -479,8 +479,8 @@ export const SEED_BOOKS = ["Ruth", "Jonah", "Phlm"] as const;
 /** The paper a seeded edition is printed on: A5. */
 const A5 = { width: 148, height: 210 } as const;
 
-/** Where its picture leaves go: after this many text leaves (each follows its verse once built). */
-const LEAF_PLACES = [1, 3, 5, 7] as const;
+/** Where its picture leaves go: after this many text pages (each follows its verse once built). */
+const LEAF_PLACES = [2, 6, 8, 9] as const;
 
 /** A picture the library holds (domain-model §8.1): a document with no owner, ready to print. */
 interface LibraryPicture {
@@ -586,9 +586,9 @@ async function printing(
   });
   const pictures = await libraryPictures(s.db, LEAF_PLACES.length);
   const designs = seedDesigns(pictures, LEAF_PLACES.length, books);
-  const inserts: LeafInsert[] = LEAF_PLACES.map((at, i) => ({
+  const inserts: LeafInsert[] = LEAF_PLACES.map((after, i) => ({
     id: `seed-${i + 1}`,
-    at,
+    after,
     leaves: 1,
     paper: { kind: "silk", gsm: 150 },
     // Its verse is the one ending the page before it, once the text is set (`reanchor`).

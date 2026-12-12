@@ -9,6 +9,8 @@ import {
   type FlipResult,
   type FullJob,
   type FullResult,
+  type MirrorJob,
+  type MirrorResult,
   PDF_QUEUES,
   type PreviewJob,
   type PreviewResult,
@@ -39,6 +41,8 @@ export interface JobQueue<J, R> {
  */
 export interface PdfQueues {
   readonly full: JobQueue<FullJob, FullResult>;
+  /** A built text set mirrored (§6.6), by the remote workers too. */
+  readonly mirror: JobQueue<MirrorJob, MirrorResult>;
   readonly preview: JobQueue<PreviewJob, PreviewResult>;
   readonly boost: JobQueue<PreviewJob, PreviewResult>;
   readonly document: JobQueue<DocumentJob, DocumentResult>;
@@ -135,6 +139,7 @@ export function memoryQueue<J, R>() {
 export function memoryQueues() {
   return {
     full: memoryQueue<FullJob, FullResult>(),
+    mirror: memoryQueue<MirrorJob, MirrorResult>(),
     preview: memoryQueue<PreviewJob, PreviewResult>(),
     boost: memoryQueue<PreviewJob, PreviewResult>(),
     document: memoryQueue<DocumentJob, DocumentResult>(),
@@ -149,13 +154,17 @@ export function memoryQueues() {
  * `PDF_DAILY_BUILDS` (optional, default 10). Previews are queued in Valkey; full builds in the
  * queue given, the database's (`pgJobQueue`, apps/api/src/workers), for remote workers.
  */
-export function buildSettingsFromEnv(full: JobQueue<FullJob, FullResult>): BuildSettings {
+export function buildSettingsFromEnv(
+  full: JobQueue<FullJob, FullResult>,
+  mirror: JobQueue<MirrorJob, MirrorResult>,
+): BuildSettings {
   const url = process.env["VALKEY_URL"];
   if (!url) throw new Error("VALKEY_URL isn't set (compose.yaml sets it for development)");
   return {
     store: s3Store(settingsFromEnv()),
     queues: {
       full,
+      mirror,
       preview: bullmqQueue(PDF_QUEUES.preview, url),
       boost: bullmqQueue(PDF_QUEUES.boost, url),
       document: bullmqQueue(PDF_QUEUES.document, url),

@@ -218,7 +218,7 @@ export interface CropCache {
 
 export const cropCache = (): CropCache => ({ headers: new Map(), made: new Map() });
 
-/** A picture page as stamp.json has it: a design of layers, maybe a spread's. */
+/** A page as stamp.json has it: its design (a picture or `back` page's), maybe a spread's layers. */
 interface StampPage {
   readonly kind: string;
   readonly design?: unknown;
@@ -243,7 +243,7 @@ export async function cropPictures<P extends StampPage>(
       | { layers?: readonly ({ type: string } | StampImageLayer)[]; spread?: Spread }
       | null
       | undefined;
-    if (page.kind !== "picture" || !design?.layers) {
+    if ((page.kind !== "picture" && page.kind !== "back") || !design?.layers) {
       out.push(page);
       continue;
     }

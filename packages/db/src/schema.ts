@@ -902,6 +902,15 @@ export const editionRelease = pgTable(
      * (packages/book `reanchor`): shown until the arrangement is saved again. Null for none.
      */
     moved: jsonb("moved"),
+    /**
+     * A bound book's text set mirrored (book-designer.md §6.6), behind the build: `none` until
+     * it's queued, and for a saddle stitch.
+     */
+    mirrorStatus: text("mirror_status", {
+      enum: ["none", "queued", "building", "done", "failed"],
+    })
+      .notNull()
+      .default("none"),
     /** Making its PDFs again with the arrangement: `none` until it's asked for. */
     arrangeStatus: text("arrange_status", {
       enum: ["none", "queued", "building", "done", "failed"],
@@ -1023,7 +1032,7 @@ export const pdfJob = pgTable(
   "pdf_job",
   {
     id: text("id").primaryKey(),
-    kind: text("kind", { enum: ["full"] }).notNull(),
+    kind: text("kind", { enum: ["full", "mirror"] }).notNull(),
     releaseId: uuid("release_id")
       .notNull()
       .references(() => editionRelease.id, { onDelete: "cascade" }),

@@ -1,0 +1,1 @@
+ALTER TABLE "edition_release" ADD COLUMN "mirror_status" text DEFAULT 'none' NOT NULL;

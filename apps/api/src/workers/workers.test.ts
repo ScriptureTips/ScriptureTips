@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { NestFastifyApplication } from "@nestjs/platform-fastify";
-import { buildPrefix, type FullResult } from "@scripturetips/book";
+import { buildPrefix, type FullResult, MIRROR_FILES, mirrorJobId } from "@scripturetips/book";
 import { bookFormat } from "@scripturetips/book/format";
 import {
   compilation,
@@ -19,7 +19,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../app.ts";
 import { testAccounts } from "../auth/test-support.ts";
 import { type BuildSettings, memoryQueue } from "../pdf-builds/settings.ts";
-import { LEASE_SECONDS, MAX_ATTEMPTS, pgJobQueue, UPLOADS } from "./jobs.ts";
+import { LEASE_SECONDS, MAX_ATTEMPTS, pgJobQueue, pgMirrorQueue, UPLOADS } from "./jobs.ts";
 import { authenticate, registerWorker, revokeWorker, WorkerNameTaken } from "./registry.ts";
 import { uploadChunkBytesFromEnv } from "./settings.ts";
 import { signWorkerToken, verifyWorkerToken } from "./tokens.ts";
@@ -44,6 +44,7 @@ beforeAll(async () => {
     store,
     queues: {
       full: pgJobQueue(db),
+      mirror: pgMirrorQueue(db),
       preview: memoryQueue(),
       boost: memoryQueue(),
       document: memoryQueue(),
@@ -257,7 +258,7 @@ describe("the remote worker protocol (§9)", () => {
     const res = await claim(token);
     expect(res.statusCode).toBe(200);
     const claimed = res.json() as ClaimAnswer;
-    expect(claimed.job).toEqual({ id, kind: "full", attempt: 1 });
+    expect(claimed.job).toEqual({ id, kind: "full", attempt: 1, releaseId: id });
     expect(await builds.queues.full.state(id)).toEqual({ state: "active" });
     const [row] = await db.select().from(pdfJob).where(eq(pdfJob.id, id));
     expect(row?.workerId).toBe(worker.id);
@@ -269,6 +270,53 @@ describe("the remote worker protocol (§9)", () => {
     const pdf = await store.get(`${buildPrefix(id)}print.pdf`);
     expect(new TextDecoder().decode(pdf?.body)).toBe(FILES["print.pdf"]);
     expect(pdf?.contentType).toBe("application/pdf");
+  });
+
+  it("gives a mirrored text only when no full build waits, with the build's book and page map", async () => {
+    const { token } = await registerWorker(db, TOKENS, "mirroring");
+    const old = await queued();
+    await db.delete(pdfJob);
+    await store.put(`${buildPrefix(old)}pages.json`, "[]", "application/json");
+    const mirror = mirrorJobId({ releaseId: old });
+    await builds.queues.mirror.add(mirror, { releaseId: old, innerExtra: 2 });
+    const full = await queued();
+    const ask = () =>
+      app.inject({
+        method: "POST",
+        url: "/api/worker/v1/jobs/claim",
+        headers: auth(token),
+        payload: { format: bookFormat(), version: "test", kinds: ["full", "mirror"] },
+      });
+    expect((await ask()).json().job.id).toBe(full);
+    const claimed = (await ask()).json() as ClaimAnswer;
+    expect(claimed.job).toEqual({
+      id: mirror,
+      kind: "mirror",
+      attempt: 1,
+      releaseId: old,
+      innerExtra: 2,
+    });
+    expect(claimed.assets.map((a) => a.name)).toEqual(["book.json", "pages.json"]);
+    const post = (url: string, payload?: object) =>
+      app.inject({ method: "POST", url, headers: auth(token), ...(payload ? { payload } : {}) });
+    expect((await post(claimed.urls.started)).statusCode).toBe(204);
+    const files = MIRROR_FILES.map((name) => ({ name, size: name.length, sha256: sha(name) }));
+    // A full build's files aren't a mirrored text's.
+    const wrong = await post(claimed.urls.complete, {
+      result: { pages: 10 },
+      files: [{ name: "print.pdf", size: 1, sha256: sha("x") }],
+    });
+    expect(wrong.statusCode).toBe(422);
+    const done = await post(claimed.urls.complete, { result: { pages: 10 }, files });
+    expect(done.statusCode).toBe(200);
+    for (const u of done.json().uploads as { name: string; url: string }[])
+      expect((await sendFile(token, u.url, Buffer.from(u.name))).done).toBe(true);
+    expect((await post(claimed.urls.uploaded)).statusCode).toBe(200);
+    expect(await builds.queues.mirror.state(mirror)).toEqual({
+      state: "completed",
+      result: { pages: 10 },
+    });
+    expect(await store.get(`${buildPrefix(old)}text-mirror.pdf`)).toBeTruthy();
   });
 
   it("locks a job to one worker: another gets the next, or nothing", async () => {

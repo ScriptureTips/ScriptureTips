@@ -8,6 +8,7 @@ import {
   flipImage,
   flipJobId,
   type LayoutSettings,
+  mirrorJobId,
   PREVIEW_CHAPTERS,
   type PreviewJob,
   previewImage,
@@ -267,10 +268,10 @@ const text = (words: string, size = 12) => ({
   ],
 });
 
-/** A picture leaf after the text leaf `at`. */
-const leaf = (id: string, at: number, leaves = 1) => ({
+/** A picture leaf after `before` leaves of text: two pages each. */
+const leaf = (id: string, before: number, leaves = 1) => ({
   id,
-  at,
+  after: 2 * before,
   leaves,
   paper: { kind: "gloss", gsm: 170 },
 });
@@ -1323,7 +1324,22 @@ describe("book-designer.md §6.6: the sheets a book is printed on", () => {
     expect(still.json().build.print.sheet).toEqual(a4);
     const far = await put({ ...bound, sheet: { ...a4, offsetX: 51 } });
     expect([far.statusCode, far.json().code]).toEqual([400, "sheet-offset-out-of-range"]);
-    const farBooklet = await put({
+    // To or from saddle stitch is refused: the binding is chosen when the release is made.
+    const toSaddle = await put({ binding: "saddle", caliper: base.caliper });
+    expect([toSaddle.statusCode, toSaddle.json().code]).toEqual([409, "binding-fixed"]);
+    const previewed = await preview(release, { layout: settings({ binding: "saddle" }) });
+    expect([previewed.statusCode, previewed.json().code]).toEqual([409, "binding-fixed"]);
+
+    const made = await call("POST", "/api/editions", {
+      compilation: "mine",
+      title: "Stitched",
+      page: PAGE,
+      binding: "saddle",
+    });
+    const stitched = made.json().release.id as string;
+    await built(stitched, settings({ binding: "saddle" }));
+    const putStitched = (body: object) => call("PUT", `/api/releases/${stitched}/print`, body);
+    const farBooklet = await putStitched({
       binding: "saddle",
       caliper: base.caliper,
       booklet: { sheets: 4, paper: "a3", width: 297, height: 420, offsetY: -51 },
@@ -1334,7 +1350,7 @@ describe("book-designer.md §6.6: the sheets a book is printed on", () => {
     ]);
 
     // A saddle stitch has booklets, placed on their sheets, and no single leaf's sheet.
-    const saddle = await put({
+    const saddle = await putStitched({
       binding: "saddle",
       caliper: base.caliper,
       booklet: { sheets: 4, paper: "a3", width: 297, height: 420, at: "bottom-right" },
@@ -1353,8 +1369,7 @@ describe("book-designer.md §6.6: the sheets a book is printed on", () => {
 
     // A built saddle stitch's plan carries each booklet's sheets, which the editor's Full sheet
     // view draws.
-    await built(release, settings({ binding: "saddle" }));
-    const arranged = (await call("GET", `/api/releases/${release}/arrangement`)).json();
+    const arranged = (await call("GET", `/api/releases/${stitched}/arrangement`)).json();
     const side = { left: expect.any(Number), right: expect.any(Number) };
     expect(
       arranged.plan?.booklets[0]?.sheets[0],
@@ -1644,7 +1659,7 @@ describe("designer.md §9: a picture page's design is kept in the arrangement", 
       inserts: [{ ...leaf("p", 2), designs: { "0": text("Sent") } }],
     });
     expect(moved.json().arrangement.inserts[0]).toMatchObject({
-      at: 2,
+      after: 4,
       designs: { "0": text("Kept") },
     });
     // A page the leaf no longer has loses its design.
@@ -1772,5 +1787,188 @@ describe("designer.md §5.1: spreads across two facing pages", () => {
     expect(res.json().arrangement.inserts[0].spreads).toBeUndefined();
     expect(res.json().arrangement.inserts[0].designs).toEqual({ "1": text("One page") });
     expect((await save(2, text("Free"))).statusCode).toBe(200);
+  });
+});
+
+describe("book-designer §6.6: leaves between the pages of a sheet, and the mirrored text", () => {
+  let release: string;
+  const at = () => `/api/releases/${release}`;
+  // After three of the text's ten pages: between the two pages of a sheet.
+  const odd = { ...leaf("p", 0), after: 3 };
+  const put = (inserts: object[]) => call("PUT", `${at()}/arrangement`, { fixed: {}, inserts });
+  const back = (design: object | null, insert = "p") =>
+    call("PUT", `${at()}/pages/${insert}/back`, { design });
+  const mirrorId = () => mirrorJobId({ releaseId: release });
+  const finishMirror = () => builds.queues.mirror.finish(mirrorId(), { pages: 10 });
+
+  it("queues the mirrored text behind a bound book's build, without holding the build up", async () => {
+    release = await newRelease();
+    const view = await built(release, settings({}));
+    expect(view).toMatchObject({ status: "done", ready: true, mirror: "queued" });
+    expect(builds.queues.mirror.added.at(-1)).toEqual({
+      id: mirrorId(),
+      job: { releaseId: release, innerExtra: expect.any(Number) },
+    });
+    builds.queues.mirror.start(mirrorId());
+    expect(await buildOf(release)).toMatchObject({ mirror: "building", ready: true });
+  });
+
+  it("plans an empty page and mirrored pages, and takes a design for the empty page", async () => {
+    const res = await put([odd]);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().plan.pages.slice(2, 8)).toEqual([
+      { kind: "text", text: 3, number: 3 },
+      { kind: "back", insert: "p" },
+      { kind: "picture", insert: "p", page: 0 },
+      { kind: "picture", insert: "p", page: 1 },
+      { kind: "text", text: 4, number: 7, mirrored: true },
+      { kind: "text", text: 5, number: 8, mirrored: true },
+    ]);
+    const designed = await back(text("On the back"));
+    expect(designed.statusCode).toBe(200);
+    expect(designed.json().arrangement.inserts[0].back).toEqual(text("On the back"));
+    // Kept whatever the arrangement saved says, also while there's no such page.
+    const even = await put([{ ...leaf("p", 2), back: text("Sent") }]);
+    expect(even.json().arrangement.inserts[0].back).toEqual(text("On the back"));
+    const none = await back(text("x"));
+    expect([none.statusCode, none.json().code]).toEqual([409, "no-back-page"]);
+    const unknown = await back(text("x"), "q");
+    expect([unknown.statusCode, unknown.json().code]).toEqual([404, "unknown-insert"]);
+    await put([odd]);
+  });
+
+  it("makes the PDFs once the mirrored text is there, never refusing to arrange", async () => {
+    const before = builds.queues.arrange.added.length;
+    const asked = await call("POST", `${at()}/arrange`);
+    expect(asked.statusCode).toBe(201);
+    expect(asked.json().build).toMatchObject({ ready: false, arrangement: { status: "none" } });
+    expect(builds.queues.arrange.added).toHaveLength(before);
+    const flip = await call("POST", `${at()}/flip/0?mirrored=1`);
+    expect([flip.statusCode, flip.json().code]).toEqual([409, "mirror-not-ready"]);
+    const image = await call("GET", `${at()}/flip/4?mirrored=1`);
+    expect([image.statusCode, image.json().code]).toEqual([409, "mirror-not-ready"]);
+    finishMirror();
+    expect(await buildOf(release)).toMatchObject({
+      mirror: "done",
+      ready: false,
+      arrangement: { status: "queued" },
+    });
+    const job = builds.queues.arrange.added.at(-1)?.job;
+    expect(job?.arrangement.inserts[0]?.back).toEqual(text("On the back"));
+    const revision = (job as { revision: number }).revision;
+    builds.queues.arrange.finish(arrangeJobId({ releaseId: release, revision }), {
+      revision,
+      pages: 14,
+      spine: 0.9,
+    });
+    expect(await buildOf(release)).toMatchObject({ ready: true });
+  });
+
+  it("asks for the mirrored text's page images, kept apart from the text's", async () => {
+    const asked = await call("POST", `${at()}/flip/0?mirrored=1`);
+    expect(asked.json()).toEqual({ state: "waiting", error: null });
+    expect(builds.queues.flip.added.at(-1)?.job).toEqual({
+      releaseId: release,
+      block: 0,
+      mirrored: true,
+    });
+    await builds.store.put(flipImage(release, 4, true), "mirrored", "image/png");
+    expect((await call("GET", `${at()}/flip/4?mirrored=1`)).body).toBe("mirrored");
+    expect((await call("GET", `${at()}/flip/4`)).statusCode).toBe(404);
+  });
+
+  it("copies the arrangement, empty page's design and all, to a release not yet mirrored", async () => {
+    const copied = (await call("POST", `${at()}/copy`, { name: "Again" })).json().release.id;
+    const [row] = await db.select().from(editionRelease).where(eq(editionRelease.id, copied));
+    expect((row?.arrangement as Arrangement | undefined)?.inserts[0]?.back).toEqual(
+      text("On the back"),
+    );
+    expect(row?.mirrorStatus).toBe("none");
+  });
+
+  it("sets it again after a new build, keeping the empty page's design, and again on request if it failed", async () => {
+    const view = await built(release, settings({ width: 139 }));
+    expect(view).toMatchObject({ mirror: "queued", ready: false });
+    builds.queues.mirror.fail(mirrorId(), "mirror-differs");
+    expect(await buildOf(release)).toMatchObject({ mirror: "failed", ready: false });
+    const again = await call("POST", `${at()}/arrange`);
+    expect(again.json().build.mirror).toBe("queued");
+    const kept = (await call("GET", `${at()}/arrangement`)).json().arrangement.inserts[0];
+    expect(kept.back).toMatchObject({ layers: [{ text: "On the back" }] });
+  });
+
+  it("sends the documents of an empty page's design only while there's such a page, and fails for one gone", async () => {
+    release = await newRelease();
+    await built(release, settings({}));
+    finishMirror();
+    const [file] = await db
+      .insert(storedFile)
+      .values({
+        ownerId,
+        key: "documents/test/behind",
+        sha256: "behind".padEnd(64, "0"),
+        type: "png",
+        size: 10,
+        fileName: "behind.png",
+        status: "ready",
+        pages: 1,
+      })
+      .returning();
+    const [doc] = await db
+      .insert(documentTable)
+      .values({ ownerId, fileId: file?.id ?? "" })
+      .returning();
+    const design = {
+      document: doc?.id ?? "",
+      documentPage: 1,
+      fit: "fit",
+      area: "margins",
+      caption: "",
+    };
+    await put([odd]);
+    expect((await back(design)).statusCode).toBe(200);
+    const sent = async () => {
+      expect((await call("POST", `${at()}/arrange`)).statusCode).toBe(201);
+      const job = builds.queues.arrange.added.at(-1)?.job;
+      const revision = job?.revision ?? 0;
+      builds.queues.arrange.finish(arrangeJobId({ releaseId: release, revision }), {
+        revision,
+        pages: 14,
+        spine: 0.9,
+      });
+      return job?.documents;
+    };
+    expect(await sent()).toEqual({
+      [doc?.id ?? ""]: { key: "documents/test/behind", type: "png", pages: 1 },
+    });
+    // Between two leaves there's no empty page: its design is kept, and nothing of it sent.
+    await put([leaf("p", 2)]);
+    expect(await sent()).toEqual({});
+    await put([odd]);
+    await db.delete(documentTable).where(eq(documentTable.id, doc?.id ?? ""));
+    const gone = await call("POST", `${at()}/arrange`);
+    expect([gone.statusCode, gone.json().code]).toEqual([400, "design-document-missing"]);
+  });
+
+  it("makes none for a saddle stitch, whose binding is chosen with the edition and kept by a copy", async () => {
+    const made = await call("POST", "/api/editions", {
+      compilation: "mine",
+      title: "Booklets",
+      page: PAGE,
+      binding: "saddle",
+    });
+    expect(made.statusCode).toBe(201);
+    const id = made.json().release.id;
+    expect((await buildOf(id)).print.binding).toBe("saddle");
+    const copied = await call("POST", `/api/releases/${id}/copy`, { name: "Again" });
+    expect((await buildOf(copied.json().release.id)).print.binding).toBe("saddle");
+    const mirrored = builds.queues.mirror.added.length;
+    expect(await built(id, settings({ binding: "saddle" }))).toMatchObject({ mirror: "none" });
+    expect(builds.queues.mirror.added).toHaveLength(mirrored);
+    const bound = await call("PUT", `/api/releases/${id}/print`, {
+      binding: "perfect",
+      caliper: 0.05,
+    });
+    expect([bound.statusCode, bound.json().code]).toEqual([409, "binding-fixed"]);
   });
 });

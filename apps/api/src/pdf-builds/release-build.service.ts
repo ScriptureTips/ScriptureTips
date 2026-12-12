@@ -33,8 +33,10 @@ import {
   type LayoutSettings,
   layoutSettings,
   MAX_INSERT_PAGES,
+  MIRROR_FILES,
   type Moved,
   marginsWiden,
+  mirrorJobId,
   type PageDesign,
   type PageVerses,
   PDF_FILES,
@@ -144,6 +146,11 @@ export interface BuildView {
   /** The inner margin as printed, in mm. */
   readonly innerMargin: number | null;
   readonly error: string | null;
+  /**
+   * A bound book's text set mirrored, behind the build (book-designer.md §6.6): `none` for a
+   * saddle stitch, and until it's queued. Only an arrangement with `mirrored` pages waits for it.
+   */
+  readonly mirror: ReleaseRow["mirrorStatus"];
   /** Its print or reading PDF has been downloaded since it was last made: it may be published. */
   readonly downloaded: boolean;
   /**
@@ -246,6 +253,7 @@ export const buildView = (r: ReleaseRow): BuildView => ({
   renderer: r.renderer,
   innerMargin: r.innerMargin,
   error: r.buildError,
+  mirror: formatOfRow(r).binding === "saddle" ? "none" : r.mirrorStatus,
   downloaded: r.downloadedAt !== null,
   arrangement: {
     revision: r.arrangementRevision,
@@ -275,24 +283,34 @@ const jobOf = (r: Pick<PreviewRow, "releaseId" | "book" | "boost" | "first">): P
   first: r.first,
 });
 
+/** Refuses a change to or from saddle stitch: its picture leaves have places of their own. */
+function bindingKept(row: ReleaseRow, binding: Format["binding"]): void {
+  if ((printOfRow(row).binding === "saddle") !== (binding === "saddle"))
+    throw new ConflictException({ code: "binding-fixed" });
+}
+
+/** The mm the inner margin was widened by when the text was set, in steps of `INNER_STEP`. */
+function innerExtraOf(row: ReleaseRow): number {
+  const format = (builtOf(row) ?? settingsOf(row)).format;
+  const widened = (row.innerMargin ?? format.margins.inner) - format.margins.inner;
+  return Math.max(0, Math.round(widened / INNER_STEP) * INNER_STEP);
+}
+
 /** The arrangement's designs with their text sized for a page `to` mm wide (from `from`). */
 function sizedFor(arrangement: Arrangement, from: number | null, to: number): Arrangement {
   if (from === null || Math.abs(from - to) < 0.01) return arrangement;
+  const sized = (d: PageDesign) => (isDesign(d) ? scaleText(d, from, to) : d);
   return {
     ...arrangement,
-    inserts: arrangement.inserts.map((i) =>
-      i.designs
+    inserts: arrangement.inserts.map((i) => ({
+      ...i,
+      ...(i.designs
         ? {
-            ...i,
-            designs: Object.fromEntries(
-              Object.entries(i.designs).map(([p, d]) => [
-                p,
-                isDesign(d) ? scaleText(d, from, to) : d,
-              ]),
-            ),
+            designs: Object.fromEntries(Object.entries(i.designs).map(([p, d]) => [p, sized(d)])),
           }
-        : i,
-    ),
+        : {}),
+      ...(i.back ? { back: sized(i.back) } : {}),
+    })),
   };
 }
 
@@ -405,6 +423,7 @@ export class ReleaseBuildService {
    * before go, with their files: a 409 while one of them is being made.
    */
   private async saveSettings(release: ReleaseRow, settings: LayoutSettings): Promise<ReleaseRow> {
+    bindingKept(release, settings.format.binding);
     const was = settingsOf(release);
     if (release.settings && canonical(was) === canonical(settings)) return release;
     if (!release.settings || settingsKey(was) !== settingsKey(settings)) {
@@ -463,15 +482,18 @@ export class ReleaseBuildService {
     owner: User,
     releaseId: string,
     block: number,
+    mirrored = false,
   ): Promise<{ state: "done" | "waiting" | "failed"; error: string | null }> {
     const { release } = await this.draft(owner, releaseId);
     const row = await this.refresh(release);
     if (row.buildStatus !== "done" || !(await this.hasText(row.id)))
       throw new ConflictException({ code: "text-missing" });
-    if (await this.settings.store.get(flipImage(row.id, block * FLIP_BLOCK + 1)))
+    if (mirrored && row.mirrorStatus !== "done")
+      throw new ConflictException({ code: "mirror-not-ready" });
+    if (await this.settings.store.get(flipImage(row.id, block * FLIP_BLOCK + 1, mirrored)))
       return { state: "done", error: null };
     const queue = this.settings.queues.flip;
-    const job = { releaseId: row.id, block };
+    const job = { releaseId: row.id, block, ...(mirrored ? { mirrored } : {}) };
     const state = await queue.state(flipJobId(job));
     if (state?.state === "failed") return { state: "failed", error: state.error };
     // A finished job with no image is a block past the book's end: nothing to wait for.
@@ -480,10 +502,12 @@ export class ReleaseBuildService {
     return { state: "waiting", error: null };
   }
 
-  /** A page image of the build's kept text (page from 1). */
-  async flipPage(owner: User, releaseId: string, page: number) {
+  /** A page image of the build's kept text (page from 1), or of its mirrored one. */
+  async flipPage(owner: User, releaseId: string, page: number, mirrored = false) {
     const { release } = await this.draft(owner, releaseId);
-    const file = await this.settings.store.get(flipImage(release.id, page));
+    if (mirrored && (await this.refresh(release)).mirrorStatus !== "done")
+      throw new ConflictException({ code: "mirror-not-ready" });
+    const file = await this.settings.store.get(flipImage(release.id, page, mirrored));
     if (!file) throw new NotFoundException({ code: "file-not-ready" });
     return file;
   }
@@ -511,6 +535,9 @@ export class ReleaseBuildService {
     await this.mayBuild(owner);
     // The text is set again: the page images of the one kept before are out of date.
     await this.settings.store.removeAll(flipPrefix(row.id));
+    await this.settings.queues.mirror.remove(mirrorJobId({ releaseId: row.id }));
+    for (const name of MIRROR_FILES)
+      await this.settings.store.removeAll(`${buildPrefix(row.id)}${name}`);
     // Answered at once: the book's description is written apart from the API, one Bible book at
     // a time (apps/api/src/prepare), and the job then waits for a remote worker. The job goes in
     // before the release is marked as waiting for it: one marked so without a job is taken as lost.
@@ -538,6 +565,7 @@ export class ReleaseBuildService {
         arrangedRevision: 0,
         arrangeStatus: "none",
         arrangeError: null,
+        mirrorStatus: "none",
       })
       .where(eq(editionRelease.id, row.id))
       .returning();
@@ -556,6 +584,7 @@ export class ReleaseBuildService {
     const row = await this.refresh(release);
     if (pending(row.buildStatus)) throw new ConflictException({ code: "build-in-progress" });
     if (pending(row.arrangeStatus)) throw new ConflictException({ code: "arrange-in-progress" });
+    bindingKept(row, print.binding);
     const layout = settingsOf(row);
     const problem = checkLayout({ ...layout, format: withPrint(layout.format, print) });
     if (problem) throw new BadRequestException({ code: problem });
@@ -604,7 +633,8 @@ export class ReleaseBuildService {
     const { row, map } = await this.arrangeable(owner, releaseId);
     const format = formatOfRow(row);
     const checked = checkArrangement(body, {
-      textLeaves: Math.ceil(map.length / 2),
+      binding: format.binding,
+      textPages: map.length,
       sheets: format.binding === "saddle" ? (bookletOf(format)?.sheets ?? 0) : 0,
       map,
     });
@@ -661,6 +691,38 @@ export class ReleaseBuildService {
           ...rest,
           ...(Object.keys(designs).length > 0 ? { designs } : {}),
         }),
+      };
+    });
+    return this.arrangementView(saved, map);
+  }
+
+  /**
+   * Saves the design of the empty page before an insert's pictures (`LeafInsert.back`), where
+   * the plan has one: as a picture page's, null or nothing on it leaving the page empty.
+   */
+  async saveBack(
+    owner: User,
+    releaseId: string,
+    insertId: string,
+    body: unknown,
+  ): Promise<ArrangementView> {
+    const content = body === null ? null : checkPageDesign(body);
+    if (body !== null && !content) throw new BadRequestException({ code: "design-invalid" });
+    const given = content && !(isDesign(content) && content.layers.length === 0) ? content : null;
+    const { row, map } = await this.arrangeable(owner, releaseId);
+    if (given) {
+      const found = await this.documentsOf(owner.id, [given]);
+      if ("problem" in found) throw new BadRequestException({ code: found.problem });
+    }
+    const saved = await this.changeArrangement(row.id, (current, arrangement) => {
+      const insert = arrangement.inserts.find((i) => i.id === insertId);
+      if (!insert) throw new NotFoundException({ code: "unknown-insert" });
+      const { pages } = this.plan(current, map, arrangement);
+      if (!pages.some((p) => p.kind === "back" && p.insert === insertId))
+        throw new ConflictException({ code: "no-back-page" });
+      const { back: _, ...rest } = insert;
+      return {
+        arrangement: withInsert(arrangement, { ...rest, ...(given ? { back: given } : {}) }),
       };
     });
     return this.arrangementView(saved, map);
@@ -764,12 +826,17 @@ export class ReleaseBuildService {
     });
   }
 
-  /** Queues making the build's PDFs again with the arrangement saved last. */
+  /**
+   * Queues making the build's PDFs again with the arrangement saved last. One that needs the
+   * mirrored text before it's made waits for it (and asks for it again if it failed): the PDFs
+   * are made as soon as it's there.
+   */
   async arrange(owner: User, releaseId: string): Promise<BuildView> {
-    const { row } = await this.arrangeable(owner, releaseId);
+    const { row, map } = await this.arrangeable(owner, releaseId);
     if (row.arrangedRevision === row.arrangementRevision)
       throw new ConflictException({ code: "file-exists" });
-    return buildView(await this.queueArrange(row));
+    const waits = row.mirrorStatus === "failed" && this.needsMirror(row, map);
+    return buildView(await this.queueArrange(waits ? await this.queueMirror(row) : row));
   }
 
   /**
@@ -860,6 +927,8 @@ export class ReleaseBuildService {
           declaredAt: at,
           publishedAt: at,
           updatedAt: at,
+          // Its PDFs are made: a mirrored text still on its way is of no use.
+          ...(pending(now.mirrorStatus) ? { mirrorStatus: "none" as const } : {}),
         })
         .where(eq(editionRelease.id, now.id))
         .returning();
@@ -868,6 +937,7 @@ export class ReleaseBuildService {
     // Only once it's published: its previews, and its text's page images.
     await this.settings.store.removeAll(`${buildPrefix(release.id)}previews/`);
     await this.settings.store.removeAll(flipPrefix(release.id));
+    await this.settings.queues.mirror.remove(mirrorJobId({ releaseId: release.id }));
     await this.db.delete(releasePreview).where(eq(releasePreview.releaseId, release.id));
     return this.releases.get(owner, published.id);
   }
@@ -1046,7 +1116,23 @@ export class ReleaseBuildService {
       .select({ id: edition.ownerId })
       .from(edition)
       .where(eq(edition.id, row.editionId));
-    const designs = arrangement.inserts.flatMap((i) => Object.values(i.designs ?? {}));
+    const map = await this.readMap(row.id);
+    const planned = map ? this.plan(row, map, arrangement).pages : [];
+    // Pages that fall on the other side are taken from the mirrored text: not made until it is.
+    if (planned.some((p) => p.kind === "text" && p.mirrored) && row.mirrorStatus !== "done") {
+      const [waiting] = await this.db
+        .update(editionRelease)
+        .set({ arrangeStatus: "none", arrangeError: null })
+        .where(eq(editionRelease.id, row.id))
+        .returning();
+      return waiting ?? row;
+    }
+    // A `back` design prints only where the plan has its page.
+    const backs = new Set(planned.flatMap((p) => (p.kind === "back" ? [p.insert] : [])));
+    const designs = arrangement.inserts.flatMap((i) => [
+      ...Object.values(i.designs ?? {}),
+      ...(i.back && backs.has(i.id) ? [i.back] : []),
+    ]);
     // A document deleted since it was placed fails the job: its page must not print blank while
     // the book reads as made.
     const found = owner ? await this.documentsOf(owner.id, designs) : { documents: {} };
@@ -1057,15 +1143,13 @@ export class ReleaseBuildService {
         .where(eq(editionRelease.id, row.id));
       throw new BadRequestException({ code: found.problem });
     }
-    const format = (builtOf(row) ?? settingsOf(row)).format;
-    const widened = (row.innerMargin ?? format.margins.inner) - format.margins.inner;
     const job = {
       releaseId: row.id,
       revision: row.arrangementRevision,
       print: printOfRow(row),
       documents: found.documents,
       arrangement,
-      innerExtra: Math.max(0, Math.round(widened / INNER_STEP) * INNER_STEP),
+      innerExtra: innerExtraOf(row),
     };
     await this.settings.queues.arrange.remove(arrangeJobId(job));
     await this.settings.queues.arrange.add(arrangeJobId(job), job);
@@ -1122,12 +1206,88 @@ export class ReleaseBuildService {
       );
   }
 
+  /** Whether the arrangement saved puts pages on the other side from the one they were set on. */
+  private needsMirror(row: ReleaseRow, map: readonly PageVerses[]): boolean {
+    const arrangement = (row.arrangement as Arrangement | null) ?? EMPTY;
+    return this.plan(row, map, arrangement).pages.some((p) => p.kind === "text" && p.mirrored);
+  }
+
+  /** Queues setting the build's text mirrored, again if it was asked for before. */
+  private async queueMirror(row: ReleaseRow): Promise<ReleaseRow> {
+    const job = { releaseId: row.id, innerExtra: innerExtraOf(row) };
+    await this.settings.queues.mirror.remove(mirrorJobId(job));
+    await this.settings.queues.mirror.add(mirrorJobId(job), job);
+    const [queued] = await this.db
+      .update(editionRelease)
+      .set({ mirrorStatus: "queued" })
+      .where(eq(editionRelease.id, row.id))
+      .returning();
+    return queued ?? row;
+  }
+
   /**
-   * Brings the release's waiting and running full build, and its PDFs being arranged again, up to
-   * date with their queues.
+   * A bound draft's mirrored text: queued once its build is done, then followed in its queue.
+   * Once it's there, an arrangement that was waiting for it has its PDFs made.
+   */
+  private async refreshMirror(r: ReleaseRow): Promise<ReleaseRow> {
+    if (r.publishedAt || r.buildStatus !== "done" || formatOfRow(r).binding === "saddle") return r;
+    if (r.mirrorStatus === "none")
+      return !needsBuild(r) && (await this.hasText(r.id)) ? this.queueMirror(r) : r;
+    if (!pending(r.mirrorStatus)) return r;
+    const job = await this.settings.queues.mirror.state(mirrorJobId({ releaseId: r.id }));
+    const status: ReleaseRow["mirrorStatus"] | null =
+      !job || job.state === "failed"
+        ? "failed"
+        : job.state === "completed"
+          ? "done"
+          : job.state === "active" && r.mirrorStatus === "queued"
+            ? "building"
+            : null;
+    if (!status) return r;
+    const [updated] = await this.db
+      .update(editionRelease)
+      .set({ mirrorStatus: status })
+      .where(
+        and(
+          eq(editionRelease.id, r.id),
+          inArray(editionRelease.mirrorStatus, ["queued", "building"]),
+        ),
+      )
+      .returning();
+    if (!updated) {
+      const [now] = await this.db.select().from(editionRelease).where(eq(editionRelease.id, r.id));
+      return now ?? r;
+    }
+    if (
+      status !== "done" ||
+      needsBuild(updated) ||
+      pending(updated.arrangeStatus) ||
+      updated.arrangedRevision === updated.arrangementRevision
+    )
+      return updated;
+    const map = await this.readMap(updated.id);
+    return map && this.needsMirror(updated, map) ? this.arrangeNow(updated) : updated;
+  }
+
+  /** `queueArrange` from a refresh: a refusal shows as a failed arrange, not as the request's. */
+  private arrangeNow(row: ReleaseRow): Promise<ReleaseRow> {
+    return this.queueArrange(row).catch(async (error) => {
+      if (!(error instanceof BadRequestException)) throw error;
+      // The reason is on the row now (a document gone).
+      const [failed] = await this.db
+        .select()
+        .from(editionRelease)
+        .where(eq(editionRelease.id, row.id));
+      return failed ?? row;
+    });
+  }
+
+  /**
+   * Brings the release's waiting and running full build, its mirrored text, and its PDFs being
+   * arranged again, up to date with their queues.
    */
   async refresh(release: ReleaseRow): Promise<ReleaseRow> {
-    const r = await this.refreshBuild(release);
+    const r = await this.refreshMirror(await this.refreshBuild(release));
     if (!pending(r.arrangeStatus)) return r;
     const job = await this.settings.queues.arrange.state(
       arrangeJobId({ releaseId: r.id, revision: r.arrangementRevision }),
@@ -1199,15 +1359,7 @@ export class ReleaseBuildService {
     }
     // Built with no arrangement: the one saved is made next.
     if (updated.buildStatus === "done" && updated.arrangementRevision > 0)
-      return this.queueArrange(updated).catch(async (error) => {
-        if (!(error instanceof BadRequestException)) throw error;
-        // The reason is on the row now (a document gone): it shows as a failed arrange.
-        const [failed] = await this.db
-          .select()
-          .from(editionRelease)
-          .where(eq(editionRelease.id, updated.id));
-        return failed ?? updated;
-      });
+      return this.arrangeNow(updated);
     return updated;
   }
 
@@ -1221,13 +1373,13 @@ export class ReleaseBuildService {
     if (!map) return { moved: null };
     const format = withPrint(built.format, printOfRow(r));
     const sheets = format.binding === "saddle" ? (bookletOf(format)?.sheets ?? 1) : 1;
-    const anchored = reanchor(saved, map, Math.ceil(map.length / 2));
+    const anchored = reanchor(saved, map, format.binding);
     const { moved } = anchored;
     // A leaf placed before there was a text to anchor it (a copy's, the seeder's) takes its verse.
     const arrangement = {
       ...anchored.arrangement,
       inserts: anchored.arrangement.inserts.map((i) =>
-        i.anchor === null ? { ...i, anchor: anchorAt(i.at, map) } : i,
+        i.anchor === null ? { ...i, anchor: anchorAt(i.after, map) } : i,
       ),
     };
     // Booklets the user made shorter keep their sizes, as far as the new booklets hold them.

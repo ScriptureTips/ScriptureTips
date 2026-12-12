@@ -82,7 +82,7 @@ test("book-designer.md §8: Bible printing welcomes, chooses a compilation and m
   await expect(card.locator(".composition-legend")).toContainText("100", { timeout: 30_000 });
   await page.screenshot(shot("bible-printing-choose"));
 
-  // *Select* asks for the new edition's name and paper size, over it; Cancel makes nothing.
+  // *Select* asks for the new edition's binding, name and paper size, over it; Cancel makes nothing.
   await card.getByRole("button", { name: "Select" }).click();
   const dialog = page.getByRole("dialog", { name: "New edition" });
   await expect(dialog).toContainText("A new edition of Printed Words.");
@@ -98,6 +98,8 @@ test("book-designer.md §8: Bible printing welcomes, chooses a compilation and m
   await expect(dialog).toBeHidden();
   await expect(choose).toBeVisible();
   await card.getByRole("button", { name: "Select" }).click();
+  // The binding is chosen first (the owner's design, 2026-12-11): none is chosen for them.
+  await dialog.getByRole("radio", { name: "Perfect-bound" }).check();
   await dialog.getByRole("textbox", { name: "Edition name" }).fill("Family Bible");
   await dialog.getByRole("button", { name: "Create" }).click();
 
@@ -140,7 +142,12 @@ test("book-designer.md §8: a release is renamed, copied and deleted in its edit
   await signUp(page);
   await makeCompilation(page);
   const added = await page.request.post("/api/editions", {
-    data: { compilation: "print", title: "Family Bible", page: { width: 152, height: 229 } },
+    data: {
+      compilation: "print",
+      title: "Family Bible",
+      binding: "perfect",
+      page: { width: 152, height: 229 },
+    },
   });
   expect(added.ok()).toBe(true);
   const made = await added.json();

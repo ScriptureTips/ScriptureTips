@@ -4,11 +4,13 @@
 // counted but not numbered. The reading PDF's books are bookmarked again here: a page taken from
 // another PDF keeps its text, but not its bookmarks.
 // Compile: typst compile --input source=<text.pdf> [--input reading=true]
-//   [--input inner-extra=<mm>] stamp.typ <out.pdf>
+//   [--input inner-extra=<mm>] [--input mirror=<mirrored.pdf>] stamp.typ <out.pdf>
 //
 // Reads book.json and stamp.json: `pages`, in order, each `{kind: "text", text, number, books}`
 // (`text` the page in the source, from 1; `number` what's printed on it, or null; `books` the
-// books it opens), `{kind: "blank"}` or `{kind: "picture", insert, page, design}`. A picture
+// books it opens; with `mirrored`, taken from `mirror`, the text set on the other side, which has a
+// blank page first), `{kind: "blank"}`, `{kind: "back", insert, design}` (the empty page before
+// picture leaves, with the user's design) or `{kind: "picture", insert, page, design}`. A picture
 // page's `design` is none (blank) or `{file, page, fit, area, caption}`: `file` the document in
 // this directory (none where it's gone), `page` its PDF page, `fit` "fill" (covers the area,
 // cropped) or "fit" (whole inside it), `area` "bleed" (out to the bleed edge, the trim edge in the
@@ -28,6 +30,7 @@
 #import "page.typ": *
 #let plan = json("stamp.json")
 #let source = sys.inputs.at("source")
+#let mirror = sys.inputs.at("mirror", default: none)
 
 #set document(title: book.title)
 #set page(..page-setup)
@@ -154,7 +157,7 @@
 #for (i, pg) in plan.pages.enumerate() {
   let p = i + 1
   let number = if pg.kind == "text" and pg.number != none { str(pg.number) } else { none }
-  let design = if pg.kind == "picture" { pg.design }
+  let design = if pg.kind == "picture" or pg.kind == "back" { pg.design }
   // A design of layers, or of one document.
   let designed = design != none and "layers" in design
   let single = design != none and not designed
@@ -162,7 +165,9 @@
   page(
     foreground: if credits.len() > 0 { credit-lines(credits) },
     background: if pg.kind == "text" {
-      place(top + left, image(source, page: pg.text, width: W + 2 * b, height: H + 2 * b))
+      // The mirrored text's page `n` is after its blank one.
+      let (file, at) = if pg.at("mirrored", default: false) { (mirror, pg.text + 1) } else { (source, pg.text) }
+      place(top + left, image(file, page: at, width: W + 2 * b, height: H + 2 * b))
     } else if designed {
       layers(design)
     } else if single and design.area == "bleed" {

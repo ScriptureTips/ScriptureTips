@@ -1,7 +1,7 @@
 /**
  * The worker in remote mode (book-designer.md §9, apps/api/src/workers): on any machine, it asks
- * the app for a full build every `PDF_WORKER_POLL_SECONDS`, over HTTPS with its token, and builds
- * it:
+ * the app for work every `PDF_WORKER_POLL_SECONDS`, over HTTPS with its token (a full build, or a
+ * built text to set mirrored), and does it:
  *
  * 1. claims the next job (204: nothing to do, so it waits);
  * 2. downloads its assets, checking each one's size and SHA-256, and says it has started;
@@ -18,7 +18,14 @@
  */
 
 import { createHash } from "node:crypto";
-import { buildPrefix, type FullJob, type FullResult } from "@scripturetips/book";
+import {
+  buildPrefix,
+  type FullJob,
+  type FullResult,
+  MIRROR_FILES,
+  type MirrorJob,
+  type MirrorResult,
+} from "@scripturetips/book";
 import { type FileStore, memoryStore } from "@scripturetips/storage";
 import type { RenderSettings } from "./render.ts";
 
@@ -51,7 +58,14 @@ export interface RemoteSettings {
 }
 
 export interface Claimed {
-  readonly job: { readonly id: string; readonly kind: string; readonly attempt: number };
+  readonly job: {
+    readonly id: string;
+    readonly kind: string;
+    readonly attempt: number;
+    readonly releaseId: string;
+    /** A mirrored text's: the mm the inner margin was widened by when the text was set. */
+    readonly innerExtra?: number;
+  };
   readonly heartbeatSeconds: number;
   readonly assets: readonly { name: string; url: string; size: number; sha256: string }[];
   readonly urls: Readonly<
@@ -63,6 +77,11 @@ export interface Claimed {
 export interface RemoteDeps {
   readonly fetch: typeof fetch;
   readonly build: (job: FullJob, store: FileStore, settings: RenderSettings) => Promise<FullResult>;
+  readonly mirror: (
+    job: MirrorJob,
+    store: FileStore,
+    settings: RenderSettings,
+  ) => Promise<MirrorResult>;
   readonly log: (line: string) => void;
   /** Called whenever the app answers: the health check's heartbeat. */
   readonly alive: () => void;
@@ -176,7 +195,7 @@ export class RemoteWorker {
       {
         format: this.remote.format,
         version: this.remote.version,
-        kinds: ["full"],
+        kinds: ["full", "mirror"],
       },
     );
     if (res.status === 204) return "idle";
@@ -185,7 +204,8 @@ export class RemoteWorker {
     if (!res.ok) throw new Error(`claim: ${res.status} ${await brief(res)}`);
     const claimed = (await res.json()) as Claimed;
     const abort = new AbortController();
-    const label = `full ${claimed.job.id} (attempt ${claimed.job.attempt})`;
+    const { kind, releaseId } = claimed.job;
+    const label = `${kind} ${releaseId} (attempt ${claimed.job.attempt})`;
     let lost = false;
     const beating = setInterval(() => {
       this.jobCall(claimed.urls.heartbeat).catch((error: unknown) => {
@@ -200,12 +220,17 @@ export class RemoteWorker {
       const store = await this.download(claimed);
       await this.jobCall(claimed.urls.started);
       this.deps.log(`${label}: building`);
-      let result: FullResult;
+      let result: FullResult | MirrorResult;
       try {
-        result = await this.deps.build({ releaseId: claimed.job.id }, store, {
-          ...this.render,
-          signal: abort.signal,
-        });
+        const render = { ...this.render, signal: abort.signal };
+        result =
+          kind === "mirror"
+            ? await this.deps.mirror(
+                { releaseId, innerExtra: claimed.job.innerExtra ?? 0 },
+                store,
+                render,
+              )
+            : await this.deps.build({ releaseId }, store, render);
       } catch (error) {
         if (lost) throw new JobLost("heartbeat refused");
         await this.jobCall(claimed.urls.failed, {}, { error: String(error).slice(0, 2000) });
@@ -235,7 +260,7 @@ export class RemoteWorker {
       if (bytes.byteLength !== asset.size || sha256(bytes) !== asset.sha256)
         throw new Error(`${asset.name} didn't arrive as the app described it`);
       await store.put(
-        `${buildPrefix(claimed.job.id)}${asset.name}`,
+        `${buildPrefix(claimed.job.releaseId)}${asset.name}`,
         bytes,
         "application/octet-stream",
       );
@@ -244,15 +269,20 @@ export class RemoteWorker {
   }
 
   /** Declares the files, uploads each, and has them acked; a file refused is sent again, twice. */
-  private async upload(claimed: Claimed, store: FileStore, result: FullResult): Promise<void> {
-    const prefix = buildPrefix(claimed.job.id);
+  private async upload(
+    claimed: Claimed,
+    store: FileStore,
+    result: FullResult | MirrorResult,
+  ): Promise<void> {
+    const prefix = buildPrefix(claimed.job.releaseId);
+    const mirror = claimed.job.kind === "mirror";
     const files = new Map<string, Uint8Array>();
-    for (const name of UPLOADS) {
+    for (const name of mirror ? MIRROR_FILES : UPLOADS) {
       const file = await store.get(`${prefix}${name}`);
       if (!file) throw new Error(`the build made no ${name}`);
       files.set(name, file.body);
     }
-    for (const name of OPTIONAL_UPLOADS) {
+    for (const name of mirror ? [] : OPTIONAL_UPLOADS) {
       const file = await store.get(`${prefix}${name}`);
       if (file) files.set(name, file.body);
     }
@@ -320,7 +350,7 @@ export class RemoteWorker {
   /** Polls until `stop` is aborted: at once after a job, `pollSeconds` after nothing or an error. */
   async run(stop: AbortSignal): Promise<void> {
     this.deps.log(
-      `pdf-worker: asking ${this.remote.appUrl.origin} for full builds every ${this.remote.pollSeconds} s`,
+      `pdf-worker: asking ${this.remote.appUrl.origin} for full builds and mirrored texts every ${this.remote.pollSeconds} s`,
     );
     while (!stop.aborted) {
       let outcome: string;

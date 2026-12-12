@@ -34,7 +34,7 @@ import { ReleasesService } from "../pdf-builds/releases.service.ts";
 import { type BuildSettings, buildSettingsFromEnv } from "../pdf-builds/settings.ts";
 import { BUILD_SETTINGS } from "../pdf-builds/tokens.ts";
 import { TranslationsService } from "../translations/translations.service.ts";
-import { pgJobQueue } from "../workers/jobs.ts";
+import { pgJobQueue, pgMirrorQueue } from "../workers/jobs.ts";
 import { seed } from "./seed.ts";
 import { applyTeardown, describePlan, planTeardown } from "./teardown.ts";
 
@@ -105,7 +105,9 @@ async function main(): Promise<void> {
   if (command === "seed") {
     if (values.confirm) throw new Error(USAGE);
     const app = await NestFactory.createApplicationContext(
-      SeedModule.forUrl(databaseUrl(), (db) => buildSettingsFromEnv(pgJobQueue(db))),
+      SeedModule.forUrl(databaseUrl(), (db) =>
+        buildSettingsFromEnv(pgJobQueue(db), pgMirrorQueue(db)),
+      ),
       { logger: ["error", "warn"] },
     );
     try {
@@ -137,7 +139,7 @@ async function main(): Promise<void> {
     try {
       const plan = await planTeardown(db, emails);
       if (values.confirm && plan.userIds.length > 0) {
-        const builds = buildSettingsFromEnv(pgJobQueue(db));
+        const builds = buildSettingsFromEnv(pgJobQueue(db), pgMirrorQueue(db));
         const secret = process.env["EMAIL_HASH_SECRET"];
         try {
           await applyTeardown(

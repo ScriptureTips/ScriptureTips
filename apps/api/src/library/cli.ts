@@ -9,14 +9,14 @@
 
 import { connect, databaseUrl } from "@scripturetips/db";
 import { buildSettingsFromEnv } from "../pdf-builds/settings.ts";
-import { pgJobQueue } from "../workers/jobs.ts";
+import { pgJobQueue, pgMirrorQueue } from "../workers/jobs.ts";
 import { loadLibrary } from "./load.ts";
 
 async function main(): Promise<void> {
   const [root] = process.argv.slice(2);
   if (!root) throw new Error("Usage: cli.js <source-texts folder>");
   const { db, close } = connect(databaseUrl());
-  const builds = buildSettingsFromEnv(pgJobQueue(db));
+  const builds = buildSettingsFromEnv(pgJobQueue(db), pgMirrorQueue(db));
   try {
     const loaded = await loadLibrary({ db, builds }, root, undefined, console.log);
     console.log(`Library: ${loaded.added} added, ${loaded.kept} there already.`);

@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   type Arrangement,
   type ArrangementState,
+  BACK_PAGE,
   bookletPages,
   bookletVerses,
   bookStarts,
-  boundaryAfter,
   boundaryAfterBookPage,
+  designOn,
+  inBooklet,
   insertPageNumbers,
   isDesigned,
   leafHolding,
@@ -14,9 +16,10 @@ import {
   oppositeIndex,
   type PageDesign,
   type Plan,
-  pageBefore,
+  partVerses,
   pictureOnLeaf,
   pictureStops,
+  shelfOf,
   shownOn,
   spreadOn,
   withBookletSize,
@@ -25,9 +28,9 @@ import {
 } from "./arrangement.ts";
 
 const silk = { kind: "silk", gsm: 150 } as const;
-const insert = (id: string, at: number) => ({
+const insert = (id: string, after: number) => ({
   id,
-  at,
+  after,
   leaves: 1 as const,
   paper: silk,
   anchor: null,
@@ -35,11 +38,6 @@ const insert = (id: string, at: number) => ({
 const empty: Arrangement = { fixed: {}, inserts: [] };
 
 describe("book-designer §6.6: the arrange modal's rules", () => {
-  it("puts a leaf after the leaf holding a page, so the page keeps its side", () => {
-    expect([0, 1, 2, 3, 4].map(boundaryAfter)).toEqual([0, 1, 1, 2, 2]);
-    expect([0, 1, 2].map(pageBefore)).toEqual([0, 2, 4]);
-  });
-
   it("fixes a booklet's size, and leaves it to the automatic split again", () => {
     const fixed = withBookletSize(empty, 2, 4);
     expect(fixed.fixed).toEqual({ "2": 4 });
@@ -157,7 +155,7 @@ describe("book-designer §6.6, page design: the picture pages' designs", () => {
 });
 
 describe('book-designer §6.6: where "after page" puts a new leaf', () => {
-  // Text pages 1–8, a leaf of pictures (pages 9, 10) at boundary 4, then text pages 9 onward.
+  // Text pages 1–8, a leaf of pictures (pages 9, 10), then text pages 9 onward.
   const plan = {
     binding: "perfect",
     pages: [
@@ -171,17 +169,18 @@ describe('book-designer §6.6: where "after page" puts a new leaf', () => {
     dropped: [],
     textLeaves: 7,
   } as never;
-  const inserts = [insert("p1", 4)];
+  const inserts = [insert("p1", 8)];
 
   it("counts the picture leaves already in the book", () => {
-    // Book page 12 is text page 10, in leaf 5: the new leaf is pages 13 and 14, not 15 and 16.
-    expect(boundaryAfterBookPage(plan, inserts, 12)).toBe(5);
+    // Book page 12 is text page 10, the back of its leaf: the new leaf comes after 10 text pages.
+    expect(boundaryAfterBookPage(plan, inserts, 12)).toBe(10);
+    expect(boundaryAfterBookPage(plan, inserts, 11)).toBe(10);
     expect(boundaryAfterBookPage(plan, inserts, 0)).toBe(0);
-    expect(boundaryAfterBookPage(plan, inserts, 8)).toBe(4);
+    expect(boundaryAfterBookPage(plan, inserts, 8)).toBe(8);
   });
 
   it("puts one after a picture page where that insert is, and refuses a page past the end", () => {
-    expect(boundaryAfterBookPage(plan, inserts, 10)).toBe(4);
+    expect(boundaryAfterBookPage(plan, inserts, 10)).toBe(8);
     expect(boundaryAfterBookPage(plan, inserts, 99)).toBeNull();
   });
 });
@@ -256,5 +255,86 @@ describe("flipping through: jumping to a book (the owner, 2026-12-11)", () => {
       { name: "Jonah", index: 2 },
     ]);
     expect([0, 1, 2, 3].map(leafHolding)).toEqual([0, 1, 1, 2]);
+  });
+});
+
+describe("the workspace of a bound book (the owner's design, 2026-12-11)", () => {
+  const at = (text: number) => ({ kind: "text", text, number: text }) as const;
+  const pic = (insert: string, page: number) => ({ kind: "picture", insert, page }) as const;
+  const page = (verse: string | null, more: { books?: string[] } = {}) => ({
+    first: verse,
+    last: verse,
+    ...more,
+  });
+  // Title, credits; Ruth on pages 3 to 6; Jonah from page 7; Obadiah from page 10, sharing a sheet.
+  const map = [
+    page(null),
+    page(null),
+    page("Ruth 1:1", { books: ["Ruth"] }),
+    page("Ruth 2:3"),
+    page("Ruth 4:22"),
+    page(null),
+    page("Jonah 1:1", { books: ["Jonah"] }),
+    page("Jonah 3:2"),
+    page("Jonah 4:11"),
+    page("Obadiah 1:1", { books: ["Obadiah"] }),
+  ];
+  const back = (insert: string) => ({ kind: "back", insert }) as const;
+  const shelf = (pages: ReturnType<typeof at | typeof pic | typeof back>[]) =>
+    shelfOf({ plan: { pages } as unknown as Plan, map }).map((i) =>
+      i.kind === "book"
+        ? [i.name, i.part ? partVerses(i.first, i.last) : "whole", i.index]
+        : i.kind === "gap"
+          ? ["+", i.after]
+          : ["leaves", i.insert],
+    );
+
+  it("lists the books with a place for leaves between every two", () => {
+    expect(shelf([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(at))).toEqual([
+      ["+", 2],
+      ["Ruth", "whole", 2],
+      ["+", 6],
+      ["Jonah", "whole", 6],
+      // Obadiah starts on the back of Jonah's last page: leaves there bring an empty page.
+      ["+", 9],
+      ["Obadiah", "whole", 9],
+      ["+", 10],
+    ]);
+  });
+
+  it("splits a book at its picture leaves, each part named by its verses", () => {
+    const pages = [at(1), at(2), at(3), at(4), pic("p1", 0), pic("p1", 1), at(5), at(6)];
+    expect(shelf([...pages, at(7), at(8), at(9), back("p2"), pic("p2", 0), at(10)])).toEqual([
+      ["+", 2],
+      ["Ruth", "Ruth 1:1 – 2:3", 2],
+      ["leaves", "p1"],
+      ["Ruth", "Ruth 4:22 – 4:22", 6],
+      ["+", 6],
+      ["Jonah", "whole", 8],
+      ["leaves", "p2"],
+      ["+", 9],
+      ["Obadiah", "whole", 13],
+      ["+", 10],
+    ]);
+  });
+
+  it("keeps the design of the empty page with its leaves", () => {
+    const design = { version: 1, layers: [] } as unknown as PageDesign;
+    const a = { fixed: {}, inserts: [insert("p2", 9)] };
+    const designed = withDesign(a, "p2", BACK_PAGE, design);
+    expect(designOn({ arrangement: designed }, "p2", BACK_PAGE)).toBe(design);
+    expect(designed.inserts[0]?.designs).toBeUndefined();
+    expect(withDesign(designed, "p2", BACK_PAGE, null).inserts[0]?.back).toBeUndefined();
+    const plan = { pages: [back("p2"), pic("p2", 0)] } as unknown as Plan;
+    expect(insertPageNumbers(plan, "p2")).toEqual([
+      { page: BACK_PAGE, at: 1 },
+      { page: 0, at: 2 },
+    ]);
+  });
+
+  it("gives a boundary between booklets to the one before", () => {
+    const second = { number: 2, firstLeaf: 4, textLeaves: 4 };
+    expect([8, 10, 16, 18].map((n) => inBooklet(second, n))).toEqual([false, true, true, false]);
+    expect(inBooklet({ number: 1, firstLeaf: 0, textLeaves: 4 }, 0)).toBe(true);
   });
 });

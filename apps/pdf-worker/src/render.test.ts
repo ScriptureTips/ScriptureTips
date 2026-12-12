@@ -26,7 +26,7 @@ function stamped(design: PageDesign) {
     inserts: [
       {
         id: "p",
-        at: 0,
+        after: 0,
         leaves: 1,
         paper: { kind: "silk", gsm: 150 },
         anchor: null,
@@ -90,7 +90,7 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
       inserts: [
         {
           id: "p",
-          at: 0,
+          after: 0,
           leaves: 1,
           paper: { kind: "silk", gsm: 150 },
           anchor: null,
@@ -102,6 +102,28 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
       [ID]: { bytes: new Uint8Array(), type: "jpeg", pages: 1, credit },
     })[0];
     expect(page).toMatchObject({ design: { credits: [credit] } });
+  });
+
+  it("draws the empty page before an insert's pictures with its design and its credit (§6.6)", () => {
+    const credit = "Map © David P. Barrett, biblemapper.com";
+    const back = {
+      document: ID,
+      documentPage: 1,
+      fit: "fit",
+      area: "margins",
+      caption: "",
+    } as const;
+    const arrangement: Arrangement = {
+      fixed: {},
+      inserts: [
+        { id: "p", after: 1, leaves: 1, paper: { kind: "silk", gsm: 150 }, anchor: null, back },
+      ],
+    };
+    const plan = planBook({ binding: "perfect", textPages: 2, sheets: 1, arrangement });
+    const page = stampPages(plan, [], arrangement, {
+      [ID]: { bytes: new Uint8Array(), type: "jpeg", pages: 1, credit },
+    })[1];
+    expect(page).toMatchObject({ kind: "back", design: { credits: [credit], fit: "fit" } });
   });
 
   it("keeps the layers in order, names their files, and leaves a frame without its document empty", () => {
@@ -152,7 +174,7 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
       inserts: [
         {
           id: "p",
-          at: 1,
+          after: 2,
           leaves: 2,
           paper: { kind: "silk", gsm: 150 },
           anchor: null,
@@ -197,7 +219,7 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
       inserts: [
         {
           id: "p",
-          at: 1,
+          after: 2,
           leaves: 2,
           paper: { kind: "silk", gsm: 150 },
           anchor: null,

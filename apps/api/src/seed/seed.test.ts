@@ -272,7 +272,7 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
       expect(i.designs?.["0"]).toMatchObject({ layers: [{ type: "text" }, { type: "text" }] });
     expect(row?.revision).toBe(1);
     // Built, its leaves are anchored to the verses they follow, and its PDFs made with them.
-    const map = Array.from({ length: 14 }, (_, i) => ({
+    const map = Array.from({ length: 9 }, (_, i) => ({
       first: `Ruth 1:${i + 1}`,
       last: `Ruth 1:${i + 1}`,
       numbered: true,
@@ -284,7 +284,7 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
       "application/json",
     );
     builds.queues.full.finish(releases[0].id, {
-      pages: 14,
+      pages: 9,
       spine: 1,
       renderer: "typst",
       innerMargin: 15,
@@ -295,8 +295,8 @@ describe("testing.md §2: the test data seeder and its teardown", () => {
     expect(arranged.arrangement.inserts.map((i: { anchor: string }) => i.anchor)).toEqual([
       "Ruth 1:2",
       "Ruth 1:6",
-      "Ruth 1:10",
-      "Ruth 1:14",
+      "Ruth 1:8",
+      "Ruth 1:9",
     ]);
     expect(arranged.build.arrangement).toMatchObject({ revision: 2, status: "queued" });
     expect(builds.queues.arrange.jobs.has(`${releases[0].id}.2`)).toBe(true);

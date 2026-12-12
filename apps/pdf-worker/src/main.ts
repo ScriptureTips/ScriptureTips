@@ -16,7 +16,7 @@
 import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { bookFormat } from "@scripturetips/book/format";
-import { buildFull } from "./build.ts";
+import { buildFull, buildMirror } from "./build.ts";
 import { RemoteWorker, remoteSettings } from "./remote.ts";
 import { HEARTBEAT_FILE, renderSettings } from "./settings.ts";
 
@@ -32,6 +32,7 @@ if (remote) {
   const worker = new RemoteWorker(remote, settings, {
     fetch,
     build: buildFull,
+    mirror: buildMirror,
     log: (line) => console.log(line),
     alive: () => void touch(),
   });

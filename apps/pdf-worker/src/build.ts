@@ -20,6 +20,8 @@ import {
   type FullJob,
   type FullResult,
   flipImage,
+  type MirrorJob,
+  type MirrorResult,
   PREVIEW_CHAPTERS,
   type PreviewJob,
   type PreviewResult,
@@ -33,6 +35,7 @@ import {
   type RenderSettings,
   renderArranged,
   renderFull,
+  renderMirror,
   renderPreview,
 } from "./render.ts";
 
@@ -74,6 +77,34 @@ export async function buildFull(
 }
 
 /**
+ * A built release's text set again with every page on the other side (`MirrorJob`), from the
+ * build's `book.json` and page map.
+ */
+export async function buildMirror(
+  job: MirrorJob,
+  store: FileStore,
+  settings: RenderSettings,
+): Promise<MirrorResult> {
+  const prefix = buildPrefix(job.releaseId);
+  const pageMap = await store.get(`${prefix}pages.json`);
+  if (!pageMap) throw new Error("text-missing");
+  const map = new TextDecoder().decode(pageMap.body);
+  const out = await renderMirror(
+    await description(store, prefix, job.releaseId),
+    map,
+    settings,
+    job.innerExtra,
+  );
+  await store.put(`${prefix}text-mirror.pdf`, out.text, BUILD_FILES["text-mirror.pdf"]);
+  await store.put(
+    `${prefix}text-read-mirror.pdf`,
+    out.textRead,
+    BUILD_FILES["text-read-mirror.pdf"],
+  );
+  return { pages: (JSON.parse(map) as unknown[]).length };
+}
+
+/**
  * A built release's print arranged again (book-designer.md §6.6): from the text its full build
  * kept, the interior, reading PDF, sheets and cover made again with the arrangement, replacing
  * the earlier ones. Fails with `text-missing` for a build made before the text was kept, and
@@ -105,9 +136,17 @@ export async function buildArranged(
         ...(doc.credit ? { credit: doc.credit } : {}),
       };
   }
+  const [mirror, mirrorRead] = await Promise.all(
+    ["text-mirror.pdf", "text-read-mirror.pdf"].map((n) => store.get(`${prefix}${n}`)),
+  );
   const out = await renderArranged(
     await description(store, prefix, job.releaseId),
-    { text: text.body, textRead: textRead.body, pageMap: decode(pageMap.body) },
+    {
+      text: text.body,
+      textRead: textRead.body,
+      pageMap: decode(pageMap.body),
+      mirrored: mirror && mirrorRead ? { text: mirror.body, textRead: mirrorRead.body } : null,
+    },
     settings,
     job.arrangement,
     job.innerExtra,
@@ -148,9 +187,12 @@ const FLIP_PPI = 70;
  * build made before the text was kept.
  */
 export async function buildFlip(job: FlipJob, store: FileStore): Promise<FlipResult> {
-  const text = await store.get(`${buildPrefix(job.releaseId)}text.pdf`);
+  const source = job.mirrored ? "text-mirror.pdf" : "text.pdf";
+  const text = await store.get(`${buildPrefix(job.releaseId)}${source}`);
   if (!text) throw new Error("text-missing");
-  const first = job.block * FLIP_BLOCK + 1;
+  // The mirrored text has a blank page before the text's first.
+  const offset = job.mirrored ? 1 : 0;
+  const first = job.block * FLIP_BLOCK + 1 + offset;
   const dir = await mkdtemp(join(tmpdir(), "pdf-flip-"));
   try {
     await writeFile(join(dir, "text.pdf"), text.body);
@@ -172,8 +214,12 @@ export async function buildFlip(job: FlipJob, store: FileStore): Promise<FlipRes
     // pdftoppm names them `page-<n>.png`, the page number padded to the PDF's page count.
     const made = (await readdir(dir)).filter((n) => /^page-\d+\.png$/.test(n));
     for (const name of made) {
-      const page = Number(name.match(/(\d+)\.png$/)?.[1]);
-      await store.put(flipImage(job.releaseId, page), await readFile(join(dir, name)), "image/png");
+      const page = Number(name.match(/(\d+)\.png$/)?.[1]) - offset;
+      await store.put(
+        flipImage(job.releaseId, page, job.mirrored),
+        await readFile(join(dir, name)),
+        "image/png",
+      );
     }
     return { block: job.block, images: made.length };
   } finally {

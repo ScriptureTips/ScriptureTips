@@ -75,9 +75,11 @@ export const MAX_DESIGN_CHARS = 500_000;
 export interface LeafInsert {
   /** Unique in the arrangement: picture pages are designed by it. */
   readonly id: string;
-  /** The boundary: after this many text leaves. */
-  readonly at: number;
-  /** The leaves the user asked for, 1 or 2. In a booklet away from its middle each brings a partner. */
+  /**
+   * The pages of text before its leaves (`after: 0` is the book's front). A saddle stitch's is an
+   * even number, between two leaves of the text.
+   */
+  readonly after: number;
   readonly leaves: 1 | 2;
   readonly paper: PicturePaper;
   /**
@@ -97,6 +99,12 @@ export interface LeafInsert {
    * the insert's next one, which has no design of its own.
    */
   readonly spreads?: readonly number[];
+  /**
+   * The user's design for the empty page before its pictures, where it goes between two pages of
+   * one leaf (`PlannedPage` `back`): on the text's paper, printed with the text; never a spread.
+   * Kept while the insert has no such page, and then not printed.
+   */
+  readonly back?: PageDesign;
 }
 
 /** The user's arrangement of a release's build. */
@@ -119,8 +127,18 @@ export type PlannedPage =
       readonly text: number;
       /** The number printed on it: its place in the book, picture pages counted. */
       readonly number: number;
+      /**
+       * It falls on the other side from the one it was set on (a bound book, after picture
+       * leaves between the two pages of a leaf): printed from the mirrored text.
+       */
+      readonly mirrored?: true;
     }
-  /** A blank page that makes the last booklet's sheets up: counted, not numbered. */
+  /**
+   * A bound book's empty left-hand page before picture leaves that come between the two pages of
+   * a leaf, so they fill whole leaves: counted, not numbered; `insert`'s `back` is its design.
+   */
+  | { readonly kind: "back"; readonly insert: string }
+  /** A blank page that makes the book's last leaf (or booklet) up: counted, not numbered. */
   | { readonly kind: "blank" }
   /** A picture page: counted, not numbered. `page` is its place in its insert's pages, from 0. */
   | { readonly kind: "picture"; readonly insert: string; readonly page: number };
@@ -174,7 +192,7 @@ export interface Plan {
   readonly leaves: readonly PlannedLeaf[];
   /** Each insert's pages (its leaves, partners included, two pages each). */
   readonly insertPages: Readonly<Record<string, number>>;
-  /** Inserts left out: their boundary is past the end of the text. */
+  /** Inserts left out: their place is past the end of the text. */
   readonly dropped: readonly string[];
   /** The text's leaves (with a saddle stitch's blank pages). */
   readonly textLeaves: number;
@@ -255,8 +273,10 @@ export function planBook(input: {
   const saddle = binding === "saddle";
   const textLeaves = saddle ? Math.ceil(textPages / 4) * 2 : Math.ceil(textPages / 2);
   const dropped: string[] = [];
+  const end = saddle ? 2 * textLeaves : textPages;
   const valid = arrangement.inserts.filter((x) => {
-    const ok = Number.isInteger(x.at) && x.at >= 0 && x.at <= textLeaves;
+    const ok =
+      Number.isInteger(x.after) && x.after >= 0 && x.after <= end && (!saddle || x.after % 2 === 0);
     if (!ok) dropped.push(x.id);
     return ok;
   });
@@ -267,29 +287,39 @@ export function planBook(input: {
     return text <= textPages ? { kind: "text", text, number: 0 } : { kind: "blank" };
   };
   if (!saddle) {
-    const leaves: PlannedLeaf[] = [];
-    const byAt = new Map<number, LeafInsert[]>();
-    for (const x of valid) byAt.set(x.at, [...(byAt.get(x.at) ?? []), x]);
-    const pictures = (b: number) => {
-      for (const x of byAt.get(b) ?? []) {
+    const placed = new Map<number, LeafInsert[]>();
+    for (const x of valid) placed.set(x.after, [...(placed.get(x.after) ?? []), x]);
+    const pictures = (after: number) => {
+      const here = placed.get(after);
+      if (!here) return;
+      // After a right-hand page: its back is left empty, so the pictures fill whole leaves.
+      if (pages.length % 2 === 1) {
+        const owner = here.find((x) => x.back) ?? (here[0] as LeafInsert);
+        pages.push({ kind: "back", insert: owner.id });
+      }
+      for (const x of here) {
         insertPages[x.id] = x.leaves * 2;
-        for (let l = 0; l < x.leaves; l++) {
-          leaves.push({ kind: "picture", insert: x.id, paper: x.paper });
-          pages.push({ kind: "picture", insert: x.id, page: 2 * l });
-          pages.push({ kind: "picture", insert: x.id, page: 2 * l + 1 });
-        }
+        for (let page = 0; page < x.leaves * 2; page++)
+          pages.push({ kind: "picture", insert: x.id, page });
       }
     };
     pictures(0);
-    for (let t = 1; t <= textLeaves; t++) {
-      leaves.push({ kind: "text", leaf: t });
-      pages.push(textPage(t, 0), textPage(t, 1));
-      pictures(t);
+    for (let text = 1; text <= textPages; text++) {
+      // Odd pages are right-hand, in the book as in the text.
+      const mirrored = (pages.length + 1) % 2 !== text % 2;
+      pages.push({ kind: "text", text, number: 0, ...(mirrored ? { mirrored } : {}) });
+      pictures(text);
     }
-    // A loose-leaf book's last text leaf may have only a front: its back isn't a page.
-    if (textPages % 2 === 1) {
-      const i = pages.findLastIndex((p) => p.kind === "blank");
-      if (i >= 0) pages.splice(i, 1);
+    if (pages.length % 2 === 1) pages.push({ kind: "blank" });
+    // Its leaves, each a front and a back: a picture leaf, or the text's paper.
+    const leaves: PlannedLeaf[] = [];
+    let texts = 0;
+    for (let i = 0; i < pages.length; i += 2) {
+      const front = pages[i] as PlannedPage;
+      if (front.kind === "picture") {
+        const insert = valid.find((x) => x.id === front.insert) as LeafInsert;
+        leaves.push({ kind: "picture", insert: insert.id, paper: insert.paper });
+      } else leaves.push({ kind: "text", leaf: ++texts });
     }
     return {
       binding,
@@ -311,12 +341,12 @@ export function planBook(input: {
     // A boundary between two booklets belongs to the one before it (its end), except the very
     // first, which is the first booklet's front.
     const mine = valid.filter((x) =>
-      i === 0 ? x.at >= 0 && x.at <= own : x.at > firstLeaf && x.at <= firstLeaf + own,
+      i === 0 ? x.after <= 2 * own : x.after > 2 * firstLeaf && x.after <= 2 * (firstLeaf + own),
     );
     // Each insert at a depth: the text sheets outside it.
     const atDepth = new Map<number, { x: LeafInsert; back: boolean }[]>();
     for (const x of mine) {
-      const g = x.at - firstLeaf;
+      const g = x.after / 2 - firstLeaf;
       const depth = Math.min(g, own - g);
       // In the booklet's back half the user's leaves are the sheets' back halves.
       atDepth.set(depth, [...(atDepth.get(depth) ?? []), { x, back: g > k }]);
@@ -397,15 +427,6 @@ function numbered(pages: PlannedPage[]): PlannedPage[] {
 }
 
 /**
- * Where a picture leaf can go: the boundary after the leaf holding a text page (`after`) or
- * before it. Text page `p` is on text leaf ⌈p/2⌉.
- */
-export function boundaryAt(textPage: number, where: "before" | "after"): number {
-  const leaf = Math.ceil(textPage / 2);
-  return where === "after" ? leaf : leaf - 1;
-}
-
-/**
  * One text page of the build (`pages.json`, attached to the text PDF by book.typ): the first and
  * last verse on it ("Exodus 14:1"), null if none; whether it's numbered (a scripture page, with a
  * running head); and the books it opens.
@@ -417,9 +438,9 @@ export interface PageVerses {
   readonly books?: readonly string[];
 }
 
-/** The last verse before a boundary: the last on the nearest text page before it with one. */
-export function anchorAt(at: number, map: readonly PageVerses[]): string | null {
-  for (let p = Math.min(2 * at, map.length); p >= 1; p--) {
+/** The last verse before a place: the last on the nearest of the `after` text pages with one. */
+export function anchorAt(after: number, map: readonly PageVerses[]): string | null {
+  for (let p = Math.min(after, map.length); p >= 1; p--) {
     const v = map[p - 1];
     if (v?.last) return v.last;
   }
@@ -435,27 +456,31 @@ export interface Moved {
 }
 
 /**
- * The arrangement carried over to the text set again (book-designer §6.6): each insert goes to
- * the boundary after the leaf where its verse now ends a page (the first such page), its anchor
- * kept; one whose verse is gone keeps its boundary, as near as the new text allows. Booklets the
- * user fixed keep their sizes. Returns the moved inserts, so the user can be told.
+ * The arrangement carried over to the text set again (book-designer §6.6): each insert goes
+ * after the page where its verse now ends (the last page ending with it), in a saddle stitch the
+ * leaf holding that page, its anchor kept; one whose verse is gone keeps its place, as near as
+ * the new text allows. Booklets the user fixed keep their sizes. Returns the moved inserts, so
+ * the user can be told.
  */
 export function reanchor(
   arrangement: Arrangement,
   map: readonly PageVerses[],
-  textLeaves: number,
+  binding: Binding,
 ): { arrangement: Arrangement; moved: Moved[] } {
+  const saddle = binding === "saddle";
   const pageOf = new Map<string, number>();
   map.forEach((v, i) => {
-    if (v.last && !pageOf.has(v.last)) pageOf.set(v.last, i + 1);
+    if (v.last) pageOf.set(v.last, i + 1);
   });
+  const end = saddle ? 4 * Math.ceil(map.length / 4) : map.length;
   const moved: Moved[] = [];
   const inserts = arrangement.inserts.map((x) => {
     const page = x.anchor ? pageOf.get(x.anchor) : undefined;
-    const at = page !== undefined ? boundaryAt(page, "after") : Math.min(x.at, textLeaves);
-    if (at !== x.at)
-      moved.push({ insert: x.id, anchor: x.anchor, from: 2 * x.at + 1, to: 2 * at + 1 });
-    return at === x.at ? x : { ...x, at };
+    const to = page ?? Math.min(x.after, end);
+    const after = saddle ? to + (to % 2) : to;
+    if (after !== x.after)
+      moved.push({ insert: x.id, anchor: x.anchor, from: x.after + 1, to: after + 1 });
+    return after === x.after ? x : { ...x, after };
   });
   return { arrangement: { ...arrangement, inserts }, moved };
 }
@@ -531,9 +556,9 @@ export function checkPageDesign(value: unknown): PageDesign | null {
 }
 
 /**
- * An arrangement as the API takes it (book-designer.md §6.6), for a book of `textLeaves` text
- * leaves in booklets of at most `sheets` sheets: each insert's ID unique, its place a boundary of
- * the text, its paper one of `PICTURE_PAPERS` at a weight in `PAPER_GSM`; each fixed booklet a
+ * An arrangement as the API takes it (book-designer.md §6.6), for a book of `textPages` text
+ * pages (a saddle stitch's in booklets of at most `sheets` sheets): each insert's ID unique, its
+ * place within the text (in a saddle stitch, between two leaves), its paper one of `PICTURE_PAPERS` at a weight in `PAPER_GSM`; each fixed booklet a
  * number from 1 with 1 to `sheets` sheets. Anchors are the server's, from the page map, never
  * the sender's (`anchorAt`). Its pages' designs aren't taken from it: they're set a page at a
  * time, and kept by the insert's ID (`keepDesigns`).
@@ -541,7 +566,8 @@ export function checkPageDesign(value: unknown): PageDesign | null {
 export function checkArrangement(
   value: unknown,
   book: {
-    readonly textLeaves: number;
+    readonly binding: Binding;
+    readonly textPages: number;
     readonly sheets: number;
     readonly map: readonly PageVerses[];
   },
@@ -558,6 +584,8 @@ export function checkArrangement(
       return { problem: "booklet-size-invalid" };
     fixed[k] = v;
   }
+  const saddle = book.binding === "saddle";
+  const end = saddle ? 4 * Math.ceil(book.textPages / 4) : book.textPages;
   const raw = value["inserts"];
   if (raw.length > MAX_INSERTS) return { problem: "too-many-inserts" };
   const ids = new Set<string>();
@@ -567,7 +595,12 @@ export function checkArrangement(
       return { problem: "arrangement-invalid" };
     if (ids.has(x["id"])) return { problem: "insert-duplicate" };
     ids.add(x["id"]);
-    if (!whole(x["at"], 0, book.textLeaves) || (x["leaves"] !== 1 && x["leaves"] !== 2))
+    const after = x["after"];
+    if (
+      !whole(after, 0, end) ||
+      (saddle && after % 2 === 1) ||
+      (x["leaves"] !== 1 && x["leaves"] !== 2)
+    )
       return { problem: "insert-out-of-range" };
     const paper = x["paper"];
     if (
@@ -578,18 +611,19 @@ export function checkArrangement(
       return { problem: "paper-invalid" };
     inserts.push({
       id: x["id"],
-      at: x["at"],
+      after,
       leaves: x["leaves"],
       paper: { kind: paper["kind"] as PicturePaperKind, gsm: paper["gsm"] },
-      anchor: anchorAt(x["at"], book.map),
+      anchor: anchorAt(after, book.map),
     });
   }
   return { arrangement: { fixed, inserts } };
 }
 
 /**
- * The arrangement with each insert's page designs and spreads taken from `saved`'s insert of the
- * same ID, on the pages it still has (`pages`, by insert: its picture pages in the plan).
+ * The arrangement with each insert's page designs, spreads and `back` taken from `saved`'s insert
+ * of the same ID: designs on the pages it still has (`pages`, by insert: its picture pages in the
+ * plan), its `back` always.
  */
 export function keepDesigns(
   arrangement: Arrangement,
@@ -598,7 +632,7 @@ export function keepDesigns(
 ): Arrangement {
   const before = new Map((saved?.inserts ?? []).map((i) => [i.id, i]));
   const inserts = arrangement.inserts.map((x) => {
-    const { designs: _d, spreads: _s, ...bare } = x;
+    const { designs: _d, spreads: _s, back: _b, ...bare } = x;
     const old = before.get(x.id);
     const count = pages[x.id] ?? 0;
     const designs = Object.fromEntries(
@@ -610,6 +644,7 @@ export function keepDesigns(
       ...bare,
       ...(Object.keys(designs).length > 0 ? { designs } : {}),
       ...(spreads.length > 0 ? { spreads } : {}),
+      ...(old?.back ? { back: old.back } : {}),
     };
   });
   return { ...arrangement, inserts };
