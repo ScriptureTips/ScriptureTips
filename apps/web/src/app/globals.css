@@ -8961,3 +8961,97 @@ section:has(> .shelf) {
   height: 0;
   border-top: 1px dotted rgb(200 30 30 / 0.35);
 }
+
+/* The document picker's first step: a card for each place to choose from. */
+.document-sources {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.document-sources button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 100%;
+  height: 100%;
+  min-height: 7rem;
+  padding: 0.75rem;
+  font: inherit;
+  color: var(--ink);
+  background: #eef1f4;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: box-shadow 0.15s ease;
+}
+
+.document-sources button:hover,
+.document-sources button:focus-visible {
+  box-shadow: 0 2px 8px rgb(0 30 60 / 0.25);
+}
+
+.document-sources small {
+  color: var(--muted);
+}
+
+/* The way back to the cards, beside the list's name. */
+.document-source {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.document-source h3 {
+  margin: 0;
+}
+
+/* The pictures to choose as cards, across and then down (the owner, 2026-12-12). */
+.document-pick {
+  grid-template-columns: repeat(var(--across, 4), minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.document-pick[hidden] {
+  display: none;
+}
+
+.document-pick > li {
+  display: flex;
+}
+
+.document-pick-item {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+  transition: box-shadow 0.15s ease;
+}
+
+.document-pick-item:hover:not(:disabled),
+.document-pick-item:focus-visible {
+  box-shadow: 0 2px 8px rgb(0 30 60 / 0.25);
+}
+
+.document-pick-item .document-thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+
+.document-zoom {
+  display: flex;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+
+.document-zoom button {
+  min-width: 2.5rem;
+}

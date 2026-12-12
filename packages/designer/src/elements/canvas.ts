@@ -1234,7 +1234,7 @@ export class StDesignerCanvas extends DesignerElement {
         @pointerenter=${() => {
           this.fitOpen = false;
         }}
-        @click=${() => this.openPopup(layer.id, "document")}
+        @click=${() => this.chooseDocument(layer)}
       >
         ${drawIcon("document")}<span>${strings.document}</span>
       </button>
@@ -1505,6 +1505,20 @@ export class StDesignerCanvas extends DesignerElement {
           </div>`;
       })()}
     </div>`;
+  }
+
+  /**
+   * The menu's *Document*: straight to the host's picker (the owner, 2026-12-12), but for a
+   * document of several pages the bar below, the only place its page is chosen.
+   */
+  private chooseDocument(layer: ImageLayer): void {
+    const pages = layer.asset ? (assetInfo(this.instance, layer.asset)?.pages ?? 1) : 1;
+    if (pages > 1) {
+      this.openPopup(layer.id, "document");
+      return;
+    }
+    this.closePopup(true);
+    void this.engine?.pickAsset(layer.id);
   }
 
   /**
