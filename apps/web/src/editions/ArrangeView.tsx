@@ -32,11 +32,8 @@ import {
   oppositeIndex,
   PAPER_GSM,
   PICTURE_PAPERS,
-  type PictureStop,
   type PlannedBooklet,
   partVerses,
-  pictureOnLeaf,
-  pictureStops,
   shelfOf,
   shownOn,
   spreadOn,
@@ -44,13 +41,18 @@ import {
   withDesign,
   withInsert,
 } from "./arrangement.ts";
-import { FlipJumps, FlipView, flipQuery, flipSpreads, type PictureSelection } from "./FlipView.tsx";
+import { usePageView } from "./DesignerFoot.tsx";
+import { FlipJumps, flipQuery, type PictureSelection } from "./FlipView.tsx";
+import type { GridView } from "./grid.ts";
 import type { MeasureUnit } from "./measure.tsx";
-import { type Facing, PageEditor } from "./PageEditor.tsx";
+import { type Facing, FacingText, PageEditor } from "./PageEditor.tsx";
+import { PageViewer } from "./PageViewer.tsx";
 import { asLayers } from "./pageDesign.ts";
 import type { SheetDrawn, SheetPage } from "./SheetDrawing.tsx";
 import { BookIcon, PageSkeleton, Thumbnail } from "./ShelfArt.tsx";
 import { sheetSide } from "./sheetView.ts";
+import { TextGrid } from "./TextGrid.tsx";
+import { designAt, shownAt, turn, type ViewerLayout, type ViewerPage } from "./viewer.ts";
 
 /** How *Add pictures* was asked for: a page to give, a place between books, or in a booklet. */
 type Adding =
@@ -70,6 +72,7 @@ export function ArrangeView({
   menu,
   onBack,
   onCounts,
+  onVerses,
   flipping: place,
   onFlipping,
   flipSlot,
@@ -83,6 +86,8 @@ export function ArrangeView({
   designing,
   unit,
 }: {
+  /** The first and last verse on the pages being flipped through ("Genesis 1:1"). */
+  onVerses: (first: string | null, last: string | null) => void;
   /** The book's pages and picture pages as arranged, for the *Arrange* totals. */
   onCounts: (counts: { pages: number; text: number; pictures: number }) => void;
   /** Before the header's title: undo and redo. */
@@ -125,10 +130,11 @@ export function ArrangeView({
   // The *Add pictures* dialog: after a page the user gives, at a place between two books, or in
   // one booklet.
   const [adding, setAdding] = useState<Adding | null>(null);
+  const pageView = usePageView();
+  const [textGrid, setTextGrid] = useState<GridView | null>(null);
   // The booklet being flipped through (its number), in place of the cards.
   const flipping = place?.booklet ?? null;
-  const leaf = place?.leaf ?? 0;
-  const flip = (booklet: number) => onFlipping({ booklet, leaf: 0 });
+  const leaf = leafHolding(place?.page ?? 0);
   // The new insert: the text page it goes after (0: before the first), and what it's printed on.
   const [after, setAfter] = useState("0");
   const [leaves, setLeaves] = useState("1");
@@ -302,10 +308,6 @@ export function ArrangeView({
   const pickedInsert = state?.arrangement.inserts.find((i) => i.id === target?.insert);
   const nextPage = target ? numbers.find((p) => p.page === target.page + 1) : undefined;
   // The picture pages in the book's order, to turn through from the *Images* list.
-  const stops = state && designing ? pictureStops(state) : [];
-  const stopAt = stops.findIndex((s) => s.insert === target?.insert && s.page === target?.page);
-  const turnTo = (s: PictureStop | undefined) =>
-    s ? () => onSelect({ insert: s.insert, page: s.page }) : null;
   // Pages with their sides swapped by leaves between two books are shown so once that's made.
   const mirrorMade = build.mirror === "done";
   // Drawn as the pages were generated: with the settings of the build.
@@ -315,7 +317,10 @@ export function ArrangeView({
     asLayers(state ? shownOn(state, f.insert, f.page) : undefined, format, inner, f.at % 2 === 1);
   // *Full sheet*: the sheet sides the page being designed prints on (a spread's two pages may
   // share one, at a booklet's middle).
-  const sheetsFor = (current: Map<number, SheetPage["current"]>): SheetDrawn[] => {
+  const sheetsFor = (
+    current: Map<number, SheetPage["current"]>,
+    grid?: GridView | null,
+  ): SheetDrawn[] => {
     if (!state) return [];
     const drawn = new Map<string, SheetDrawn>();
     for (const index of current.keys()) {
@@ -348,10 +353,24 @@ export function ArrangeView({
                     at: p.index + 1,
                   }),
                   half: part?.half,
-                  open: () => onSelect({ insert: picture.insert, page: picture.page }),
+                  open: () => openPage(picture.insert, picture.page),
                 }
               : null,
             text: page?.kind === "text",
+            image:
+              page?.kind === "text" ? (
+                <>
+                  <FacingText
+                    at={at}
+                    text={page.text}
+                    query={flipQuery(page.mirrored, mirrorMade)}
+                    number={p.index + 1}
+                  />
+                  {grid?.on ? (
+                    <TextGrid grid={grid} format={format} inner={inner} right={p.index % 2 === 0} />
+                  ) : null}
+                </>
+              ) : undefined,
           };
         }),
       });
@@ -393,7 +412,7 @@ export function ArrangeView({
       number,
       design: facingDesign({ insert: page.insert, page: side, at: number }),
       half: spreadOn(state, page.insert, side)?.half,
-      onOpen: () => onSelect({ insert: page.insert, page: side }),
+      onOpen: () => openPage(page.insert, side),
     };
   })();
   const editor =
@@ -416,6 +435,8 @@ export function ArrangeView({
         }
         facing={facing}
         sheets={sheets}
+        kept={pageView.kept}
+        choose={pageView.choose}
         onMakeSpread={(spread, design) =>
           void setSpread(target.insert, target.page, spread, design)
         }
@@ -429,6 +450,19 @@ export function ArrangeView({
       />
     ) : null;
 
+  /**
+   * Opens a picture page from the workspace at its place in the book, so the arrows turn the
+   * book's pages from there, text and pictures alike (the owner, 2026-12-12).
+   */
+  function openPage(insert: string, page: number) {
+    const at = state && insertPageNumbers(state.plan, insert).find((p) => p.page === page)?.at;
+    if (!state || !at) return;
+    const booklet = saddle
+      ? state.plan.booklets.find((b) => at > b.start && at <= b.start + b.length)
+      : undefined;
+    onFlipping({ booklet: booklet?.number ?? 0, page: at - 1 - (booklet?.start ?? 0) });
+    onSelect({ insert, page });
+  }
   const removeInsert = async (i: LeafInsert) => {
     // Destructive: always asked first.
     const sure = await confirmDialog({
@@ -475,7 +509,7 @@ export function ArrangeView({
                 className="arrange-page"
                 aria-pressed={chosen}
                 data-designed={isDesigned(shownOn(state, i.id, pg.page)) ? "" : undefined}
-                onClick={() => onSelect({ insert: i.id, page: pg.page })}
+                onClick={() => openPage(i.id, pg.page)}
               >
                 {pg.page === BACK_PAGE ? t("backPage") : t("designPage", { number: pg.at })}
               </button>
@@ -508,7 +542,6 @@ export function ArrangeView({
     ) : null;
 
   const heading = editor ? t("pageEditorTitle") : t("arrangeTitle");
-  // In the page editor the header's arrows turn through the picture pages.
   // The booklet flipped through is gone (the binding or the booklets changed): the arrangement.
   const flipGone = state !== null && flipping !== null && !flippedBooklet;
   // biome-ignore lint/correctness/useExhaustiveDependencies: onFlipping is the parent's setter.
@@ -530,50 +563,75 @@ export function ArrangeView({
               name: t("arrangeBooklet", { number: b.number }),
               detail: verses ? `${verses.first} – ${verses.last}` : undefined,
               current: b.number === flipping,
-              jump: () => flip(b.number),
+              jump: () => goTo(b.number, 0),
             };
           })
         : starts.map((b) => ({
             key: `${b.index}-${b.name}`,
             name: b.name,
             current: b === reading,
-            jump: () => onFlipping({ booklet: 0, leaf: leafHolding(b.index) }),
+            jump: () => goTo(0, b.index),
           }));
-  const last = flipped ? flipSpreads(flipped.length) - 1 : 0;
   const turns = !!editor || !!flipped;
   // Flipping through, or a page open: back at the left, the rest at the right, and no heading
   // but a booklet flipped through (the owner, 2026-12-11).
-  // A page opened from flipping through is still flipped through: the arrows turn the pairs of
-  // pages, designing the next picture page, or showing the pair where it has none.
-  const through = editor && picked && place?.editing ? flippedBooklet : null;
-  const turnThrough = (by: number) => {
-    if (!state || !through || !picked) return null;
-    // The pair being read holds the page, or its spread's other half; else the page's own pair
-    // (it was chosen from its sheet, say).
-    const own = picked.at - 1 - through.start;
-    const holds = [own, part ? own + 1 : own].some((i) => leafHolding(i) === leaf);
-    const to = (holds ? leaf : leafHolding(own)) + by;
-    if (to < 0 || to >= flipSpreads(through.length)) return null;
-    return () => {
-      const page = pictureOnLeaf(state.plan, through, to, picked.at % 2 === 1);
-      onFlipping({ booklet: flipping ?? 0, leaf: to, editing: !!page });
-      onSelect(page);
-    };
+  // The one place in the book, and the one way of turning from it (viewer.ts; the owner,
+  // 2026-12-12), whether the pages are read, designed or seen on their sheets.
+  const viewed: ViewerPage[] =
+    state && flippedBooklet
+      ? state.plan.pages
+          .slice(flippedBooklet.start, flippedBooklet.start + flippedBooklet.length)
+          .map((p) =>
+            p.kind === "picture"
+              ? {
+                  kind: p.kind,
+                  insert: p.insert,
+                  page: p.page,
+                  spread: !!state.arrangement.inserts
+                    .find((i) => i.id === p.insert)
+                    ?.spreads?.includes(p.page),
+                }
+              : p.kind === "back"
+                ? { kind: p.kind, insert: p.insert }
+                : { kind: p.kind },
+          )
+      : [];
+  const pageAt = Math.max(Math.min(place?.page ?? 0, viewed.length - 1), 0);
+  const hasSheet =
+    !!state &&
+    !!flippedBooklet &&
+    !!sheetSide(build.print, format, state.plan, flippedBooklet.start + pageAt);
+  const layout: ViewerLayout = pageView.kept === "sheet" && hasSheet ? "sheet" : "facing";
+  /** Goes to a page; turned to, a picture page opens its design (an empty one only if chosen). */
+  function goTo(booklet: number, page: number, design = false) {
+    onFlipping({ booklet, page });
+    const picture = design ? designAt(viewed, page) : null;
+    onSelect(
+      picture && picture.page !== "back" ? { insert: picture.insert, page: picture.page } : null,
+    );
+  }
+  const turned = (by: -1 | 1) => {
+    const to = flippedBooklet ? turn(viewed, pageAt, layout, by) : null;
+    return to === null ? null : () => goTo(flipping ?? 0, to, true);
   };
-  const previous = through
-    ? turnThrough(-1)
-    : editor
-      ? turnTo(stops[stopAt - 1])
-      : flipped && leaf > 0
-        ? () => onFlipping({ booklet: flipping ?? 0, leaf: leaf - 1 })
-        : null;
-  const next = through
-    ? turnThrough(1)
-    : editor
-      ? turnTo(stops[stopAt + 1])
-      : flipped && leaf < last
-        ? () => onFlipping({ booklet: flipping ?? 0, leaf: leaf + 1 })
-        : null;
+  const previous = turned(-1);
+  const next = turned(1);
+  // The text looked at, for *Notes on this page*.
+  const onSpread = flippedBooklet
+    ? shownAt(viewed, pageAt, layout).flatMap((i) => {
+        const p = i === null ? undefined : state?.plan.pages[flippedBooklet.start + i];
+        const verses = p?.kind === "text" ? state?.map[p.text - 1] : undefined;
+        return verses ? [verses] : [];
+      })
+    : [];
+  const firstVerse = onSpread.find((v) => v.first)?.first ?? null;
+  const lastVerse = onSpread.findLast((v) => v.last)?.last ?? null;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onVerses is the parent's setter.
+  useEffect(() => onVerses(firstVerse, lastVerse), [firstVerse, lastVerse]);
+  const viewSheets =
+    layout === "sheet" && !editor && flippedBooklet
+      ? sheetsFor(new Map([[flippedBooklet.start + pageAt, false]]), textGrid)
+      : [];
   const title = flipped && saddle ? t("arrangeBooklet", { number: flipping ?? 0 }) : heading;
 
   return (
@@ -587,9 +645,9 @@ export function ArrangeView({
               <button
                 type="button"
                 className="arrange-back"
-                aria-label={through ? t("backToFlip") : t("backToWorkspace")}
-                title={through ? t("backToFlip") : t("backToWorkspace")}
-                onClick={() => (editor ? onBack() : onFlipping(null))}
+                aria-label={t("backToWorkspace")}
+                title={t("backToWorkspace")}
+                onClick={() => onBack()}
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -665,21 +723,26 @@ export function ArrangeView({
             <p role="status">{t("arrangeLoading")}</p>
           )
         ) : flippedBooklet && state ? (
-          <FlipView
-            mirrorMade={mirrorMade}
-            at={at}
-            state={state}
-            booklet={flippedBooklet}
-            spread={Math.min(leaf, last)}
-            selected={selected}
-            format={format}
-            onSelect={(page) => {
-              onFlipping({ booklet: flipping ?? 0, leaf: Math.min(leaf, last), editing: true });
-              onSelect(page);
-            }}
-            onInsert={(afterPage) => {
-              setAfter(String(afterPage));
-              setAdding({ kind: "page" });
+          <PageViewer
+            layout={layout}
+            sheets={viewSheets}
+            views={{ view: pageView.kept, choose: pageView.choose, sheet: hasSheet }}
+            onGrid={setTextGrid}
+            flip={{
+              grid: textGrid,
+              inner,
+              mirrorMade,
+              at,
+              state,
+              booklet: flippedBooklet,
+              spread: leafHolding(pageAt),
+              selected,
+              format,
+              onSelect: (page) => openPage(page.insert, page.page),
+              onInsert: (afterPage) => {
+                setAfter(String(afterPage));
+                setAdding({ kind: "page" });
+              },
             }}
           />
         ) : (
@@ -722,7 +785,7 @@ export function ArrangeView({
                           aria-label={t("shelfOpen", {
                             name: t("arrangeBooklet", { number: b.number }),
                           })}
-                          onClick={() => flip(b.number)}
+                          onClick={() => goTo(b.number, 0)}
                         />
                       </div>
                       <BookletSlider
@@ -856,7 +919,7 @@ export function ArrangeView({
                                         selected?.insert === i.id && selected.page === pg.page
                                       }
                                       data-designed={isDesigned(design) ? "" : undefined}
-                                      onClick={() => onSelect({ insert: i.id, page: pg.page })}
+                                      onClick={() => openPage(i.id, pg.page)}
                                     >
                                       {isDesigned(design) && version ? (
                                         <Thumbnail
@@ -903,9 +966,7 @@ export function ArrangeView({
                                   type="button"
                                   className="shelf-card shelf-front"
                                   aria-label={t("shelfOpen", { name })}
-                                  onClick={() =>
-                                    onFlipping({ booklet: 0, leaf: leafHolding(side.index) })
-                                  }
+                                  onClick={() => goTo(0, side.index)}
                                 >
                                   {name}
                                 </button>
@@ -922,9 +983,7 @@ export function ArrangeView({
                             type="button"
                             className="shelf-card shelf-book"
                             aria-label={t("shelfOpen", { name })}
-                            onClick={() =>
-                              onFlipping({ booklet: 0, leaf: leafHolding(item.index) })
-                            }
+                            onClick={() => goTo(0, item.index)}
                           >
                             <BookIcon />
                             <span>{name}</span>

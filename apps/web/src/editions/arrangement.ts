@@ -270,37 +270,10 @@ export function bookletVerses(
   return first && last ? { first, last } : null;
 }
 
-/** A picture page the page editor turns to: a page, or a spread by its first page. */
-export interface PictureStop {
-  insert: string;
-  page: number;
-  /** Its place in the book, from 1: odd ones are right-hand. */
-  at: number;
-}
-
-/**
- * The picture pages in the book's order, as the page editor's *Previous* and *Next* turn through
- * them (the owner's design, 2026-12-10): a leaf's front (a right-hand page), then its back, a
- * left-hand page facing the next leaf's front where the leaves follow each other. Each page with
- * the picture page opposite it, whatever insert it's in (two inserts can meet, and a saddle
- * stitch's partner leaves fall elsewhere). A spread is one stop, at its first page.
- */
-export function pictureStops(state: ArrangementState): PictureStop[] {
-  return state.plan.pages.flatMap((p, k) => {
-    if (p.kind === "back") return [{ insert: p.insert, page: BACK_PAGE, at: k + 1 }];
-    if (p.kind !== "picture") return [];
-    const part = spreadOn(state, p.insert, p.page);
-    if (part && part.first !== p.page) return [];
-    return [{ insert: p.insert, page: p.page, at: k + 1 }];
-  });
-}
-
-/** Where flipping through is: a booklet (0 is a whole book) and the pair of pages shown. */
+/** Where the page viewer is: a booklet (0 is a whole book) and the page looked at in it. */
 export interface Flipping {
   readonly booklet: number;
-  readonly leaf: number;
-  /** A page opened from flipping through is being designed: the arrows still turn the pairs. */
-  readonly editing?: boolean;
+  readonly page: number;
 }
 
 /**
@@ -316,24 +289,6 @@ export function oppositeIndex(
   const end = booklet ? booklet.start + booklet.length : plan.pages.length;
   const opposite = index % 2 === 0 ? index - 1 : index + 1;
   return opposite >= start && opposite < end ? opposite : null;
-}
-
-/**
- * The picture page to design on a pair of pages turned to while designing: the one on the side
- * being worked on, else the other; null where the pair holds none.
- */
-export function pictureOnLeaf(
-  plan: Pick<Plan, "pages">,
-  booklet: { readonly start: number; readonly length: number },
-  leaf: number,
-  right: boolean,
-): { insert: string; page: number } | null {
-  const sides = right ? [2 * leaf, 2 * leaf - 1] : [2 * leaf - 1, 2 * leaf];
-  for (const i of sides) {
-    const page = i >= 0 && i < booklet.length ? plan.pages[booklet.start + i] : undefined;
-    if (page?.kind === "picture") return { insert: page.insert, page: page.page };
-  }
-  return null;
 }
 
 /** The pair of facing pages holding the page at `index` (from 0): the first is alone, at the right. */

@@ -354,7 +354,15 @@ export function BuildEditor({
   useEffect(() => setAwake(null), [panel, toolModal]);
   // The arrangement fills the main column once pages are generated, and *Image* works on a page
   // of it. While a build is pending they're read-only.
-  const showArrange = (panel === "arrange" || panel === "flip" || panel === "image") && built;
+  // Flipping through, its pages are the ones looked at: *Notes on this page* opens over them,
+  // leaving them in view (the owner, 2026-12-12).
+  const onFlip = !!flipping && !picture && (panel === "arrange" || panel === "flip");
+  const notesOverFlip = useRef(false);
+  if (panel !== "page") notesOverFlip.current = onFlip;
+  const flipShown = built && (onFlip || (panel === "page" && !!flipping && notesOverFlip.current));
+  const [flipVerses, setFlipVerses] = useState<[string | null, string | null]>([null, null]);
+  const showArrange =
+    ((panel === "arrange" || panel === "flip" || panel === "image") && built) || flipShown;
 
   const reload = useCallback(async () => {
     const res = await fetch(api).catch(() => null);
@@ -793,12 +801,15 @@ export function BuildEditor({
       live = false;
     };
   }, [api, previewKey, generation]);
-  const shownPages = pagesShown(preview, chapters, pages);
+  const shownPages = flipShown
+    ? versesShown(books, flipVerses)
+    : pagesShown(preview, chapters, pages);
   const pageNotes = usePageNotes(api, shownPages);
   const onPage = held ? shownPageSize(held, shownPages, pageNotes, form.content) : null;
   // *Notes on this page* is only for a page being looked at that has some (the owner,
-  // 2026-12-11): off in the arranging view. Left on while it's open, to close it.
-  const pageOff = panel !== "page" && (showArrange || startCard || !onPage?.any);
+  // 2026-12-11): off in the arranging view, but on while flipping through. Left on while it's
+  // open, to close it.
+  const pageOff = panel !== "page" && ((showArrange && !flipShown) || startCard || !onPage?.any);
   // Zoomed in, a new spread starts at its first page (its right one when the left is blank).
   const leftBlank = pages.left === null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the spread or zoom changes
@@ -1874,15 +1885,12 @@ export function BuildEditor({
             flipSlot={flipSlot}
             menu={toolsMenuEl}
             onCounts={setArranged}
+            onVerses={(first, last) => setFlipVerses([first, last])}
             onBack={() => {
-              if (flipping?.editing) {
-                setFlipping({ ...flipping, editing: false });
-                choosePicture(null);
-              } else {
-                toArrangement();
-                setTool("layout");
-                setSubTool((s) => ({ ...s, layout: "arrange" }));
-              }
+              // Always to the workspace's tiles (the owner, 2026-12-12).
+              toArrangement();
+              setTool("layout");
+              setSubTool((s) => ({ ...s, layout: "arrange" }));
             }}
             tools={historyButtons}
             api={api}
@@ -3063,6 +3071,28 @@ function RulerIcon() {
  * What the preview's spread shows, for *Notes on this page*: its book and the chapters on its two
  * pages, from the first to the last.
  */
+function versesShown(
+  books: readonly { osis: string; name: string }[],
+  [first, last]: readonly [string | null, string | null],
+): ShownPages {
+  // "1 Samuel 3:4": the book's name ("Psalm" before a chapter), then chapter and verse. A spread
+  // that runs into the next book shows the notes of the one it starts in.
+  const read = (v: string | null) => {
+    const m = v ? /^(.+) (\d+):\d+/.exec(v) : null;
+    const book = m ? books.find((b) => b.name === m[1] || b.name === `${m[1]}s`) : undefined;
+    return m && book ? { book: book.osis, chapter: Number(m[2]) } : null;
+  };
+  const from = read(first) ?? read(last);
+  if (!from) return { state: "none" };
+  const to = read(last);
+  return {
+    state: "ready",
+    book: from.book,
+    from: from.chapter,
+    to: to?.book === from.book ? to.chapter : from.chapter,
+  };
+}
+
 function pagesShown(
   preview: Preview | null,
   chapters: PreviewChapters | null | undefined,

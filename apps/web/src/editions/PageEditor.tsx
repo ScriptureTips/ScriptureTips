@@ -29,16 +29,16 @@ import { DocumentPicker } from "./DocumentPicker.tsx";
 import { bibleHost, canvasWidth, chosen } from "./designerHost.ts";
 import { useDesignerStrings } from "./designerStrings.ts";
 import { useFlipBlock } from "./FlipView.tsx";
+import type { GridView } from "./grid.ts";
 import type { MeasureUnit } from "./measure.tsx";
 import { setOpenDesigner } from "./openDesigner.ts";
 import { PageTemplates } from "./PageTemplates.tsx";
 import { asLayers, type PageFormat } from "./pageDesign.ts";
 import { Sheet, type SheetDrawn, sheetStyle } from "./SheetDrawing.tsx";
+import { TextGrid } from "./TextGrid.tsx";
 
 /** The one picture page being designed: the widget's instance (designer.md §7). */
 const NAME = "bible-page";
-/** The page view chosen (`PageView`), remembered on this device. */
-const VIEW_KEY = "st-page-view";
 
 /** The page facing the one being designed: a picture page (choosing it designs it), text or blank. */
 export type Facing = { readonly number: number } & (
@@ -53,7 +53,7 @@ export type Facing = { readonly number: number } & (
   | { readonly kind: "blank" }
 );
 
-function FacingText({
+export function FacingText({
   at,
   text,
   query,
@@ -102,6 +102,8 @@ export function PageEditor({
   onMakeSpread,
   facing,
   sheets,
+  kept,
+  choose,
   onTextPaper,
 }: {
   /** Undo and redo, at the right of the toolbox's bar under 72rem. */
@@ -141,6 +143,9 @@ export function PageEditor({
    * paper chosen.
    */
   sheets: SheetDrawn[];
+  /** The page view chosen, which the arranging view keeps too, for the pages turned to. */
+  kept: PageView;
+  choose: (view: PageView) => void;
   /** The page facing this one in the open book, drawn beside it; null where none does. */
   facing: Facing | null;
 }) {
@@ -159,6 +164,8 @@ export function PageEditor({
   // The design as last committed, for the view of a spread's pages touching.
   const [live, setLive] = useState<Design>(stored);
   // The document picker, open while the widget waits for a choice.
+  // The footer's grid, laid over the facing page too: only the canvas draws its own.
+  const [grid, setGridShown] = useState<GridView | null>(null);
   const [picking, setPicking] = useState<((choice: AssetChoice | null) => void) | null>(null);
   // Sent to become a spread or one page again: nothing more is changed until the editor opens
   // again on the new canvas (or the change is refused).
@@ -172,15 +179,6 @@ export function PageEditor({
   const phone = useMediaQuery("(max-width: 48rem)");
   // The page's view (the owner, 2026-12-10): with its bleed, at its trim size (facing pages
   // closed up, to see them as they meet), or on its sheet of paper.
-  const [kept, setKept] = useState<PageView>("bleed");
-  useEffect(() => {
-    const stored = window.localStorage.getItem(VIEW_KEY);
-    if (stored === "trim" || stored === "sheet") setKept(stored);
-  }, []);
-  const choose = (view: PageView) => {
-    window.localStorage.setItem(VIEW_KEY, view);
-    setKept(view);
-  };
   const view = kept === "sheet" && sheets.length === 0 ? "bleed" : kept;
   const touching = view === "trim";
   // One page is edited where it prints on its sheet; a spread's two print on sheets of their
@@ -421,6 +419,14 @@ export function PageEditor({
                       ) : (
                         tp("flipBlank")
                       )}
+                      {grid?.on ? (
+                        <TextGrid
+                          grid={grid}
+                          format={format}
+                          inner={inner}
+                          right={facing.number % 2 === 1}
+                        />
+                      ) : null}
                     </span>
                   </FacingFrame>
                 ) : null}
@@ -470,7 +476,11 @@ export function PageEditor({
           </p>
         ) : null}
         {engine ? (
-          <DesignerFoot instance={NAME} views={{ view, choose, sheet: sheets.length > 0 }} />
+          <DesignerFoot
+            instance={NAME}
+            views={{ view, choose, sheet: sheets.length > 0 }}
+            onGrid={setGridShown}
+          />
         ) : null}
         {engine && view === "sheet" && spread.on ? (
           <div className="spread-sheets">

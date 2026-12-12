@@ -24,13 +24,72 @@ import { UnitToggle } from "./UnitToggle.tsx";
 /** How the page is shown: with its bleed, at its trim size, or on its sheet of paper. */
 export type PageView = "bleed" | "trim" | "sheet";
 
+/** The view toggle; `sheet` is false with no sheet paper, `trim` with nothing to close up. */
+interface Views {
+  view: PageView;
+  choose: (view: PageView) => void;
+  sheet: boolean;
+  trim?: boolean;
+}
+
+/** The page views' toggle: *Trim off* and *Full sheet*, one on at most. */
+function ViewToggle({ view: chosen, choose, sheet, trim = true }: Views) {
+  const t = useTranslations("printing");
+  const hydrated = useHydrated();
+  return (
+    // biome-ignore lint/a11y/useSemanticElements: two joined buttons, not a form's fields
+    <div className="view-toggle" role="group" aria-label={t("pageView")}>
+      {(["trim", "sheet"] as const).map((view) => {
+        const missing = view === "sheet" ? !sheet : !trim;
+        return (
+          <button
+            key={view}
+            type="button"
+            className="tool-button ruler-button"
+            aria-pressed={chosen === view}
+            aria-label={t(view === "trim" ? "trimOff" : "fullSheet")}
+            title={t(
+              view === "trim" ? "trimOffTitle" : missing ? "fullSheetNone" : "fullSheetTitle",
+            )}
+            disabled={!hydrated || missing}
+            onClick={() => choose(chosen === view ? "bleed" : view)}
+          >
+            {view === "trim" ? <TrimIcon /> : <SheetIcon />}
+            <Label>{t(view === "trim" ? "trimShort" : "sheetShort")}</Label>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The page view chosen, remembered on this device. */
+export function usePageView() {
+  const [kept, setKept] = useState<PageView>("bleed");
+  useEffect(() => {
+    const stored = window.localStorage.getItem(VIEW_KEY);
+    if (stored === "trim" || stored === "sheet") setKept(stored);
+  }, []);
+  const choose = (view: PageView) => {
+    window.localStorage.setItem(VIEW_KEY, view);
+    setKept(view);
+  };
+  return { kept, choose };
+}
+
+const VIEW_KEY = "st-page-view";
+
 export function DesignerFoot({
   instance,
   views,
+  onGrid,
 }: {
-  instance: string;
-  /** The view toggle; `sheet` is false with no sheet paper chosen. Null: no toggle. */
-  views?: { view: PageView; choose: (view: PageView) => void; sheet: boolean } | null;
+  /** The designer whose grid and snapping these set; without one, *Snap* has nothing to move. */
+  instance?: string;
+  /** The grid as set, for what draws its own (a text page). */
+  onGrid?: (grid: GridView) => void;
+  /** The view toggle. Null: no toggle. */
+  views?: Views | null;
 }) {
   const t = useTranslations("printing");
   const hydrated = useHydrated();
@@ -42,9 +101,12 @@ export function DesignerFoot({
     setGridView(readGrid(window.localStorage.getItem(GRID_KEY)));
   }, []);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: onGrid is the parent's setter.
   useEffect(() => {
     if (!grid) return;
     window.localStorage.setItem(GRID_KEY, JSON.stringify(grid));
+    onGrid?.(grid);
+    if (!instance) return;
     let gone = false;
     void import("@scripturetips/designer/embed").then(({ setGrid, setSnap }) => {
       if (gone) return;
@@ -59,6 +121,7 @@ export function DesignerFoot({
   // The grid goes with the footer.
   useEffect(
     () => () => {
+      if (!instance) return;
       void import("@scripturetips/designer/embed").then(({ setGrid, setSnap }) => {
         setGrid(instance, null);
         setSnap(instance, false);
@@ -72,38 +135,14 @@ export function DesignerFoot({
   return (
     <div className="preview-foot designer-foot">
       <div className="ruler-tools">
-        {views ? (
-          // biome-ignore lint/a11y/useSemanticElements: two joined buttons, not a form's fields
-          <div className="view-toggle" role="group" aria-label={t("pageView")}>
-            {(["trim", "sheet"] as const).map((view) => {
-              const missing = view === "sheet" && !views.sheet;
-              return (
-                <button
-                  key={view}
-                  type="button"
-                  className="tool-button ruler-button"
-                  aria-pressed={views.view === view}
-                  aria-label={t(view === "trim" ? "trimOff" : "fullSheet")}
-                  title={t(
-                    view === "trim" ? "trimOffTitle" : missing ? "fullSheetNone" : "fullSheetTitle",
-                  )}
-                  disabled={!hydrated || missing}
-                  onClick={() => views.choose(views.view === view ? "bleed" : view)}
-                >
-                  {view === "trim" ? <TrimIcon /> : <SheetIcon />}
-                  <Label>{t(view === "trim" ? "trimShort" : "sheetShort")}</Label>
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
+        {views ? <ViewToggle {...views} /> : null}
         <button
           type="button"
           className="tool-button ruler-button"
-          aria-pressed={view.snap}
+          aria-pressed={!!instance && view.snap}
           aria-label={t("snap")}
           title={t("snapTitle")}
-          disabled={!hydrated || !grid}
+          disabled={!hydrated || !grid || !instance}
           onClick={() => setGridView((g) => (g ? { ...g, snap: !g.snap } : g))}
         >
           <SnapIcon />

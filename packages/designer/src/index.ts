@@ -56,6 +56,7 @@ export {
   drawnPicture,
   GRID_MAX_LINES,
   gridLines,
+  gridZones,
   moveBox,
   moveBoxes,
   newLayerId,

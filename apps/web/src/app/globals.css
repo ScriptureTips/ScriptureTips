@@ -8921,3 +8921,43 @@ section:has(> .shelf) {
   top: 0.25rem;
   right: 0.25rem;
 }
+
+/*
+ * The title and credits never stack: the two cards fit exactly, and a border drawn a fraction
+ * wider (browser zoom, some screens) would otherwise push the second below.
+ */
+.shelf-tile.shelf-pair {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+/* A text page's image where it prints on its sheet. */
+.sheet-text img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The grid over a text page, drawn as the designer draws it. */
+.text-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.text-grid > span {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.text-grid > span[data-axis="x"] {
+  width: 0;
+  border-left: 1px dotted rgb(200 30 30 / 0.35);
+}
+
+.text-grid > span[data-axis="y"] {
+  height: 0;
+  border-top: 1px dotted rgb(200 30 30 / 0.35);
+}

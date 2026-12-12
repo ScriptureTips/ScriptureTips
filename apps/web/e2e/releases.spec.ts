@@ -695,7 +695,7 @@ async function designPicturePage(page: Page): Promise<void> {
   const history = page.locator(".build-history");
   await expect(canvas).toBeVisible();
   await expect(page.getByRole("region", { name: "Page editor" })).toBeVisible();
-  // Previous and Next turn through the picture pages: the leaf's front is the first.
+  // Previous and Next turn the book's pages: this leaf's front is its first.
   await expect(page.getByRole("button", { name: "Previous page" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "Next page" })).toBeEnabled();
   const saved = () =>

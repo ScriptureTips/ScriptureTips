@@ -17,8 +17,6 @@ import {
   type PageDesign,
   type Plan,
   partVerses,
-  pictureOnLeaf,
-  pictureStops,
   shelfOf,
   shownOn,
   spreadOn,
@@ -195,32 +193,6 @@ describe('book-designer §6.6: where "after page" puts a new leaf', () => {
   });
 });
 
-describe("designer.md §9: the page editor's Previous and Next", () => {
-  const text = { kind: "text", text: 1, number: 1 } as const;
-  const pic = (insert: string, page: number) => ({ kind: "picture", insert, page }) as const;
-  /** The pages, and the first page of each insert's spreads. */
-  const stateOf = (pages: { kind: string }[], spreads: Record<string, number[]> = {}) =>
-    ({
-      plan: { pages },
-      arrangement: {
-        fixed: {},
-        inserts: Object.entries(spreads).map(([id, s]) => ({ id, spreads: s })),
-      },
-    }) as unknown as ArrangementState;
-
-  it("turns the picture pages in the book's order", () => {
-    const state = stateOf([text, text, pic("p1", 0), pic("p1", 1), pic("p2", 0), pic("p2", 1)]);
-    expect(pictureStops(state).map((s) => s.at)).toEqual([3, 4, 5, 6]);
-  });
-
-  it("stops once at a spread", () => {
-    const state = stateOf([text, text, pic("p1", 0), pic("p1", 1), pic("p1", 2), pic("p1", 3)], {
-      p1: [1],
-    });
-    expect(pictureStops(state).map((s) => s.at)).toEqual([3, 4, 6]);
-  });
-});
-
 describe("a page being designed beside the one facing it (the owner, 2026-12-11)", () => {
   const text = { kind: "text", text: 1, number: 1 } as const;
   const pic = (page: number) => ({ kind: "picture", insert: "a", page }) as const;
@@ -235,13 +207,6 @@ describe("a page being designed beside the one facing it (the owner, 2026-12-11)
     ] as unknown as Plan["booklets"];
     expect(oppositeIndex({ ...plan, booklets }, 3)).toBeNull();
     expect(oppositeIndex({ ...plan, booklets }, 4)).toBeNull();
-  });
-
-  it("designs the picture page of a pair turned to, the same side first, or none", () => {
-    const whole = { start: 0, length: 5 };
-    expect(pictureOnLeaf(plan, whole, 1, true)).toEqual({ insert: "a", page: 0 });
-    expect(pictureOnLeaf(plan, whole, 2, false)).toEqual({ insert: "a", page: 1 });
-    expect(pictureOnLeaf(plan, whole, 0, true)).toBeNull();
   });
 });
 

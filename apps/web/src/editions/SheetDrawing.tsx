@@ -2,7 +2,7 @@
 
 import type { Design } from "@scripturetips/designer";
 import { useTranslations } from "next-intl";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { DesignView } from "./DesignView.tsx";
 import type { PageFormat } from "./pageDesign.ts";
 
@@ -17,6 +17,8 @@ export interface SheetPage {
   /** A picture page's design, to draw; null for a text or blank page. */
   picture: { design: Design; half: "left" | "right" | undefined; open: () => void } | null;
   text: boolean;
+  /** A text page's image, drawn where it prints. */
+  image?: ReactNode;
 }
 
 /** A sheet side as the *Full sheet* view draws it. */
@@ -86,6 +88,12 @@ export function Sheet({
                 <DesignView design={page.picture.design} format={format} half={page.picture.half} />
               </span>
             </button>
+          );
+        if (page.image)
+          return (
+            <span key={page.number} className="sheet-page compare-page sheet-text" style={place}>
+              {page.image}
+            </span>
           );
         return (
           <span key={page.number} className="sheet-page sheet-other" style={place}>

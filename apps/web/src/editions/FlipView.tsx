@@ -13,7 +13,9 @@ import {
   spreadOn,
 } from "./arrangement.ts";
 import { DesignView } from "./DesignView.tsx";
+import type { GridView } from "./grid.ts";
 import type { PageFormat } from "./pageDesign.ts";
+import { TextGrid } from "./TextGrid.tsx";
 
 /** A picture page: an insert's, by its place in the insert (from 0). */
 export interface PictureSelection {
@@ -72,7 +74,11 @@ function FlipPage({
   onSelect,
   format,
   mirrorMade,
+  grid,
+  inner,
 }: {
+  grid: GridView | null;
+  inner: number;
   format: PageFormat;
   /** The pages with their sides swapped are made: shown for those that are. */
   mirrorMade: boolean;
@@ -89,6 +95,10 @@ function FlipPage({
   const text = page?.kind === "text" ? page.text : null;
   const query = flipQuery(page?.kind === "text" && page.mirrored, mirrorMade);
   const images = useFlipBlock(at, text, query);
+  // Odd places in the book are right-hand pages.
+  const over = grid?.on ? (
+    <TextGrid grid={grid} format={format} inner={inner} right={number % 2 === 1} />
+  ) : null;
   if (!page) return <div className="flip-page flip-page-none" aria-hidden="true" />;
   if (page.kind === "back") {
     // The empty page before an insert's pictures: chosen as a picture page is, to design it.
@@ -108,6 +118,7 @@ function FlipPage({
         ) : (
           t("backPage")
         )}
+        {over}
       </div>
     );
   }
@@ -141,11 +152,17 @@ function FlipPage({
         ) : (
           t("flipPicture")
         )}
+        {over}
       </div>
     );
   }
   if (page.kind === "blank")
-    return <div className="flip-page flip-page-blank">{t("flipBlank")}</div>;
+    return (
+      <div className="flip-page flip-page-blank">
+        {t("flipBlank")}
+        {over}
+      </div>
+    );
   return (
     <div className="flip-page">
       {/* A text page screens over when hovered, with a card to insert picture leaves after its leaf. */}
@@ -176,11 +193,14 @@ function FlipPage({
         </span>
       </button>
       {images === "done" ? (
-        // biome-ignore lint/performance/noImgElement: a private, per-user image the API serves.
-        <img
-          src={`${at}/flip/${page.text}${query}`}
-          alt={t("flipTextPage", { number: page.number })}
-        />
+        <>
+          {/* biome-ignore lint/performance/noImgElement: a private, per-user image the API serves. */}
+          <img
+            src={`${at}/flip/${page.text}${query}`}
+            alt={t("flipTextPage", { number: page.number })}
+          />
+          {over}
+        </>
       ) : images === "failed" ? (
         <span role="alert">{t("flipFailed")}</span>
       ) : (
@@ -212,7 +232,12 @@ export function FlipView({
   format,
   spread,
   mirrorMade,
+  grid,
+  inner,
 }: {
+  /** The footer's grid, laid over the text pages, and the inside margin built with. */
+  grid: GridView | null;
+  inner: number;
   mirrorMade: boolean;
   /** The pair of facing pages shown, from 0 (`flipSpreads`): the header's arrows turn it. */
   spread: number;
@@ -251,6 +276,8 @@ export function FlipView({
           onSelect={onSelect}
           format={format}
           mirrorMade={mirrorMade}
+          grid={grid}
+          inner={inner}
         />
         <FlipPage
           at={at}
@@ -262,6 +289,8 @@ export function FlipView({
           onSelect={onSelect}
           format={format}
           mirrorMade={mirrorMade}
+          grid={grid}
+          inner={inner}
         />
       </div>
       <div className="flip-numbers">
