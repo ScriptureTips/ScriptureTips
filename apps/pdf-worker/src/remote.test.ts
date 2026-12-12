@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { checkpointPrefix, type FullResult } from "@scripturetips/book";
+import { buildPrefix, type FullResult } from "@scripturetips/book";
 import { describe, expect, it } from "vitest";
 import { brief, type Claimed, type RemoteDeps, RemoteWorker, remoteSettings } from "./remote.ts";
 
@@ -60,7 +60,7 @@ function deps(fetch: typeof globalThis.fetch, build: RemoteDeps["build"]): Remot
 const writes =
   (output: Record<string, string>): RemoteDeps["build"] =>
   async (job, store) => {
-    const prefix = checkpointPrefix(job.checkpointId);
+    const prefix = buildPrefix(job.releaseId);
     expect(new TextDecoder().decode((await store.get(`${prefix}book.json`))?.body)).toBe(BOOK);
     for (const [name, text] of Object.entries(output))
       await store.put(`${prefix}${name}`, text, "x");

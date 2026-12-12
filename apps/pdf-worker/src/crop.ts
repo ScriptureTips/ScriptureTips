@@ -48,6 +48,8 @@ export interface StampImageLayer {
   readonly zoom: number;
   readonly focus: { readonly x: number; readonly y: number };
   readonly rotation?: number;
+  /** Drawn this many times wider than its own shape (absent: 1). */
+  readonly stretch?: number;
   readonly crop?: Crop;
 }
 
@@ -120,33 +122,39 @@ export interface CropPlan {
  * Null where the whole picture is needed as it is.
  */
 export function cropPlan(
-  layer: Pick<StampImageLayer, "fit" | "zoom" | "focus">,
+  layer: Pick<StampImageLayer, "fit" | "zoom" | "focus" | "stretch">,
   frame: { fw: number; fh: number },
   source: { sw: number; sh: number },
   ppi: number,
 ): CropPlan | null {
   const { fw, fh } = frame;
   const { sw, sh } = source;
-  if (!(fw > 0 && fh > 0 && sw > 0 && sh > 0 && layer.zoom > 0)) return null;
-  const across = fw / sw;
+  const stretch = layer.stretch ?? 1;
+  if (!(fw > 0 && fh > 0 && sw > 0 && sh > 0 && layer.zoom > 0 && stretch > 0)) return null;
+  const across = fw / (sw * stretch);
   const down = fh / sh;
-  // mm a pixel.
+  // mm a pixel, down; across, `stretch` times that.
   const mm = (layer.fit === "fill" ? Math.max(across, down) : Math.min(across, down)) * layer.zoom;
-  const dx = (fw - sw * mm) * layer.focus.x;
+  const mmx = mm * stretch;
+  const dx = (fw - sw * mmx) * layer.focus.x;
   const dy = (fh - sh * mm) * layer.focus.y;
   // A hair's tolerance, so a division that lands a whisker off a whole pixel doesn't add one.
   const hair = 1e-6;
-  const span = (offset: number, frame: number, size: number) => {
-    const from = Math.max(0, Math.floor(-offset / mm + hair) - PAD);
-    const to = Math.min(size, Math.ceil((frame - offset) / mm - hair) + PAD);
+  const span = (offset: number, frame: number, size: number, per: number) => {
+    const from = Math.max(0, Math.floor(-offset / per + hair) - PAD);
+    const to = Math.min(size, Math.ceil((frame - offset) / per - hair) + PAD);
     return { from, length: to - from };
   };
-  const x = span(dx, fw, sw);
-  const y = span(dy, fh, sh);
+  const x = span(dx, fw, sw, mmx);
+  const y = span(dy, fh, sh, mm);
   if (x.length <= 0 || y.length <= 0) return null;
-  // The pixels the printed crop needs across, at `ppi`.
-  const needed = Math.ceil(((x.length * mm) / 25.4) * ppi);
-  const scale = Math.min(1, needed / x.length);
+  // The pixels the printed crop needs at `ppi`: across, or (a picture stretched narrower) down,
+  // whichever needs more, as it's scaled alike both ways.
+  const needed =
+    stretch >= 1
+      ? Math.ceil(((x.length * mmx) / 25.4) * ppi) / x.length
+      : Math.ceil(((y.length * mm) / 25.4) * ppi) / y.length;
+  const scale = Math.min(1, needed);
   const whole = x.from === 0 && y.from === 0 && x.length === sw && y.length === sh;
   if (whole && scale >= 1) return null;
   return { left: x.from, top: y.from, width: x.length, height: y.length, scale };

@@ -1,9 +1,10 @@
 /**
  * Renders a book description with Typst (book-designer.md §6.6, §8, §9). A full build sets the
  * text to print and to read without page numbers, arranges its pages (a saddle stitch's booklets
- * and blank pages, picture leaves) and stamps the numbers on them, lays a saddle-stitched book's
- * sheets out booklet by booklet (`booklets.pdf`), and makes the cover, whose spine width comes from
- * the arranged page count; a preview sets one book's pages as images, numbered as it goes. Each render runs in a fresh temporary
+ * and blank pages, picture leaves) and stamps the numbers on them, lays them out on the user's
+ * sheets (a saddle-stitched book's booklet by booklet, `booklets.pdf`; a book of single leaves with
+ * a sheet chosen, the interior itself), and makes the cover, whose spine width comes from the
+ * arranged page count; a preview sets one book's pages as images, numbered as it goes. Each render runs in a fresh temporary
  * directory holding only its `book.json` and the templates.
  */
 
@@ -19,17 +20,20 @@ import {
   EMPTY_ARRANGEMENT,
   type FirstPage,
   innerExtra,
+  leafPaper,
   type PageDesign,
   type PageVerses,
   type Plan,
   type PreviewChapters,
   type PrintSettings,
+  placeAt,
   planBook,
+  type SheetPlace,
   TEMPLATES,
   templatePath,
   withPrint,
 } from "@scripturetips/book";
-import { type Design, designAssets, isDesign } from "@scripturetips/designer";
+import { borderSvg, type Design, designAssets, isDesign } from "@scripturetips/designer";
 import { cropCache, cropPictures, PRINT_PPI, READ_PPI, type Sheet } from "./crop.ts";
 
 const run = promisify(execFile);
@@ -228,12 +232,24 @@ function placed(
   };
 }
 
-/** A design of layers for stamp.typ, in order (back to front): its pictures' files named. */
-function layersOf(design: Design, documents: Readonly<Record<string, ArrangedDocument>>) {
+/**
+ * A design of layers for stamp.typ, in order (back to front): its pictures' files named, and each
+ * border drawn as the designer draws it (`borderSvg`) for a canvas `canvas` mm across.
+ */
+function layersOf(
+  design: Design,
+  documents: Readonly<Record<string, ArrangedDocument>>,
+  canvas: { readonly width: number; readonly height: number },
+) {
   return {
     layers: design.layers.map((l) => {
       if (l.type === "text") return l;
-      const { type, box, fit, zoom, focus, rotation } = l;
+      if (l.type === "border") {
+        const { type, box, rotation } = l;
+        const svg = borderSvg(l, box.w * canvas.width, box.h * canvas.height, 25.4 / 72);
+        return { type, box, svg, ...(rotation ? { rotation } : {}) };
+      }
+      const { type, box, fit, zoom, focus, rotation, stretch } = l;
       return {
         type,
         box,
@@ -242,6 +258,7 @@ function layersOf(design: Design, documents: Readonly<Record<string, ArrangedDoc
         zoom,
         focus,
         ...(rotation ? { rotation } : {}),
+        ...(stretch ? { stretch } : {}),
       };
     }),
   };
@@ -260,26 +277,25 @@ function creditsOf(design: PageDesign, documents: Readonly<Record<string, Arrang
  */
 function designOf(
   arrangement: Arrangement,
-  designs: Readonly<Record<string, PageDesign>>,
   documents: Readonly<Record<string, ArrangedDocument>>,
   page: { readonly insert: string; readonly page: number },
-  spreads: ReadonlySet<string>,
   bleed: number,
+  trim: { readonly width: number; readonly height: number },
 ) {
-  const pages = arrangement.inserts.find((i) => i.id === page.insert)?.pages;
-  const own = pages?.[String(page.page)];
+  const insert = arrangement.inserts.find((i) => i.id === page.insert);
+  const spreads = new Set(insert?.spreads ?? []);
   // The page after a spread shows its right half (designer.md §5.1), wherever it now falls.
-  const before = page.page > 0 ? pages?.[String(page.page - 1)] : undefined;
-  const half = own && spreads.has(own) ? "left" : before && spreads.has(before) ? "right" : null;
-  const version = half === "right" ? before : own;
-  const design = version ? designs[version] : undefined;
+  const half = spreads.has(page.page) ? "left" : spreads.has(page.page - 1) ? "right" : null;
+  const design = insert?.designs?.[String(half === "right" ? page.page - 1 : page.page)];
   if (!design) return null;
   // A spread's credit is printed once, on its right-hand page.
   const credits = half === "left" ? [] : creditsOf(design, documents);
   const printed = credits.length > 0 ? { credits } : {};
+  // A spread's canvas is both pages and their inner bleeds (stamp.typ `canvas-of`).
+  const canvas = half ? { width: 2 * trim.width + 2 * bleed, height: trim.height } : trim;
   if (isDesign(design))
     return {
-      ...layersOf(design, documents),
+      ...layersOf(design, documents, canvas),
       ...(half ? { spread: { half, bleed } } : {}),
       ...printed,
     };
@@ -301,14 +317,13 @@ export function stampPages(
   map: readonly PageVerses[],
   arrangement: Arrangement = EMPTY_ARRANGEMENT,
   documents: Readonly<Record<string, ArrangedDocument>> = {},
-  designs: Readonly<Record<string, PageDesign>> = {},
-  spreads: readonly string[] = [],
   bleed = 0,
+  /** The trimmed page, in mm: a border's thickness is drawn against it. */
+  trim: { readonly width: number; readonly height: number } = { width: 148, height: 210 },
 ) {
-  const spread = new Set(spreads);
   return plan.pages.map((p) => {
     if (p.kind === "picture")
-      return { ...p, design: designOf(arrangement, designs, documents, p, spread, bleed) };
+      return { ...p, design: designOf(arrangement, documents, p, bleed, trim) };
     if (p.kind !== "text") return p;
     const page = map[p.text - 1];
     return { ...p, number: page?.numbered ? p.number : null, books: page?.books ?? [] };
@@ -373,8 +388,6 @@ export async function renderFull(
       map,
       arrangement,
       documents: {},
-      designs: {},
-      spreads: [],
     });
     const renderer = (await run("typst", ["--version"])).stdout.trim().replace(/ \(.*\)$/, "");
     return {
@@ -387,6 +400,26 @@ export async function renderFull(
       innerMargin: Math.round((book.format.margins.inner + used) * 10) / 10,
     };
   });
+}
+
+/**
+ * booklets.typ's arguments for a sheet of paper, where the pages go on it, and the printer
+ * compensation.
+ */
+function onSheet(
+  paper: { readonly width: number; readonly height: number },
+  sheet: { readonly at?: SheetPlace; readonly offsetX?: number; readonly offsetY?: number },
+): string[] {
+  const { x, y } = placeAt(sheet.at);
+  const inputs = {
+    "paper-width": paper.width,
+    "paper-height": paper.height,
+    "at-x": x,
+    "at-y": y,
+    "shift-x": sheet.offsetX ?? 0,
+    "shift-y": sheet.offsetY ?? 0,
+  };
+  return Object.entries(inputs).flatMap(([name, v]) => ["--input", `${name}=${v}`]);
 }
 
 /** The arranged print: what arranging the set text makes (book-designer.md §6.6). */
@@ -417,8 +450,6 @@ async function arrangeIn(
     readonly map: readonly PageVerses[];
     readonly arrangement: Arrangement;
     readonly documents: Readonly<Record<string, ArrangedDocument>>;
-    readonly designs: Readonly<Record<string, PageDesign>>;
-    readonly spreads: readonly string[];
   },
 ): Promise<Arranged> {
   const saddle = book.format.binding === "saddle";
@@ -437,9 +468,8 @@ async function arrangeIn(
     text.map,
     text.arrangement,
     text.documents,
-    text.designs,
-    text.spreads,
     book.format.bleed,
+    book.format,
   );
   // Each PDF's pictures cut down to what its pages show of them, at its resolution: the print's
   // pages have a bleed, the reading PDF's don't.
@@ -452,7 +482,10 @@ async function arrangeIn(
     );
   const margin = ["--input", `inner-extra=${text.extra}`];
   await stamp({ width, height, bleed }, PRINT_PPI);
-  await typst([...margin, "--input", "source=text.pdf", "stamp.typ", "print.pdf"]);
+  // With a sheet chosen for a book of single leaves, the interior is its pages laid on the sheets.
+  const leaf = saddle ? undefined : book.format.sheet;
+  const stamped = leaf ? "leaves.pdf" : "print.pdf";
+  await typst([...margin, "--input", "source=text.pdf", "stamp.typ", stamped]);
   await stamp({ width, height, bleed: 0 }, READ_PPI);
   await typst([
     ...margin,
@@ -464,6 +497,20 @@ async function arrangeIn(
     "read.pdf",
   ]);
   const count = plan.pages.length;
+  if (leaf) {
+    const paper = leafPaper(book.format, leaf);
+    await typst([
+      "--input",
+      "leaves=true",
+      "--input",
+      `source=${stamped}`,
+      "--input",
+      `pages=${count}`,
+      ...onSheet(paper, leaf),
+      "booklets.typ",
+      "print.pdf",
+    ]);
+  }
   let booklets: Uint8Array | null = null;
   if (booklet) {
     // The text's sheets, booklet by booklet; picture sheets are printed on their own paper.
@@ -476,14 +523,7 @@ async function arrangeIn(
         ]),
     );
     await writeFile(join(dir, "sides.json"), JSON.stringify(sides));
-    await typst([
-      "--input",
-      `paper-width=${booklet.width}`,
-      "--input",
-      `paper-height=${booklet.height}`,
-      "booklets.typ",
-      "booklets.pdf",
-    ]);
+    await typst([...onSheet(booklet, booklet), "booklets.typ", "booklets.pdf"]);
     booklets = await readFile(join(dir, "booklets.pdf"));
   }
   // A coil or a saddle stitch has no spine: the cover is a plain spread.
@@ -501,7 +541,7 @@ async function arrangeIn(
 }
 
 /**
- * A built checkpoint's print arranged again (book-designer.md §6.6): its text as the full build
+ * A built release's print arranged again (book-designer.md §6.6): its text as the full build
  * set it, unnumbered, with its page map, arranged by `arrangement` and numbered. Its text was set
  * with the inner margin widened by `extra` mm, which the stamped numbers must match.
  */
@@ -513,8 +553,6 @@ export async function renderArranged(
   extra: number,
   print: PrintSettings,
   documents: Readonly<Record<string, ArrangedDocument>> = {},
-  designs: Readonly<Record<string, PageDesign>> = {},
-  spreads: readonly string[] = [],
 ): Promise<Arranged> {
   // The print settings now, over the format the text was described with: they change the sheets
   // and the cover (cover.typ reads book.json), not the text.
@@ -534,8 +572,6 @@ export async function renderArranged(
       map,
       arrangement,
       documents,
-      designs,
-      spreads,
     });
   });
 }

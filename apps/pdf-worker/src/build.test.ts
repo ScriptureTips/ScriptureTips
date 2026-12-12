@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import {
   BUILD_FILES,
-  checkpointPrefix,
+  buildPrefix,
   DEFAULT_FORMAT,
   describeCompilation,
   FLIP_BLOCK,
@@ -29,9 +29,6 @@ const fontPath = process.env["FONT_PATH"] ?? "/fonts";
 
 const run = promisify(execFile);
 const PT = 72 / 25.4;
-/** Page design versions an arrangement places (designer.md §9). */
-const V0 = "00000000-0000-4000-8000-0000000000a0";
-const V1 = "00000000-0000-4000-8000-0000000000a1";
 
 /** A stored PDF's page size in mm, as pdfinfo reports it: what the printer gets, not the settings. */
 async function pageSize(bytes: Uint8Array): Promise<{ width: number; height: number }> {
@@ -133,9 +130,9 @@ async function pageText(bytes: Uint8Array, page: number): Promise<string> {
 /** Builds a description in a memory store, and gives the store, the result and the print PDF. */
 async function made(id: string, book: ReturnType<typeof describeCompilation>) {
   const store = memoryStore();
-  const prefix = checkpointPrefix(id);
+  const prefix = buildPrefix(id);
   await store.put(`${prefix}book.json`, JSON.stringify(book), BUILD_FILES["book.json"]);
-  const result = await buildFull({ checkpointId: id }, store, { fontPath });
+  const result = await buildFull({ releaseId: id }, store, { fontPath });
   const file = async (name: string) =>
     (await store.get(`${prefix}${name}`))?.body ?? new Uint8Array();
   return { store, result, pdf: await file("print.pdf"), read: await file("read.pdf") };
@@ -144,10 +141,10 @@ async function made(id: string, book: ReturnType<typeof describeCompilation>) {
 /** Previews a description of one book, and gives the result and the page images. */
 async function previewed(
   book: ReturnType<typeof describeCompilation>,
-  options: Omit<PreviewJob, "checkpointId" | "book">,
+  options: Omit<PreviewJob, "releaseId" | "book">,
 ) {
   const store = memoryStore();
-  const job: PreviewJob = { checkpointId: "p", book: "Ruth", ...options };
+  const job: PreviewJob = { releaseId: "p", book: "Ruth", ...options };
   const prefix = previewPrefix(job);
   await store.put(`${prefix}book.json`, JSON.stringify(book), BUILD_FILES["book.json"]);
   const result = await buildPreview(job, store, { fontPath });
@@ -199,7 +196,7 @@ const ruth = describeRuth();
 describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
   it("renders the stored book.json, and stores the three PDFs and the Typst sources beside it", async () => {
     const { store, result } = await made("b1", ruth);
-    const prefix = checkpointPrefix("b1");
+    const prefix = buildPrefix("b1");
 
     expect(result.pages).toBeGreaterThanOrEqual(3);
     expect(result.spine).toBeCloseTo(result.pages * ruth.format.caliper, 1);
@@ -226,7 +223,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
       "numbers",
       describeRuth(formatOf({ numbers: "bottom-center" })),
     );
-    const prefix = checkpointPrefix("numbers");
+    const prefix = buildPrefix("numbers");
     const map = JSON.parse(
       new TextDecoder().decode((await store.get(`${prefix}pages.json`))?.body),
     ) as { first: string | null; last: string | null; numbered: boolean; books: string[] }[];
@@ -234,6 +231,9 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     const first = map.findIndex((p) => p.numbered);
     expect(first).toBeGreaterThan(0);
     expect(map[first]?.books).toEqual(["Ruth"]);
+    // It starts at the book's first verse, though it runs on into another chapter.
+    expect(map[first]?.first).toBe("Ruth 1:1");
+    expect(map[first]?.last).not.toMatch(/^Ruth 1:/);
     expect(map.at(-1)?.last).toBe("Ruth 2:22");
     // The number is the page's last line, at the bottom; the unnumbered text has none.
     const lines = (t: string) => t.split("\n").filter((l) => l.trim() !== "");
@@ -254,7 +254,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
   it("leaves the running head off a book's opening page, and puts it on the pages after", async () => {
     // A small page, so Ruth runs on past its opening page.
     const { store } = await made("opening", describeRuth(formatOf({ width: 105, height: 148 })));
-    const prefix = checkpointPrefix("opening");
+    const prefix = buildPrefix("opening");
     const map = JSON.parse(
       new TextDecoder().decode((await store.get(`${prefix}pages.json`))?.body),
     ) as { numbered: boolean; books: string[] }[];
@@ -282,7 +282,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
       books: ruthInput.books.map((b) => ({ ...b, chapters: early(b.chapters) })),
     });
     const { store } = await made("balance", book);
-    const prefix = checkpointPrefix("balance");
+    const prefix = buildPrefix("balance");
     const text = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
     const map = JSON.parse(
       new TextDecoder().decode((await store.get(`${prefix}pages.json`))?.body),
@@ -331,7 +331,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
       ],
     });
     const { store } = await made("run-in", book);
-    const prefix = checkpointPrefix("run-in");
+    const prefix = buildPrefix("run-in");
     const text = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
     const map = JSON.parse(
       new TextDecoder().decode((await store.get(`${prefix}pages.json`))?.body),
@@ -434,7 +434,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
 
   it("arranges a built print again from its kept text: picture leaves counted, the numbers after them moved on (book-designer.md §6.6)", async () => {
     const { store, result } = await made("arranged", ruth);
-    const prefix = checkpointPrefix("arranged");
+    const prefix = buildPrefix("arranged");
     const textBefore = (await store.get(`${prefix}text.pdf`))?.body;
     const map = JSON.parse(
       new TextDecoder().decode((await store.get(`${prefix}pages.json`))?.body),
@@ -442,12 +442,11 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     // Two picture leaves after the first text leaf: four pages, unnumbered.
     const arranged = await buildArranged(
       {
-        checkpointId: "arranged",
+        releaseId: "arranged",
         revision: 3,
         print: printOf(DEFAULT_FORMAT),
         innerExtra: 0,
         documents: {},
-        designs: {},
         arrangement: {
           fixed: {},
           inserts: [{ id: "p", at: 1, leaves: 2, paper: { kind: "silk", gsm: 150 }, anchor: null }],
@@ -469,7 +468,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
 
   it("places a document on a picture page, at the bleed or in the margins, with its caption (book-designer.md §6.6)", async () => {
     const { store } = await made("designed", ruth);
-    const prefix = checkpointPrefix("designed");
+    const prefix = buildPrefix("designed");
     const png = Buffer.from(
       "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
       "base64",
@@ -485,7 +484,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     });
     await buildArranged(
       {
-        checkpointId: "designed",
+        releaseId: "designed",
         revision: 1,
         print: printOf(DEFAULT_FORMAT),
         innerExtra: 0,
@@ -499,13 +498,12 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
               leaves: 1,
               paper: { kind: "silk", gsm: 150 },
               anchor: null,
-              pages: { "0": V0, "1": V1 },
+              designs: {
+                "0": design("bleed", "Seen at the bleed"),
+                "1": design("margins", "In the margins"),
+              },
             },
           ],
-        },
-        designs: {
-          [V0]: design("bleed", "Seen at the bleed"),
-          [V1]: design("margins", "In the margins"),
         },
       },
       store,
@@ -533,7 +531,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
 
   it("draws a designed page's layers, a PDF's chosen page among them, its text printed as written (book-designer.md §3.3)", async () => {
     const { store } = await made("elements", ruth);
-    const prefix = checkpointPrefix("elements");
+    const prefix = buildPrefix("elements");
     // A two-page PDF to place: the text's own pages will do.
     const source = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
     await store.put("documents/u/pdf", source, "application/pdf");
@@ -561,7 +559,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     };
     const arranged = await buildArranged(
       {
-        checkpointId: "elements",
+        releaseId: "elements",
         revision: 1,
         print: printOf(DEFAULT_FORMAT),
         innerExtra: 0,
@@ -575,13 +573,12 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
               leaves: 1,
               paper: { kind: "silk", gsm: 150 },
               anchor: null,
-              pages: { "0": V0, "1": V1 },
+              designs: {
+                "0": { version: 1, layers: [picture(null), picture(id), words] },
+                "1": { version: 1, layers: [] },
+              },
             },
           ],
-        },
-        designs: {
-          [V0]: { version: 1, layers: [picture(null), picture(id), words] },
-          [V1]: { version: 1, layers: [] },
         },
       },
       store,
@@ -600,7 +597,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
 
   it("turns a layer clockwise about its box's center (designer.md §3, §10)", async () => {
     const { store } = await made("turned", ruth);
-    const prefix = checkpointPrefix("turned");
+    const prefix = buildPrefix("turned");
     // A PDF to place, turned: the text's own pages will do.
     const source = (await store.get(`${prefix}text.pdf`))?.body ?? new Uint8Array();
     await store.put("documents/u/turned", source, "application/pdf");
@@ -631,7 +628,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     });
     await buildArranged(
       {
-        checkpointId: "turned",
+        releaseId: "turned",
         revision: 1,
         print: printOf(DEFAULT_FORMAT),
         innerExtra: 0,
@@ -645,13 +642,12 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
               leaves: 1,
               paper: { kind: "silk", gsm: 150 },
               anchor: null,
-              pages: { "0": V0, "1": V1 },
+              designs: {
+                "0": { version: 1, layers: [words()] },
+                "1": { version: 1, layers: [picture, words(90)] },
+              },
             },
           ],
-        },
-        designs: {
-          [V0]: { version: 1, layers: [words()] },
-          [V1]: { version: 1, layers: [picture, words(90)] },
         },
       },
       store,
@@ -685,7 +681,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
   it("prints a spread across two facing pages, each its half, continuous across the fold (designer.md §5.1)", async () => {
     const format = formatOf({ bleed: 3 });
     const { store } = await made("spread", describeRuth(format));
-    const prefix = checkpointPrefix("spread");
+    const prefix = buildPrefix("spread");
     const W = format.width;
     const C = 2 * W + 2 * 3;
     // A word 30 mm into the left-hand page, and one 20 mm into the right-hand page from its trim.
@@ -702,7 +698,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     });
     await buildArranged(
       {
-        checkpointId: "spread",
+        releaseId: "spread",
         revision: 1,
         print: printOf(format),
         innerExtra: 0,
@@ -716,17 +712,16 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
               leaves: 2,
               paper: { kind: "silk", gsm: 150 },
               anchor: null,
-              pages: { "1": V0 },
+              designs: {
+                "1": {
+                  version: 1,
+                  layers: [word("l", "Leftward", 30), word("r", "Rightward", W + 6 + 20)],
+                },
+              },
+              spreads: [1],
             },
           ],
         },
-        designs: {
-          [V0]: {
-            version: 1,
-            layers: [word("l", "Leftward", 30), word("r", "Rightward", W + 6 + 20)],
-          },
-        },
-        spreads: [V0],
       },
       store,
       { fontPath },
@@ -751,7 +746,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
 
   it("makes page images of the kept text a block at a time, none past its end (book-designer.md §6.6)", async () => {
     const { store, result } = await made("flipped", ruth);
-    const first = await buildFlip({ checkpointId: "flipped", block: 0 }, store);
+    const first = await buildFlip({ releaseId: "flipped", block: 0 }, store);
     expect(first.images).toBe(Math.min(FLIP_BLOCK, result.pages));
     const image = await store.get(flipImage("flipped", 1));
     expect(
@@ -759,18 +754,18 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
         .subarray(1, 4)
         .toString(),
     ).toBe("PNG");
-    expect(await buildFlip({ checkpointId: "flipped", block: 50 }, store)).toEqual({
+    expect(await buildFlip({ releaseId: "flipped", block: 50 }, store)).toEqual({
       block: 50,
       images: 0,
     });
-    await expect(buildFlip({ checkpointId: "none", block: 0 }, memoryStore())).rejects.toThrow(
+    await expect(buildFlip({ releaseId: "none", block: 0 }, memoryStore())).rejects.toThrow(
       "text-missing",
     );
   }, 120_000);
 
   it("makes an image of one page of a PDF document, for a picture page's preview", async () => {
     const { store } = await made("doc-page", ruth);
-    const key = `${checkpointPrefix("doc-page")}text.pdf`;
+    const key = `${buildPrefix("doc-page")}text.pdf`;
     const done = await buildDocumentPage(
       { key, page: 1, imageKey: "documents/u/x.page-1.png" },
       store,
@@ -789,26 +784,21 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
 
   it("won't arrange a build without its kept text, or one set on another page", async () => {
     const job = {
-      checkpointId: "old",
+      releaseId: "old",
       revision: 1,
       print: printOf(DEFAULT_FORMAT),
       innerExtra: 0,
       documents: {},
-      designs: {},
       arrangement: { fixed: {}, inserts: [] },
     };
     await expect(buildArranged(job, memoryStore(), { fontPath })).rejects.toThrow("text-missing");
     const { store } = await made("old", ruth);
-    await store.put(
-      `${checkpointPrefix("old")}page.typ`,
-      "// another page",
-      BUILD_FILES["page.typ"],
-    );
+    await store.put(`${buildPrefix("old")}page.typ`, "// another page", BUILD_FILES["page.typ"]);
     await expect(buildArranged(job, store, { fontPath })).rejects.toThrow("text-outdated");
   }, 120_000);
 
   it("fails a build whose book.json is missing", async () => {
-    await expect(buildFull({ checkpointId: "none" }, memoryStore(), { fontPath })).rejects.toThrow(
+    await expect(buildFull({ releaseId: "none" }, memoryStore(), { fontPath })).rejects.toThrow(
       "no book.json",
     );
   });
@@ -828,7 +818,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     ] as const) {
       const book = describeRuth(formatOf({ width, height }));
       const { store } = await made(`size-${width}`, book);
-      const prefix = checkpointPrefix(`size-${width}`);
+      const prefix = buildPrefix(`size-${width}`);
       // Measured on the PDFs themselves, the trim plus the bleed on every side.
       const edge = 2 * book.format.bleed;
       for (const name of ["print.pdf", "cover.pdf"] as const) {
@@ -848,7 +838,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     for (const binding of ["perfect", "coil"] as const) {
       const book = describeRuth(formatOf({ binding }));
       const { store, result } = await made(binding, book);
-      const prefix = checkpointPrefix(binding);
+      const prefix = buildPrefix(binding);
       widths[binding] = (
         await pageSize((await store.get(`${prefix}cover.pdf`))?.body ?? new Uint8Array())
       ).width;
@@ -872,7 +862,7 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
       }),
     );
     const { store, result, pdf } = await made("saddle", book);
-    const prefix = checkpointPrefix("saddle");
+    const prefix = buildPrefix("saddle");
     expect(result.pages % 4).toBe(0);
     // Ruth's last page, then the blank ones: no running head or page number.
     const texts = await Promise.all(
@@ -893,9 +883,136 @@ describe("a full PDF build (book-designer.md §6.1, §8, §9)", () => {
     expect(await pageText(sheets, 1)).toContain("Ruth");
   }, 120_000);
 
+  it("prints a book of single leaves on the chosen sheet, where asked, mirrored on its backs (the owner, 2026-12-10)", async () => {
+    const [width, height] = [148, 210];
+    const a4 = { paper: "a4" as const, width: 210, height: 297 };
+    const plain = await made(
+      "plain",
+      describeRuth(formatOf({ binding: "coil", width, height, bleed: 3 })),
+    );
+    const { store, result, pdf } = await made(
+      "leaf-sheets",
+      describeRuth(
+        formatOf({
+          binding: "coil",
+          width,
+          height,
+          bleed: 3,
+          sheet: { ...a4, at: "top-left" },
+        }),
+      ),
+    );
+    expect(await store.get(`${buildPrefix("leaf-sheets")}booklets.pdf`)).toBeNull();
+    // The interior itself is the sheets: A4 as given, a page to a side, none added.
+    const size = await pageSize(pdf);
+    expect(size.width).toBeCloseTo(210, 0);
+    expect(size.height).toBeCloseTo(297, 0);
+    expect(result.pages).toBe(plain.result.pages);
+    expect(Number((await pdfInfo(pdf)).match(/^Pages:\s+(\d+)/m)?.[1])).toBe(result.pages);
+    let checked = 0;
+    for (let page = 1; page <= result.pages; page++) {
+      const words = await wordBoxes(pdf, page);
+      if (words.length === 0) continue;
+      // Fronts against the left edge, backs against the right, both at the top.
+      const left = page % 2 === 1 ? 0 : 210 - width;
+      expect(Math.min(...words.map((w) => w.left))).toBeGreaterThanOrEqual(left);
+      expect(Math.max(...words.map((w) => w.right))).toBeLessThanOrEqual(left + width);
+      expect(Math.max(...words.map((w) => w.bottom))).toBeLessThanOrEqual(height);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(2);
+    // The page is where it was on its own, its trim's corner now the sheet's: the 3 mm of bleed
+    // up and left of it are off the paper, and nothing has slid or been squeezed.
+    const [own] = await wordBoxes(plain.pdf, 1);
+    const [laid] = await wordBoxes(pdf, 1);
+    expect(laid?.left).toBeCloseTo((own?.left ?? 0) - 3, 1);
+    expect(laid?.top).toBeCloseTo((own?.top ?? 0) - 3, 1);
+  }, 120_000);
+
+  it("turns a leaf's sheet when the page only fits so, and places it at the bottom right", async () => {
+    const { pdf } = await made(
+      "turned",
+      describeRuth(
+        formatOf({
+          binding: "perfect",
+          width: 148,
+          height: 210,
+          sheet: { paper: "custom", width: 250, height: 180, at: "bottom-right" },
+        }),
+      ),
+    );
+    const size = await pageSize(pdf);
+    expect(size.width).toBeCloseTo(180, 0);
+    expect(size.height).toBeCloseTo(250, 0);
+    const words = await wordBoxes(pdf, 1);
+    expect(Math.min(...words.map((w) => w.left))).toBeGreaterThanOrEqual(180 - 148);
+    expect(Math.min(...words.map((w) => w.top))).toBeGreaterThanOrEqual(250 - 210);
+  }, 120_000);
+
+  it("places a saddle stitch's two pages where asked on its sheet, mirrored on the back", async () => {
+    // A6 pages on A4 landscape: room across and down.
+    const [width, height] = [105, 148];
+    const { store } = await made(
+      "placed",
+      describeRuth(
+        formatOf({
+          binding: "saddle",
+          width,
+          height,
+          margins: { top: 10, bottom: 10, inner: 10, outer: 8 },
+          gutter: 4,
+          fontSize: 8,
+          leading: 10,
+          bleed: 3,
+          booklet: { sheets: 2, paper: "a4", width: 210, height: 297, at: "bottom-left" },
+        }),
+      ),
+    );
+    const sheets =
+      (await store.get(`${buildPrefix("placed")}booklets.pdf`))?.body ?? new Uint8Array();
+    const sides = Number((await pdfInfo(sheets)).match(/^Pages:\s+(\d+)/m)?.[1]);
+    expect(sides).toBeGreaterThanOrEqual(2);
+    for (let side = 1; side <= sides; side++) {
+      const words = await wordBoxes(sheets, side);
+      if (words.length === 0) continue;
+      const left = side % 2 === 1 ? 0 : 297 - 2 * width;
+      expect(Math.min(...words.map((w) => w.left))).toBeGreaterThanOrEqual(left);
+      expect(Math.max(...words.map((w) => w.right))).toBeLessThanOrEqual(left + 2 * width);
+      expect(Math.min(...words.map((w) => w.top))).toBeGreaterThanOrEqual(210 - height);
+    }
+    // With a bleed, each page's trim is still what's laid on the sheet, to the millimeter: the
+    // first side's right half is page 1.
+    const print = (await store.get(`${buildPrefix("placed")}print.pdf`))?.body ?? new Uint8Array();
+    const [own] = await wordBoxes(print, 1);
+    const laid = (await wordBoxes(sheets, 1)).find((w) => w.left >= width && w.text === own?.text);
+    expect(laid?.left).toBeCloseTo(width + (own?.left ?? 0) - 3, 1);
+    expect(laid?.top).toBeCloseTo(210 - height + (own?.top ?? 0) - 3, 1);
+  }, 120_000);
+
+  it("moves what's printed by the printer compensation, the same on the front and the back", async () => {
+    const format = {
+      binding: "coil" as const,
+      width: 148,
+      height: 210,
+    };
+    const a4 = { paper: "a4" as const, width: 210, height: 297 };
+    const still = await made("still", describeRuth(formatOf({ ...format, sheet: a4 })));
+    const moved = await made(
+      "moved",
+      describeRuth(formatOf({ ...format, sheet: { ...a4, offsetX: 0.3528, offsetY: -1.25 } })),
+    );
+    for (const page of [1, 2, 3, 4]) {
+      const [was] = await wordBoxes(still.pdf, page);
+      const [now] = await wordBoxes(moved.pdf, page);
+      if (!was) continue;
+      expect((now?.left ?? 0) - was.left).toBeCloseTo(0.3528, 3);
+      expect((now?.top ?? 0) - was.top).toBeCloseTo(-1.25, 3);
+    }
+  }, 120_000);
+
   it("makes no sheets for a book that isn't saddle-stitched, and doesn't pad it", async () => {
     const { store } = await made("no-sheets", ruth);
-    expect(await store.get(`${checkpointPrefix("no-sheets")}booklets.pdf`)).toBeNull();
+    expect(await store.get(`${buildPrefix("no-sheets")}booklets.pdf`)).toBeNull();
   }, 60_000);
 
   it("reports the renderer and its version", async () => {

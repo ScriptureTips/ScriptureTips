@@ -1,6 +1,6 @@
 /**
  * A release's print settings (book-designer.md §4, §8): the page, paper, margins, type and font
- * it's printed with, as a checkpoint keeps them. They're the book description's `format` and
+ * it's printed with, as a release keeps them. They're the book description's `format` and
  * `fonts`, so a build can take them as they are. Pure.
  */
 
@@ -11,13 +11,16 @@ import {
   DEFAULT_NUMBERS,
   type Format,
   HEAD_POSITIONS,
+  type LeafSheet,
   NUMBER_POSITIONS,
+  SHEET_PLACES,
 } from "./book.ts";
 import { BOOKLET_SHEETS, paperFits, SHEET_PAPER } from "./booklet.ts";
 import { type ContentChoice, contentChoice, type LooseChoice } from "./content.ts";
 import { DEFAULT_FONTS, DEFAULT_FORMAT } from "./describe.ts";
 import { innerExtra, LIMITS } from "./edition.ts";
 import { PAPER_SIZES } from "./paper.ts";
+import { leafFits, SHEET_OFFSET } from "./sheet.ts";
 
 /**
  * How a release is printed, and what of its content (`ContentChoice`: left out when nothing is,
@@ -59,6 +62,9 @@ export type LayoutProblem =
   | "unknown-paper"
   | "sheet-paper-out-of-range"
   | "booklet-paper-too-small"
+  | "sheet-paper-too-small"
+  | "unknown-sheet-place"
+  | "sheet-offset-out-of-range"
   | "unknown-position"
   | "number-over-head";
 
@@ -92,17 +98,33 @@ export function checkLayout({ format: f, fonts }: LayoutSettings): LayoutProblem
   // The running head is never where the page number goes.
   if (numbers === head) return "number-over-head";
   if (f.binding === "saddle" && f.booklet) {
-    const { sheets, paper, width, height } = f.booklet;
+    const { sheets } = f.booklet;
     if (!(Number.isInteger(sheets) && sheets >= BOOKLET_SHEETS.min && sheets <= BOOKLET_SHEETS.max))
       return "booklet-sheets-out-of-range";
-    // A named paper is its own size; a custom one is within the limits.
-    const named = PAPER_SIZES.find((p) => p.id === paper);
-    if (!named && paper !== "custom") return "unknown-paper";
-    if (named && !(named.width === width && named.height === height)) return "unknown-paper";
-    if (![width, height].every((v) => v >= SHEET_PAPER.min && v <= SHEET_PAPER.max))
-      return "sheet-paper-out-of-range";
+    const problem = paperProblem(f.booklet);
+    if (problem) return problem;
     if (!paperFits(f, f.booklet)) return "booklet-paper-too-small";
   }
+  if (f.binding !== "saddle" && f.sheet) {
+    const problem = paperProblem(f.sheet);
+    if (problem) return problem;
+    if (!leafFits(f, f.sheet)) return "sheet-paper-too-small";
+  }
+  return null;
+}
+
+/** What's wrong with a sheet's paper or the place on it, if anything. */
+function paperProblem(sheet: LeafSheet): LayoutProblem | null {
+  const { paper, width, height, at, offsetX = 0, offsetY = 0 } = sheet;
+  // A named paper is its own size; a custom one is within the limits.
+  const named = PAPER_SIZES.find((p) => p.id === paper);
+  if (!named && paper !== "custom") return "unknown-paper";
+  if (named && !(named.width === width && named.height === height)) return "unknown-paper";
+  if (![width, height].every((v) => v >= SHEET_PAPER.min && v <= SHEET_PAPER.max))
+    return "sheet-paper-out-of-range";
+  if (at && !includes(SHEET_PLACES, at)) return "unknown-sheet-place";
+  if (![offsetX, offsetY].every((v) => v >= SHEET_OFFSET.min && v <= SHEET_OFFSET.max))
+    return "sheet-offset-out-of-range";
   return null;
 }
 
@@ -126,29 +148,36 @@ export function boostCharacters(f: Format): number {
 
 /**
  * What changes how a built book is printed, not its text or preview (book-designer.md §6.6): the
- * binding, the paper's thickness and a saddle stitch's booklets. They belong to a checkpoint,
- * apart from its settings, and are changed after it's built, so they don't make a new preview.
+ * binding, the paper's thickness, a saddle stitch's booklets and the sheets another binding's
+ * pages are printed on. They're kept apart from the release's settings, and are changed after
+ * it's built, so they don't make a new preview.
  */
 export interface PrintSettings {
   readonly binding: Format["binding"];
   readonly caliper: number;
   readonly booklet?: Booklet;
+  readonly sheet?: LeafSheet;
 }
 
 export const printOf = (f: Format): PrintSettings => ({
   binding: f.binding,
   caliper: f.caliper,
   ...(f.booklet ? { booklet: f.booklet } : {}),
+  ...(f.sheet ? { sheet: f.sheet } : {}),
 });
 
-/** The format with these print settings: the booklets only for a saddle stitch. */
+/**
+ * The format with these print settings: the booklets only for a saddle stitch, the leaves' sheet
+ * only for another binding.
+ */
 export function withPrint(f: Format, p: PrintSettings): Format {
-  const { booklet: _booklet, ...rest } = f;
+  const { booklet: _booklet, sheet: _sheet, ...rest } = f;
   return {
     ...rest,
     binding: p.binding,
     caliper: p.caliper,
     ...(p.binding === "saddle" && p.booklet ? { booklet: p.booklet } : {}),
+    ...(p.binding !== "saddle" && p.sheet ? { sheet: p.sheet } : {}),
   };
 }
 
@@ -180,12 +209,11 @@ export function layoutSettings(stored: {
 
 /**
  * The settings as canonical JSON, the same for the same settings whatever order their keys came
- * in: a checkpoint's identity within its release.
+ * in: what a release's previews and build were made with, to tell when it has changed.
  */
 export function settingsKey(settings: LayoutSettings): string {
-  // The print settings (binding, paper thickness, booklets) aren't part of a checkpoint's
-  // identity: they don't change the preview, and are changed on the checkpoint (`PrintSettings`).
-  // Keyed as the defaults, so a checkpoint made before they were left out keeps its key.
+  // The print settings (binding, paper thickness, booklets) aren't part of the key: they don't
+  // change the preview (`PrintSettings`). Keyed as the defaults.
   const keyed = layoutSettings({
     ...settings,
     format: {
@@ -194,7 +222,7 @@ export function settingsKey(settings: LayoutSettings): string {
       caliper: DEFAULT_FORMAT.caliper,
     },
   });
-  const { booklet: _booklet, ...keyedFormat } = keyed.format;
+  const { booklet: _booklet, sheet: _sheet, ...keyedFormat } = keyed.format;
   const sorted = (v: unknown): unknown =>
     v && typeof v === "object" && !Array.isArray(v)
       ? Object.fromEntries(
@@ -205,7 +233,7 @@ export function settingsKey(settings: LayoutSettings): string {
       : v;
   const full = { ...keyed, format: keyedFormat };
   // The positions are left out at their defaults, so settings made before they existed keep
-  // their key (their checkpoint).
+  // their key.
   const { numbers, head, ...format } = full.format;
   return JSON.stringify(
     sorted({

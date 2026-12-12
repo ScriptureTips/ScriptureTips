@@ -13,7 +13,7 @@ import {
   type ArrangeJob,
   type ArrangeResult,
   BUILD_FILES,
-  checkpointPrefix,
+  buildPrefix,
   FLIP_BLOCK,
   type FlipJob,
   type FlipResult,
@@ -45,7 +45,7 @@ async function description(store: FileStore, prefix: string, id: string): Promis
 }
 
 /**
- * A checkpoint's full build: the three PDFs (a saddle-stitched book's sheets too), the unnumbered
+ * A release's full build: the three PDFs (a saddle-stitched book's sheets too), the unnumbered
  * text and its page map (for arranging the print, book-designer.md §6.6), and the Typst sources.
  */
 export async function buildFull(
@@ -53,8 +53,8 @@ export async function buildFull(
   store: FileStore,
   settings: RenderSettings,
 ): Promise<FullResult> {
-  const prefix = checkpointPrefix(job.checkpointId);
-  const out = await renderFull(await description(store, prefix, job.checkpointId), settings);
+  const prefix = buildPrefix(job.releaseId);
+  const out = await renderFull(await description(store, prefix, job.releaseId), settings);
   await store.put(`${prefix}print.pdf`, out.print, BUILD_FILES["print.pdf"]);
   await store.put(`${prefix}cover.pdf`, out.cover, BUILD_FILES["cover.pdf"]);
   await store.put(`${prefix}read.pdf`, out.read, BUILD_FILES["read.pdf"]);
@@ -74,7 +74,7 @@ export async function buildFull(
 }
 
 /**
- * A built checkpoint's print arranged again (book-designer.md §6.6): from the text its full build
+ * A built release's print arranged again (book-designer.md §6.6): from the text its full build
  * kept, the interior, reading PDF, sheets and cover made again with the arrangement, replacing
  * the earlier ones. Fails with `text-missing` for a build made before the text was kept, and
  * `text-outdated` where the page it was set on (page.typ) isn't this worker's: the numbers would
@@ -85,7 +85,7 @@ export async function buildArranged(
   store: FileStore,
   settings: RenderSettings,
 ): Promise<ArrangeResult> {
-  const prefix = checkpointPrefix(job.checkpointId);
+  const prefix = buildPrefix(job.releaseId);
   const [text, textRead, pageMap, page] = await Promise.all(
     ["text.pdf", "text-read.pdf", "pages.json", "page.typ"].map((n) => store.get(`${prefix}${n}`)),
   );
@@ -106,15 +106,13 @@ export async function buildArranged(
       };
   }
   const out = await renderArranged(
-    await description(store, prefix, job.checkpointId),
+    await description(store, prefix, job.releaseId),
     { text: text.body, textRead: textRead.body, pageMap: decode(pageMap.body) },
     settings,
     job.arrangement,
     job.innerExtra,
     job.print,
     documents,
-    job.designs,
-    job.spreads ?? [],
   );
   await store.put(`${prefix}print.pdf`, out.print, BUILD_FILES["print.pdf"]);
   await store.put(`${prefix}cover.pdf`, out.cover, BUILD_FILES["cover.pdf"]);
@@ -145,12 +143,12 @@ export async function buildPreview(
 const FLIP_PPI = 70;
 
 /**
- * A block of page images of a built checkpoint's kept text (`text.pdf`), for flipping through the
+ * A block of page images of a built release's kept text (`text.pdf`), for flipping through the
  * booklets before its PDFs are made (book-designer.md §6.6). Fails with `text-missing` for a
  * build made before the text was kept.
  */
 export async function buildFlip(job: FlipJob, store: FileStore): Promise<FlipResult> {
-  const text = await store.get(`${checkpointPrefix(job.checkpointId)}text.pdf`);
+  const text = await store.get(`${buildPrefix(job.releaseId)}text.pdf`);
   if (!text) throw new Error("text-missing");
   const first = job.block * FLIP_BLOCK + 1;
   const dir = await mkdtemp(join(tmpdir(), "pdf-flip-"));
@@ -175,11 +173,7 @@ export async function buildFlip(job: FlipJob, store: FileStore): Promise<FlipRes
     const made = (await readdir(dir)).filter((n) => /^page-\d+\.png$/.test(n));
     for (const name of made) {
       const page = Number(name.match(/(\d+)\.png$/)?.[1]);
-      await store.put(
-        flipImage(job.checkpointId, page),
-        await readFile(join(dir, name)),
-        "image/png",
-      );
+      await store.put(flipImage(job.releaseId, page), await readFile(join(dir, name)), "image/png");
     }
     return { block: job.block, images: made.length };
   } finally {

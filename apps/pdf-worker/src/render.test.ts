@@ -1,14 +1,23 @@
 import { type Arrangement, type PageDesign, planBook } from "@scripturetips/book";
+import { borderSvg } from "@scripturetips/designer";
 import { describe, expect, it } from "vitest";
 import { type ArrangedDocument, stampPages } from "./render.ts";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const GONE = "33333333-3333-4333-8333-333333333333";
-/** The page design version the arrangement places. */
-const VERSION = "44444444-4444-4444-8444-444444444444";
 const documents: Record<string, ArrangedDocument> = {
   [ID]: { bytes: new Uint8Array(), type: "jpeg", pages: 1 },
 };
+
+/** The arrangement with its insert's pages designed, and the spreads among them. */
+const placed = (
+  arrangement: Arrangement,
+  designs: Record<string, PageDesign>,
+  spreads?: number[],
+): Arrangement => ({
+  ...arrangement,
+  inserts: arrangement.inserts.map((i) => ({ ...i, designs, ...(spreads ? { spreads } : {}) })),
+});
 
 /** The first picture page's design as stamp.json gets it. */
 function stamped(design: PageDesign) {
@@ -21,12 +30,11 @@ function stamped(design: PageDesign) {
         leaves: 1,
         paper: { kind: "silk", gsm: 150 },
         anchor: null,
-        pages: { "0": VERSION },
       },
     ],
   };
   const plan = planBook({ binding: "perfect", textPages: 2, sheets: 1, arrangement });
-  const page = stampPages(plan, [], arrangement, documents, { [VERSION]: design })[0];
+  const page = stampPages(plan, [], placed(arrangement, { "0": design }), documents)[0];
   return page && "design" in page ? page.design : undefined;
 }
 
@@ -41,6 +49,31 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
         caption: "A caption",
       }),
     ).toEqual({ file: `doc-${ID}.jpg`, page: 1, fit: "fill", area: "bleed", caption: "A caption" });
+  });
+
+  it("draws a border as the designer does, its thickness in points against the 148 mm page", () => {
+    const border = {
+      type: "border",
+      id: "f",
+      box: { x: 0.1, y: 0.1, w: 0.5, h: 0.25 },
+      style: "line",
+      color: "#1a3d6b",
+      weight: 2,
+      background: "#ffffff",
+      opacity: 0.5,
+      rotation: 10,
+    } as const;
+    const design = stamped({ version: 1, layers: [border] });
+    const layer = design && "layers" in design ? design.layers[0] : undefined;
+    expect(layer).toEqual({
+      type: "border",
+      box: border.box,
+      rotation: 10,
+      svg: borderSvg(border, 74, 52.5, 25.4 / 72),
+    });
+    // 74 × 52.5 mm, a 2 pt (0.706 mm) line.
+    expect(layer && "svg" in layer ? layer.svg : "").toContain('viewBox="0 0 74 52.5"');
+    expect(layer && "svg" in layer ? layer.svg : "").toContain('stroke-width="0.706"');
   });
 
   it("carries a library map's credit line, for the page to print", () => {
@@ -61,18 +94,13 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
           leaves: 1,
           paper: { kind: "silk", gsm: 150 },
           anchor: null,
-          pages: { "0": VERSION },
         },
       ],
     };
     const plan = planBook({ binding: "perfect", textPages: 2, sheets: 1, arrangement });
-    const page = stampPages(
-      plan,
-      [],
-      arrangement,
-      { [ID]: { bytes: new Uint8Array(), type: "jpeg", pages: 1, credit } },
-      { [VERSION]: design },
-    )[0];
+    const page = stampPages(plan, [], placed(arrangement, { "0": design }), {
+      [ID]: { bytes: new Uint8Array(), type: "jpeg", pages: 1, credit },
+    })[0];
     expect(page).toMatchObject({ design: { credits: [credit] } });
   });
 
@@ -128,7 +156,6 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
           leaves: 2,
           paper: { kind: "silk", gsm: 150 },
           anchor: null,
-          pages: { "1": VERSION },
         },
       ],
     };
@@ -151,10 +178,8 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
     const pages = stampPages(
       plan,
       [],
-      arrangement,
+      placed(arrangement, { "1": design }, [1]),
       { [ID]: { bytes: new Uint8Array(), type: "jpeg", pages: 1, credit } },
-      { [VERSION]: design },
-      [VERSION],
       3,
     );
     const designs = pages.map((p) => ("design" in p ? p.design : undefined));
@@ -164,5 +189,45 @@ describe("a picture page's design for stamp.typ (book-designer.md §3.3, §6.6)"
     expect(designs[3]).not.toHaveProperty("credits");
     expect(designs[4]).toMatchObject({ spread: { half: "right", bleed: 3 }, credits: [credit] });
     expect(designs[5]).toBeNull();
+  });
+
+  it("draws a border across a spread against both pages and their inner bleeds (designer.md §5.1)", () => {
+    const arrangement: Arrangement = {
+      fixed: {},
+      inserts: [
+        {
+          id: "p",
+          at: 1,
+          leaves: 2,
+          paper: { kind: "silk", gsm: 150 },
+          anchor: null,
+        },
+      ],
+    };
+    const border = {
+      type: "border",
+      id: "f",
+      box: { x: 0.1, y: 0.1, w: 0.5, h: 0.5 },
+      style: "greek",
+      color: "#333333",
+      weight: 1.5,
+      background: null,
+      opacity: 1,
+    } as const;
+    const plan = planBook({ binding: "perfect", textPages: 2, sheets: 1, arrangement });
+    const pages = stampPages(
+      plan,
+      [],
+      placed(arrangement, { "1": { version: 1, layers: [border] } }, [1]),
+      documents,
+      3,
+      { width: 148, height: 210 },
+    );
+    // Two 148 mm pages and two 3 mm bleeds: 302 mm across, 210 down.
+    const svg = borderSvg(border, 151, 105, 25.4 / 72);
+    for (const page of [pages[3], pages[4]]) {
+      const design = page && "design" in page ? page.design : undefined;
+      expect(design && "layers" in design ? design.layers[0] : undefined).toMatchObject({ svg });
+    }
   });
 });

@@ -82,6 +82,18 @@ describe("what a frame shows of a picture", () => {
     expect(plan).toMatchObject({ left: 0, top: 0, height: 500, width: 502 });
   });
 
+  it("cuts a stretched picture by its stretched shape: twice as wide, half the pixels across", () => {
+    // 1000 pixels square, drawn 2000 wide by 1000: 100 by 50 mm in a 50 mm frame, its middle.
+    expect(
+      cropPlan(
+        { fit: "fill", zoom: 1, focus: { x: 0.5, y: 0.5 }, stretch: 2 },
+        { fw: 50, fh: 50 },
+        { sw: 1000, sh: 1000 },
+        300,
+      ),
+    ).toEqual({ left: 248, top: 0, width: 504, height: 1000, scale: 1 });
+  });
+
   it("is all of a picture fitted inside, but scaled down when it has too many pixels", () => {
     const plan = cropPlan(
       { fit: "fit", zoom: 1, focus: { x: 0.5, y: 0.5 } },

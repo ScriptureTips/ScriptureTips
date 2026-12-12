@@ -15,9 +15,11 @@
 // reading PDF) or "margins" (inside the page's margins), `caption` printed under it. Or the design
 // is `{layers}` (the designer's format, docs/designer.md §3), drawn back to front, each with its
 // `box` in fractions of the trimmed page: `{type: "image", box, file, page, fit, zoom, focus}`
+// (with `stretch`, the picture drawn that many times wider than its shape)
 // (nothing drawn where `file` is none; with `crop: {file, x, y, w, h, sw, sh}` the part of it
 // that shows, cut out by the worker: `x`..`h` fractions of the whole, `sw` × `sh` pixels) and `{type: "text", box, text, size, align, bold, italic,
-// color}` (`size` in pt, lines 1.2 of it apart); either may have a `rotation`, in degrees
+// color}` (`size` in pt, lines 1.2 of it apart), and `{type: "border", box, svg}` (the border as the
+// designer draws it, an SVG the box's size: data, drawn as an image); any may have a `rotation`, in degrees
 // clockwise about its box's center. A design of layers with `spread: {half, bleed}` is a
 // spread's (docs/designer.md §5.1): its boxes are fractions of both pages with their inner bleeds
 // (`bleed` mm each) between them, and the page shows its `half`, "left" or "right". A design may carry `credits`, lines printed at the page's
@@ -86,7 +88,9 @@
   // A picture cut down to what the frame shows (apps/pdf-worker crop.ts): the whole picture is
   // laid out by its size in pixels, and the crop drawn over the part of it that it is.
   let crop = e.at("crop", default: none)
-  let source = if crop == none { measure(image(e.file, page: e.page)) } else { (width: crop.sw * 1pt, height: crop.sh * 1pt) }
+  let natural = if crop == none { measure(image(e.file, page: e.page)) } else { (width: crop.sw * 1pt, height: crop.sh * 1pt) }
+  // A stretched picture is fitted, zoomed and placed as a picture of its stretched shape.
+  let source = (width: natural.width * e.at("stretch", default: 1), height: natural.height)
   let across = fw / source.width
   let down = fh / source.height
   let scale = (if e.fit == "fill" { calc.max(across, down) } else { calc.min(across, down) }) * e.zoom
@@ -124,11 +128,18 @@
   },
 ))
 
+// A border layer: its SVG stretched over its box, turned about its center.
+#let border-layer(e, c) = {
+  let w = e.box.w * c.cw
+  let h = e.box.h * H
+  turned(e, c.ox + e.box.x * c.cw, b + e.box.y * H, w, h, image(bytes(e.svg), format: "svg", width: w, height: h, fit: "stretch"))
+}
+
 // A page of layers, back to front.
 #let layers(d) = {
   let c = canvas-of(d)
   for l in d.layers {
-    if l.type == "text" { text-layer(l, c) } else if l.file != none { picture-layer(l, c) }
+    if l.type == "text" { text-layer(l, c) } else if l.type == "border" { border-layer(l, c) } else if l.file != none { picture-layer(l, c) }
   }
 }
 

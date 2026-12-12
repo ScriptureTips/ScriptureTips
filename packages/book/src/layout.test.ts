@@ -10,6 +10,7 @@ import {
   settingsKey,
   withPrint,
 } from "./layout.ts";
+import { leafPaper, placeAt } from "./sheet.ts";
 
 const format = (changes: Partial<LayoutSettings["format"]>): LayoutSettings => ({
   ...DEFAULT_LAYOUT,
@@ -107,7 +108,7 @@ describe("book-designer.md §8: a quick preview fills its two pages", () => {
   });
 });
 
-describe("book-designer.md §8: a checkpoint is its settings", () => {
+describe("book-designer.md §8: a release's settings key", () => {
   it("gives the same key to the same settings, whatever order their keys came in", () => {
     const { format, fonts } = DEFAULT_LAYOUT;
     const reordered = { fonts: { hebrew: fonts.hebrew, body: fonts.body }, format: { ...format } };
@@ -153,14 +154,14 @@ describe("book-designer.md §6.6: where the page number and running head go", ()
     expect(checkLayout(format({ numbers: "middle" as "top-outer" }))).toBe("unknown-position");
   });
 
-  it("keeps a checkpoint's key when they're at their defaults", () => {
+  it("keeps the key when they're at their defaults", () => {
     const key = settingsKey(DEFAULT_LAYOUT);
     expect(settingsKey(format({ numbers: "top-outer", head: "top-center" }))).toBe(key);
     expect(settingsKey(format({ numbers: "bottom-outer" }))).not.toBe(key);
   });
 });
 
-describe("book-designer §6.6: print settings are not part of a checkpoint's identity", () => {
+describe("book-designer §6.6: print settings are not part of the settings key", () => {
   it("keys the binding, paper thickness and booklets as the defaults", () => {
     const base = settingsKey(DEFAULT_LAYOUT);
     const saddle = {
@@ -185,6 +186,39 @@ describe("book-designer §6.6: print settings are not part of a checkpoint's ide
       false,
       false,
     ]);
+  });
+
+  it("checks the sheet a book of single leaves is printed on (the owner, 2026-12-10)", () => {
+    const a5 = { width: 148, height: 210, binding: "coil" as const };
+    const a4 = { paper: "a4" as const, width: 210, height: 297 };
+    const check = (sheet: object) =>
+      checkLayout({
+        ...DEFAULT_LAYOUT,
+        format: { ...DEFAULT_LAYOUT.format, ...a5, sheet: { ...a4, ...sheet } },
+      });
+    expect(check({})).toBeNull();
+    expect(check({ at: "top-right" })).toBeNull();
+    // The page's own size, and a paper it only fits on turned.
+    expect(check({ paper: "a5", width: 148, height: 210 })).toBeNull();
+    expect(check({ paper: "custom", width: 220, height: 150 })).toBeNull();
+    expect(check({ paper: "custom", width: 147, height: 300 })).toBe("sheet-paper-too-small");
+    expect(check({ paper: "a4", width: 200, height: 297 })).toBe("unknown-paper");
+    expect(check({ at: "somewhere" })).toBe("unknown-sheet-place");
+    // The printer compensation: either way, a fraction of a mm or a point.
+    expect(check({ offsetX: -0.3528, offsetY: 1.25 })).toBeNull();
+    expect(check({ offsetX: 51 })).toBe("sheet-offset-out-of-range");
+    expect(placeAt("top-right")).toEqual({ x: 1, y: 0 });
+    expect(placeAt("bottom-center")).toEqual({ x: 0.5, y: 1 });
+    expect(placeAt()).toEqual({ x: 0.5, y: 0.5 });
+    expect(leafPaper(a5, { width: 300, height: 200 })).toEqual({ width: 200, height: 300 });
+    // The sheet is a print setting: it doesn't change the key, and a saddle stitch has none.
+    const plain = { ...DEFAULT_LAYOUT.format, ...a5 };
+    expect(settingsKey({ ...DEFAULT_LAYOUT, format: { ...plain, sheet: a4 } })).toBe(
+      settingsKey({ ...DEFAULT_LAYOUT, format: plain }),
+    );
+    const print = { binding: "coil" as const, caliper: 0.1, sheet: a4 };
+    expect(withPrint(plain, print).sheet).toEqual(a4);
+    expect(withPrint(plain, { ...print, binding: "saddle" }).sheet).toBeUndefined();
   });
 
   it("puts print settings on a format, the booklets only for a saddle stitch", () => {

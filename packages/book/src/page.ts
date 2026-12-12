@@ -9,6 +9,7 @@
  * Its assets are documents, by ID.
  */
 import {
+  BORDER_WEIGHT,
   BOX_LIMITS,
   type Box,
   DEFAULT_LIMITS,
@@ -30,7 +31,7 @@ export const PAGE_LIMITS: DesignLimits = {
   ...DEFAULT_LIMITS,
   maxLayers: 30,
   maxText: 2000,
-  properties: ["rotation"],
+  properties: ["rotation", "stretch"],
   asset: /^[0-9a-f-]{36}$/,
 };
 
@@ -38,24 +39,31 @@ export const PAGE_LIMITS: DesignLimits = {
 export function pictureDpi(
   page: Size,
   pixels: Size,
-  image: Pick<ImageLayer, "box" | "fit" | "zoom" | "focus">,
+  image: Pick<ImageLayer, "box" | "fit" | "zoom" | "focus" | "stretch">,
 ): number {
   const frame = { width: image.box.w * page.width, height: image.box.h * page.height };
-  return pixels.width / (drawnPicture(frame, pixels, image).width / 25.4);
+  const drawn = drawnPicture(frame, pixels, image);
+  // A stretched picture's pixels are spread further one way: the thinner of the two.
+  return Math.min(pixels.width / (drawn.width / 25.4), pixels.height / (drawn.height / 25.4));
 }
 
-/** The design moved to a page `to` mm wide from one `from` mm wide: text sizes follow. */
+const within = (v: number, { min, max }: { min: number; max: number }) =>
+  Math.min(Math.max(v, min), max);
+
+/**
+ * The design moved to a page `to` mm wide from one `from` mm wide: text sizes and border
+ * thicknesses follow (in points, as they are, so they'd look smaller on a bigger page otherwise).
+ */
 export function scaleText(design: Design, from: number, to: number): Design {
   const by = to / from;
   return {
     version: DESIGN_VERSION,
     layers: design.layers.map((e) =>
       e.type === "text"
-        ? {
-            ...e,
-            size: Math.min(Math.max(Math.round(e.size * by * 2) / 2, TEXT_SIZE.min), TEXT_SIZE.max),
-          }
-        : e,
+        ? { ...e, size: within(Math.round(e.size * by * 2) / 2, TEXT_SIZE) }
+        : e.type === "border"
+          ? { ...e, weight: within(Math.round(e.weight * by * 4) / 4, BORDER_WEIGHT) }
+          : e,
     ),
   };
 }
@@ -148,7 +156,8 @@ export const PAGE_TEMPLATES: readonly { readonly id: string; readonly design: De
  * and the odd page after it. Its canvas is the two trimmed pages with both inner bleeds between
  * them, `2 × width + 2 × bleed` wide: the band of `2 × bleed` at the middle is the fold, which the
  * binding takes, and the two halves are continuous across it. It's placed on its first page in
- * the insert (`LeafInsert.pages`); the insert's next page is taken by it.
+ * the insert (`LeafInsert.designs`, its page in `LeafInsert.spreads`); the insert's next page is
+ * taken by it.
  */
 
 /** A spread's canvas width, in mm, for pages `width` mm wide with `bleed` mm of bleed. */
@@ -175,31 +184,28 @@ export function spreadFaces(pages: readonly PlanPage[], insert: string, page: nu
   return next?.kind === "picture" && next.insert === insert && next.page === page + 1;
 }
 
+/** An insert as spreads need it: its pages' designs and which of them are spreads. */
+type SpreadInsert = {
+  readonly id: string;
+  readonly designs?: Readonly<Record<string, unknown>>;
+  readonly spreads?: readonly number[];
+};
+
 /** The pages spreads take, by insert: each the page after a spread's. */
-export function takenPages(
-  inserts: readonly { readonly id: string; readonly pages?: Readonly<Record<string, string>> }[],
-  spreads: ReadonlySet<string>,
-): Map<string, Set<number>> {
+export function takenPages(inserts: readonly SpreadInsert[]): Map<string, Set<number>> {
   const out = new Map<string, Set<number>>();
   for (const i of inserts) {
-    const taken = new Set(
-      Object.entries(i.pages ?? {})
-        .filter(([, v]) => spreads.has(v))
-        .map(([p]) => Number(p) + 1),
-    );
+    const taken = new Set((i.spreads ?? []).map((p) => p + 1));
     if (taken.size > 0) out.set(i.id, taken);
   }
   return out;
 }
 
 /** Whether some page a spread takes has a design of its own placed on it. */
-export function spreadClash(
-  inserts: readonly { readonly id: string; readonly pages?: Readonly<Record<string, string>> }[],
-  spreads: ReadonlySet<string>,
-): boolean {
-  const taken = takenPages(inserts, spreads);
+export function spreadClash(inserts: readonly SpreadInsert[]): boolean {
+  const taken = takenPages(inserts);
   return inserts.some((i) =>
-    Object.keys(i.pages ?? {}).some((p) => taken.get(i.id)?.has(Number(p))),
+    Object.keys(i.designs ?? {}).some((p) => taken.get(i.id)?.has(Number(p))),
   );
 }
 

@@ -38,6 +38,11 @@ export interface Format {
    * (`bookletOf`); ignored for other bindings.
    */
   booklet?: Booklet;
+  /**
+   * The sheets a book of single leaves (coil, perfect, case) is printed on, a page to a side. Left
+   * out, each page of the print PDF is the page itself, with its bleed. Ignored for a saddle stitch.
+   */
+  sheet?: LeafSheet;
   /** A color interior, or black and white. */
   color: boolean;
   /** Where the page number goes; left out, at the top outer corner (`DEFAULT_NUMBERS`). */
@@ -63,17 +68,58 @@ export const DEFAULT_HEAD: HeadPosition = "top-center";
 export type Binding = "perfect" | "case" | "coil" | "saddle";
 
 /** How a saddle-stitched book's booklets are printed (booklet.ts). */
+/**
+ * Where on its sheet of paper a page (a saddle stitch's two pages) is printed, on the sheet's
+ * front; on its back it's mirrored across, so the two sides fall behind each other (the owner,
+ * 2026-12-10).
+ */
+export const SHEET_PLACES = [
+  "top-left",
+  "top-center",
+  "top-right",
+  "middle-left",
+  "center",
+  "middle-right",
+  "bottom-left",
+  "bottom-center",
+  "bottom-right",
+] as const;
+export type SheetPlace = (typeof SHEET_PLACES)[number];
+export const DEFAULT_PLACE: SheetPlace = "center";
+
+/** The paper a book of single leaves is printed on, and where the page goes on it. */
+export interface LeafSheet {
+  /** A named size, or one of the user's own. */
+  readonly paper: PaperId | "custom";
+  /** The paper's size in mm, either way round (`leafPaper`). */
+  readonly width: number;
+  readonly height: number;
+  /** Left out, the center (`DEFAULT_PLACE`). */
+  readonly at?: SheetPlace;
+  /**
+   * The user's compensation for their printer (the owner, 2026-12-10): what's printed moves this
+   * far right and down, in mm, the same on every side as it's looked at. Left out, 0.
+   */
+  readonly offsetX?: number;
+  readonly offsetY?: number;
+}
+
 export interface Booklet {
   /** Sheets folded together into each booklet (4 pages each); the last booklet may have fewer. */
   readonly sheets: number;
   /** The paper each sheet is printed on: a named size, or one of the user's own. */
   readonly paper: PaperId | "custom";
   /**
-   * The paper's size in mm, either way round (it's printed landscape, the two pages centered on
-   * it): a named size's own, or what the user typed for a custom one.
+   * The paper's size in mm, either way round (it's printed landscape): a named size's own, or
+   * what the user typed for a custom one.
    */
   readonly width: number;
   readonly height: number;
+  /** Where the two pages go on each sheet; left out, the center (`DEFAULT_PLACE`). */
+  readonly at?: SheetPlace;
+  /** The printer compensation, as `LeafSheet`'s. */
+  readonly offsetX?: number;
+  readonly offsetY?: number;
 }
 
 export type Element =

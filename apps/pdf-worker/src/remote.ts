@@ -18,7 +18,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { checkpointPrefix, type FullJob, type FullResult } from "@scripturetips/book";
+import { buildPrefix, type FullJob, type FullResult } from "@scripturetips/book";
 import { type FileStore, memoryStore } from "@scripturetips/storage";
 import type { RenderSettings } from "./render.ts";
 
@@ -202,7 +202,7 @@ export class RemoteWorker {
       this.deps.log(`${label}: building`);
       let result: FullResult;
       try {
-        result = await this.deps.build({ checkpointId: claimed.job.id }, store, {
+        result = await this.deps.build({ releaseId: claimed.job.id }, store, {
           ...this.render,
           signal: abort.signal,
         });
@@ -235,7 +235,7 @@ export class RemoteWorker {
       if (bytes.byteLength !== asset.size || sha256(bytes) !== asset.sha256)
         throw new Error(`${asset.name} didn't arrive as the app described it`);
       await store.put(
-        `${checkpointPrefix(claimed.job.id)}${asset.name}`,
+        `${buildPrefix(claimed.job.id)}${asset.name}`,
         bytes,
         "application/octet-stream",
       );
@@ -245,7 +245,7 @@ export class RemoteWorker {
 
   /** Declares the files, uploads each, and has them acked; a file refused is sent again, twice. */
   private async upload(claimed: Claimed, store: FileStore, result: FullResult): Promise<void> {
-    const prefix = checkpointPrefix(claimed.job.id);
+    const prefix = buildPrefix(claimed.job.id);
     const files = new Map<string, Uint8Array>();
     for (const name of UPLOADS) {
       const file = await store.get(`${prefix}${name}`);

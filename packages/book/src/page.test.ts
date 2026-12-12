@@ -54,6 +54,24 @@ describe("book-designer §3.3: designed pages", () => {
     const title = PAGE_TEMPLATES[0]?.design;
     expect(title && scaleText(title, 148, 74).layers[0]).toMatchObject({ size: 16 });
   });
+
+  it("scales border thicknesses with the page's width, in quarter points, within their range", () => {
+    const border = {
+      type: "border",
+      id: "f",
+      box: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 },
+      style: "line",
+      color: "#000000",
+      weight: 1.5,
+      background: null,
+      opacity: 1,
+    } as const;
+    const scaled = (weight: number, to: number) =>
+      scaleText({ version: 1, layers: [{ ...border, weight }] }, 148, to).layers[0];
+    expect(scaled(1.5, 210)).toMatchObject({ weight: 2.25 });
+    expect(scaled(0.25, 74)).toMatchObject({ weight: 0.25 });
+    expect(scaled(10, 297)).toMatchObject({ weight: 12 });
+  });
 });
 
 describe("designer §5.1: spreads", () => {
@@ -75,12 +93,12 @@ describe("designer §5.1: spreads", () => {
   });
 
   it("takes the page after a spread, which can hold no design of its own", () => {
-    const spreads = new Set(["s"]);
-    const inserts = [{ id: "p", pages: { "1": "s" } }];
-    expect(takenPages(inserts, spreads).get("p")).toEqual(new Set([2]));
-    expect(spreadClash(inserts, spreads)).toBe(false);
-    expect(spreadClash([{ id: "p", pages: { "1": "s", "2": "v" } }], spreads)).toBe(true);
-    expect(spreadClash([{ id: "p", pages: { "1": "v", "2": "v" } }], spreads)).toBe(false);
+    const d = { version: 1, layers: [] };
+    const inserts = [{ id: "p", designs: { "1": d }, spreads: [1] }];
+    expect(takenPages(inserts).get("p")).toEqual(new Set([2]));
+    expect(spreadClash(inserts)).toBe(false);
+    expect(spreadClash([{ id: "p", designs: { "1": d, "2": d }, spreads: [1] }])).toBe(true);
+    expect(spreadClash([{ id: "p", designs: { "1": d, "2": d } }])).toBe(false);
   });
 
   it("puts a page's design on a spread's left-hand page, and back, leaving out the right-hand page", () => {

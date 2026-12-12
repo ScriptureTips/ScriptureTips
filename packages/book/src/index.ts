@@ -9,6 +9,7 @@ export {
   checkPageDesign,
   designDocuments,
   EMPTY_ARRANGEMENT,
+  keepDesigns,
   type LeafInsert,
   MAX_DESIGN_CHARS,
   MAX_INSERT_PAGES,
@@ -44,13 +45,17 @@ export {
   type Chapter,
   DEFAULT_HEAD,
   DEFAULT_NUMBERS,
+  DEFAULT_PLACE,
   type Element,
   type Format,
   HEAD_POSITIONS,
   type HeadPosition,
+  type LeafSheet,
   NUMBER_POSITIONS,
   type NumberPosition,
   type Run,
+  SHEET_PLACES,
+  type SheetPlace,
 } from "./book.ts";
 export {
   BOOKLET_SHEETS,
@@ -70,7 +75,7 @@ export {
   arrangeJobId,
   BUILD_FILES,
   type BuildFile,
-  checkpointPrefix,
+  buildPrefix,
   DOCUMENT_TYPES,
   type DocumentJob,
   type DocumentPageJob,
@@ -171,4 +176,5 @@ export {
   PRINT_DPI,
   paperOf,
 } from "./paper.ts";
+export { leafFits, leafPaper, placeAt, SHEET_OFFSET } from "./sheet.ts";
 export { TEMPLATES, templatePath } from "./templates.ts";

@@ -123,14 +123,19 @@
 // verse from every page instead is quadratic, and a whole Bible never finishes.
 #let current = state("verse", none)
 #let verse-name(v) = if v == none { none } else { v.book + " " + v.cv }
+// Each book's first verse, by its name before a chapter ("Ruth": "1:1"), for the page it opens.
+#let openings = state("openings", (:))
 // The first and last verse of a page, from `current` at its head (`top`) and at its foot (`end`,
 // none when the page has no foot marker yet).
 #let verses-on(top, end) = {
   let last = current.at(if end != none { end } else { top })
   if last == none { return (first: none, last: none) }
   let first = current.at(top)
-  // A page that opens a book starts at its first verse, not the last of the book before.
-  if first == none or first.book != last.book { first = (book: last.book, cv: last.cv.split(":").first() + ":1") }
+  // A page that opens a book starts at its first verse, not the last of the book before (nor the
+  // first of the chapter the page ends in).
+  if first == none or first.book != last.book {
+    first = (book: last.book, cv: openings.final().at(last.book, default: last.cv.split(":").first() + ":1"))
+  }
   (first: first, last: last)
 }
 #let running-head() = context {
@@ -361,6 +366,9 @@
   // The book's name, as a bookmark in the PDF's outline only.
   place(hide(heading(outlined: false, bookmarked: true, el.name)))
   [#metadata(el.name)<book-start>]
+  if el.chapters.len() > 0 {
+    openings.update(o => { o.insert(el.headName, str(el.chapters.first().number) + ":1"); o })
+  }
   place(top + center, scope: "parent", float: true, clearance: 4mm, text(size: 1.8em, smallcaps(el.name)))
   // Where the columns start below the title, for balancing the last page's.
   [#metadata(el.name)<column-top>]

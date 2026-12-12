@@ -1,5 +1,5 @@
 /**
- * PDF builds of a release's checkpoints (book-designer.md §8, §9): the API describes the book and
+ * PDF builds of a release (book-designer.md §8, §9): the API describes the book and
  * stores its `book.json`, then queues the job; the PDF worker (apps/pdf-worker) renders it and
  * stores what it made beside it. A **full build** makes the three PDFs (print, cover and read) and
  * keeps the Typst sources with them; a **preview** makes the page images of one book, with its
@@ -9,7 +9,7 @@
  * preview a quick one (book-designer.md §9).
  */
 
-import type { Arrangement, PageDesign } from "./arrangement.ts";
+import type { Arrangement } from "./arrangement.ts";
 import type { PrintSettings } from "./layout.ts";
 import type { PageSize } from "./paper.ts";
 
@@ -20,26 +20,27 @@ export const PDF_QUEUES = {
   boost: "pdf-boost",
   /** The user's uploaded documents: read, and a thumbnail made (domain-model §8.1). */
   document: "pdf-document",
-  /** A built checkpoint's print arranged again (book-designer.md §6.6), its text kept. */
+  /** A built release's print arranged again (book-designer.md §6.6), its text kept. */
   arrange: "pdf-arrange",
-  /** Page images of a built checkpoint's kept text, to flip through (book-designer.md §6.6). */
+  /** Page images of a built release's kept text, to flip through (book-designer.md §6.6). */
   flip: "pdf-flip",
   /** One page of a PDF document as an image, for a picture page's preview (§6.6). */
   documentPage: "pdf-document-page",
 } as const;
 
-/** A full build of a checkpoint: its files are under `checkpointPrefix(checkpointId)`. */
+/** A full build of a release: its files are under `buildPrefix(releaseId)`. */
 export interface FullJob {
-  readonly checkpointId: string;
+  readonly releaseId: string;
 }
 
 /**
- * A built checkpoint's print arranged again with the user's arrangement (book-designer.md §6.6):
- * from its unnumbered text (`text.pdf`, `text-read.pdf`, `pages.json`), the interior, reading PDF,
- * sheets and cover made again, numbered. `revision` is the arrangement's, reported back.
+ * A built release's print arranged again with the user's arrangement (book-designer.md §6.6),
+ * its picture pages' designs in it: from its unnumbered text (`text.pdf`, `text-read.pdf`,
+ * `pages.json`), the interior, reading PDF, sheets and cover made again, numbered. `revision` is
+ * the arrangement's, reported back.
  */
 export interface ArrangeJob {
-  readonly checkpointId: string;
+  readonly releaseId: string;
   readonly revision: number;
   readonly arrangement: Arrangement;
   /** How it's bound and printed now: over the format the text was described with. */
@@ -48,13 +49,6 @@ export interface ArrangeJob {
   readonly innerExtra: number;
   /** The documents its picture pages place, by ID: where each is kept, for the worker to read. */
   readonly documents: Readonly<Record<string, ArrangeDocument>>;
-  /**
-   * The page designs its picture pages place (`LeafInsert.pages`), by version ID, their text
-   * sized for the checkpoint's page (designer.md §9).
-   */
-  readonly designs: Readonly<Record<string, PageDesign>>;
-  /** The versions among them that are spreads, placed on their first page (designer.md §5.1). */
-  readonly spreads?: readonly string[];
 }
 
 /** A document a picture page places: its stored file (the file store's key) and what it is. */
@@ -71,12 +65,12 @@ export interface ArrangeDocument {
 export const FLIP_BLOCK = 8;
 
 /**
- * Page images of a built checkpoint's kept text (`text.pdf`, unnumbered), for flipping through
+ * Page images of a built release's kept text (`text.pdf`, unnumbered), for flipping through
  * the booklets before the PDFs are made: text pages `block × FLIP_BLOCK + 1` onward, `FLIP_BLOCK`
  * of them. Fixed blocks, so a job's ID doesn't move when a booklet's size does.
  */
 export interface FlipJob {
-  readonly checkpointId: string;
+  readonly releaseId: string;
   /** From 0. */
   readonly block: number;
 }
@@ -86,11 +80,11 @@ export interface FlipResult {
   readonly images: number;
 }
 
-export const flipJobId = (job: FlipJob) => `${job.checkpointId}.flip.${job.block}`;
-/** Where a text page's image is kept (page from 1), under the checkpoint's own prefix. */
-export const flipImage = (checkpointId: string, page: number) =>
-  `${checkpointPrefix(checkpointId)}flip/${page}.png`;
-export const flipPrefix = (checkpointId: string) => `${checkpointPrefix(checkpointId)}flip/`;
+export const flipJobId = (job: FlipJob) => `${job.releaseId}.flip.${job.block}`;
+/** Where a text page's image is kept (page from 1), under the release's build prefix. */
+export const flipImage = (releaseId: string, page: number) =>
+  `${buildPrefix(releaseId)}flip/${page}.png`;
+export const flipPrefix = (releaseId: string) => `${buildPrefix(releaseId)}flip/`;
 
 /** One page (from 1) of a PDF document made into an image at `imageKey`. */
 export interface DocumentPageJob {
@@ -115,9 +109,9 @@ export interface ArrangeResult {
 /** Which page a book's first page is: left (verso) or right (recto). */
 export type FirstPage = "left" | "right";
 
-/** A preview of one book with a checkpoint's settings: its files are under `previewPrefix`. */
+/** A preview of one book with a release's settings: its files are under `previewPrefix`. */
 export interface PreviewJob {
-  readonly checkpointId: string;
+  readonly releaseId: string;
   /** The book's OSIS ID. */
   readonly book: string;
   /** Only the first two pages. */
@@ -197,22 +191,22 @@ export type PdfFile = (typeof PDF_FILES)[number];
 export const isPdfFile = (name: string): name is PdfFile =>
   (PDF_FILES as readonly string[]).includes(name);
 
-/** Where a checkpoint's files are: its full build's, and its previews' under `previews/`. */
-export const checkpointPrefix = (checkpointId: string) => `pdf-builds/${checkpointId}/`;
+/** Where a release's files are: its full build's, and its previews' under `previews/`. */
+export const buildPrefix = (releaseId: string) => `pdf-builds/${releaseId}/`;
 
 /** Where one preview's `book.json` and page images are. */
 export const previewPrefix = (job: PreviewJob) =>
-  `${checkpointPrefix(job.checkpointId)}previews/${job.book}.${job.boost ? "boost" : "full"}.${job.first}/`;
+  `${buildPrefix(job.releaseId)}previews/${job.book}.${job.boost ? "boost" : "full"}.${job.first}/`;
 
 /** A preview's page image `n` (from 1). */
 export const previewImage = (n: number) => `page-${n}.png`;
 
-/** A job's ID in its queue: one job per checkpoint, or per checkpoint, book, mode and first page. */
-export const fullJobId = (job: FullJob) => job.checkpointId;
-export const arrangeJobId = (job: Pick<ArrangeJob, "checkpointId" | "revision">) =>
-  `${job.checkpointId}.${job.revision}`;
+/** A job's ID in its queue: one job per release, or per release, book, mode and first page. */
+export const fullJobId = (job: FullJob) => job.releaseId;
+export const arrangeJobId = (job: Pick<ArrangeJob, "releaseId" | "revision">) =>
+  `${job.releaseId}.${job.revision}`;
 export const previewJobId = (job: PreviewJob) =>
-  `${job.checkpointId}.${job.book}.${job.boost ? "boost" : "full"}.${job.first}`;
+  `${job.releaseId}.${job.book}.${job.boost ? "boost" : "full"}.${job.first}`;
 
 /** The kinds of file a document can be (domain-model §8.1): what Typst can place in a book. */
 export const DOCUMENT_TYPES = {

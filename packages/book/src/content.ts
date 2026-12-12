@@ -1,7 +1,7 @@
 /**
  * What a release prints of its content (book-designer.md §8, the build editor's *Content* tool):
  * its books, in the release's order unless sorted, each translation's translator's notes by book,
- * and its annotations, all of them unless left out. A checkpoint keeps what's left out, and the
+ * and its annotations, all of them unless left out. A release keeps what's left out, and the
  * order, with its settings, so settings made before there was a choice keep their key. Pure.
  */
 

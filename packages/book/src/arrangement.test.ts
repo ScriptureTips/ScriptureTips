@@ -7,6 +7,7 @@ import {
   checkArrangement,
   checkPageDesign,
   EMPTY_ARRANGEMENT,
+  keepDesigns,
   type LeafInsert,
   type Plan,
   picturePapers,
@@ -363,14 +364,31 @@ describe("book-designer §6.6: an arrangement sent to the API", () => {
       problem: "too-many-inserts",
     });
   });
-  it("places page designs by version ID on the insert's pages (designer.md §9)", () => {
-    const version = "01a22aed-79ab-75bc-9a2e-238ffcc54978";
-    const placed = sent([{ ...leaf, pages: { "0": version } }]);
-    expect("arrangement" in placed && placed.arrangement.inserts[0]?.pages).toEqual({
-      "0": version,
-    });
-    for (const pages of [{ "8": version }, { "0": "map.png" }, { "0": { version: 1 } }, []])
-      expect(sent([{ ...leaf, pages }])).toEqual({ problem: "design-invalid" });
+  it("takes no page designs from the sender: they're set a page at a time (designer.md §9)", () => {
+    const placed = sent([{ ...leaf, designs: { "0": { version: 1, layers: [] } }, spreads: [0] }]);
+    expect("arrangement" in placed && placed.arrangement.inserts[0]).not.toHaveProperty("designs");
+    expect("arrangement" in placed && placed.arrangement.inserts[0]).not.toHaveProperty("spreads");
+  });
+});
+
+describe("designer.md §9: page designs kept by insert", () => {
+  const paper = { kind: "silk", gsm: 150 } as const;
+  const d = { version: 1, layers: [] } as const;
+  const insert = { id: "a", at: 1, leaves: 1, paper, anchor: null } as const;
+
+  it("keeps each insert's designs and spreads from the saved arrangement, on the pages it still has", () => {
+    const saved = {
+      fixed: {},
+      inserts: [{ ...insert, leaves: 2, designs: { "0": d, "1": d, "3": d }, spreads: [1, 3] }],
+    } as const;
+    const kept = keepDesigns({ fixed: {}, inserts: [{ ...insert, at: 2 }] }, saved, { a: 2 });
+    // Page 3 is gone with the second leaf, and page 1's spread lost its second page.
+    expect(kept.inserts[0]).toEqual({ ...insert, at: 2, designs: { "0": d, "1": d } });
+  });
+
+  it("gives a new insert none", () => {
+    const kept = keepDesigns({ fixed: {}, inserts: [{ ...insert, id: "b" }] }, null, { b: 2 });
+    expect(kept.inserts[0]).toEqual({ ...insert, id: "b" });
   });
 });
 

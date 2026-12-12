@@ -47,8 +47,8 @@ export const MAX_INSERT_PAGES = 8;
 
 /**
  * A page with one document, as picture pages were designed before layers (1.7): a PDF's page or
- * an image, how it fits, where on the page, and a caption. Checkpoints still hold these, and they
- * print as they did; the editor turns one into layers when it's changed.
+ * an image, how it fits, where on the page, and a caption. Arrangements may still hold these, and
+ * they print as they did; the editor turns one into layers when it's changed.
  */
 export interface SingleDesign {
   /** The document's ID; null where none is chosen (the page stays blank). */
@@ -87,14 +87,19 @@ export interface LeafInsert {
    */
   readonly anchor: string | null;
   /**
-   * The page design placed on each of its pages, by the page's place in the insert (from 0, as a
-   * planned picture page's `page`): a version of one of the release's page designs, by ID
-   * (designer.md §9). A page without one is blank.
+   * The design of each of its pages, by the page's place in the insert (from 0, as a planned
+   * picture page's `page`), its text sized for the arrangement's page width. A page without one
+   * is blank.
    */
-  readonly pages?: Readonly<Record<string, string>>;
+  readonly designs?: Readonly<Record<string, PageDesign>>;
+  /**
+   * The pages among them whose design is a spread (docs/designer.md §5.1), across that page and
+   * the insert's next one, which has no design of its own.
+   */
+  readonly spreads?: readonly number[];
 }
 
-/** The user's arrangement of one built checkpoint. */
+/** The user's arrangement of a release's build. */
 export interface Arrangement {
   /**
    * Booklets the user made shorter, by number (from 1): text sheets in each. The others share the
@@ -526,27 +531,12 @@ export function checkPageDesign(value: unknown): PageDesign | null {
 }
 
 /**
- * An insert's placed designs as the API takes them: pages from 0 to `MAX_INSERT_PAGES`, each a
- * page design version's ID (whose release the API checks). Null when one is wrong; absent is none.
- */
-function checkPages(value: unknown): Record<string, string> | null {
-  if (value === undefined) return {};
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(value)) {
-    if (!/^\d$/.test(k) || Number(k) >= MAX_INSERT_PAGES) return null;
-    if (typeof v !== "string" || !UUID.test(v)) return null;
-    out[k] = v;
-  }
-  return out;
-}
-
-/**
  * An arrangement as the API takes it (book-designer.md §6.6), for a book of `textLeaves` text
  * leaves in booklets of at most `sheets` sheets: each insert's ID unique, its place a boundary of
  * the text, its paper one of `PICTURE_PAPERS` at a weight in `PAPER_GSM`; each fixed booklet a
  * number from 1 with 1 to `sheets` sheets. Anchors are the server's, from the page map, never
- * the sender's (`anchorAt`).
+ * the sender's (`anchorAt`). Its pages' designs aren't taken from it: they're set a page at a
+ * time, and kept by the insert's ID (`keepDesigns`).
  */
 export function checkArrangement(
   value: unknown,
@@ -586,16 +576,41 @@ export function checkArrangement(
       !whole(paper["gsm"], PAPER_GSM.min, PAPER_GSM.max)
     )
       return { problem: "paper-invalid" };
-    const pages = checkPages(x["pages"]);
-    if (pages === null) return { problem: "design-invalid" };
     inserts.push({
       id: x["id"],
       at: x["at"],
       leaves: x["leaves"],
       paper: { kind: paper["kind"] as PicturePaperKind, gsm: paper["gsm"] },
       anchor: anchorAt(x["at"], book.map),
-      ...(Object.keys(pages).length > 0 ? { pages } : {}),
     });
   }
   return { arrangement: { fixed, inserts } };
+}
+
+/**
+ * The arrangement with each insert's page designs and spreads taken from `saved`'s insert of the
+ * same ID, on the pages it still has (`pages`, by insert: its picture pages in the plan).
+ */
+export function keepDesigns(
+  arrangement: Arrangement,
+  saved: Arrangement | null,
+  pages: Readonly<Record<string, number>>,
+): Arrangement {
+  const before = new Map((saved?.inserts ?? []).map((i) => [i.id, i]));
+  const inserts = arrangement.inserts.map((x) => {
+    const { designs: _d, spreads: _s, ...bare } = x;
+    const old = before.get(x.id);
+    const count = pages[x.id] ?? 0;
+    const designs = Object.fromEntries(
+      Object.entries(old?.designs ?? {}).filter(([p]) => Number(p) < count),
+    );
+    // A spread needs its second page.
+    const spreads = (old?.spreads ?? []).filter((p) => p + 1 < count && designs[String(p)]);
+    return {
+      ...bare,
+      ...(Object.keys(designs).length > 0 ? { designs } : {}),
+      ...(spreads.length > 0 ? { spreads } : {}),
+    };
+  });
+  return { ...arrangement, inserts };
 }
