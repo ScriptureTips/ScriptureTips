@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { arriveFromOwnAddress, openNewCompilation, signUp } from "../e2e/support.ts";
-import { shot } from "./support.ts";
+import { arriveFromOwnAddress, openNewCompilation } from "../e2e/support.ts";
+import { guideSignUp, shot } from "./support.ts";
 
 arriveFromOwnAddress();
 
 /** Lesson A7, "Add a translator's note" (guide/en-NZ/translators-note.html). */
 test("add a translator's note to a verse", async ({ page }) => {
-  await signUp(page);
+  await guideSignUp(page);
   await page.goto("/compilations");
   await openNewCompilation(page);
   await page.getByRole("textbox", { name: "Title" }).fill("My Bible");

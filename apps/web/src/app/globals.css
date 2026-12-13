@@ -9308,3 +9308,15 @@ section:has(> .shelf) {
 .guide-body strong {
   font-weight: 600;
 }
+
+.guide-body .guide-tip {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--deep);
+  border-radius: 0.25rem;
+  background: var(--pale);
+}
+
+.guide-body .guide-tip p {
+  margin: 0;
+}

@@ -46,10 +46,15 @@ export async function codeFor(page: Page, to: string): Promise<string> {
  * Signs up a new account through the pages (email code, handle, display name, canon) and
  * returns its handle.
  */
-export async function signUp(page: Page, canon = "Protestant"): Promise<string> {
+export async function signUp(
+  page: Page,
+  canon = "Protestant",
+  /** A handle and email of your own (the guide's pictures show a readable one). */
+  own?: { handle: string; email: string },
+): Promise<string> {
   // The worker index keeps two tests that start in the same millisecond apart.
   const stamp = `${Date.now()}w${test.info().workerIndex}${test.info().project.name}`;
-  const email = `new-${stamp}@example.com`;
+  const email = own?.email ?? `new-${stamp}@example.com`;
   await page.goto("/sign-in");
   // Settled, so the form is hydrated: submitted before that, it reloads the page instead.
   await page.waitForLoadState("networkidle");
@@ -59,7 +64,7 @@ export async function signUp(page: Page, canon = "Protestant"): Promise<string> 
   await page.getByRole("textbox", { name: "Code" }).fill(await codeFor(page, email));
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/account$/);
-  const handle = `u-${stamp}`.slice(0, 30).replace(/-$/, "");
+  const handle = own?.handle ?? `u-${stamp}`.slice(0, 30).replace(/-$/, "");
   await page.getByRole("textbox", { name: "Handle" }).fill(handle);
   await page.getByRole("textbox", { name: "Display name" }).fill("A Reader");
   await page.getByRole("radio", { name: new RegExp(`^${canon}`) }).check();

@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { arriveFromOwnAddress, openNewCompilation, signUp } from "../e2e/support.ts";
-import { shot } from "./support.ts";
+import { arriveFromOwnAddress, openNewCompilation } from "../e2e/support.ts";
+import { guideSignUp, shot } from "./support.ts";
 
 arriveFromOwnAddress();
 
 /** Lesson A2, "Start a compilation" (guide/en-NZ/start-compilation.html), step by step. */
 test("start a compilation and choose its base translation", async ({ page }) => {
-  await signUp(page);
+  await guideSignUp(page);
 
   // 1. The compilations page, with nothing made yet.
   await page.goto("/compilations");

@@ -33,6 +33,24 @@ test("the release editor, from its tools to a copy", async ({ page }) => {
     ],
   });
 
+  // The whole editor, for "You should see": a preview of the whole Bible, from Genesis 1.
+  await content.click();
+  await tool("Books").click();
+  await page.getByRole("checkbox", { name: "Revelation", exact: true }).uncheck();
+  await page.getByRole("button", { name: "Regenerate preview" }).click();
+  await design.click();
+  await expect(page.getByRole("img", { name: "Page 1" }).first()).toBeVisible({ timeout: 300_000 });
+  await page.waitForTimeout(4_000);
+  // The card asking for the pages to be generated would cover the page: it is hidden for this picture.
+  await page.getByRole("button", { name: "Generate pages" }).evaluate((el) => {
+    (el.parentElement as HTMLElement).style.display = "none";
+  });
+  await shot(page, { name: "editor-full", around: [page.locator("main")], pad: 12 });
+  await page
+    .getByRole("checkbox", { name: "Revelation", exact: true })
+    .check()
+    .catch(() => {});
+
   // B4: choose the books. Only Ruth and Jonah stay, so the pages made later take a moment.
   await content.click();
   const books = tool("Books");
@@ -44,6 +62,7 @@ test("the release editor, from its tools to a copy", async ({ page }) => {
   await page.getByRole("checkbox", { name: "Jonah", exact: true }).check();
   const ruth = page.getByRole("checkbox", { name: "Ruth", exact: true });
   const otAll = page.getByRole("checkbox", { name: "All of Old Testament" });
+  const ruthHandle = page.getByRole("button", { name: /^Move.*Ruth/ });
   await ruth.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await shot(page, {
     name: "books-choose",
@@ -51,6 +70,7 @@ test("the release editor, from its tools to a copy", async ({ page }) => {
     callouts: [
       { on: otAll, n: 2 },
       { on: ruth, n: 3 },
+      { on: ruthHandle, n: 4 },
     ],
   });
 

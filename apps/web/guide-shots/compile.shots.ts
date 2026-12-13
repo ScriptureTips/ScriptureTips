@@ -35,6 +35,10 @@ test("compile a short book into its PDFs", async ({ page }) => {
   await expect(print).toBeVisible({ timeout: 60_000 });
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(3_000);
+  // A wider left column for this picture, so the summary's values stay on one line.
+  const wide = await page.addStyleTag({
+    content: ".edition-editor { grid-template-columns: 30rem minmax(0, 1fr) !important; }",
+  });
   const rail = page.getByRole("complementary").first();
   await shot(page, {
     name: "compile-download",
@@ -47,8 +51,10 @@ test("compile a short book into its PDFs", async ({ page }) => {
       { on: read, n: 5 },
     ],
   });
+  await wide.evaluate((el) => el.remove());
   await shot(page, {
     name: "preview-ruth",
     around: [page.getByRole("region", { name: "Preview" })],
+    callouts: [{ on: page.locator("label", { hasText: "Quick" }), n: 1 }],
   });
 });

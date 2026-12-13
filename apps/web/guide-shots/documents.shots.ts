@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { arriveFromOwnAddress, signUp } from "../e2e/support.ts";
-import { shot } from "./support.ts";
+import { arriveFromOwnAddress } from "../e2e/support.ts";
+import { guideSignUp, shot } from "./support.ts";
 
 arriveFromOwnAddress();
 
 /** Lesson C3, "Keep your pictures in Documents" (guide/en-NZ/documents.html). */
 test("upload a picture into a collection of documents", async ({ page }) => {
   test.setTimeout(180_000);
-  const handle = await signUp(page);
+  const handle = await guideSignUp(page);
   await page.goto("/");
   const account = page.getByRole("button", { name: `@${handle}` });
   const menu = page.getByRole("menu", { name: `@${handle}` });

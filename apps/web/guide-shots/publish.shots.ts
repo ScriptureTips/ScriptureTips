@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { arriveFromOwnAddress, openNewCompilation, signUp } from "../e2e/support.ts";
-import { shot } from "./support.ts";
+import { arriveFromOwnAddress, openNewCompilation } from "../e2e/support.ts";
+import { guideSignUp, shot } from "./support.ts";
 
 arriveFromOwnAddress();
 
 /** Lesson A9, "Publish your compilation" (guide/en-NZ/publish.html). */
 test("publish a compilation", async ({ page }) => {
-  await signUp(page);
+  await guideSignUp(page);
   await page.goto("/compilations");
   await openNewCompilation(page);
   await page.getByRole("textbox", { name: "Title" }).fill("My Bible");

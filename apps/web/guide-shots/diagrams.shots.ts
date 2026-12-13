@@ -125,9 +125,9 @@ const BINDINGS = `<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="3
 <rect x="150" y="70" width="110" height="150" fill="#fff" stroke="${INK}" stroke-width="2"/>
 <rect x="144" y="105" width="12" height="8" fill="${BLUE}"/><rect x="144" y="175" width="12" height="8" fill="${BLUE}"/>
 <text x="150" y="40" text-anchor="middle" font-size="19" font-weight="600" fill="${INK}">Saddle stitch</text>
-<text x="150" y="255" text-anchor="middle" font-size="15" fill="${GREY}">Folded sheets, stapled</text>
-<text x="150" y="276" text-anchor="middle" font-size="15" fill="${GREY}">through the fold.</text>
-<text x="150" y="297" text-anchor="middle" font-size="15" fill="${GREY}">Thin books only.</text>
+<text x="150" y="255" text-anchor="middle" font-size="15" fill="${GREY}">Many small booklets,</text>
+<text x="150" y="276" text-anchor="middle" font-size="15" fill="${GREY}">each stitched at its fold.</text>
+<text x="150" y="297" text-anchor="middle" font-size="15" fill="${GREY}">The most durable.</text>
 <!-- perfect bound -->
 <rect x="340" y="70" width="14" height="150" fill="${BLUE}"/>
 <rect x="354" y="70" width="100" height="150" fill="#fff" stroke="${INK}" stroke-width="2"/>
@@ -149,8 +149,8 @@ ${[0, 1, 2, 3, 4, 5, 6].map((k) => `<ellipse cx="650" cy="${90 + k * 20}" rx="14
 <rect x="958" y="70" width="114" height="150" fill="#fff" stroke="${INK}" stroke-width="2"/>
 <rect x="950" y="62" width="14" height="166" fill="#16294a"/>
 <text x="1015" y="40" text-anchor="middle" font-size="19" font-weight="600" fill="${INK}">Hardcover</text>
-<text x="1015" y="255" text-anchor="middle" font-size="15" fill="${GREY}">Sewn or glued pages in a</text>
-<text x="1015" y="276" text-anchor="middle" font-size="15" fill="${GREY}">stiff cover, made apart</text>
+<text x="1015" y="255" text-anchor="middle" font-size="15" fill="${GREY}">Glued pages in a stiff</text>
+<text x="1015" y="276" text-anchor="middle" font-size="15" fill="${GREY}">cover, made apart</text>
 <text x="1015" y="297" text-anchor="middle" font-size="15" fill="${GREY}">and joined to it.</text>
 </svg>`;
 

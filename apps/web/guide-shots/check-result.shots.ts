@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { arriveFromOwnAddress, openNewCompilation, signUp } from "../e2e/support.ts";
-import { shot } from "./support.ts";
+import { arriveFromOwnAddress, openNewCompilation } from "../e2e/support.ts";
+import { guideSignUp, shot } from "./support.ts";
 
 arriveFromOwnAddress();
 
@@ -8,7 +8,7 @@ arriveFromOwnAddress();
 test("read the compilation as it will be printed, and check where it comes from", async ({
   page,
 }) => {
-  await signUp(page);
+  await guideSignUp(page);
   await page.goto("/compilations");
   await openNewCompilation(page);
   await page.getByRole("textbox", { name: "Title" }).fill("My Bible");

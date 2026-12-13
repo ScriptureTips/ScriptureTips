@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { arriveFromOwnAddress, openNewCompilation, signUp } from "../e2e/support.ts";
-import { shot } from "./support.ts";
+import { arriveFromOwnAddress, openNewCompilation } from "../e2e/support.ts";
+import { guideSignUp, shot } from "./support.ts";
 
 arriveFromOwnAddress();
 
 /** Lesson B2, "Start an edition from your compilation" (guide/en-NZ/start-edition.html). */
 test("start an edition from a compilation", async ({ page }) => {
   test.setTimeout(120_000);
-  const handle = await signUp(page);
+  const handle = await guideSignUp(page);
   await page.goto("/compilations");
   await openNewCompilation(page);
   await page.getByRole("textbox", { name: "Title" }).fill("My Bible");

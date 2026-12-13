@@ -4,7 +4,8 @@ import { shot } from "./support.ts";
 
 /** Lesson A1, "Sign in and set up your account" (guide/en-NZ/sign-in.html), step by step. */
 test("sign in and set up your account", async ({ page }) => {
-  const email = `guide-${Date.now()}@example.com`;
+  const n = String(Math.floor(10_000 + Math.random() * 90_000));
+  const email = `demo-user-${n}@example.com`;
   await page.setExtraHTTPHeaders({
     "x-forwarded-for": `198.51.100.${1 + Math.floor(Math.random() * 254)}`,
   });
@@ -43,7 +44,7 @@ test("sign in and set up your account", async ({ page }) => {
   // 3. Handle, display name and canon.
   await expect(page).toHaveURL(/\/account$/);
   const handle = page.getByRole("textbox", { name: "Handle" });
-  await handle.fill(`reader-${Date.now().toString(36)}`.slice(0, 30));
+  await handle.fill(`demo-user-${n}`);
   const name = page.getByRole("textbox", { name: "Display name" });
   await name.fill("A Reader");
   const canon = page.getByRole("radio", { name: /^Protestant/ });

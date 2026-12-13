@@ -114,12 +114,25 @@ export async function shot(page: Page, spec: Shot): Promise<void> {
 }
 
 /**
+ * Signs up a new account whose handle and email read as a person's, as the guide's pictures show
+ * them: `demo-user-` and five digits, which keeps the accounts of one stack apart.
+ */
+export async function guideSignUp(page: Page): Promise<string> {
+  const { signUp } = await import("../e2e/support.ts");
+  const n = String(Math.floor(10_000 + Math.random() * 90_000));
+  return signUp(page, "Protestant", {
+    handle: `demo-user-${n}`,
+    email: `demo-user-${n}@example.com`,
+  });
+}
+
+/**
  * Signs up, makes a compilation "My Bible" (WEB) and an edition "Family Bible" from it, and
  * opens the edition's first release. For the lessons from the release editor on.
  */
 export async function makeEdition(page: Page): Promise<void> {
-  const { openNewCompilation, signUp } = await import("../e2e/support.ts");
-  await signUp(page);
+  const { openNewCompilation } = await import("../e2e/support.ts");
+  await guideSignUp(page);
   await page.goto("/compilations");
   await openNewCompilation(page);
   await page.getByRole("textbox", { name: "Title" }).fill("My Bible");

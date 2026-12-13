@@ -20,12 +20,100 @@
           "keywords": ["steps", "overview", "compilation", "edition", "release", "design", "bind"]
         },
         {
+          "id": "account-menu",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "Finding your way: the account menu",
+          "summary": "The menu under your name at the top right, and what each entry opens.",
+          "keywords": [
+            "account",
+            "menu",
+            "handle",
+            "profile",
+            "settings",
+            "sign out",
+            "compilations",
+            "documents",
+            "annotations",
+            "navigation",
+            "header"
+          ]
+        },
+        {
           "id": "what-you-need",
           "kind": "explainer",
           "checked": "2026-12-13",
           "title": "What you need",
           "summary": "Time, a printer, paper and a way to bind. What you do not need.",
           "keywords": ["printer", "paper", "staple", "glue", "cost", "tools"]
+        },
+        {
+          "id": "words-you-will-meet",
+          "kind": "glossary",
+          "checked": "2026-12-13",
+          "title": "Words you'll meet",
+          "summary": "The guide's terms, from additional writings to trim.",
+          "keywords": ["glossary", "words", "terms", "meaning", "definition"]
+        }
+      ]
+    },
+    {
+      "title": "Understand first",
+      "topics": [
+        {
+          "id": "where-texts-come-from",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "Where Bible texts come from",
+          "summary": "The original languages, translations, and why they differ.",
+          "keywords": ["translation", "hebrew", "greek", "original", "manuscripts"]
+        },
+        {
+          "id": "what-is-a-compilation",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "What a compilation is",
+          "summary": "Your own version of the text, layered over a base translation.",
+          "keywords": ["compilation", "base", "layer", "own"]
+        },
+        {
+          "id": "canons",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "Canons and additional writings",
+          "summary": "Which books count, and where the others go.",
+          "keywords": [
+            "canon",
+            "protestant",
+            "catholic",
+            "orthodox",
+            "apocrypha",
+            "additional writings"
+          ]
+        },
+        {
+          "id": "licenses",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "Licenses",
+          "summary": "What you may use, print and share.",
+          "keywords": ["license", "copyright", "attribution", "publish", "free"]
+        },
+        {
+          "id": "how-a-book-is-made",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "How a printed book is made",
+          "summary": "Pages, sheets, folding, trimming and binding in order.",
+          "keywords": ["pages", "sheets", "fold", "signature", "trim", "binding"]
+        },
+        {
+          "id": "reading-a-layout",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "Reading a Bible's layout",
+          "summary": "Columns, verse numbers, running heads and footnotes.",
+          "keywords": ["columns", "verse numbers", "running head", "footnotes", "layout"]
         }
       ]
     },
@@ -412,6 +500,19 @@
             "staple",
             "glue"
           ]
+        }
+      ]
+    },
+    {
+      "title": "Troubleshooting",
+      "topics": [
+        {
+          "id": "troubleshooting",
+          "kind": "reference",
+          "checked": "2026-12-13",
+          "title": "Troubleshooting",
+          "summary": "Answers to the usual snags: old previews, greyed Compile, moved pages.",
+          "keywords": ["problem", "error", "fix", "faq", "stuck"]
         }
       ]
     }
