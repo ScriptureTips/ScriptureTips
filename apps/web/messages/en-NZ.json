@@ -2,6 +2,9 @@
   "site": {
     "name": "ScriptureTips",
     "tagline": "Study the scriptures in the translation you trust.",
+    "bannerTitle": "Make your own printed Bible",
+    "bannerText": "Choose the text, design the pages, then print and bind it yourself. A step-by-step guide, from the first idea to the finished book.",
+    "bannerButton": "Read the guide",
     "credits": "Credits",
     "compilations": "Compilations",
     "about": "About",
@@ -141,6 +144,7 @@
     "title": "Credits",
     "intro": "ScriptureTips is free software, made possible by the generosity of others.",
     "logo": "Logo by buzzzy at Fiverr.com.",
+    "banner": "The illustration on the home page was made with Hailuo AI (AI-generated).",
     "background": "“Clouds And Birds” by Akira / Garcya.us, from FreeVector.com, licensed under CC BY-NC 4.0.",
     "reservedNames": "Reserved usernames from <big>The Big Username Blocklist</big> by Martin Sandström, and from <shouldbee>shouldbee/reserved-usernames</shouldbee>, both under the MIT Licence.",
     "countries": "The list of countries is from the <cldr>Unicode Common Locale Data Repository</cldr> (CLDR), Copyright © 1991-2024 Unicode, Inc., under the Unicode License v3.",

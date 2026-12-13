@@ -56,6 +56,19 @@ export default async function Home({ searchParams }: Props) {
           <a href="/sign-in">{ta("signIn")}</a>
         </p>
       )}
+      <aside className="home-banner" aria-labelledby="home-banner-title">
+        {/* A plain image, not next/image: the file is served as it was made, with the notice
+            in it that says it is AI-generated (Hailuo's terms forbid removing it). */}
+        {/* biome-ignore lint/performance/noImgElement: see above */}
+        <img src="/brand/home-banner.jpg" alt="" width={1568} height={672} loading="lazy" />
+        <div className="home-banner-text">
+          <h2 id="home-banner-title">{t("bannerTitle")}</h2>
+          <p>{t("bannerText")}</p>
+          <a className="action-button" href="/guide">
+            {t("bannerButton")}
+          </a>
+        </div>
+      </aside>
     </section>
   );
 }

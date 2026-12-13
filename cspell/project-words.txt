@@ -271,3 +271,4 @@ vipsheader
 autorot
 getpoint
 ilike
+hailuo

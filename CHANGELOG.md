@@ -6,9 +6,20 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-13
+
+A guide to making your own printed Bible.
+
 ### Added
 
+- **The guide** (`/guide`): 38 topics in eight groups, from the first idea to a bound book. It starts with what you'll need and how a book is made, then follows the path: make a compilation, make an edition and a release (choose the books, page size and binding, generate the pages, make a copy), design pictures and add picture pages, and print and bind (make the PDFs, the printing order, trim and bleed, binding types). Troubleshooting, a glossary and short explainers (compilations, canons, licenses, how a book is made, reading a layout, the account menu) sit beside the lessons. *The page designer in detail* covers the designer's three tabs, placing and resizing, and layers and aligning.
+- Each lesson has numbered steps, with screenshots taken from the real app and numbered circles that match the steps. Topics link to each other, and the guide is searchable.
+- The home page has a banner inviting people to the guide, with an illustration made with Hailuo AI (credited, and noted as AI-generated).
 - A compilation's in-place verse editor now links to the verse's own page, where you write your own wording or change its notes.
+
+### Changed
+
+- The guide's search box looks like the app's other fields.
 
 ## [1.9.1] - 2026-12-13
 

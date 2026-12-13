@@ -1053,6 +1053,78 @@ main:has(> .printing) {
   margin: 0.5rem 0 0;
 }
 
+/*
+ * The guide's banner at the foot of the home page's panel, edge to edge (it cancels the panel's
+ * padding): the illustration at the right, the words over its calm left half on a pale wash.
+ */
+.home-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 15rem;
+  margin: 2.5rem -1.5rem -3rem;
+  overflow: hidden;
+  border-radius: 0 0 0.75rem 0.75rem;
+  background: var(--pale);
+}
+
+.home-banner img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: right center;
+}
+
+.home-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgb(253 252 248 / 0.94) 0%,
+    rgb(253 252 248 / 0.85) 40%,
+    rgb(253 252 248 / 0) 75%
+  );
+}
+
+.home-banner-text {
+  position: relative;
+  z-index: 1;
+  max-width: 24rem;
+  padding: 1.75rem 1.5rem;
+}
+
+.home-banner-text h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  line-height: 1.2;
+  color: var(--deep);
+}
+
+.home-banner-text p {
+  margin: 0.5rem 0 1rem;
+  color: var(--ink);
+}
+
+.home-banner-text .action-button {
+  display: inline-block;
+  text-decoration: none;
+}
+
+@media (max-width: 48rem) {
+  /* The panel's padding is smaller on a phone. */
+  .home-banner {
+    margin: 2rem -1rem -2.5rem;
+  }
+
+  .home-banner::after {
+    background: rgb(253 252 248 / 0.82);
+  }
+}
+
 /* Search form */
 .search {
   display: flex;

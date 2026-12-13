@@ -1,0 +1,15 @@
+HTTP/2 200 
+content-type: text/html; charset=UTF-8
+last-modified: Fri, 20 Nov 2026 07:29:29 GMT
+etag: W/"127bc-1a1f7dc3fa8"
+content-security-policy: frame-ancestors 'self' https://*.xaminim.com https://*.hailuo.ai https://*.hailuoai.video https://x.com https://*.x.com https://web.telegram.org
+alb_receive_time: 1797128187.722
+alb_request_id: 5d1b61c167cd1c596ddc671de8308484125854ea
+x-akamai-transformed: 0 - 0 -
+expires: Sun, 13 Dec 2026 02:16:27 GMT
+cache-control: max-age=0, no-cache, no-store
+pragma: no-cache
+date: Sun, 13 Dec 2026 02:16:27 GMT
+access-control-allow-origin: *
+x-from: ak
+
