@@ -9257,6 +9257,13 @@ section:has(> .shelf) {
 
 .guide-search input {
   flex: 1 1 14rem;
+  font: inherit;
+  font-size: 1rem;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid #9aa5b1;
+  border-radius: 0.4rem;
+  color: var(--ink);
+  background: #fff;
 }
 
 .guide-list {

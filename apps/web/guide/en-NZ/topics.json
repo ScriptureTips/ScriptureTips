@@ -439,6 +439,68 @@
       ]
     },
     {
+      "title": "C2. The page designer in detail",
+      "topics": [
+        {
+          "id": "designer-tabs",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "The designer's three tabs",
+          "summary": "What Elements, Layers and Align are for.",
+          "keywords": [
+            "designer",
+            "elements",
+            "layers",
+            "align",
+            "tabs",
+            "templates",
+            "page designer"
+          ]
+        },
+        {
+          "id": "place-and-resize",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Place and resize",
+          "summary": "Choose a layer, drag it, resize it, type exact sizes and fit a picture to its frame.",
+          "keywords": [
+            "resize",
+            "move",
+            "size and position",
+            "handles",
+            "millimetres",
+            "proportion",
+            "fit",
+            "cover",
+            "contain",
+            "frame",
+            "shift",
+            "zoom"
+          ]
+        },
+        {
+          "id": "layers-and-align",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Layers and aligning",
+          "summary": "Change which layer is in front, then line layers up, spread them and match their sizes.",
+          "keywords": [
+            "layers",
+            "order",
+            "front",
+            "back",
+            "align",
+            "line up",
+            "left edges",
+            "spread",
+            "same size",
+            "choose several",
+            "ctrl"
+          ]
+        }
+      ]
+    },
+    {
       "title": "D. Print and bind",
       "topics": [
         {

@@ -153,3 +153,55 @@ export async function makeEdition(page: Page): Promise<void> {
   });
   await page.waitForLoadState("networkidle");
 }
+
+/**
+ * Makes the example edition with only Ruth, generates its pages, adds a leaf of picture pages
+ * before the first book and opens the first of them in the page editor, with the "Picture with
+ * caption" template on it: a heading, a picture frame and a caption.
+ */
+export async function openPicturePage(page: Page) {
+  const { expect } = await import("@playwright/test");
+  await makeEdition(page);
+  const tool = (name: string) => page.getByRole("button", { name, exact: true });
+  await tool("Content").click();
+  await tool("Books").click();
+  for (const section of ["Old Testament", "New Testament", "Additional writings"]) {
+    await page.getByRole("checkbox", { name: `All of ${section}` }).uncheck();
+  }
+  await page.getByRole("checkbox", { name: "Ruth", exact: true }).check();
+  await page.getByRole("button", { name: "Regenerate preview" }).click();
+  await tool("Arrange").click();
+  const generate = page.getByRole("button", { name: "Generate pages" });
+  await expect(generate).toBeEnabled({ timeout: 120_000 });
+  await generate.click();
+  await expect(generate).toBeHidden({ timeout: 480_000 });
+  await page.waitForTimeout(10_000);
+  await page.reload();
+  await page.waitForLoadState("networkidle");
+  await page
+    .getByRole("button", { name: /^Add pictures before/ })
+    .first()
+    .click();
+  await page
+    .getByRole("dialog", { name: "Add pictures" })
+    .getByRole("button", { name: "Add", exact: true })
+    .click();
+  await page.locator(".shelf-page").first().click();
+  await page.waitForLoadState("networkidle");
+  await page.waitForTimeout(3_000);
+  const editor = page.locator(".page-editor:visible");
+  const canvas = editor.locator("st-designer-canvas");
+  await page
+    .locator(".page-templates")
+    .getByRole("button", { name: "Picture with caption" })
+    .click();
+  await page.waitForTimeout(2_500);
+  return {
+    editor,
+    canvas,
+    controls: page.getByRole("region", { name: "Image", exact: true }),
+    frame: canvas.getByRole("button", { name: /^Picture \d/ }).first(),
+    caption: canvas.getByRole("button", { name: /^Text \d: Caption/ }),
+    heading: canvas.getByRole("button", { name: /^Text \d: Heading/ }),
+  };
+}
