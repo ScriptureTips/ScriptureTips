@@ -667,6 +667,7 @@ test("vision §3.1: the compilations page lists cards, and a modal starts a new 
 
 test("domain-model §2.3.1: the in-place editor leads to the verse's page, for an own wording and notes", async ({
   page,
+  isMobile,
 }) => {
   test.setTimeout(90_000);
   await signUp(page);
@@ -680,10 +681,13 @@ test("domain-model §2.3.1: the in-place editor leads to the verse's page, for a
 
   await page.goto("/compilations/linky?book=Prov&chapter=1&mode=edit");
   await page.waitForLoadState("networkidle");
-  const row = page.locator("tbody tr").filter({
-    has: page.locator('.verse-unit[data-canonical="Prov.1.3"]'),
-  });
-  await row.locator("td.compare-own button").click();
+  // A phone lists the verses, and a double tap on one opens its editor; a wider screen has a table.
+  const unit = page.locator('.verse-unit[data-canonical="Prov.1.3"]');
+  const row = isMobile
+    ? page.locator("li.compare-list-editing")
+    : page.locator("tbody tr").filter({ has: unit });
+  if (isMobile) await page.locator(".compare-list-verse").filter({ has: unit }).dblclick();
+  else await row.locator("td.compare-own button").click();
   const box = row.getByRole("textbox", { name: /^The wording of Proverbs 1:3/ });
   await expect(box).toBeVisible();
 
