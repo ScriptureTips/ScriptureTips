@@ -25,7 +25,10 @@ export HOST_UID="$(id -u)" HOST_GID="$(id -g)"
 # images are named after the development project's (STACK_NAME), so each checkout builds its own.
 STACK="${COMPOSE_PROJECT_NAME:-$(sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env 2>/dev/null | tail -n1 || true)}"
 export STACK_NAME="${STACK:-scripturetips}"
-PROJECT="$STACK_NAME-e2e"
+# `./docs` runs this same script as a stack of its own (E2E_SUFFIX=docs): the same images and
+# services, its own database and volumes, and its own Playwright config (E2E_PW_ARGS).
+SUFFIX="${E2E_SUFFIX:-e2e}"
+PROJECT="$STACK_NAME-$SUFFIX"
 API_IMAGE="$STACK_NAME-api:e2e"
 WEB_IMAGE="$STACK_NAME-web:e2e"
 SEED=scripturetips_seed
@@ -51,7 +54,26 @@ has_database() {
 
 # Loads into a new database and swaps it in only once everything has loaded, so an interrupted
 # seed leaves the previous one in place.
+# The docs stack's reference data is a copy of the e2e stack's, when that has it: the whole load
+# takes about 19 minutes, and the two are the same data.
+copy_seed_from_e2e() {
+  local from="$STACK_NAME-e2e" new="${SEED}_new"
+  local src=(docker compose -p "$from" -f compose.yaml -f compose.e2e.yaml --profile dev --profile tools)
+  "${src[@]}" up -d --wait postgres >/dev/null 2>&1 || return 1
+  [[ "$("${src[@]}" exec -T postgres psql -U scripturetips -d postgres -At -c \
+    "SELECT 1 FROM pg_database WHERE datname = '$SEED'")" == 1 ]] || return 1
+  step "Copying the reference data from the e2e stack"
+  compose up -d --wait postgres
+  psql_e2e -d postgres -c "DROP DATABASE IF EXISTS $new WITH (FORCE)"
+  psql_e2e -d postgres -c "CREATE DATABASE $new OWNER scripturetips"
+  "${src[@]}" exec -T postgres pg_dump -U scripturetips -Fc "$SEED" |
+    compose exec -T postgres pg_restore -U scripturetips -d "$new" --no-owner
+  psql_e2e -d postgres -c "DROP DATABASE IF EXISTS $SEED WITH (FORCE)"
+  psql_e2e -d postgres -c "ALTER DATABASE $new RENAME TO $SEED"
+}
+
 seed() {
+  if [[ "$SUFFIX" == docs ]] && copy_seed_from_e2e; then return 0; fi
   [[ -d ../source-texts/imported ]] || {
     echo "../source-texts/imported is missing: run the scripture import first (tools/scripture-import/AGENTS.md)." >&2
     exit 1
@@ -143,7 +165,7 @@ run_tests() {
     exit 1
   fi
   step "Running the tests"
-  toolbox sh -c 'cd apps/web && exec npx playwright test "$@"' playwright "$@"
+  toolbox sh -c 'cd apps/web && exec npx playwright test "$@"' playwright ${E2E_PW_ARGS:-} "$@"
 }
 
 case "${1:-}" in

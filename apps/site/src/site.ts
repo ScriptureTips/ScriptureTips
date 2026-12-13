@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 import { extname } from "node:path";
-import { escapeHtml, type Rendered, renderFragment } from "@scripturetips/help";
+import {
+  escapeHtml,
+  pngSize,
+  type Rendered,
+  renderFragment,
+  SHOT_SCALE,
+} from "@scripturetips/help";
 import type { SearchIndex } from "@scripturetips/help/search";
 import {
   type Content,
@@ -11,7 +17,6 @@ import {
   type Product,
   type Topic,
 } from "./content.ts";
-import { pngSize, SHOT_SCALE } from "./png.ts";
 import type { Settings } from "./settings.ts";
 
 /**

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# The user guide's screenshots (docs/user-guide-plan.md §4) on a stack of their own: the e2e
+# stack's images and services as another Compose project (scripturetips-docs), with its own
+# database, started fresh, and nothing published on the host. It runs beside the development and
+# e2e stacks and never touches them. The scripts are apps/web/guide-shots/*.shots.ts: each follows
+# its lesson against the real app from a new account, so a lesson whose screen changed fails.
+#
+#   ./guide up                 build, and start with fresh data
+#   ./guide shots [args]       take the screenshots (all, or Playwright's file and -g filters)
+#   ./guide seed               load the reference data again (a copy of the e2e stack's if it has it)
+#   ./guide down               stop it
+#   ./guide logs [service …]   follow its logs
+set -euo pipefail
+cd "$(dirname "$0")"
+export E2E_SUFFIX=docs E2E_PW_ARGS="--config playwright.docs.config.ts"
+case "${1:-}" in
+  up | seed | down | logs) exec ./e2e "$@" ;;
+  shots)
+    shift
+    exec ./e2e test "$@"
+    ;;
+  *)
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac

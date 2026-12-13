@@ -152,6 +152,12 @@ export function VerseInPlace({
           {own
             ? t.rich("own", { link: (chunks) => <a href={page}>{chunks}</a> })
             : t("locked", { source: option?.translation.abbreviation ?? "" })}
+          {own ? null : (
+            <>
+              {" "}
+              <a href={page}>{t("ownPage")}</a>
+            </>
+          )}
         </p>
       ) : null}
       {verse && !own && option?.modifiable ? (
@@ -181,6 +187,26 @@ export function VerseInPlace({
             }}
           />
         </div>
+      ) : null}
+      {verse && !own && option?.modifiable ? (
+        <p className="verse-in-place-note">
+          {/* Pressing it must not blur the box first, which would close the editor and the link
+              with it; a change typed so far is kept before going. */}
+          <a
+            href={page}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={async (e) => {
+              e.preventDefault();
+              if (text.trim() !== start.trim() && text.trim() !== "") {
+                await save();
+                if (!done.current) return;
+              }
+              router.push(page);
+            }}
+          >
+            {t("ownPage")}
+          </a>
+        </p>
       ) : null}
       {error ? (
         <p role="alert" className="error">

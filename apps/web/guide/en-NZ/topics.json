@@ -1,0 +1,195 @@
+{
+  "groups": [
+    {
+      "title": "Start here",
+      "topics": [
+        {
+          "id": "what-you-will-make",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "What you'll make",
+          "summary": "A Bible of your own, in the wording you choose, printed and bound by you.",
+          "keywords": ["print", "bible", "book", "start", "beginner"]
+        },
+        {
+          "id": "the-journey",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "The journey in four steps",
+          "summary": "Compile the text, make an edition and its release, design the pages, then print and bind.",
+          "keywords": ["steps", "overview", "compilation", "edition", "release", "design", "bind"]
+        },
+        {
+          "id": "what-you-need",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "What you need",
+          "summary": "Time, a printer, paper and a way to bind. What you do not need.",
+          "keywords": ["printer", "paper", "staple", "glue", "cost", "tools"]
+        }
+      ]
+    },
+    {
+      "title": "A. Make a compilation",
+      "topics": [
+        {
+          "id": "sign-in",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Sign in and set up your account",
+          "summary": "Get a code by email, choose a handle and your canon.",
+          "keywords": [
+            "account",
+            "sign up",
+            "register",
+            "login",
+            "email",
+            "code",
+            "password",
+            "handle",
+            "canon"
+          ]
+        },
+        {
+          "id": "start-compilation",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Start your compilation",
+          "summary": "Name it, and choose the translation every verse starts from.",
+          "keywords": [
+            "compilation",
+            "new",
+            "base translation",
+            "abbreviation",
+            "title",
+            "own bible",
+            "translation"
+          ]
+        },
+        {
+          "id": "take-a-verse",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Compare translations and take a verse",
+          "summary": "Read your compilation beside other translations, and take the wording you prefer for a verse.",
+          "keywords": [
+            "compare",
+            "edit",
+            "read",
+            "verse",
+            "translation",
+            "wording",
+            "take",
+            "change",
+            "column"
+          ]
+        },
+        {
+          "id": "change-wording",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Change a verse's wording",
+          "summary": "Correct or adapt a verse in place, and see how it is marked.",
+          "keywords": [
+            "edit",
+            "wording",
+            "correct",
+            "correction",
+            "adapt",
+            "adaptation",
+            "change a word",
+            "verse"
+          ]
+        },
+        {
+          "id": "book-translation",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Give a whole book another translation",
+          "summary": "Take a book from a different translation, and why to do the big choices first.",
+          "keywords": [
+            "book",
+            "translation",
+            "source",
+            "layer",
+            "rule",
+            "ecclesiastes",
+            "whole book",
+            "change translation",
+            "order"
+          ]
+        },
+        {
+          "id": "own-wording",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Write your own wording",
+          "summary": "Translate a verse in your own words, and keep the record that shows it's yours.",
+          "keywords": [
+            "own rendering",
+            "own words",
+            "translate",
+            "declaration",
+            "evidence",
+            "authorship",
+            "paste",
+            "copyright"
+          ]
+        },
+        {
+          "id": "translators-note",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Add a translator's note",
+          "summary": "Attach a note to a word in a verse, to give an alternative or an explanation.",
+          "keywords": [
+            "note",
+            "footnote",
+            "translator",
+            "alternative reading",
+            "explain",
+            "mark",
+            "word"
+          ]
+        },
+        {
+          "id": "check-result",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Check your compilation",
+          "summary": "Read it as it will be printed, and see where each verse comes from.",
+          "keywords": [
+            "read",
+            "check",
+            "marks",
+            "dagger",
+            "corrected",
+            "adapted",
+            "sources",
+            "bar",
+            "review",
+            "proof"
+          ]
+        },
+        {
+          "id": "publish",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Publish your compilation",
+          "summary": "Share a version of your compilation for others to read, after a licence check. Optional.",
+          "keywords": [
+            "publish",
+            "share",
+            "public",
+            "version",
+            "licence",
+            "check",
+            "link",
+            "consent",
+            "unlisted"
+          ]
+        }
+      ]
+    }
+  ]
+}

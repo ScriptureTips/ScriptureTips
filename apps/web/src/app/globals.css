@@ -9235,3 +9235,76 @@ section:has(> .shelf) {
   background: none;
   border-bottom: 0;
 }
+
+/* The user guide (/guide): its contents, search and topics. */
+.guide h2 {
+  margin: 1.75rem 0 0.5rem;
+  font-size: 1.15rem;
+}
+
+.guide-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.guide-search label {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.guide-search input {
+  flex: 1 1 14rem;
+}
+
+.guide-list {
+  padding-left: 1.25rem;
+}
+
+.guide-list li {
+  margin-bottom: 0.75rem;
+}
+
+.guide-list li p {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+}
+
+.guide-kind {
+  display: inline-block;
+  padding: 0 0.4rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.6rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.guide-meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.guide-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+.guide-checked {
+  margin-top: 2rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.guide-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.guide-body strong {
+  font-weight: 600;
+}

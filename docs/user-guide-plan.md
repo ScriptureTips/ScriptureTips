@@ -1,6 +1,6 @@
 # The web app's user guide: options and plan
 
-Status: **draft** (2026-12-12), revised after the owner's answers: the guide is **part of the web app**, in **New Zealand English only** (other languages possible later, not planned now), **one living guide**, accounts are open in production, the diagrams are drawn by us, and the first project is **Proverbs and Ecclesiastes**. Open questions are in §9.
+Status: **draft** (2026-12-12; foundations begun 2026-12-13: `packages/help`, `/guide` routes, `app:` links, three Part 1 topics), revised after the owner's answers: the guide is **part of the web app**, in **New Zealand English only** (other languages possible later, not planned now), **one living guide**, accounts are open in production, the diagrams are drawn by us, and the first project is **Proverbs and Ecclesiastes**. Open questions are in §9.
 
 ## 1. What it is for
 
@@ -61,9 +61,11 @@ A lesson's screenshot script **follows the lesson** against the real app, step b
 
 ## 4. The docs generator stack and seeder
 
-A stack of its own for making the guide's screenshots, like `./e2e`: a separate Compose project (`scripturetips-docs`) on the production images, its own database, and nothing published on the host. Run from the host as `./docs shots [lesson…]`.
+A stack of its own for making the guide's screenshots, like `./e2e`: a separate Compose project (`scripturetips-docs`) on the production images, its own database, and nothing published on the host. Run from the host as `./guide shots [args]` (`./docs` is taken: `docs/` is a folder).
 
-- **Seeding.** A `docs` scenario beside the existing personas (`apps/api/src/seed`): a fresh, deterministic account (name, email, collection names and dates fixed), loaded by `./docs seed`. Lessons start from an empty account where the lesson creates things, and from named **checkpoints** where it doesn't (for example "a compilation exists", "a release with its pages generated"), made by the same script's earlier lessons or by the seeder, so one lesson can be re-shot without re-running the rest.
+**Built (2026-12-13):** `./guide up | shots | seed | down | logs`, a thin wrapper over `./e2e` (`E2E_SUFFIX=docs`: project `scripturetips-docs`, the same images, its own database and volumes). Its reference data is copied from the e2e stack's when that has it (no 19-minute load). The scripts are `apps/web/guide-shots/*.shots.ts` (Playwright config `apps/web/playwright.docs.config.ts`: desktop, 2x, reduced motion, light, Pacific/Auckland); `shot()` in `guide-shots/support.ts` draws numbered circles on the controls and crops to the lesson's content; pictures go to `apps/web/guide/en-NZ/images`. First lesson: `sign-in`.
+
+- **Seeding.** A `docs` scenario beside the existing personas (`apps/api/src/seed`): a fresh, deterministic account (name, email, collection names and dates fixed), loaded by `./guide seed`. Lessons start from an empty account where the lesson creates things, and from named **checkpoints** where it doesn't (for example "a compilation exists", "a release with its pages generated"), made by the same script's earlier lessons or by the seeder, so one lesson can be re-shot without re-running the rest.
 - **Small content, by design.** The worked example prints **Proverbs and Ecclesiastes** as one booklet: a build in a short time, a PDF people can print at home, and a quick first reward. The whole-Bible build is explained, not run. This also keeps the docs stack light (it never runs the whole-Bible compiles).
 - **Reference data.** The stack needs the public-domain translations and the library's pictures. Whether it shares the e2e stack's reference-data volume or loads a small subset of its own is open (§9).
 - **Committed.** The scripts, the scenario and the generated images all go in the repository; the guide can be re-made at any time by running the stack again.

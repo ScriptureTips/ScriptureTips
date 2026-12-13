@@ -41,6 +41,10 @@
       "language": "en-GB"
     },
     {
+      "filename": "apps/web/guide/en-NZ/**",
+      "language": "en-GB"
+    },
+    {
       "filename": "packages/designer/src/elements/strings.ts",
       "language": "en-GB,en-US"
     },

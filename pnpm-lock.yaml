@@ -333,6 +333,9 @@ importers:
       '@scripturetips/dialogs':
         specifier: workspace:*
         version: link:../../packages/dialogs
+      '@scripturetips/help':
+        specifier: workspace:*
+        version: link:../../packages/help
       '@scripturetips/licenses':
         specifier: workspace:*
         version: link:../../packages/licenses

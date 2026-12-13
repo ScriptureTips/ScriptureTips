@@ -15,6 +15,10 @@ export interface Topic {
   readonly summary: string;
   /** Other words a reader might search for. */
   readonly keywords: readonly string[];
+  /** What sort of topic it is, where the host sorts them (the guide's lesson, explainer…). */
+  readonly kind?: string;
+  /** The date the topic was last checked against what it describes (`2026-12-13`). */
+  readonly checked?: string;
   /** The topic's HTML fragment, as written (`{id}.html`). */
   readonly body: string;
 }
@@ -80,6 +84,8 @@ export async function loadTopicFolder(dir: string, where: string): Promise<Topic
         title: text(t["title"], `${where}/${id}: the title`),
         summary: text(t["summary"], `${where}/${id}: the summary`),
         keywords: keywords as string[],
+        ...(typeof t["kind"] === "string" ? { kind: t["kind"] } : {}),
+        ...(typeof t["checked"] === "string" ? { checked: t["checked"] } : {}),
         body,
       });
     }

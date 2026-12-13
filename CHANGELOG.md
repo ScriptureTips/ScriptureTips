@@ -6,6 +6,10 @@ The platform's version is its git tag, `vMAJOR.MINOR.PATCH`. Tagging builds the 
 
 ## [Unreleased]
 
+### Added
+
+- A compilation's in-place verse editor now links to the verse's own page, where you write your own wording or change its notes.
+
 ## [1.9.1] - 2026-12-13
 
 ### Fixed

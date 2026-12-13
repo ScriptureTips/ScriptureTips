@@ -10,6 +10,8 @@ const config: NextConfig = {
   // root so workspace packages are included.
   output: "standalone",
   experimental: { agentUpgrade: "security" },
+  // The guide's topics and screenshots are read from disk per request (src/guide/guide.ts).
+  outputFileTracingIncludes: { "/guide/**": ["./guide/**/*"] },
   outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
   // Workspace packages are TypeScript source.
   // The floating dev-tools badge covers controls at the bottom of small screens (and shows in
@@ -19,6 +21,7 @@ const config: NextConfig = {
     "@scripturetips/book",
     "@scripturetips/canon",
     "@scripturetips/designer",
+    "@scripturetips/help",
     "@scripturetips/licenses",
     "@scripturetips/passage",
     "@scripturetips/reference",

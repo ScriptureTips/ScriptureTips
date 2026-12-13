@@ -664,3 +664,31 @@ test("vision §3.1: the compilations page lists cards, and a modal starts a new 
     await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   }
 });
+
+test("domain-model §2.3.1: the in-place editor leads to the verse's page, for an own wording and notes", async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await signUp(page);
+  await page.goto("/compilations");
+  await openNewCompilation(page);
+  await page.getByRole("textbox", { name: "Title" }).fill("Link Study");
+  await page.getByRole("textbox", { name: "Abbreviation" }).fill("Linky");
+  await page.getByRole("combobox", { name: "Base translation" }).selectOption("eng-web");
+  await page.getByRole("button", { name: "Create" }).click();
+  await expect(page).toHaveURL(/\/compilations\/linky$/, { timeout: 15_000 });
+
+  await page.goto("/compilations/linky?book=Prov&chapter=1&mode=edit");
+  await page.waitForLoadState("networkidle");
+  const row = page.locator("tbody tr").filter({
+    has: page.locator('.verse-unit[data-canonical="Prov.1.3"]'),
+  });
+  await row.locator("td.compare-own button").click();
+  const box = row.getByRole("textbox", { name: /^The wording of Proverbs 1:3/ });
+  await expect(box).toBeVisible();
+
+  // Pressing the link doesn't close the editor first: it goes on to the verse's page.
+  await row.getByRole("link", { name: "Write your own wording, or edit notes" }).click();
+  await expect(page).toHaveURL(/\/compilations\/linky\/verse\?ref=Proverbs\+1%3A3$/);
+  await expect(page.getByRole("textbox", { name: /^Your wording/ })).toBeVisible();
+});

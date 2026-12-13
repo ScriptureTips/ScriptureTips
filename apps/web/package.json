@@ -20,6 +20,7 @@
     "@scripturetips/countries": "workspace:*",
     "@scripturetips/designer": "workspace:*",
     "@scripturetips/dialogs": "workspace:*",
+    "@scripturetips/help": "workspace:*",
     "@scripturetips/licenses": "workspace:*",
     "@scripturetips/passage": "workspace:*",
     "@scripturetips/reference": "workspace:*",

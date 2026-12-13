@@ -7,7 +7,8 @@
     "about": "About",
     "contact": "Contact",
     "privacy": "Privacy",
-    "terms": "Terms"
+    "terms": "Terms",
+    "guide": "Guide"
   },
   "search": {
     "translation": "Translation",
@@ -825,7 +826,10 @@
     "shelfBooks": "Books",
     "shelfAdd": "Add pictures before {book}",
     "shelfAddPage": "Add pictures before page {page}",
-    "shelfFront": { "title": "Title page", "credits": "Credits" },
+    "shelfFront": {
+      "title": "Title page",
+      "credits": "Credits"
+    },
     "shelfAddEnd": "Add pictures at the end",
     "shelfOpen": "Flip through {name}",
     "shelfLeaves": "{leaves, plural, one {1 picture leaf} other {# picture leaves}}",
@@ -1313,7 +1317,8 @@
     "wording": "The wording of {verse}: leave it or press Enter to save, Escape to cancel",
     "loading": "Loading…",
     "own": "Your own wording is changed on <link>the verse's page</link>, where its authorship is recorded.",
-    "locked": "The {source}'s licence doesn't allow its wording to be changed."
+    "locked": "The {source}'s licence doesn't allow its wording to be changed.",
+    "ownPage": "Write your own wording, or edit notes"
   },
   "about": {
     "title": "About ScriptureTips",
@@ -1511,5 +1516,26 @@
       "demy": "Demy",
       "127x203": "5 × 8 in"
     }
+  },
+  "guide": {
+    "title": "Guide",
+    "intro": "How to make your own printed Bible, from nothing but the idea. Start at the top and follow the path, or search for what you need.",
+    "searchLabel": "Search the guide",
+    "searchPlaceholder": "e.g. staple, binding, margins",
+    "searchGo": "Search",
+    "results": "Results for “{query}”",
+    "noResults": "Nothing in the guide matches “{query}”. Try another word.",
+    "clearSearch": "Back to the contents",
+    "path": "The path",
+    "previous": "Previous",
+    "next": "Next",
+    "checked": "Checked against the app on {date}",
+    "kindLesson": "Lesson",
+    "kindExplainer": "Explainer",
+    "kindReference": "Reference",
+    "kindHowTo": "How do I…",
+    "kindGlossary": "Glossary",
+    "step": "Topic {n} of {total}",
+    "notFound": "There's no such topic in the guide."
   }
 }
