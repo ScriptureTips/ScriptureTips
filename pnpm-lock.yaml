@@ -298,6 +298,10 @@ importers:
         version: 5.11.1(supports-color@7.2.0)
 
   apps/site:
+    dependencies:
+      '@scripturetips/help':
+        specifier: workspace:*
+        version: link:../../packages/help
     devDependencies:
       esbuild:
         specifier: 0.25.12
@@ -417,6 +421,8 @@ importers:
         version: 3.3.3
 
   packages/dialogs: {}
+
+  packages/help: {}
 
   packages/licenses: {}
 

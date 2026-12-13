@@ -41,6 +41,6 @@ A build-time index per product version (`assets/search-{product}-{version}.{hash
 
 ## Layout
 
-`src/content.ts` (loads and checks the content), `fragment.ts` (settings, topic links, images, heading ids), `site.ts` (every file of the site), `search.ts`; `build.ts` (writes `dist/`, takes the plugin's script from `apps/widget/dist`); `shots/` (screenshots); `e2e/` (against the dev stack); `site.caddy`.
+`src/content.ts` (loads and checks the content; topics, fragments and search are in [`packages/help`](../../packages/help/AGENTS.md), shared with the web app's guide), `site.ts` (every file of the site), `src/client/search.ts` (the box); `build.ts` (writes `dist/`, takes the plugin's script from `apps/widget/dist`); `shots/` (screenshots); `e2e/` (against the dev stack); `site.caddy`.
 
 Privacy and terms are drafts for the owner's review (as the web app's are).

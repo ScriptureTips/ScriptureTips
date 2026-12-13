@@ -1,4 +1,4 @@
-import { type SearchIndex, search } from "../search.ts";
+import { type SearchIndex, search } from "@scripturetips/help/search";
 
 /**
  * The help's search box. The form is in every help page, hidden until this script runs; the
