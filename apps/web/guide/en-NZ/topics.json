@@ -190,6 +190,230 @@
           ]
         }
       ]
+    },
+    {
+      "title": "B. Make an edition and a release",
+      "topics": [
+        {
+          "id": "editions-and-releases",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "What an edition and a release are",
+          "summary": "An edition is a Bible you are preparing to print; a release is one version of it, with its own size and style.",
+          "keywords": ["edition", "release", "copy", "version", "draft", "published", "snapshot"]
+        },
+        {
+          "id": "start-edition",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Start an edition from your compilation",
+          "summary": "Choose a compilation, a binding, a name and a paper size, and open the editor.",
+          "keywords": [
+            "edition",
+            "bible printing",
+            "new edition",
+            "binding",
+            "paper size",
+            "perfect-bound",
+            "hardcover",
+            "coil",
+            "saddle",
+            "name",
+            "create"
+          ]
+        },
+        {
+          "id": "release-editor",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Find your way around the release editor",
+          "summary": "The four tools, Design, Content, Arrange and Compile, and what each is for.",
+          "keywords": [
+            "release editor",
+            "tools",
+            "design",
+            "content",
+            "arrange",
+            "compile",
+            "cog",
+            "undo"
+          ]
+        },
+        {
+          "id": "choose-books",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Choose the books to print",
+          "summary": "Tick the books, sections and order a release prints.",
+          "keywords": ["books", "content", "tick", "order", "testament", "section", "leave out"]
+        },
+        {
+          "id": "size-and-binding",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "See the page size and the binding",
+          "summary": "Where the page size, margins and binding are, and what can change.",
+          "keywords": [
+            "page size",
+            "margins",
+            "binding",
+            "paper",
+            "custom",
+            "design",
+            "saddle",
+            "perfect-bound"
+          ]
+        },
+        {
+          "id": "generate-pages",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Generate the pages",
+          "summary": "Bring the preview up to date, then set the whole book's pages.",
+          "keywords": [
+            "generate",
+            "pages",
+            "preview",
+            "regenerate",
+            "quick",
+            "arrange",
+            "build",
+            "stale"
+          ]
+        },
+        {
+          "id": "make-copy",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Make a copy of a release",
+          "summary": "Keep a version, or try another size, with a copy of the release.",
+          "keywords": ["copy", "release", "version", "backup", "name", "cog"]
+        }
+      ]
+    },
+    {
+      "title": "C. Design and add pictures",
+      "topics": [
+        {
+          "id": "font-and-margins",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Choose the font and margins",
+          "summary": "Where the typeface, size, page numbers and margins are, and what they do to the book.",
+          "keywords": [
+            "font",
+            "size",
+            "line spacing",
+            "page numbers",
+            "margins",
+            "inside margin",
+            "running head",
+            "type"
+          ]
+        },
+        {
+          "id": "documents",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Keep your pictures in Documents",
+          "summary": "Make a collection and upload a picture, map or PDF.",
+          "keywords": [
+            "documents",
+            "upload",
+            "collection",
+            "picture",
+            "pdf",
+            "png",
+            "jpeg",
+            "map",
+            "thumbnail"
+          ]
+        },
+        {
+          "id": "picture-pages",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Add a picture page",
+          "summary": "Add leaves between the books and design a page from a template.",
+          "keywords": [
+            "picture page",
+            "leaf",
+            "leaves",
+            "add",
+            "template",
+            "title page",
+            "heading",
+            "caption",
+            "designer",
+            "gloss"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "D. Print and bind",
+      "topics": [
+        {
+          "id": "make-pdfs",
+          "kind": "lesson",
+          "checked": "2026-12-13",
+          "title": "Make the PDFs",
+          "summary": "Compile the release into its Cover, Print and Read files, and publish it to lock it.",
+          "keywords": [
+            "pdf",
+            "compile",
+            "download",
+            "cover",
+            "print",
+            "read",
+            "publish",
+            "lock",
+            "spine"
+          ]
+        },
+        {
+          "id": "printing-order",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "Printing order and reading order",
+          "summary": "Why a sheet's pages look out of order until it is folded.",
+          "keywords": [
+            "order",
+            "sheet",
+            "fold",
+            "booklet",
+            "imposition",
+            "signature",
+            "sheet view",
+            "print"
+          ]
+        },
+        {
+          "id": "trim-and-bleed",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "Trim, bleed and margins",
+          "summary": "What the cut, the extra ink beyond it and the clear space inside it are.",
+          "keywords": ["trim", "bleed", "margin", "cut", "printer", "edge"]
+        },
+        {
+          "id": "binding-types",
+          "kind": "explainer",
+          "checked": "2026-12-13",
+          "title": "Types of binding",
+          "summary": "Saddle stitch, perfect bound, coil-bound and hardcover compared.",
+          "keywords": [
+            "binding",
+            "saddle stitch",
+            "perfect bound",
+            "coil",
+            "hardcover",
+            "spine",
+            "staple",
+            "glue"
+          ]
+        }
+      ]
     }
   ]
 }

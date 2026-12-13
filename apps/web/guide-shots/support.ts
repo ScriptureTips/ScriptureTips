@@ -59,7 +59,8 @@ export async function shot(page: Page, spec: Shot): Promise<void> {
   }
   await page.evaluate(
     ({ items, orange }) => {
-      const dialog = document.querySelector("dialog[open]");
+      // The last one opened is the one on top, when modals are stacked.
+      const dialog = [...document.querySelectorAll("dialog[open]")].at(-1);
       const at = dialog?.getBoundingClientRect();
       for (const raw of items) {
         // In a dialog, positions are from its corner (it is fixed); otherwise from the page's.
@@ -110,4 +111,32 @@ export async function shot(page: Page, spec: Shot): Promise<void> {
   await page.evaluate(() => {
     for (const el of document.querySelectorAll(".guide-shot-mark")) el.remove();
   });
+}
+
+/**
+ * Signs up, makes a compilation "My Bible" (WEB) and an edition "Family Bible" from it, and
+ * opens the edition's first release. For the lessons from the release editor on.
+ */
+export async function makeEdition(page: Page): Promise<void> {
+  const { openNewCompilation, signUp } = await import("../e2e/support.ts");
+  await signUp(page);
+  await page.goto("/compilations");
+  await openNewCompilation(page);
+  await page.getByRole("textbox", { name: "Title" }).fill("My Bible");
+  await page.getByRole("textbox", { name: "Abbreviation" }).fill("MYB");
+  await page.getByRole("combobox", { name: "Base translation" }).selectOption("eng-web");
+  await page.getByRole("button", { name: "Create" }).click();
+  await page.waitForURL(/\/compilations\/myb$/, { timeout: 15_000 });
+  await page.goto("/bible-printing");
+  await page.getByRole("button", { name: "Get started" }).click();
+  const choose = page.getByRole("dialog", { name: "Choose compilation" });
+  await choose.getByRole("button", { name: "Select" }).click();
+  const dialog = page.getByRole("dialog", { name: "New edition" });
+  await dialog.getByRole("radio", { name: "Perfect-bound" }).check();
+  await dialog.getByRole("textbox", { name: "Edition name" }).fill("Family Bible");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await page.waitForURL(/\/bible-printing\/[0-9a-f-]{36}\/releases\/[0-9a-f-]{36}$/, {
+    timeout: 60_000,
+  });
+  await page.waitForLoadState("networkidle");
 }
